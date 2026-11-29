@@ -27,7 +27,7 @@ export function computeRevealScroll(
 }
 
 // The nearest ancestor that scrolls, else the page.
-function scrollerOf(element: HTMLElement): Element {
+function findScroller(element: HTMLElement): Element {
   for (
     let parent = element.parentElement;
     parent !== null;
@@ -45,7 +45,7 @@ function scrollerOf(element: HTMLElement): Element {
 }
 
 function reveal(head: HTMLElement, block: HTMLElement, margin: number): void {
-  const scroller = scrollerOf(block);
+  const scroller = findScroller(block);
   const container =
     scroller === document.scrollingElement
       ? { top: 0, bottom: window.innerHeight }

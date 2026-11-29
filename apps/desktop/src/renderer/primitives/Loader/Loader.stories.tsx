@@ -374,7 +374,7 @@ export const CurrentColour: Story = {
 // The declarations the `prefers-reduced-motion: reduce` block gives an
 // element. Chromium in the Story tests does not report reduced motion, so the
 // rules are read from the style sheets, not from the cascade.
-function reducedMotionRules(element: Element): CSSStyleDeclaration[] {
+function findReducedMotionRules(element: Element): CSSStyleDeclaration[] {
   const rules: CSSStyleDeclaration[] = [];
   for (const sheet of document.styleSheets) {
     for (const outer of sheet.cssRules) {
@@ -397,7 +397,7 @@ function reducedMotionRules(element: Element): CSSStyleDeclaration[] {
 }
 
 // The opacity at each offset of a named @keyframes rule.
-function keyframeOpacities(name: string): Record<string, string> {
+function readKeyframeOpacities(name: string): Record<string, string> {
   const opacities: Record<string, string> = {};
   for (const sheet of document.styleSheets) {
     for (const rule of sheet.cssRules) {
@@ -425,14 +425,14 @@ export const ReducedMotion: Story = {
     });
     const mark = await readMark(status, 48, true);
 
-    const breathing = reducedMotionRules(mark.svg);
+    const breathing = findReducedMotionRules(mark.svg);
     await expect(breathing).toHaveLength(1);
     const [breath] = breathing;
     await expect(breath?.animationDuration).toBe('2.4s');
     await expect(breath?.animationTimingFunction).toBe('ease-in-out');
     await expect(breath?.animationIterationCount).toBe('infinite');
     await expect(
-      keyframeOpacities(breath?.animationName ?? ''),
+      readKeyframeOpacities(breath?.animationName ?? ''),
       'the keyframes of the breathing',
     ).toEqual({ '0%': '1', '50%': '0.45', '100%': '1' });
 
@@ -441,7 +441,7 @@ export const ReducedMotion: Story = {
     const still = [orbit, mark.c, mark.line, ...mark.dashes];
     await expect(still).toHaveLength(6);
     for (const [index, element] of still.entries()) {
-      const rules = reducedMotionRules(element ?? mark.svg);
+      const rules = findReducedMotionRules(element ?? mark.svg);
       await expect(rules, `stroke ${String(index)}`).toHaveLength(1);
       const [rule] = rules;
       await expect(rule?.animationName, `stroke ${String(index)}`).toBe('none');

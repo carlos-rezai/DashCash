@@ -184,7 +184,7 @@ score** must stay at or above the **Break threshold** of 83.
 - [x] 82 rename the stepper helpers verb first
 - [x] 83 rename the year table ground helper
 - [x] 84 rename the reveal scroller lookup
-- [ ] 85 rename the new story helpers verb first
+- [x] 85 rename the new story helpers verb first
 
 ### What each step does
 

@@ -62,7 +62,7 @@ const NO_UNLISTED_PROP: [UnlistedProp] extends [never] ? true : false = true;
 
 // What Chromium computes as the letter spacing of a probe at the tag's font
 // size, for a CSS length such as 0.02em.
-function computedLetterSpacing(css: string): string {
+function readLetterSpacing(css: string): string {
   const probe = document.createElement('span');
   probe.style.fontSize = TAG_FONT_SIZE;
   probe.style.letterSpacing = css;
@@ -132,7 +132,7 @@ async function expectTag(
   await expect(style.paddingLeft, 'padding left').toBe(TAG_PADDING);
   await expect(style.paddingRight, 'padding right').toBe(TAG_PADDING);
   await expect(getComputedStyle(label).letterSpacing, 'letter spacing').toBe(
-    computedLetterSpacing(TAG_LETTER_SPACING),
+    readLetterSpacing(TAG_LETTER_SPACING),
   );
 
   if (look.border === undefined) {

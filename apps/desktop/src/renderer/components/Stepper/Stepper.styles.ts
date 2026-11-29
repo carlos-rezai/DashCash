@@ -10,7 +10,7 @@ type Look = {
 };
 
 // Stepper.dc.html: the colours of a step's label and of its square by state.
-function look(state: StepState, theme: DefaultTheme): Look {
+function pickLook(state: StepState, theme: DefaultTheme): Look {
   const { color } = theme;
   switch (state) {
     case 'done':
@@ -76,7 +76,7 @@ export const Step = styled.button<StepProps>`
     $state === 'current'
       ? `inset 0 -${theme.size.stepperBar} 0 ${theme.color.accent[500]}`
       : 'none'};
-  color: ${({ $state, theme }) => look($state, theme).text};
+  color: ${({ $state, theme }) => pickLook($state, theme).text};
   font-family: ${({ theme }) => theme.font.body};
   font-size: ${({ theme }) => theme.fontSize.md};
   text-align: left;
@@ -96,9 +96,9 @@ export const Square = styled.span<{ $state: StepState }>`
   display: grid;
   place-items: center;
   border: ${({ theme }) => theme.size.hairline} solid
-    ${({ $state, theme }) => look($state, theme).squareBorder};
-  background: ${({ $state, theme }) => look($state, theme).squareFill};
-  color: ${({ $state, theme }) => look($state, theme).squareText};
+    ${({ $state, theme }) => pickLook($state, theme).squareBorder};
+  background: ${({ $state, theme }) => pickLook($state, theme).squareFill};
+  color: ${({ $state, theme }) => pickLook($state, theme).squareText};
   font-family: ${({ theme }) => theme.font.heading};
   font-weight: ${({ theme }) => theme.font.headingWeight};
   font-size: ${({ theme }) => theme.fontSize.sm};

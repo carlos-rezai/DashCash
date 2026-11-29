@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { Button } from './Button.tsx';
 
 // The colours a reader sees, written out from SPEC section 2 and
@@ -221,8 +222,7 @@ export const Medium: Story = {
     const style = getComputedStyle(button);
     await expect(style.fontSize).toBe('14px');
     await expect(style.fontWeight).toBe('600');
-    const family = style.fontFamily.split(',')[0]?.trim().replaceAll('"', '');
-    await expect(family).toBe('Barlow Condensed');
+    await expect(readFirstFamily(style)).toBe('Barlow Condensed');
   },
 };
 
@@ -354,6 +354,21 @@ export const Loading: Story = {
 
     await userEvent.click(button, { pointerEventsCheck: 0 });
     await expect(args.onClick).not.toHaveBeenCalled();
+  },
+};
+
+// An empty label is absent: the icon-only button of IconOnly, square at its
+// Control height, one icon and no text, named by its title.
+export const EmptyLabel: Story = {
+  args: { icon: 'trash', label: '', title: 'Delete account', onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    const button = theButton(canvasElement, 'Delete account');
+    await expectBox(button, 36, 36, 'button');
+    await expectOneIcon(button, 16);
+    await expect(button.textContent.trim()).toBe('');
+
+    await userEvent.click(button);
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
   },
 };
 

@@ -16,7 +16,7 @@ type StepperProps = {
 
 const CHECK_SIZE = 13;
 
-function stateOf(index: number, current: number): StepState {
+function readStepState(index: number, current: number): StepState {
   if (index < current) {
     return 'done';
   }
@@ -29,7 +29,7 @@ export function Stepper({ steps, current, onStep }: StepperProps) {
   return (
     <List $count={steps.length}>
       {steps.map((label, index) => {
-        const state = stateOf(index, current);
+        const state = readStepState(index, current);
         return (
           <Item key={label}>
             <Step

@@ -4,7 +4,7 @@ export type MeterTone = 'neutral' | 'warning' | 'danger';
 
 // Meter.dc.html: the neutral tone is the accent, the others the warning and
 // the danger colour.
-function fill(theme: DefaultTheme, tone: MeterTone): string {
+function pickFill(theme: DefaultTheme, tone: MeterTone): string {
   if (tone === 'warning') {
     return theme.color.warning;
   }
@@ -18,7 +18,8 @@ export const Frame = styled.div<{ $height: number }>`
   width: 100%;
   height: ${({ $height }) => String($height)}px;
   background: ${({ theme }) => theme.color.sunken};
-  border: 1px solid ${({ theme }) => theme.color.divider};
+  border: ${({ theme }) => theme.size.hairline} solid
+    ${({ theme }) => theme.color.divider};
 `;
 
 // The projection: a dashed outline, open on its left, under the bar.
@@ -29,7 +30,8 @@ export const Projection = styled.div<{ $tone: MeterTone; $share: number }>`
   bottom: 0;
   left: 0;
   width: ${({ $share }) => String($share * 100)}%;
-  border: 1px dashed ${({ theme, $tone }) => fill(theme, $tone)};
+  border: ${({ theme }) => theme.size.hairline} dashed
+    ${({ theme, $tone }) => pickFill(theme, $tone)};
   border-left: 0;
   opacity: ${({ theme }) => theme.color.opacity.projection};
 `;
@@ -41,6 +43,6 @@ export const Bar = styled.div<{ $tone: MeterTone; $share: number }>`
   bottom: 0;
   left: 0;
   width: ${({ $share }) => String($share * 100)}%;
-  background: ${({ theme, $tone }) => fill(theme, $tone)};
+  background: ${({ theme, $tone }) => pickFill(theme, $tone)};
   transition: width ${({ theme }) => theme.motion.meterWidth} ease;
 `;

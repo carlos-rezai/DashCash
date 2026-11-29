@@ -1,9 +1,12 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { Icon } from '../../primitives/Icon/Icon.tsx';
 import { Tag, type TagTone } from '../../primitives/Tag/Tag.tsx';
+import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
+import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
+import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import * as components from '../index.ts';
 import { Accordion } from './Accordion.tsx';
 
@@ -43,6 +46,7 @@ const CONTENT_BOTTOM = 13.6;
 
 // SPEC, Auto-scroll on expand: the margin kept below an opened block.
 const REVEAL_MARGIN = 24;
+const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 // Accordion.dc.html's preview width; an invented scroll area that holds the
 // closed accordions but not an opened one, with room below them.
@@ -101,75 +105,9 @@ const TAG_TONE_IS_A_TAG_TONE: PropIs<'tagTone', TagTone> = true;
 const ON_TOGGLE_TAKES_NOTHING: PropIs<'onToggle', () => void> = true;
 const CHILDREN_ARE_NODES: Equal<AccordionProps['children'], ReactNode> = true;
 
-// What Chromium computes for a CSS colour, read from a probe element.
-function computedColour(css: string): string {
-  const probe = document.createElement('span');
-  probe.style.color = css;
-  if (probe.style.color === '') {
-    throw new Error(`not a CSS colour: ${css}`);
-  }
-  document.body.append(probe);
-  const value = getComputedStyle(probe).color;
-  probe.remove();
-  return value;
-}
-
-// The first family of a computed font-family, without quotes: Chromium quotes
-// only names that contain a space.
-function firstFamily(style: CSSStyleDeclaration): string | undefined {
-  return style.fontFamily.split(',')[0]?.trim().replaceAll('"', '');
-}
-
-// The marker that stands in for :hover while a hovered style is read.
-const HOVER_MARK = 'data-hover-probe';
-
-// The fill of the element under the pointer. A story's synthetic pointer
-// events do not make Chromium apply :hover, so every :hover rule is copied
-// right after itself with the marker in its place, and the marker is set on
-// the element and its ancestors while the style is read. The marker weighs as
-// much as :hover and each copy follows its rule, so the cascade is that of a
-// real hover.
+// The fill of the element under the pointer.
 function hoveredFill(element: Element): string {
-  const copies: CSSRule[] = [];
-  for (const sheet of document.styleSheets) {
-    const rules = [...sheet.cssRules];
-    for (let index = rules.length - 1; index >= 0; index -= 1) {
-      const rule = rules[index];
-      if (
-        rule instanceof CSSStyleRule &&
-        rule.selectorText.includes(':hover')
-      ) {
-        sheet.insertRule(
-          rule.cssText.replaceAll(':hover', `[${HOVER_MARK}]`),
-          index + 1,
-        );
-        const copy = sheet.cssRules.item(index + 1);
-        if (copy !== null) {
-          copies.push(copy);
-        }
-      }
-    }
-  }
-  const marked: Element[] = [];
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    node.setAttribute(HOVER_MARK, '');
-    marked.push(node);
-  }
-  try {
-    return getComputedStyle(element).backgroundColor;
-  } finally {
-    for (const node of marked) {
-      node.removeAttribute(HOVER_MARK);
-    }
-    for (const sheet of document.styleSheets) {
-      for (let index = sheet.cssRules.length - 1; index >= 0; index -= 1) {
-        const rule = sheet.cssRules.item(index);
-        if (rule !== null && copies.includes(rule)) {
-          sheet.deleteRule(index);
-        }
-      }
-    }
-  }
+  return readHoveredStyle(element, (style) => style.backgroundColor);
 }
 
 // The turn a computed transform describes, as the matrix Chromium gives for
@@ -336,7 +274,7 @@ async function expectRestingLook(
   );
   await expect(sectionStyle.borderBottomStyle, 'line style').toBe('solid');
   await expect(sectionStyle.borderBottomColor, 'line colour').toBe(
-    computedColour(DIVIDER),
+    readComputedColour(DIVIDER),
   );
   for (const side of ['Top', 'Right', 'Left'] as const) {
     await expect(sectionStyle[`border${side}Width`], `${side} line`).toBe(
@@ -349,11 +287,15 @@ async function expectRestingLook(
     String(open),
   );
   const style = getComputedStyle(header);
-  await expect(style.color, 'ink').toBe(computedColour(TEXT));
-  await expect(style.backgroundColor, 'fill').toBe(computedColour(TRANSPARENT));
+  await expect(style.color, 'ink').toBe(readComputedColour(TEXT));
+  await expect(style.backgroundColor, 'fill').toBe(
+    readComputedColour(TRANSPARENT),
+  );
   await expect(style.cursor, 'cursor').toBe('pointer');
   await expect(style.textAlign, 'text align').toBe('left');
-  await expect(firstFamily(style), 'font').toBe(firstFamily(sectionStyle));
+  await expect(readFirstFamily(style), 'font').toBe(
+    readFirstFamily(sectionStyle),
+  );
   await expect(style.fontSize, 'font size').toBe(sectionStyle.fontSize);
   await expect(style.fontWeight, 'font weight').toBe(sectionStyle.fontWeight);
   for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
@@ -389,7 +331,7 @@ async function expectChevron(
     'the 16 px chevronRight',
   ).toBe(true);
   await expect(getComputedStyle(svg).color, 'chevron colour').toBe(
-    computedColour(TEXT_MUTED),
+    readComputedColour(TEXT_MUTED),
   );
   await expect(box(turner).left - box(header).left, 'chevron left').toBeCloseTo(
     PADDING_X,
@@ -423,7 +365,7 @@ async function expectChevron(
 async function expectTitle(header: HTMLElement, title: string): Promise<void> {
   const text = within(header).getByText(title);
   const style = getComputedStyle(text);
-  await expect(firstFamily(style), 'title font').toBe(HEADING_FONT);
+  await expect(readFirstFamily(style), 'title font').toBe(HEADING_FONT);
   await expect(style.fontSize, 'title size').toBe(TITLE_SIZE);
   await expect(style.fontWeight, 'title weight').toBe(TITLE_WEIGHT);
   await expect(
@@ -465,7 +407,7 @@ async function expectMeta(header: HTMLElement, meta: string): Promise<void> {
   const text = within(header).getByText(meta);
   const style = getComputedStyle(text);
   await expect(style.fontSize, 'meta size').toBe(META_SIZE);
-  await expect(style.color, 'meta colour').toBe(computedColour(TEXT_MUTED));
+  await expect(style.color, 'meta colour').toBe(readComputedColour(TEXT_MUTED));
   await expect(style.fontVariantNumeric, 'meta figures').toBe('tabular-nums');
   await expect(box(header).right - box(text).right, 'meta right').toBeCloseTo(
     PADDING_X,
@@ -575,6 +517,30 @@ export const WithMetaAndTag: Story = {
   },
 };
 
+// An empty tag and an empty meta are absent, as in Accordion.dc.html (sc-if):
+// the header holds the chevron and the title only, with no Tag and no meta
+// element.
+export const EmptyTagAndMeta: Story = {
+  args: { meta: '', tag: '' },
+  play: async ({ canvasElement }) => {
+    const header = theHeader(theFrame(canvasElement), TITLE);
+    await expectRestingLook(canvasElement, header, false);
+    await expect(header.children, 'children of the header').toHaveLength(2);
+    await expect(header.children[0], 'the chevron first').toBe(
+      theChevron(header).turner,
+    );
+    await expect(header.children[1]?.textContent, 'the title second').toBe(
+      TITLE,
+    );
+    await expect(header.textContent, 'text').toBe(TITLE);
+    const emptyTag = theReference(canvasElement, 'reference-tag');
+    await expect(
+      [...header.children].some((part) => part.outerHTML === emptyTag),
+      'no tag',
+    ).toBe(false);
+  },
+};
+
 // A tag of another tone: the Tag of that tone.
 export const MilestoneTag: Story = {
   args: {
@@ -596,7 +562,9 @@ export const HoverAndFocus: Story = {
   play: async ({ canvasElement }) => {
     release(canvasElement);
     const header = theHeader(theFrame(canvasElement), TITLE);
-    await expect(hoveredFill(header), 'hover fill').toBe(computedColour(HOVER));
+    await expect(hoveredFill(header), 'hover fill').toBe(
+      readComputedColour(HOVER),
+    );
 
     await userEvent.tab();
     await expect(document.activeElement === header, 'focused').toBe(true);
@@ -605,7 +573,7 @@ export const HoverAndFocus: Story = {
     await expect(style.outlineStyle, 'outline style').toBe('solid');
     await expect(style.outlineWidth, 'outline width').toBe('2px');
     await expect(style.outlineColor, 'outline colour').toBe(
-      computedColour(ACCENT),
+      readComputedColour(ACCENT),
     );
     await expect(style.outlineOffset, 'outline offset').toBe('2px');
   },
@@ -646,12 +614,8 @@ export const Toggles: Story = {
   },
 };
 
-// Several accordions in a scroll area that holds them closed. Opening the
-// last one runs its block past the area's bottom: the area scrolls just far
-// enough to show the whole block with the 24 px margin below it, and the
-// clicked row stays inside the area.
-export const InAScrollArea: Story = {
-  render: (args) => (
+function renderScrollArea(args: AccordionProps) {
+  return (
     <>
       <Frame data-testid="frame">
         <Area data-testid="area">
@@ -669,7 +633,47 @@ export const InAScrollArea: Story = {
       </Frame>
       <References />
     </>
-  ),
+  );
+}
+
+function theLastYear(): { title: string } {
+  const last = YEARS[YEARS.length - 1];
+  if (last === undefined) {
+    throw new Error('no years');
+  }
+  return last;
+}
+
+// The one scrollBy call the reveal makes on the area: its options, and the
+// scroll the area has reached once it settles (it starts at the top, so the
+// distance asked for and the scroll reached are the same number).
+async function expectOneScroll(
+  scrollBy: { mock: { calls: unknown[][] } },
+  area: HTMLElement,
+  behavior: ScrollBehavior,
+): Promise<void> {
+  await expect(scrollBy.mock.calls, 'one scroll').toHaveLength(1);
+  const options = scrollBy.mock.calls[0]?.[0];
+  await expect(options, 'scroll options').toEqual({
+    top: expect.any(Number) as number,
+    behavior,
+  });
+  const top = (options as ScrollToOptions).top ?? 0;
+  await expect(top > 0, 'scrolled down').toBe(true);
+  await waitFor(
+    async () => {
+      await expect(area.scrollTop, 'scroll reached').toBeCloseTo(top, 0);
+    },
+    { timeout: 2000 },
+  );
+}
+
+// Several accordions in a scroll area that holds them closed. Opening the
+// last one runs its block past the area's bottom: the area scrolls just far
+// enough to show the whole block with the 24 px margin below it, smoothly,
+// and the clicked row stays inside the area.
+export const InAScrollArea: Story = {
+  render: renderScrollArea,
   play: async ({ args, canvasElement }) => {
     const area = within(canvasElement).getByTestId('area');
     await expect(
@@ -678,28 +682,32 @@ export const InAScrollArea: Story = {
     ).toBe(true);
     await expect(area.scrollTop, 'not scrolled').toBe(0);
 
-    const last = YEARS[YEARS.length - 1];
-    if (last === undefined) {
-      throw new Error('no years');
-    }
+    const last = theLastYear();
     const header = theHeader(area, last.title);
-    await userEvent.click(header);
-    await expect(args.onToggle).toHaveBeenCalledTimes(1);
-    await expect(
-      within(area).getByText(`${MONTHS} ${last.title}`),
-      'opened',
-    ).toBeInTheDocument();
+    const scrollBy = spyOn(area, 'scrollBy');
+    try {
+      await userEvent.click(header);
+      await expect(args.onToggle).toHaveBeenCalledTimes(1);
+      await expect(
+        within(area).getByText(`${MONTHS} ${last.title}`),
+        'opened',
+      ).toBeInTheDocument();
 
-    const section = theSection(header);
-    await waitFor(
-      async () => {
-        await expect(
-          Math.abs(box(area).bottom - box(section).bottom - REVEAL_MARGIN) <= 1,
-          'the block shown with the margin below it',
-        ).toBe(true);
-      },
-      { timeout: 2000 },
-    );
+      const section = theSection(header);
+      await waitFor(
+        async () => {
+          await expect(
+            Math.abs(box(area).bottom - box(section).bottom - REVEAL_MARGIN) <=
+              1,
+            'the block shown with the margin below it',
+          ).toBe(true);
+        },
+        { timeout: 2000 },
+      );
+      await expectOneScroll(scrollBy, area, 'smooth');
+    } finally {
+      scrollBy.mockRestore();
+    }
     await expect(area.scrollTop > 0, 'scrolled').toBe(true);
     await expect(
       box(header).top >= box(area).top + REVEAL_MARGIN - 1,
@@ -709,5 +717,52 @@ export const InAScrollArea: Story = {
       box(header).bottom <= box(area).bottom,
       'the clicked row inside the area',
     ).toBe(true);
+  },
+};
+
+// The same scroll area for a reader who prefers reduced motion: the area
+// jumps to the same place in one call, with no smooth scroll.
+export const InAScrollAreaReducedMotion: Story = {
+  render: renderScrollArea,
+  play: async ({ args, canvasElement }) => {
+    const area = within(canvasElement).getByTestId('area');
+    const last = theLastYear();
+    const header = theHeader(area, last.title);
+    const original = window.matchMedia.bind(window);
+    const media = spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = original(query);
+      return query === REDUCED_MOTION
+        ? Object.defineProperty(list, 'matches', { value: true })
+        : list;
+    });
+    const scrollBy = spyOn(area, 'scrollBy');
+    try {
+      await expect(
+        window.matchMedia(REDUCED_MOTION).matches,
+        'reduced motion preferred',
+      ).toBe(true);
+      await expect(
+        window.matchMedia('(min-width: 1px)').matches,
+        'other queries pass through',
+      ).toBe(true);
+      await userEvent.click(header);
+      await expect(args.onToggle).toHaveBeenCalledTimes(1);
+      await waitFor(
+        async () => {
+          await expect(scrollBy.mock.calls, 'scrolled').toHaveLength(1);
+        },
+        { timeout: 2000 },
+      );
+      await expectOneScroll(scrollBy, area, 'auto');
+      await expect(
+        Math.abs(
+          box(area).bottom - box(theSection(header)).bottom - REVEAL_MARGIN,
+        ) <= 1,
+        'the block shown with the margin below it',
+      ).toBe(true);
+    } finally {
+      scrollBy.mockRestore();
+      media.mockRestore();
+    }
   },
 };

@@ -10,7 +10,7 @@ type Look = {
 };
 
 // Stepper.dc.html: the colours of a step's label and of its square by state.
-function look(state: StepState, theme: DefaultTheme): Look {
+function pickLook(state: StepState, theme: DefaultTheme): Look {
   const { color } = theme;
   switch (state) {
     case 'done':
@@ -44,7 +44,8 @@ export const List = styled.ol<{ $count: number }>`
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid ${({ theme }) => theme.color.divider};
+  border: ${({ theme }) => theme.size.hairline} solid
+    ${({ theme }) => theme.color.divider};
 `;
 
 export const Item = styled.li`
@@ -70,12 +71,12 @@ export const Step = styled.button<StepProps>`
     $state === 'current' ? theme.color.accent[100] : 'transparent'};
   border: 0;
   border-left: ${({ $first, theme }) =>
-    $first ? '0' : `1px solid ${theme.color.divider}`};
+    $first ? '0' : `${theme.size.hairline} solid ${theme.color.divider}`};
   box-shadow: ${({ $state, theme }) =>
     $state === 'current'
       ? `inset 0 -${theme.size.stepperBar} 0 ${theme.color.accent[500]}`
       : 'none'};
-  color: ${({ $state, theme }) => look($state, theme).text};
+  color: ${({ $state, theme }) => pickLook($state, theme).text};
   font-family: ${({ theme }) => theme.font.body};
   font-size: ${({ theme }) => theme.fontSize.md};
   text-align: left;
@@ -94,9 +95,10 @@ export const Square = styled.span<{ $state: StepState }>`
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid ${({ $state, theme }) => look($state, theme).squareBorder};
-  background: ${({ $state, theme }) => look($state, theme).squareFill};
-  color: ${({ $state, theme }) => look($state, theme).squareText};
+  border: ${({ theme }) => theme.size.hairline} solid
+    ${({ $state, theme }) => pickLook($state, theme).squareBorder};
+  background: ${({ $state, theme }) => pickLook($state, theme).squareFill};
+  color: ${({ $state, theme }) => pickLook($state, theme).squareText};
   font-family: ${({ theme }) => theme.font.heading};
   font-weight: ${({ theme }) => theme.font.headingWeight};
   font-size: ${({ theme }) => theme.fontSize.sm};

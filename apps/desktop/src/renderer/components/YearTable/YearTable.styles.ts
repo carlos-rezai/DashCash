@@ -31,7 +31,8 @@ export const Table = styled.table<{ $equal: boolean; $columns: number }>`
 export const Head = styled.th<{ $align: Align; $width: string | undefined }>`
   width: ${({ $width, theme }) => $width ?? theme.size.yearTableFirstColumn};
   padding: ${({ theme }) => theme.space.space2};
-  border-bottom: 1px solid ${({ theme }) => theme.color.divider};
+  border-bottom: ${({ theme }) => theme.size.hairline} solid
+    ${({ theme }) => theme.color.divider};
   text-align: ${({ $align }) => $align};
   font-size: ${({ theme }) => theme.fontSize.tableHead};
   letter-spacing: ${({ theme }) => theme.font.tableHeadLetterSpacing};
@@ -59,7 +60,7 @@ export const YearRow = styled.tr`
   }
 `;
 
-function ground(theme: DefaultTheme, highlight: Highlight | undefined) {
+function pickGround(theme: DefaultTheme, highlight: Highlight | undefined) {
   switch (highlight) {
     case 'today':
       return theme.color.accent[100];
@@ -73,7 +74,7 @@ function ground(theme: DefaultTheme, highlight: Highlight | undefined) {
 // A month row: on the sunken ground, today's month on accent-100, the payoff
 // month on the milestone row colour (design log Q7).
 export const MonthRow = styled.tr<{ $highlight: Highlight | undefined }>`
-  background: ${({ $highlight, theme }) => ground(theme, $highlight)};
+  background: ${({ $highlight, theme }) => pickGround(theme, $highlight)};
 `;
 
 // styles.css, .table td: padded, with the faint line under it. A month's
@@ -82,7 +83,8 @@ export const DataCell = styled.td<{ $align: Align; $inset?: boolean }>`
   padding: ${({ theme }) => theme.space.space2};
   padding-left: ${({ $inset, theme }) =>
     $inset === true ? theme.space.yearTableMonthInset : theme.space.space2};
-  border-bottom: 1px solid ${({ theme }) => theme.color.cardBorder};
+  border-bottom: ${({ theme }) => theme.size.hairline} solid
+    ${({ theme }) => theme.color.cardBorder};
   text-align: ${({ $align }) => $align};
 `;
 

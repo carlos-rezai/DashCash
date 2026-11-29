@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Tag, type TagTone } from './Tag.tsx';
 
@@ -36,6 +37,11 @@ const TAG_HEIGHT = 22;
 const TAG_FONT_SIZE = '11px';
 const ICON_SIZE = 12;
 const SWATCH_SIZE = 8;
+// The side padding, and the gap between the icon or swatch and the label.
+const TAG_PADDING = '8px';
+const TAG_GAP = 5;
+// The label's letter spacing: 0.02em at the tag's font size.
+const TAG_LETTER_SPACING = '0.02em';
 
 // SPEC section 1's five tones plus milestone (SPEC section 2, Milestone).
 type ListedTone =
@@ -54,15 +60,14 @@ type UnlistedProp = Exclude<TagProp, ListedProp>;
 const NO_MISSING_PROP: [MissingProp] extends [never] ? true : false = true;
 const NO_UNLISTED_PROP: [UnlistedProp] extends [never] ? true : false = true;
 
-// What Chromium computes for a CSS colour, read from a probe element.
-function computedColour(css: string): string {
+// What Chromium computes as the letter spacing of a probe at the tag's font
+// size, for a CSS length such as 0.02em.
+function readLetterSpacing(css: string): string {
   const probe = document.createElement('span');
-  probe.style.color = css;
-  if (probe.style.color === '') {
-    throw new Error(`not a CSS colour: ${css}`);
-  }
+  probe.style.fontSize = TAG_FONT_SIZE;
+  probe.style.letterSpacing = css;
   document.body.append(probe);
-  const value = getComputedStyle(probe).color;
+  const value = getComputedStyle(probe).letterSpacing;
   probe.remove();
   return value;
 }
@@ -115,19 +120,26 @@ async function expectTag(
     TAG_HEIGHT,
     1,
   );
-  await expect(style.backgroundColor, 'fill').toBe(computedColour(look.fill));
+  await expect(style.backgroundColor, 'fill').toBe(
+    readComputedColour(look.fill),
+  );
   await expect(getComputedStyle(label).color, 'text').toBe(
-    computedColour(look.text),
+    readComputedColour(look.text),
   );
   await expect(getComputedStyle(label).fontSize, 'font size').toBe(
     TAG_FONT_SIZE,
+  );
+  await expect(style.paddingLeft, 'padding left').toBe(TAG_PADDING);
+  await expect(style.paddingRight, 'padding right').toBe(TAG_PADDING);
+  await expect(getComputedStyle(label).letterSpacing, 'letter spacing').toBe(
+    readLetterSpacing(TAG_LETTER_SPACING),
   );
 
   if (look.border === undefined) {
     const noBorder =
       style.borderTopStyle === 'none' ||
       style.borderTopWidth === '0px' ||
-      style.borderTopColor === computedColour(TRANSPARENT);
+      style.borderTopColor === readComputedColour(TRANSPARENT);
     await expect(noBorder, 'no visible border').toBe(true);
   } else {
     for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
@@ -138,7 +150,7 @@ async function expectTag(
         'solid',
       );
       await expect(style[`border${side}Color`], `${side} border colour`).toBe(
-        computedColour(look.border),
+        readComputedColour(look.border),
       );
     }
   }
@@ -168,9 +180,10 @@ async function expectIcon(
     .querySelector('svg');
   await expect(svg.innerHTML, 'glyph').toBe(reference?.innerHTML);
 
-  await expect(box.right).toBeLessThanOrEqual(
-    label.getBoundingClientRect().left,
-  );
+  await expect(
+    label.getBoundingClientRect().left - box.right,
+    'gap between icon and label',
+  ).toBeCloseTo(TAG_GAP, 1);
 }
 
 async function expectNoIcon(tag: HTMLElement): Promise<void> {
@@ -309,7 +322,7 @@ export const WithSwatch: Story = {
     });
     await expectNoIcon(tag);
 
-    const colour = computedColour(CATEGORY_2);
+    const colour = readComputedColour(CATEGORY_2);
     const swatches = [...tag.querySelectorAll('*')].filter(
       (element) => getComputedStyle(element).backgroundColor === colour,
     );
@@ -322,8 +335,9 @@ export const WithSwatch: Story = {
     await expect(box.width, 'swatch width').toBeCloseTo(SWATCH_SIZE, 1);
     await expect(box.height, 'swatch height').toBeCloseTo(SWATCH_SIZE, 1);
     await expect(getComputedStyle(swatch).borderRadius).toBe('0px');
-    await expect(box.right).toBeLessThanOrEqual(
-      label.getBoundingClientRect().left,
-    );
+    await expect(
+      label.getBoundingClientRect().left - box.right,
+      'gap between swatch and label',
+    ).toBeCloseTo(TAG_GAP, 1);
   },
 };

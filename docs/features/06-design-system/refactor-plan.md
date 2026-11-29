@@ -184,6 +184,7 @@ score** must stay at or above the **Break threshold** of 83.
 - [x] 82 rename the stepper helpers verb first
 - [x] 83 rename the year table ground helper
 - [x] 84 rename the reveal scroller lookup
+- [ ] 85 rename the new story helpers verb first
 
 ### What each step does
 
@@ -417,6 +418,10 @@ renamed together with its callers, with no other change:
   `readStepState`.
 - 83 YearTable styles: `ground` to `pickGround`.
 - 84 `useRevealOnExpand`: `scrollerOf` to `findScroller`.
+- 85 Tag stories: `computedLetterSpacing` to `readLetterSpacing` (added in
+  step 01). Loader stories: `reducedMotionRules` to
+  `findReducedMotionRules`, `keyframeOpacities` to `readKeyframeOpacities`
+  (added in step 03). Renames only, no other change.
 
 ## Decision Document
 
@@ -589,3 +594,7 @@ needs a decision the design log leaves open.
 - 32dabdc (count narrower forms as compliance) and 3262281 (drop the old
   refusal rule) are the human's own hand changes to CLAUDE.md, not plan
   steps; the refactor PR lists them as such.
+- **Step 85** comes from the refactor PR's review, round 1: steps 01 and 03
+  added three story helpers with noun names, which breaks the verb-first
+  naming rule in `docs/conventions.md`, the reason step 07 renamed
+  `computedColour`.

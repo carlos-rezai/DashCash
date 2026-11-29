@@ -60,7 +60,7 @@ export const YearRow = styled.tr`
   }
 `;
 
-function ground(theme: DefaultTheme, highlight: Highlight | undefined) {
+function pickGround(theme: DefaultTheme, highlight: Highlight | undefined) {
   switch (highlight) {
     case 'today':
       return theme.color.accent[100];
@@ -74,7 +74,7 @@ function ground(theme: DefaultTheme, highlight: Highlight | undefined) {
 // A month row: on the sunken ground, today's month on accent-100, the payoff
 // month on the milestone row colour (design log Q7).
 export const MonthRow = styled.tr<{ $highlight: Highlight | undefined }>`
-  background: ${({ $highlight, theme }) => ground(theme, $highlight)};
+  background: ${({ $highlight, theme }) => pickGround(theme, $highlight)};
 `;
 
 // styles.css, .table td: padded, with the faint line under it. A month's

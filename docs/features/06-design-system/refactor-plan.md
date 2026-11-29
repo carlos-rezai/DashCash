@@ -182,7 +182,7 @@ score** must stay at or above the **Break threshold** of 83.
 - [x] 80 rename the snackbar tone helpers
 - [x] 81 rename the stat tile text colour helper
 - [x] 82 rename the stepper helpers verb first
-- [ ] 83 rename the year table ground helper
+- [x] 83 rename the year table ground helper
 - [ ] 84 rename the reveal scroller lookup
 
 ### What each step does

@@ -180,7 +180,7 @@ score** must stay at or above the **Break threshold** of 83.
 - [x] 78 rename the logo third dash builder
 - [x] 79 rename the nav item badge look helper
 - [x] 80 rename the snackbar tone helpers
-- [ ] 81 rename the stat tile text colour helper
+- [x] 81 rename the stat tile text colour helper
 - [ ] 82 rename the stepper helpers verb first
 - [ ] 83 rename the year table ground helper
 - [ ] 84 rename the reveal scroller lookup

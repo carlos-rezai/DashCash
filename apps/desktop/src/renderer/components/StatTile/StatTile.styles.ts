@@ -2,7 +2,7 @@ import { styled, type DefaultTheme } from 'styled-components';
 
 export type StatTileTone = 'default' | 'accent' | 'warning' | 'danger';
 
-function textColour(theme: DefaultTheme, tone: StatTileTone): string {
+function pickTextColour(theme: DefaultTheme, tone: StatTileTone): string {
   switch (tone) {
     case 'accent':
       return theme.color.accent[600];
@@ -40,7 +40,7 @@ export const Value = styled.span<{ $tone: StatTileTone }>`
   font-weight: ${({ theme }) => theme.font.headingWeight};
   font-size: ${({ theme }) => theme.fontSize.lg};
   line-height: ${({ theme }) => theme.font.amountLineHeight};
-  color: ${({ theme, $tone }) => textColour(theme, $tone)};
+  color: ${({ theme, $tone }) => pickTextColour(theme, $tone)};
   font-variant-numeric: tabular-nums;
 `;
 

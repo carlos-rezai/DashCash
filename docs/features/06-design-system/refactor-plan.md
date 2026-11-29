@@ -586,3 +586,6 @@ needs a decision the design log leaves open.
   as well as colours. The Logo's gap (`size * 0.32`) and wordmark size
   (`size * 0.78`) are `Logo.dc.html`'s formulas, not sizes. Amount's
   **Polarity** is a sign test that picks a **Tone**, not money math.
+- 32dabdc (count narrower forms as compliance) and 3262281 (drop the old
+  refusal rule) are the human's own hand changes to CLAUDE.md, not plan
+  steps; the refactor PR lists them as such.

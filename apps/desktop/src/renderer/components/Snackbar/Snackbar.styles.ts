@@ -4,7 +4,7 @@ export type SnackbarTone = 'success' | 'error' | 'info' | 'warning';
 
 // Snackbar.dc.html: the colour of a tone's icon and hairline, and its tint
 // over the raised fill.
-function toneColour(tone: SnackbarTone, theme: DefaultTheme): string {
+function pickToneColour(tone: SnackbarTone, theme: DefaultTheme): string {
   switch (tone) {
     case 'success':
       return theme.color.positive;
@@ -17,7 +17,7 @@ function toneColour(tone: SnackbarTone, theme: DefaultTheme): string {
   }
 }
 
-function toneTint(tone: SnackbarTone, theme: DefaultTheme): string {
+function pickToneTint(tone: SnackbarTone, theme: DefaultTheme): string {
   switch (tone) {
     case 'success':
       return theme.color.positiveTint;
@@ -44,13 +44,13 @@ export const Frame = styled.div<{ $tone: SnackbarTone }>`
     ${({ theme }) => theme.space.snackbarPaddingLeft};
   background: ${({ theme }) => theme.color.raisedBg};
   background-image: linear-gradient(
-    ${({ theme, $tone }) => toneTint($tone, theme)},
-    ${({ theme, $tone }) => toneTint($tone, theme)}
+    ${({ theme, $tone }) => pickToneTint($tone, theme)},
+    ${({ theme, $tone }) => pickToneTint($tone, theme)}
   );
   border: ${({ theme }) => theme.size.hairline} solid
     color-mix(
       in srgb,
-      ${({ theme, $tone }) => toneColour($tone, theme)}
+      ${({ theme, $tone }) => pickToneColour($tone, theme)}
         ${({ theme }) => theme.color.snackbarHairline},
       transparent
     );
@@ -60,7 +60,7 @@ export const Frame = styled.div<{ $tone: SnackbarTone }>`
 export const Lead = styled.span<{ $tone: SnackbarTone }>`
   display: flex;
   padding-top: ${({ theme }) => theme.space.snackbarIconNudge};
-  color: ${({ theme, $tone }) => toneColour($tone, theme)};
+  color: ${({ theme, $tone }) => pickToneColour($tone, theme)};
 `;
 
 export const Text = styled.div`

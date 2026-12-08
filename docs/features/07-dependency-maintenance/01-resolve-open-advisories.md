@@ -12,7 +12,7 @@ status: in-progress
 The whole path from the committed dependency tree to a green **Audit**,
 failing test first (plan Phase 1; PRD "Upgrades and the refresh", "Audit
 exceptions", "Fixed versions gate test"; design log Q6–Q16, A1, A2, A4,
-P1, D1).
+P1, D1, D2).
 
 - `gates/advisoryFixes/advisoryFixes.test.ts`, a new gate folder holding
   only this test, no module beside it. It reads the committed
@@ -74,6 +74,11 @@ P1, D1).
   A reason changes from the design log's text only where `npm ls minimatch`
   or `npm ls glob` on the day of building shows another path. The
   **Audit**'s rules and messages do not change.
+- `apps/desktop/electron.vite.config.ts` (design log D2): rename exactly
+  the three `rollupOptions` keys, lines 8, 16 and 26, to
+  `rolldownOptions`, with the Edit tool, their values unchanged, because
+  typescript-eslint 8.74.0's `no-deprecated` flags the old key. Nothing
+  else in that file changes.
 - Finally `npm run check:audit`, `npm run verify` and `npm run verify:full`
   green on the updated tree.
 
@@ -131,6 +136,9 @@ Stop and report, adding no exception, override or code change of your own
       **Advisory** outside those the design log names is excepted.
 - [ ] The ticket's Notes record the eslint and typescript-eslint versions
       taken, the `check:audit` result and the new exceptions' expiry date.
+- [ ] `apps/desktop/electron.vite.config.ts` differs only in the three
+      keys renamed from `rollupOptions` to `rolldownOptions` (D2), and
+      lint reports no `no-deprecated` finding there.
 - [ ] `npm run verify` is green, `check:licenses` included, with no change
       to the lint config or the **License allowlist**.
 - [ ] `npm run verify:full` is green (P1).

@@ -423,3 +423,14 @@ answers named; those answers stay as they were written.
   **Release age** of Q7 applies only to the versions of these packages,
   never to the rest of the tree, which keeps its committed versions. Q14's
   "the refresh" reads as this targeted update. Ticket 01 follows.
+- **D2. The electron-vite build key follows the lint upgrade** (amends
+  Q16 and A4 for this one change; set 2026-12-08 after ticket 01's build
+  stopped at lint). With typescript-eslint 8.74.0, `no-deprecated` flags
+  `rollupOptions` in `apps/desktop/electron.vite.config.ts`, lines 8, 16
+  and 26: "rollupOptions is deprecated. Use rolldownOptions instead".
+  Ticket 01 may rename exactly these three keys to `rolldownOptions`,
+  their values unchanged, and nothing else in that file. The lint rule and
+  `eslint.config.*` stay as they are. `npm run verify` and
+  `npm run verify:full` must pass with the new key, the electron-vite
+  build and the end-to-end test included. Any other finding still stops
+  the builder.

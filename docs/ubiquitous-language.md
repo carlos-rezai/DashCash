@@ -48,6 +48,11 @@
 | **Renovate PR** (new) | A pull request from a `renovate/*` branch that updates dependencies, its commits naming the feature `supply-chain`. | Bot PR, dependency PR |
 | **Commit-message parts** (new) | Renovate's prefix, action, topic, extra and suffix, from which it assembles every commit message and **Renovate PR** title; `renovate.json` sets only these, never the whole message or title. | Commit template, PR title setting |
 | **Hold rule** (new) | A Renovate rule that keeps a dependency back: Node and TypeScript majors disabled, `@types/node` capped at the major in `.nvmrc`; a human lifts it in a ticket. | Pin, freeze, ignore rule |
+| **Release age** (new) | The days since a dependency version was published; Renovate proposes, and a ticket pins, only versions at least 14 days old. | Cooldown, quarantine, waiting period |
+| **Lockfile refresh** (new) | Re-resolving every transitive dependency in `package-lock.json` to the newest version its range allows, the exact pins in `package.json` unchanged; Renovate's lockfile maintenance does it, titled "refresh the lockfile". | Lockfile maintenance, npm update, reinstall |
+| **Dependency path** (new) | The chain of dependents through which the lockfile reaches a package, such as `eslint` → `@eslint/config-array` → `minimatch`. | Chain, route, dependency tree |
+| **Fixed version** (new) | The lowest version of a package that an **Advisory** no longer affects, such as minimatch 11.0.8 for GHSA-c859-jr93-m5j4. | Patched version, safe version |
+| **Stale audit exception** (new) | An **Audit exception** whose **Advisory** `npm audit` no longer reports; the **Audit** fails until it is removed. | Obsolete exception, dead exception |
 
 ## Mutation testing
 
@@ -182,6 +187,8 @@
 - (new) A **Quarantine entry** names exactly one **End-to-end test** and one **Ticket**; the **Quarantine check** fails **Verify** and the **Daily run** from the day after its **Expiry date**.
 - (new) Each **Quarantine entry** gives exactly one **Quarantine pattern**; the **Audit** and the **Quarantine check** apply the same **Entry date rules**, each with its own limit, and both take today as a parameter.
 - (new) Every **Renovate PR** title is assembled from the **Commit-message parts**; a **Hold rule** keeps a dependency from getting a PR for the held update.
+- (new) An **Advisory** is first fixed by an upgrade or a **Lockfile refresh** that brings every **Dependency path** to its **Fixed version**; only an **Advisory** that no upgrade reaches gets an **Audit exception**, whose reason names its **Dependency paths**. npm `overrides` are never used.
+- (new) Renovate has no schedule: a hosted run opens a **Renovate PR** for every update past its **Release age**, lockfile maintenance included.
 - (new) Each part of the **Gate wiring** has one gate folder; its **Problem finder**, if it has one, is the module beside the test.
 - (new) The **Dangerous-git hook** and the **Claude folder guard** are Claude Code hooks; neither is a **Gate**.
 - (new) The **Theme** holds every **Token**; a **Primitive** reads only **Tokens**, a **Component** combines **Primitives**, and a **Feature component** combines both and reads data.
@@ -216,6 +223,10 @@
 > **Domain expert:** "No. Its **Quarantine pattern** accepts either path separator and any tags after the title. The **Quarantine check** judges the entry by the same **Entry date rules** as an **Audit exception**, only with 30 days instead of 90."
 > **Dev:** "Renovate opened nothing for a new TypeScript major. Is it broken?"
 > **Domain expert:** "That is a **Hold rule**: TypeScript majors wait until typescript-eslint supports them, and a human lifts the rule. Every PR Renovate does open gets its title from the **Commit-message parts**, so it still reads `chore: [supply-chain] update npm dependencies`."
+> **Dev:** "The **Audit** is red: minimatch has a new **Advisory**, and its **Fixed version** is 11.0.8. Can I add an npm override?"
+> **Domain expert:** "Never. Upgrade the dependents whose **Dependency paths** reach it, at a version past its **Release age**, then run a **Lockfile refresh**. Only a path no upgrade reaches, like Stryker's pinned minimatch, gets an **Audit exception** with a reason that names that path."
+> **Dev:** "After the refresh the **Audit** still fails on an old glob exception."
+> **Domain expert:** "That is a **Stale audit exception**: `npm audit` no longer reports its **Advisory**. Remove it. And no need to wait for Monday for Renovate: it has no schedule, so the next hosted run proposes whatever is past its **Release age**."
 > **Dev:** "And if I break the daily job's wiring?"
 > **Domain expert:** "Its gate test fails, and the **Problem finder** beside it names the missing step. Because the finder is **Shipping code**, **Mutation testing** also checks that its tests would notice."
 > **Dev:** "I built a `HeadroomMeter` in the saving feature module. Is a Vitest test enough?"
@@ -230,7 +241,7 @@
 ## Flagged ambiguities
 
 - "feature" means both a checklist **Feature** and the renderer's `features/` **Layer**. Use **Feature** for the checklist row; say "feature module" or the folder path `features/<name>/` for the layer.
-- "step" means both a **Refactor step** and a step of the import wizard (11). Always qualify it: **Refactor step** or "wizard step".
+- "step" means both a **Refactor step** and a step of the import wizard (12). Always qualify it: **Refactor step** or "wizard step".
 - "layer" means both a renderer **Layer** and a test layer (domain, story, end-to-end) in `docs/conventions.md`. Use **Layer** for the renderer; say "test layer" for the other.
 - "status" means both **Ticket status** (`open`, `in-progress`, `done`) and **Feature status** (`planned`, `in-progress`, `done`, `refactored`). Name which one.
 - "issue" appears in skill names (`prd-to-issues`, `issue-loop`) but the files are **Tickets**; GitHub issues are not used. Say **Ticket**.
@@ -244,15 +255,15 @@
 - "mutation" (new) is the technique; one edit is a **Mutant**. Avoid "a mutation" for a single edit.
 - "workflow" (new) means a GitHub Actions file and the planning-and-build workflow of `docs/conventions.md`. Say "CI workflow" for the file, or name it: the push workflow, the pull-request workflow, the **Daily run**.
 - "app" (new) means the product, Electron's `app` object, the renderer's `App/` **Layer**, the `app:` area of **Channels** and the **App protocol**. Say "the app" for the product only, and name the others.
-- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 23), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
+- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 24), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
 - "contract", "bridge" and "API" (new) are three things: the **Contract** is the types package, the **Bridge** is the runtime object in the page, and the renderer's `api/` folder holds the calls a feature makes through the **Bridge**. Avoid "API" alone.
 - "version" (new) means the **App version**, the **Schema version** and a dependency's version. Name which.
-- "build" (new) means the **App build**, the issue-loop's build step and the installer (21). Say **App build** for `npm run build`, "installer" for 21.
+- "build" (new) means the **App build**, the issue-loop's build step and the installer (22). Say **App build** for `npm run build`, "installer" for 22.
 - "quarantine" and "exception" (new): a **Quarantine entry** takes a **Flaky test** out of the run; an **Audit exception** accepts an **Advisory**. Both expire, in different files, with different limits (30 and 90 days).
 - "harness" (new): the checklist's "Playwright harness" is the Playwright config, the **App fixture** and `npm run test:e2e` together; the **App fixture** is only the per-test part.
 - "flow" (new): a **User flow** is what one **End-to-end test** covers; a behaviour inside one component or module is never one, and gets a story or a Vitest test.
-- "feature numbers" (new): on 2026-11-15 gate-maintenance was inserted as 05, and the planned features moved up by one (design-system 06 to data-settings 23). The design logs, PRDs, plans and tickets of 01 to 04 keep the numbers of their day; read their 05 to 22 as 06 to 23.
-- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (21). Name which one.
+- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, and on 2026-12-08 dependency-maintenance as 07; each time the planned features moved up by one (now app-shell 08 to data-settings 24). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06 and their 06 to 22 as 08 to 24, and 05 and 06's 07 to 23 as 08 to 24.
+- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (22). Name which one.
 - "hold" and "disabled" (new) both name a **Hold rule**, whatever Renovate option it uses (`enabled: false` or `allowedVersions`). Say **Hold rule**.
 - "hook" (updated): the dangerous-git hook is now the **Dangerous-git hook**.
 - "debug port" (new) is only the **Debug port** of `npm run dev`; the port Playwright opens to drive the **App build** is Playwright's own and not part of the app.
@@ -263,3 +274,7 @@
 - "amount" (new) means the Amount **Primitive** and a sum of money. Money is **Cents**; Amount is the **Primitive** that shows it.
 - "token" (new) is only a **Token** of the **Theme**, never a parser or login token.
 - "Chromium" (new) means the headless browser `npm ci` installs for the **Story tests**, not the Chromium inside the **Electron binary**, which runs the app and the **End-to-end tests**.
+- "lockfile maintenance" (new) is Renovate's option and PR; the change it makes is a **Lockfile refresh**, also when done by hand. Say **Lockfile refresh** for the change.
+- "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
+- "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.
+- "fix" (new) means a **Fixed version** of a package and a `fix:` commit. Say **Fixed version** for the version.

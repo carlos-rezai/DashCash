@@ -12,25 +12,26 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 04 | desktop-shell | Electron main and preload with secure defaults and CSP, typed IPC bridge, SQLite and migrations, data folder, single instance, dev-only debug port, Playwright harness with the first end-to-end test, flaky quarantine | refactored |
 | 05 | gate-maintenance | App protocol serves only the host dashcash; quarantined tests left out also when tagged or in a subfolder of `e2e/`, on Linux and Windows; Renovate titles from commit-message parts, `@types/node` capped at the Node major, TypeScript and Node majors held; gate wiring test split by what it checks, each problem finder a mutated module; shared date rules and today as a parameter in the audit and quarantine checks; Playwright config through the shared quarantine reader; `npm ci` installs the Electron binary; configurable debug port; break threshold raised to the measured score; dangerous-git hook blocks chained pushes (built by the human) | refactored |
 | 06 | design-system | Theme and tokens, primitives, components, Storybook with story tests, accessibility check and MCP, every component has a story check, coverage on changed lines, reviewer gets the Storybook MCP tools | refactored |
-| 07 | app-shell | AppShell, Sidebar with collapse, PageLayout, routing with persisted route, empty pages, SnackbarHost, splash, LoadingOverlay, reviewer gets the DevTools MCP tools | planned |
-| 08 | accounts | Five account types, anchor, AccountList, AccountCard, AccountFormModal, delete | planned |
-| 09 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | planned |
-| 10 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
-| 11 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
-| 12 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
-| 13 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
-| 14 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
-| 15 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
-| 16 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
-| 17 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
-| 18 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
-| 19 | compare | CompareTable with months and years, like-for-like comparison | planned |
-| 20 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
-| 21 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
-| 22 | auto-update | UpdateSettings, update check, update snackbars | planned |
-| 23 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
+| 07 | dependency-maintenance | Open advisories resolved: a lockfile refresh brings cross-spawn to 7.1.x, eslint 10.16 and typescript-eslint 8.75 (each once 14 days old) bring minimatch to 11.0.8 or later on the lint paths, 90-day audit exceptions for what no upgrade reaches, the stale glob exception removed, no overrides; Renovate without a schedule for its groups and lockfile maintenance, throttled by the 14-day release age | in-progress |
+| 08 | app-shell | AppShell, Sidebar with collapse, PageLayout, routing with persisted route, empty pages, SnackbarHost, splash, LoadingOverlay, reviewer gets the DevTools MCP tools | planned |
+| 09 | accounts | Five account types, anchor, AccountList, AccountCard, AccountFormModal, delete | planned |
+| 10 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | planned |
+| 11 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
+| 12 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
+| 13 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
+| 14 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
+| 15 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
+| 16 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
+| 17 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
+| 18 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
+| 19 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
+| 20 | compare | CompareTable with months and years, like-for-like comparison | planned |
+| 21 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
+| 22 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
+| 23 | auto-update | UpdateSettings, update check, update snackbars | planned |
+| 24 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
 
-**Release 1.0:** every feature through 23 merged.
+**Release 1.0:** every feature through 24 merged.
 
 ## Later
 

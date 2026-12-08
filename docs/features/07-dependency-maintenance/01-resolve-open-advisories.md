@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Resolve the open advisories
 
@@ -150,3 +150,29 @@ None — can start immediately.
 - User stories 24, 25 (**Verify** stays whole)
 - User stories 34, 35 (gate files named; same agents write changes and
   tests)
+
+## Notes
+
+- RED (tdd step): on the committed lockfile the gate test fails in one
+  failure with four offenders: `node_modules/cross-spawn` 7.0.6 (floor
+  7.1.1), and `node_modules/minimatch` 10.2.6 (floor 11.0.8) for each of
+  `node_modules/eslint`, `node_modules/@eslint/config-array` and
+  `node_modules/@typescript-eslint/typescript-estree`.
+- How each case was shown (tdd step): a throwaway script rewrote the
+  `packages` object of `package-lock.json` per case, ran the test and
+  restored the file byte for byte (`git status` clean afterwards). From a
+  base with cross-spawn 7.1.1 and minimatch 11.0.8, which passes:
+  - minimatch 11.0.10 passes (numeric, not text, comparison);
+  - cross-spawn 7.1.0 fails, naming `node_modules/cross-spawn`;
+  - root minimatch 11.0.7 with a `node_modules/glob/node_modules/minimatch`
+    11.0.11 added fails for all three dependents (the Node lookup counts);
+  - a `node_modules/eslint/node_modules/minimatch` 10.2.6 beside the root
+    11.0.8 fails for `eslint` only (own `node_modules` first);
+  - minimatch `11.0.8-beta.1` and cross-spawn `v7.1.1` each fail (not
+    plain `x.y.z`);
+  - root minimatch renamed away fails for all three dependents with path
+    `minimatch not found`;
+  - `@eslint/config-array` without `minimatch` in its `dependencies`, with
+    its own nested minimatch 10.2.6, passes;
+  - `node_modules/cross-spawn` removed passes; the three dependents removed
+    with minimatch at 10.2.6 passes.

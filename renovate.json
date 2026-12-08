@@ -7,7 +7,6 @@
   ],
   "semanticCommits": "disabled",
   "minimumReleaseAge": "14 days",
-  "schedule": ["on monday"],
   "timezone": "Europe/Berlin",
   "commitMessagePrefix": "chore: [supply-chain]",
   "packageRules": [
@@ -65,7 +64,7 @@
   ],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["on monday"],
+    "schedule": ["at any time"],
     "commitMessageAction": "refresh",
     "commitMessageTopic": "the lockfile",
     "commitMessageExtra": "",

@@ -14,9 +14,9 @@ import { findRenovateViolations } from './renovate.ts';
 // passes the commitlint config and passes the Pull-request check on a
 // renovate/* branch; no part holds a template; every PR-opening scope sets its
 // own action and extra, and a group rule sets no topic. The base settings stay
-// as the PRD fixes them, the schedule all of Monday; the Node rule covers both
-// .nvmrc (the nvm manager) and engines.node (the npm manager's engines);
-// lockfile maintenance is enabled, on all of Monday; the vulnerability-alert
+// as the PRD fixes them, no schedule, lockfile maintenance at any time; the
+// Node rule covers both .nvmrc (the nvm manager) and engines.node (the npm
+// manager's engines); lockfile maintenance is enabled; the vulnerability-alert
 // title carries no suffix. Three Hold rules come last, after the Node rule:
 // the @types/node cap at the major in .nvmrc, TypeScript majors disabled and
 // Node majors disabled; no other rule comes after the Node rule, and no hold
@@ -31,7 +31,6 @@ const NVMRC = join(ROOT, '.nvmrc');
 
 // The text of an invented .nvmrc, as the gate test reads it.
 const NODE_VERSION = '24.14.0\n';
-const SCHEDULE = ['on monday'];
 
 const PRESETS = [
   'config:recommended',
@@ -97,13 +96,13 @@ const HOLD_ORDER = {
   subject: 'renovate.json',
   reason: 'every hold rule must come after the Node rule',
 };
-const SCHEDULE_RULE = {
+const NO_SCHEDULE = {
   subject: 'renovate.json',
-  reason: 'schedule must be ["on monday"]',
+  reason: 'no schedule is allowed; Renovate runs at any time',
 };
 const LOCKFILE_SCHEDULE = {
   subject: 'renovate.json',
-  reason: 'lockFileMaintenance schedule must be ["on monday"]',
+  reason: 'lockFileMaintenance schedule must be ["at any time"]',
 };
 
 // The update types an npm rule may match: every one but lockFileMaintenance,
@@ -199,7 +198,7 @@ function without(rule: Config, key: string): Config {
 function lockfileMaintenance(changes: Config = {}): Config {
   return {
     enabled: true,
-    schedule: [...SCHEDULE],
+    schedule: ['at any time'],
     ...parts('refresh'),
     commitMessageTopic: 'the lockfile',
     ...changes,
@@ -245,7 +244,6 @@ function configFrom(scopes: Scopes, changes: Config = {}): Config {
     extends: [...PRESETS],
     semanticCommits: 'disabled',
     minimumReleaseAge: '14 days',
-    schedule: [...SCHEDULE],
     timezone: 'Europe/Berlin',
     commitMessagePrefix: PREFIX,
     packageRules: [scopes.npmGroup, scopes.nodeGroup, ...holdRules()],
@@ -1148,45 +1146,50 @@ describe('the Renovate rule on invented configs', () => {
       );
     });
 
-    it.each([
-      [['at any time']],
-      [['before 6am on tuesday']],
-      [['on monday', 'after 10pm on friday']],
-      [[]],
-    ])('fails the schedule %j', async (schedule) => {
-      expect(await check(sampleConfig({ schedule }))).not.toEqual([]);
-    });
-
-    it.each([[['before 6am on monday']], [['on tuesday']]])(
-      'fails the schedule %j, which is not all of Monday',
+    it.each([[['on monday']], [['at any time']], [[]]])(
+      'fails the root schedule %j, with one violation',
       async (schedule) => {
-        expect(await check(sampleConfig({ schedule }))).toContainEqual(
-          SCHEDULE_RULE,
-        );
+        expect(await check(sampleConfig({ schedule }))).toEqual([NO_SCHEDULE]);
       },
     );
 
-    it('fails a config without schedule', async () => {
-      expect(await check(sampleConfigWithout('schedule'))).toContainEqual(
-        SCHEDULE_RULE,
-      );
+    it('fails a schedule in a package rule, with one violation', async () => {
+      const config = sampleConfig({
+        packageRules: [
+          group('npm dependencies', { schedule: ['on monday'] }),
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+
+      expect(await check(config)).toEqual([NO_SCHEDULE]);
+    });
+
+    it('fails a schedule in vulnerability alerts, with one violation', async () => {
+      const config = sampleConfig({
+        vulnerabilityAlerts: vulnerabilityAlerts({ schedule: ['on monday'] }),
+      });
+
+      expect(await check(config)).toEqual([NO_SCHEDULE]);
     });
 
     it.each([
+      [['on monday']],
       [['before 4am on monday']],
-      [['before 6am on monday']],
-      [['on tuesday']],
-      [['on monday', 'on friday']],
+      [['at any time', 'on monday']],
       [[]],
-    ])('fails the lockfile maintenance schedule %j', async (schedule) => {
-      const config = sampleConfig({
-        lockFileMaintenance: lockfileMaintenance({ schedule }),
-      });
+    ])(
+      'fails the lockfile maintenance schedule %j, with one violation',
+      async (schedule) => {
+        const config = sampleConfig({
+          lockFileMaintenance: lockfileMaintenance({ schedule }),
+        });
 
-      expect(await check(config)).toContainEqual(LOCKFILE_SCHEDULE);
-    });
+        expect(await check(config)).toEqual([LOCKFILE_SCHEDULE]);
+      },
+    );
 
-    it('fails lockfile maintenance left at its default schedule', async () => {
+    it('fails lockfile maintenance left at its default schedule, with one violation', async () => {
       const config = sampleConfig({
         lockFileMaintenance: without(lockfileMaintenance(), 'schedule'),
       });
@@ -1287,14 +1290,14 @@ describe('renovate.json', () => {
     expect(node).not.toHaveProperty('enabled', false);
   });
 
-  it('runs on all of Monday, lockfile maintenance too', () => {
+  it('has no schedule, and runs lockfile maintenance at any time', () => {
     const config = readConfig();
     const lockfile = config['lockFileMaintenance'];
 
-    expect(config['schedule']).toEqual(['on monday']);
-    expect(isRecord(lockfile) ? lockfile['schedule'] : undefined).toEqual([
-      'on monday',
-    ]);
+    expect({
+      rootSchedule: 'schedule' in config,
+      lockfileSchedule: isRecord(lockfile) ? lockfile['schedule'] : undefined,
+    }).toEqual({ rootSchedule: false, lockfileSchedule: ['at any time'] });
   });
 
   it.each(['commitMessage', 'prTitle'])('sets no %s anywhere', (key) => {

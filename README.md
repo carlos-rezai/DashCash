@@ -32,7 +32,7 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Formatting | Prettier (`--check`) | CI | 01 |
 | Linting, zero warnings | ESLint (`--max-warnings 0`) | CI | 01 |
 | Strict types | TypeScript `strict`, `noUncheckedIndexedAccess` | CI | 01 |
-| Money is never a plain number | `Cents` branded type + lint rule | CI | 06 (type), 08 (lint rule) |
+| Money is never a plain number | `Cents` branded type + lint rule | CI | 06 (type), 09 (lint rule) |
 | Architecture layers | dependency-cruiser | CI | 01 |
 | Unit tests | Vitest | CI | 01 |
 | Dependency audit, all severities | `npm audit` + exceptions file with expiry | CI, daily | 02 |
@@ -46,9 +46,9 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Every component has a story | script | CI | 06 |
 | Coverage on changed lines | Vitest coverage | CI | 06 |
 | End-to-end tests | Playwright driving the Electron app | CI | 04 |
-| Visual regression | Playwright screenshots of Storybook | CI | 21 |
-| Release from CI only | tag → build once → draft release → publish | CI | 21 |
-| SBOM per release | `npm sbom` | release | 21 |
+| Visual regression | Playwright screenshots of Storybook | CI | 22 |
+| Release from CI only | tag → build once → draft release → publish | CI | 22 |
+| SBOM per release | `npm sbom` | release | 22 |
 | Flaky tests quarantined with expiry | quarantine file + expiry check | CI, daily | 04 |
 | License allowlist | script: lockfile licences against `quality/license-allowlist.json` | CI | 02 |
 | Mutation testing | StrykerJS on `packages/domain`, `scripts/` and `gates/` | pull request and nightly, ratchet | 03 |

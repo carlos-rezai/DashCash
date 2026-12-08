@@ -404,3 +404,22 @@ Alternatives:
   CI anyway, so finding a break in the ticket keeps A4's stop where the
   change is. Phase 2 changes only `renovate.json` and its gate, which no
   build or flow reads.
+
+## Implementation Results
+
+Deviations the human set before the build, 2026-12-08. They supersede the
+answers named; those answers stay as they were written.
+
+- **D1. A targeted lockfile update, not a whole refresh** (supersedes Q6,
+  Q7, the "whole refresh" alternative and the `package-lock.json` row of
+  the Design, and the words "neither narrows the refresh" in A4; A4's stop
+  stands). No `npm update` without package names. After the two upgrades
+  of Q8, only the packages that carry the **Advisories** move:
+  `cross-spawn`, `minimatch` and `@eslint/config-array`, by name, plus
+  whatever the `eslint` and `typescript-eslint` upgrades themselves
+  require. The builder then checks with `git diff package-lock.json` that
+  no other entry changed; any other entry that moves is reverted, and if it
+  cannot be, the builder stops and reports. The exception to the 14-day
+  **Release age** of Q7 applies only to the versions of these packages,
+  never to the rest of the tree, which keeps its committed versions. Q14's
+  "the refresh" reads as this targeted update. Ticket 01 follows.

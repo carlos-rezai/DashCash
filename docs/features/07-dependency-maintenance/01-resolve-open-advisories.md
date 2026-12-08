@@ -12,7 +12,7 @@ status: open
 The whole path from the committed dependency tree to a green **Audit**,
 failing test first (plan Phase 1; PRD "Upgrades and the refresh", "Audit
 exceptions", "Fixed versions gate test"; design log Q6–Q16, A1, A2, A4,
-P1).
+P1, D1).
 
 - `gates/advisoryFixes/advisoryFixes.test.ts`, a new gate folder holding
   only this test, no module beside it. It reads the committed
@@ -51,12 +51,16 @@ P1).
   14 days old on 2026-12-11, 8.75.0 on 2026-12-21. Check the release dates
   with `npm view <package> time --json`. `@eslint/js` and the other lint
   plugins stay; no other pin changes; no `overrides`.
-- Then a whole **Lockfile refresh**: `npm update` without package names.
-  Every transitive dependency moves to the newest version its range
-  allows; the **Release age** does not apply to the versions it resolves
-  (Q7). Expected: cross-spawn 7.1.1 or later everywhere (7.1.2 today), the
-  three lint minimatch paths 11.0.8 or later (11.0.11 today). Confirm
-  afterwards that `package.json` changed only in the two pins.
+- Then a targeted lockfile update, never a whole `npm update` (design log
+  D1, superseding Q6 and Q7): update by name only the packages that carry
+  the **Advisories**, `cross-spawn`, `minimatch` and
+  `@eslint/config-array`, plus whatever the `eslint` and
+  `typescript-eslint` upgrades require. The **Release age** does not apply
+  to the versions of these packages, and only to them. Expected:
+  cross-spawn 7.1.1 or later everywhere (7.1.2 today), the three lint
+  minimatch paths 11.0.8 or later (11.0.11 today). Check with
+  `git diff package-lock.json` that no other entry changed, and that
+  `package.json` changed only in the two pins.
 - `quality/audit-exceptions.json`, one entry per **Advisory**:
   - GHSA-g3hv-75wg-m249: `reason` rewritten to Q12's text, `added`
     2026-11-02 and `expires` 2027-01-31 unchanged;
@@ -71,7 +75,7 @@ P1).
   or `npm ls glob` on the day of building shows another path. The
   **Audit**'s rules and messages do not change.
 - Finally `npm run check:audit`, `npm run verify` and `npm run verify:full`
-  green on the refreshed tree.
+  green on the updated tree.
 
 This ticket is the approval to create exactly
 `gates/advisoryFixes/advisoryFixes.test.ts` and to change exactly
@@ -111,9 +115,13 @@ Stop and report, adding no exception, override or code change of your own
 - [ ] `package.json` pins `eslint` and `typescript-eslint` exactly at the
       versions Q8 picks on the day of building; no other pin changes and
       `package.json` has no `overrides`.
-- [ ] After the **Lockfile refresh** the **Fixed versions** gate test
+- [ ] After the targeted lockfile update the **Fixed versions** gate test
       passes: cross-spawn 7.1.1 or later everywhere, the three lint
       minimatch paths at 11.0.8 or later.
+- [ ] `git diff package-lock.json` changes only `cross-spawn`, `minimatch`,
+      `@eslint/config-array` and the entries the `eslint` and
+      `typescript-eslint` upgrades require; no whole `npm update` was run
+      (D1). The ticket's Notes list the entries that changed.
 - [ ] `quality/audit-exceptions.json` holds GHSA-g3hv-75wg-m249 (Q12's
       reason, dates unchanged), the four qs entries unchanged, and
       GHSA-c859-jr93-m5j4, GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g with

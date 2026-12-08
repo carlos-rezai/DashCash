@@ -353,3 +353,41 @@ Alternatives:
   needs its own line there only if a ticket adds it.
 - Ruled out: npm `overrides`, the Storybook 11 major, a Stryker fork or
   patch, and any change to the qs exceptions.
+
+### Assumptions from write-a-prd
+
+- **A1. A package the lockfile no longer holds is fixed.** **Assumption:**
+  the **Fixed versions** test checks only the entries the lockfile holds; a
+  cross-spawn, or a lint dependent, that a later change removes is no
+  offender, and the test does not require each package to be present.
+  Reason: without the package there is no **Dependency path** and so no
+  **Advisory**; a presence check would pass before and after the change and
+  so be dropped (`CLAUDE.md`, Tests); the RED run at 7.0.6 and 10.2.6 shows
+  the lookup finds the entries.
+- **A2. The Fixed versions test fails closed.** **Assumption:** versions
+  compare by major, minor and patch as numbers; a version that is not plain
+  `x.y.z`, or a minimatch a dependent names that the lookup cannot find,
+  counts as below its floor. The test compares the list of offenders, each
+  with its lockfile path, version and floor, with an empty list. Reason: the
+  licence check fails closed on a malformed lockfile (row 03); a version
+  the test cannot read is one it cannot vouch for; one list names every
+  offender in a single failure.
+- **A3. No schedule anywhere but lockfile maintenance.** **Assumption:** the
+  Renovate gate fails a `schedule` key in any object of the config, at any
+  depth (the walk it already uses for `commitBody` and `automerge`), except
+  the root's `lockFileMaintenance`, whose `schedule` must be exactly
+  `["at any time"]`. A root `["at any time"]` fails too. Messages:
+  `no schedule is allowed; Renovate runs at any time` and
+  `lockFileMaintenance schedule must be ["at any time"]`. Reason: the
+  description drops the schedule "for all groups"; Q19 names the root, the
+  package rules and the vulnerability alerts, and Renovate also reads a
+  schedule from other nested objects; one rule over every object covers
+  them all, and one written value for "no schedule" keeps the check exact.
+- **A4. A refresh that breaks Verify stops the ticket.** **Assumption:** if,
+  after the upgrades and the **Lockfile refresh**, **Verify** fails at a
+  place outside the files ticket 1 names (a test, a story, the coverage or
+  the lint config), the builder stops and reports; it neither narrows the
+  refresh nor changes code to fit the new versions. Reason: a failing check
+  is fixed at its cause, and the cause would be an unplanned change of
+  behaviour that needs a decision (`CLAUDE.md`, Definition of done, Ask
+  first); a narrower refresh is the alternative Q6 rejected.

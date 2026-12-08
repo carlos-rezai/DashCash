@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Resolve the open advisories
 
@@ -192,8 +192,10 @@ None — can start immediately.
 - Lockfile: a targeted `npm update` by name (cross-spawn, minimatch,
   `@eslint/config-array`, eslint, typescript-eslint), no whole update.
   Changed entries: cross-spawn 7.0.6 to 7.1.2; `@eslint/config-array`
-  0.23.5 to 0.23.7; eslint 10.14.0 to 10.15.0; typescript-eslint and nine
-  `@typescript-eslint/*` packages 8.72.1 to 8.74.0; three nested minimatch
+  0.23.5 to 0.23.7; eslint 10.14.0 to 10.15.0; typescript-eslint and ten
+  `@typescript-eslint/*` packages (eslint-plugin, parser, project-service,
+  scope-manager, tsconfig-utils, type-utils, types, typescript-estree, utils
+  and visitor-keys) 8.72.1 to 8.74.0; three nested minimatch
   11.0.11 entries added under `node_modules/eslint`,
   `node_modules/@eslint/config-array` and
   `node_modules/@typescript-eslint/typescript-estree`;

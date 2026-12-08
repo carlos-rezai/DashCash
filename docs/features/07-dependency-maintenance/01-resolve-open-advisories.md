@@ -1,0 +1,144 @@
+---
+status: open
+---
+# Resolve the open advisories
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The whole path from the committed dependency tree to a green **Audit**,
+failing test first (plan Phase 1; PRD "Upgrades and the refresh", "Audit
+exceptions", "Fixed versions gate test"; design log Q6–Q16, A1, A2, A4,
+P1).
+
+- `gates/advisoryFixes/advisoryFixes.test.ts`, a new gate folder holding
+  only this test, no module beside it. It reads the committed
+  `package-lock.json` (its `packages` object, as
+  `scripts/checkLicenses/` does) and checks the **Fixed versions** from one
+  table in the test, one row per package: the package, its **Fixed
+  version**, the **Advisories** it fixes, and the dependents whose
+  **Dependency path** is checked (or every entry):
+  - cross-spawn, 7.1.1, GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+    GHSA-w3gc-668g-rf8f: every entry whose path ends in
+    `node_modules/cross-spawn`;
+  - minimatch, 11.0.8, GHSA-c859-jr93-m5j4: for every entry whose path ends
+    in `node_modules/eslint`, `node_modules/@eslint/config-array` or
+    `node_modules/@typescript-eslint/typescript-estree` and whose
+    `dependencies` name `minimatch`, the minimatch Node would load: the
+    entry's own `node_modules/minimatch`, then the one in each enclosing
+    `node_modules` folder up to the root.
+
+  Versions compare by major, minor and patch as numbers. A version that is
+  not plain `x.y.z`, or a named minimatch the lookup cannot find, counts as
+  below its floor (A2). A package or dependent the lockfile does not hold
+  is no offender (A1). The one assertion compares the list of offenders,
+  each with its lockfile path, version and floor, with an empty list, so a
+  failure names every offender at once. No network, no clock. It reads a
+  tracked file, as `gates/renovate/renovate.test.ts` reads `renovate.json`,
+  so it runs in **Verify** and in the **Mutation run** and joins no Stryker
+  exclude list.
+- RED: the test fails on today's committed lockfile at cross-spawn 7.0.6
+  and at minimatch 10.2.6 for `eslint`, `@eslint/config-array` and
+  `@typescript-eslint/typescript-estree`.
+- `package.json`: `eslint` and `typescript-eslint` pinned exactly
+  (`.npmrc` has `save-exact=true`), each chosen independently on the day of
+  building (Q8): 10.16.0 and 8.75.0 when each is at least 14 days old,
+  otherwise the newest release of that package that is, never one newer
+  than the named. On 2026-12-08 that is 10.15.0 and 8.74.0; 10.16.0 turns
+  14 days old on 2026-12-11, 8.75.0 on 2026-12-21. Check the release dates
+  with `npm view <package> time --json`. `@eslint/js` and the other lint
+  plugins stay; no other pin changes; no `overrides`.
+- Then a whole **Lockfile refresh**: `npm update` without package names.
+  Every transitive dependency moves to the newest version its range
+  allows; the **Release age** does not apply to the versions it resolves
+  (Q7). Expected: cross-spawn 7.1.1 or later everywhere (7.1.2 today), the
+  three lint minimatch paths 11.0.8 or later (11.0.11 today). Confirm
+  afterwards that `package.json` changed only in the two pins.
+- `quality/audit-exceptions.json`, one entry per **Advisory**:
+  - GHSA-g3hv-75wg-m249: `reason` rewritten to Q12's text, `added`
+    2026-11-02 and `expires` 2027-01-31 unchanged;
+  - the four qs entries unchanged;
+  - GHSA-3g3m-2fjr-6pw4, the **Stale audit exception**, removed;
+  - appended, in this order: GHSA-c859-jr93-m5j4 with Q11's minimatch
+    reason, GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g each with Q11's
+    glob reason; `added` the day of building and `expires` 90 days later
+    (2027-03-08 when built on 2026-12-08).
+
+  A reason changes from the design log's text only where `npm ls minimatch`
+  or `npm ls glob` on the day of building shows another path. The
+  **Audit**'s rules and messages do not change.
+- Finally `npm run check:audit`, `npm run verify` and `npm run verify:full`
+  green on the refreshed tree.
+
+This ticket is the approval to create exactly
+`gates/advisoryFixes/advisoryFixes.test.ts` and to change exactly
+`quality/audit-exceptions.json`. The dependency pins in `package.json`
+(not its `verify*` or `test*` scripts) and `package-lock.json` are not gate
+files. It approves no change to `eslint.config.*`, the **License
+allowlist**, `vitest*.config.*` or `stryker.config.*`.
+
+Stop and report, adding no exception, override or code change of your own
+(Q14, Q16, A4), when:
+
+- `npm audit` reports an **Advisory** the design log does not name that the
+  two upgrades and the refresh do not reach;
+- `check:licenses` finds a licence outside the **License allowlist**;
+- a lint finding needs a change to `eslint.config.*`;
+- **Verify** or the end-to-end run fails at a place outside this ticket's
+  files (a test, a story, coverage, the build).
+
+## Acceptance criteria
+
+- [ ] A RED commit adds `gates/advisoryFixes/advisoryFixes.test.ts`, and it
+      fails on the committed lockfile in one failure naming every
+      cross-spawn 7.0.6 entry and the minimatch 10.2.6 of `eslint`,
+      `@eslint/config-array` and `@typescript-eslint/typescript-estree`,
+      each with its lockfile path, version and floor.
+- [ ] Every assertion is shown failing without its change: a cross-spawn
+      entry below 7.1.1, a lint dependent resolving a minimatch below
+      11.0.8 (also when a higher minimatch sits elsewhere in the lockfile,
+      so the Node lookup counts), a version that is not plain `x.y.z`, and
+      a named minimatch the lookup cannot find each make it fail; a
+      dependent whose `dependencies` do not name minimatch, and a package
+      the lockfile does not hold, do not. The ticket's Notes record how
+      each was shown.
+- [ ] The test reads only the tracked lockfile: no network, no clock, no
+      module of its own; it runs in **Verify** and in the **Mutation run**
+      without joining a Stryker exclude list.
+- [ ] `package.json` pins `eslint` and `typescript-eslint` exactly at the
+      versions Q8 picks on the day of building; no other pin changes and
+      `package.json` has no `overrides`.
+- [ ] After the **Lockfile refresh** the **Fixed versions** gate test
+      passes: cross-spawn 7.1.1 or later everywhere, the three lint
+      minimatch paths at 11.0.8 or later.
+- [ ] `quality/audit-exceptions.json` holds GHSA-g3hv-75wg-m249 (Q12's
+      reason, dates unchanged), the four qs entries unchanged, and
+      GHSA-c859-jr93-m5j4, GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g with
+      Q11's reasons, `added` the day of building and `expires` 90 days
+      later; GHSA-3g3m-2fjr-6pw4 is gone.
+- [ ] `npm run check:audit` is green on the day of building, and no
+      **Advisory** outside those the design log names is excepted.
+- [ ] The ticket's Notes record the eslint and typescript-eslint versions
+      taken, the `check:audit` result and the new exceptions' expiry date.
+- [ ] `npm run verify` is green, `check:licenses` included, with no change
+      to the lint config or the **License allowlist**.
+- [ ] `npm run verify:full` is green (P1).
+
+## Blocked by
+
+None — can start immediately.
+
+## User stories addressed
+
+- User stories 1, 2, 3 (Audit green, no overrides)
+- User stories 4, 5, 6 (cross-spawn through the **Lockfile refresh**)
+- User stories 7, 8, 9, 10, 11 (eslint, typescript-eslint and the lint
+  minimatch paths)
+- User stories 12, 13, 14, 15, 16, 17, 18 (**Audit exceptions**)
+- User stories 19, 20, 21, 22, 23 (**Fixed versions** gate test)
+- User stories 24, 25 (**Verify** stays whole)
+- User stories 34, 35 (gate files named; same agents write changes and
+  tests)

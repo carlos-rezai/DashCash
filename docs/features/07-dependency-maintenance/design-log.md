@@ -391,3 +391,16 @@ Alternatives:
   is fixed at its cause, and the cause would be an unplanned change of
   behaviour that needs a decision (`CLAUDE.md`, Definition of done, Ask
   first); a narrower refresh is the alternative Q6 rejected.
+
+### Assumptions from prd-to-plan
+
+- **P1. The advisories ticket also runs the end-to-end tests.**
+  **Assumption:** phase 1 ends with `npm run verify:full` green, not only
+  `npm run verify`; phase 2 needs only `npm run verify`. Reason: the
+  **Lockfile refresh** moves every transitive dependency, those the app,
+  the build and Playwright run on included, so a break there shows only in
+  `build` and `test:e2e`; 05's plan ran `verify:full` in every phase that
+  touched the app or the end-to-end harness, and the feature PR runs it in
+  CI anyway, so finding a break in the ticket keeps A4's stop where the
+  change is. Phase 2 changes only `renovate.json` and its gate, which no
+  build or flow reads.

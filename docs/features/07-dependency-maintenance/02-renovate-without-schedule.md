@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Renovate without a schedule
 
@@ -56,33 +56,33 @@ and `gates/renovate/renovate.test.ts`. `renovate.json` is not a gate file
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the Renovate gate test, and the committed-config
+- [x] A RED commit changes the Renovate gate test, and the committed-config
       test fails on the root `schedule` and on lockfile maintenance's
       `["on monday"]`; it passes after the change.
-- [ ] The sample config without a root `schedule` and with lockfile
+- [x] The sample config without a root `schedule` and with lockfile
       maintenance `["at any time"]` has no violations.
-- [ ] A root `schedule` of `["on monday"]`, `["at any time"]` or `[]`, a
+- [x] A root `schedule` of `["on monday"]`, `["at any time"]` or `[]`, a
       `schedule` in a package rule and one in `vulnerabilityAlerts` each
       fail with `no schedule is allowed; Renovate runs at any time`.
-- [ ] A lockfile maintenance `schedule` of `["on monday"]`,
+- [x] A lockfile maintenance `schedule` of `["on monday"]`,
       `["before 4am on monday"]`, `["at any time", "on monday"]`, `[]` and
       a missing one each fail with
       `lockFileMaintenance schedule must be ["at any time"]`.
-- [ ] The old Monday cases and the Monday constant are gone; the
+- [x] The old Monday cases and the Monday constant are gone; the
       `minimumReleaseAge` and `timezone` checks and their cases are
       unchanged.
-- [ ] `renovate.json` has no root `schedule` and lockfile maintenance
+- [x] `renovate.json` has no root `schedule` and lockfile maintenance
       `["at any time"]`; `minimumReleaseAge`, `timezone`, the presets,
       `lockFileMaintenance.enabled`, every **Commit-message part** and
       every **Hold rule** are unchanged.
-- [ ] `findRenovateViolations` keeps its signature, and every new
+- [x] `findRenovateViolations` keeps its signature, and every new
       assertion is shown failing without its change.
-- [ ] The ticket's Notes list the manual check after the merge (the next
+- [x] The ticket's Notes list the manual check after the merge (the next
       hosted Renovate run opens its PRs on a day other than Monday, the
       lockfile maintenance PR included) and the expiries to watch
       (GHSA-g3hv-75wg-m249 on 2027-01-31, the qs entries on 2027-02-05,
       the three new ones on the date ticket 01's Notes record).
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -97,3 +97,10 @@ and `gates/renovate/renovate.test.ts`. `renovate.json` is not a gate file
 - User stories 34, 35 (gate files named; same agents write changes and
   tests)
 - User story 36 (manual check after the merge)
+
+## Notes
+
+- Manual check after the merge: the next hosted Renovate run opens its PRs
+  on a day other than Monday, the lockfile maintenance PR included.
+- Expiries to watch: GHSA-g3hv-75wg-m249 on 2027-01-31, the qs entries on
+  2027-02-05, the three new ones from ticket 01 on 2027-03-08.

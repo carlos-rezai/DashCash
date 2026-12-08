@@ -20,7 +20,7 @@ const PRESETS = [
 ];
 const SEMANTIC_COMMITS = 'disabled';
 const MINIMUM_RELEASE_AGE = '14 days';
-const SCHEDULE = ['on monday'];
+const LOCKFILE_SCHEDULE = ['at any time'];
 const TYPES_NODE_DEP = '@types/node';
 const TYPESCRIPT_DEP = 'typescript';
 const MAJOR_UPDATE_TYPE = 'major';
@@ -57,10 +57,6 @@ function collectObjects(value: unknown): Settings[] {
   return [value, ...Object.values(value).flatMap(collectObjects)];
 }
 
-function describeValue(value: unknown): string {
-  return value === undefined ? 'missing' : JSON.stringify(value);
-}
-
 function findSettingViolations(config: Settings): Violation[] {
   const violations: Violation[] = [];
   const fail = (reason: string) =>
@@ -74,12 +70,14 @@ function findSettingViolations(config: Settings): Violation[] {
   if (config['minimumReleaseAge'] !== MINIMUM_RELEASE_AGE) {
     fail(`minimumReleaseAge must be "${MINIMUM_RELEASE_AGE}"`);
   }
-  if (!hasSameItems(config['schedule'], SCHEDULE)) {
-    fail(`schedule must be ${describeValue(SCHEDULE)}`);
-  }
   const lockfile = config['lockFileMaintenance'];
-  if (isRecord(lockfile) && !hasSameItems(lockfile['schedule'], SCHEDULE)) {
-    fail(`lockFileMaintenance schedule must be ${describeValue(SCHEDULE)}`);
+  if (
+    isRecord(lockfile) &&
+    !hasSameItems(lockfile['schedule'], LOCKFILE_SCHEDULE)
+  ) {
+    fail(
+      `lockFileMaintenance schedule must be ${JSON.stringify(LOCKFILE_SCHEDULE)}`,
+    );
   }
   if (config['timezone'] !== TIMEZONE) {
     fail(`timezone must be "${TIMEZONE}"`);
@@ -91,6 +89,9 @@ function findSettingViolations(config: Settings): Violation[] {
     fail(`branchPrefix must be the default "${BRANCH_PREFIX}"`);
   }
   for (const object of collectObjects(config)) {
+    if ('schedule' in object && object !== lockfile) {
+      fail('no schedule is allowed; Renovate runs at any time');
+    }
     if ('commitBody' in object) fail('no commitBody is allowed');
     if (object['automerge'] !== undefined && object['automerge'] !== false) {
       fail('no automerge is allowed');
@@ -380,7 +381,7 @@ async function findTitleViolations(
 // Commit-message part, every PR-opening scope sets its own action and extra
 // (a group rule no topic), each title assembled from the parts names the
 // feature and passes the commitlint config and the Pull-request check, and the
-// base settings hold, the schedules all of Monday. Three Hold rules come last,
+// base settings hold, no schedule, lockfile maintenance at any time. Three Hold rules come last,
 // after the Node rule: the @types/node cap at the major of .nvmrc (nodeVersion
 // is its text), TypeScript majors disabled and Node majors disabled.
 export async function findRenovateViolations(

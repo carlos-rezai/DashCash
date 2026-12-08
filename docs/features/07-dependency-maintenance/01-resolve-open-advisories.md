@@ -101,12 +101,12 @@ Stop and report, adding no exception, override or code change of your own
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds `gates/advisoryFixes/advisoryFixes.test.ts`, and it
+- [x] A RED commit adds `gates/advisoryFixes/advisoryFixes.test.ts`, and it
       fails on the committed lockfile in one failure naming every
       cross-spawn 7.0.6 entry and the minimatch 10.2.6 of `eslint`,
       `@eslint/config-array` and `@typescript-eslint/typescript-estree`,
       each with its lockfile path, version and floor.
-- [ ] Every assertion is shown failing without its change: a cross-spawn
+- [x] Every assertion is shown failing without its change: a cross-spawn
       entry below 7.1.1, a lint dependent resolving a minimatch below
       11.0.8 (also when a higher minimatch sits elsewhere in the lockfile,
       so the Node lookup counts), a version that is not plain `x.y.z`, and
@@ -114,34 +114,34 @@ Stop and report, adding no exception, override or code change of your own
       dependent whose `dependencies` do not name minimatch, and a package
       the lockfile does not hold, do not. The ticket's Notes record how
       each was shown.
-- [ ] The test reads only the tracked lockfile: no network, no clock, no
+- [x] The test reads only the tracked lockfile: no network, no clock, no
       module of its own; it runs in **Verify** and in the **Mutation run**
       without joining a Stryker exclude list.
-- [ ] `package.json` pins `eslint` and `typescript-eslint` exactly at the
+- [x] `package.json` pins `eslint` and `typescript-eslint` exactly at the
       versions Q8 picks on the day of building; no other pin changes and
       `package.json` has no `overrides`.
-- [ ] After the targeted lockfile update the **Fixed versions** gate test
+- [x] After the targeted lockfile update the **Fixed versions** gate test
       passes: cross-spawn 7.1.1 or later everywhere, the three lint
       minimatch paths at 11.0.8 or later.
-- [ ] `git diff package-lock.json` changes only `cross-spawn`, `minimatch`,
+- [x] `git diff package-lock.json` changes only `cross-spawn`, `minimatch`,
       `@eslint/config-array` and the entries the `eslint` and
       `typescript-eslint` upgrades require; no whole `npm update` was run
       (D1). The ticket's Notes list the entries that changed.
-- [ ] `quality/audit-exceptions.json` holds GHSA-g3hv-75wg-m249 (Q12's
+- [x] `quality/audit-exceptions.json` holds GHSA-g3hv-75wg-m249 (Q12's
       reason, dates unchanged), the four qs entries unchanged, and
       GHSA-c859-jr93-m5j4, GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g with
       Q11's reasons, `added` the day of building and `expires` 90 days
       later; GHSA-3g3m-2fjr-6pw4 is gone.
-- [ ] `npm run check:audit` is green on the day of building, and no
+- [x] `npm run check:audit` is green on the day of building, and no
       **Advisory** outside those the design log names is excepted.
-- [ ] The ticket's Notes record the eslint and typescript-eslint versions
+- [x] The ticket's Notes record the eslint and typescript-eslint versions
       taken, the `check:audit` result and the new exceptions' expiry date.
-- [ ] `apps/desktop/electron.vite.config.ts` differs only in the three
+- [x] `apps/desktop/electron.vite.config.ts` differs only in the three
       keys renamed from `rollupOptions` to `rolldownOptions` (D2), and
       lint reports no `no-deprecated` finding there.
-- [ ] `npm run verify` is green, `check:licenses` included, with no change
+- [x] `npm run verify` is green, `check:licenses` included, with no change
       to the lint config or the **License allowlist**.
-- [ ] `npm run verify:full` is green (P1).
+- [x] `npm run verify:full` is green (P1).
 
 ## Blocked by
 
@@ -184,3 +184,33 @@ None — can start immediately.
     its own nested minimatch 10.2.6, passes;
   - `node_modules/cross-spawn` removed passes; the three dependents removed
     with minimatch at 10.2.6 passes.
+- Versions taken (build step, 2026-12-08, release dates checked with
+  `npm view <package> time --json`): `eslint` 10.15.0 and
+  `typescript-eslint` 8.74.0, pinned exactly; 10.16.0 and 8.75.0 are under
+  14 days old. `package.json` changed only in those two pins; no
+  `overrides`.
+- Lockfile: a targeted `npm update` by name (cross-spawn, minimatch,
+  `@eslint/config-array`, eslint, typescript-eslint), no whole update.
+  Changed entries: cross-spawn 7.0.6 to 7.1.2; `@eslint/config-array`
+  0.23.5 to 0.23.7; eslint 10.14.0 to 10.15.0; typescript-eslint and nine
+  `@typescript-eslint/*` packages 8.72.1 to 8.74.0; three nested minimatch
+  11.0.11 entries added under `node_modules/eslint`,
+  `node_modules/@eslint/config-array` and
+  `node_modules/@typescript-eslint/typescript-estree`;
+  `@isaacs/nonrecursive-glob-match` 1.1.0 added. Nothing else changed.
+- `npm ls minimatch` shows the remaining minimatch 10.2.6 only under
+  `@stryker-mutator/core` and Storybook's glob 13.0.7, as Q11's reasons say,
+  so no reason text differs from the design log.
+- `quality/audit-exceptions.json`: GHSA-g3hv-75wg-m249 reason rewritten
+  (Q12), dates unchanged; the four qs entries unchanged; GHSA-3g3m-2fjr-6pw4
+  removed; GHSA-c859-jr93-m5j4, GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g
+  appended with `added` 2026-12-08 and `expires` 2027-03-08.
+- `npm run check:audit`: exit 0 on 2026-12-08 (green). The new exceptions
+  expire 2027-03-08.
+- `apps/desktop/electron.vite.config.ts` (D2): the three `rollupOptions`
+  keys renamed to `rolldownOptions`, values unchanged; lint reports no
+  `no-deprecated` finding there.
+- `npm run verify`: exit 0, `check:licenses` and `check:audit` included.
+  `npm run verify:full`: exit 0; `electron-vite build` built main, preload
+  and renderer with no warning, and the end-to-end test
+  `e2e/start-app.spec.ts` Start the app passed (1 passed).

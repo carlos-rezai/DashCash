@@ -5,7 +5,7 @@ export default defineConfig({
   main: {
     build: {
       outDir: 'out/main',
-      rollupOptions: {
+      rolldownOptions: {
         input: resolve(import.meta.dirname, 'src/main/main.ts'),
       },
     },
@@ -13,7 +13,7 @@ export default defineConfig({
   preload: {
     build: {
       outDir: 'out/preload',
-      rollupOptions: {
+      rolldownOptions: {
         input: resolve(import.meta.dirname, 'src/preload/preload.ts'),
         output: { format: 'cjs', entryFileNames: 'preload.cjs' },
       },
@@ -23,7 +23,7 @@ export default defineConfig({
     root: resolve(import.meta.dirname, 'src/renderer'),
     build: {
       outDir: resolve(import.meta.dirname, 'out/renderer'),
-      rollupOptions: {
+      rolldownOptions: {
         input: resolve(import.meta.dirname, 'src/renderer/index.html'),
       },
     },

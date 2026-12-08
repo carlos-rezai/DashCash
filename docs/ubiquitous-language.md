@@ -50,6 +50,7 @@
 | **Hold rule** (new) | A Renovate rule that keeps a dependency back: Node and TypeScript majors disabled, `@types/node` capped at the major in `.nvmrc`; a human lifts it in a ticket. | Pin, freeze, ignore rule |
 | **Release age** (new) | The days since a dependency version was published; Renovate proposes, and a ticket pins, only versions at least 14 days old. | Cooldown, quarantine, waiting period |
 | **Lockfile refresh** (new) | Re-resolving every transitive dependency in `package-lock.json` to the newest version its range allows, the exact pins in `package.json` unchanged; Renovate's lockfile maintenance does it, titled "refresh the lockfile". | Lockfile maintenance, npm update, reinstall |
+| **Targeted update** (new) | Updating in `package-lock.json`, by package name, only the packages that carry an **Advisory** and what a pin upgrade requires; every other entry keeps its committed version, and the **Release age** does not apply to the packages named. | Partial refresh, single-package update, npm update |
 | **Dependency path** (new) | The chain of dependents through which the lockfile reaches a package, such as `eslint` → `@eslint/config-array` → `minimatch`. | Chain, route, dependency tree |
 | **Fixed version** (new) | The lowest version of a package that an **Advisory** no longer affects, such as minimatch 11.0.8 for GHSA-c859-jr93-m5j4. | Patched version, safe version |
 | **Stale audit exception** (new) | An **Audit exception** whose **Advisory** `npm audit` no longer reports; the **Audit** fails until it is removed. | Obsolete exception, dead exception |
@@ -187,7 +188,7 @@
 - (new) A **Quarantine entry** names exactly one **End-to-end test** and one **Ticket**; the **Quarantine check** fails **Verify** and the **Daily run** from the day after its **Expiry date**.
 - (new) Each **Quarantine entry** gives exactly one **Quarantine pattern**; the **Audit** and the **Quarantine check** apply the same **Entry date rules**, each with its own limit, and both take today as a parameter.
 - (new) Every **Renovate PR** title is assembled from the **Commit-message parts**; a **Hold rule** keeps a dependency from getting a PR for the held update.
-- (new) An **Advisory** is first fixed by an upgrade or a **Lockfile refresh** that brings every **Dependency path** to its **Fixed version**; only an **Advisory** that no upgrade reaches gets an **Audit exception**, whose reason names its **Dependency paths**. npm `overrides` are never used.
+- (new) An **Advisory** is first fixed by an upgrade or a **Targeted update** that brings every **Dependency path** to its **Fixed version**, the rest of the lockfile left to Renovate's lockfile maintenance (a **Lockfile refresh**); only an **Advisory** that no upgrade reaches gets an **Audit exception**, whose reason names its **Dependency paths**. npm `overrides` are never used.
 - (new) Renovate has no schedule: a hosted run opens a **Renovate PR** for every update past its **Release age**, lockfile maintenance included.
 - (new) Each part of the **Gate wiring** has one gate folder; its **Problem finder**, if it has one, is the module beside the test.
 - (new) The **Dangerous-git hook** and the **Claude folder guard** are Claude Code hooks; neither is a **Gate**.
@@ -224,8 +225,8 @@
 > **Dev:** "Renovate opened nothing for a new TypeScript major. Is it broken?"
 > **Domain expert:** "That is a **Hold rule**: TypeScript majors wait until typescript-eslint supports them, and a human lifts the rule. Every PR Renovate does open gets its title from the **Commit-message parts**, so it still reads `chore: [supply-chain] update npm dependencies`."
 > **Dev:** "The **Audit** is red: minimatch has a new **Advisory**, and its **Fixed version** is 11.0.8. Can I add an npm override?"
-> **Domain expert:** "Never. Upgrade the dependents whose **Dependency paths** reach it, at a version past its **Release age**, then run a **Lockfile refresh**. Only a path no upgrade reaches, like Stryker's pinned minimatch, gets an **Audit exception** with a reason that names that path."
-> **Dev:** "After the refresh the **Audit** still fails on an old glob exception."
+> **Domain expert:** "Never. Upgrade the dependents whose **Dependency paths** reach it, at a version past its **Release age**, then run a **Targeted update** of the packages that carry the **Advisory**, by name; the whole **Lockfile refresh** is left to Renovate's lockfile maintenance. Only a path no upgrade reaches, like Stryker's pinned minimatch, gets an **Audit exception** with a reason that names that path."
+> **Dev:** "After the update the **Audit** still fails on an old glob exception."
 > **Domain expert:** "That is a **Stale audit exception**: `npm audit` no longer reports its **Advisory**. Remove it. And no need to wait for Monday for Renovate: it has no schedule, so the next hosted run proposes whatever is past its **Release age**."
 > **Dev:** "And if I break the daily job's wiring?"
 > **Domain expert:** "Its gate test fails, and the **Problem finder** beside it names the missing step. Because the finder is **Shipping code**, **Mutation testing** also checks that its tests would notice."

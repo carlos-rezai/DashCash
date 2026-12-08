@@ -434,3 +434,13 @@ answers named; those answers stay as they were written.
   `npm run verify:full` must pass with the new key, the electron-vite
   build and the end-to-end test included. Any other finding still stops
   the builder.
+- **D3. PRD user story 5 and the glossary follow D1** (set 2026-12-08 after
+  ticket 01's review). `prd.md` user story 5 and the `plan.md` lines that
+  ask for a whole **Lockfile refresh** stay as written; D1 supersedes them,
+  and ticket 01 marks story 5 as superseded. What was built is a
+  **Targeted update**, the term added to `docs/ubiquitous-language.md`,
+  whose Advisory rule and example dialogue now teach that procedure and
+  leave the whole **Lockfile refresh** to Renovate's lockfile maintenance.
+  `docs/feature-checklist.md` row 07 names the versions taken, eslint
+  10.15.0 and typescript-eslint 8.74.0, and says Renovate brings 10.16.0
+  and 8.75.0 later.

@@ -150,7 +150,8 @@ None — can start immediately.
 ## User stories addressed
 
 - User stories 1, 2, 3 (Audit green, no overrides)
-- User stories 4, 5, 6 (cross-spawn through the **Lockfile refresh**)
+- User stories 4, 5, 6 (cross-spawn through the **Targeted update**; story 5,
+  the whole **Lockfile refresh**, is superseded by D1)
 - User stories 7, 8, 9, 10, 11 (eslint, typescript-eslint and the lint
   minimatch paths)
 - User stories 12, 13, 14, 15, 16, 17, 18 (**Audit exceptions**)

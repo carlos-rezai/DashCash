@@ -803,3 +803,8 @@ answers named; those answers stay as they were written.
   needed because styled-components injects its styles at run time, and a
   static **CSP** cannot carry a nonce. `script-src` stays strict, so no
   inline script can run.
+- **D2. The main column takes keyboard focus, set by the human** (ticket 14,
+  a deviation from `AppShell.dc.html`). The AppShell's `<main>` carries
+  `tabIndex={0}`: a scrollable main column must be reachable by keyboard
+  (axe `scrollable-region-focusable`). The global `:focus-visible` ring
+  shows only on keyboard focus; the prototype is mouse-only.

@@ -61,6 +61,19 @@ write both the code and its tests (`CLAUDE.md`, Tests).
       visible is left out and listed in the Notes.
 - [ ] `npm run verify` is green.
 
+## Notes
+
+- `<main>` carries `tabIndex={0}`, which the prototype lacks: a scrollable
+  main column must be reachable by keyboard (axe
+  `scrollable-region-focusable`), and the global `:focus-visible` ring shows
+  only on keyboard focus; the prototype is mouse-only. Set by the human
+  (design log, Implementation Results, D2).
+- Left out, as they change nothing visible in any state the app can reach:
+  `display: flex; flex-direction: column` on the Sidebar's layer (the
+  **Sidebar** fills it with `height: 100%`, and its `flex: 1` / `min-height: 0`
+  have no effect outside a flex parent), and `min-width: 0` on `<main>` (the
+  grid column is already `minmax(0, 1fr)`).
+
 ## Blocked by
 
 - Blocked by `04-story-helpers.md` (`setViewport`)

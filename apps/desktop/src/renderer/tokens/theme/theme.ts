@@ -319,6 +319,8 @@ export const theme = {
     sidebarLinkGap: '2px',
     sidebarKickerGap: '6px',
     sidebarBottomGap: '8px',
+    // AppShell.dc.html: the content column's padding below the page
+    contentPaddingBottom: '48px',
     // Stepper.dc.html: the padding of a step, and the gap between its square
     // and its label
     stepperPaddingY: '10px',
@@ -363,6 +365,13 @@ export const theme = {
     // --sb-sidebar-width and --sb-sidebar-width-compact
     sidebarWidth: '208px',
     sidebarWidthCompact: '64px',
+    // AppShell.dc.html: the window width below which the Sidebar is the Rail
+    // unless chosen; the widest the content column grows; the shell's least
+    // height; and its height unless told otherwise
+    sidebarBreakpoint: '1200px',
+    contentMaxWidth: '1320px',
+    shellMinHeight: '600px',
+    shellHeight: '100vh',
     // SPEC, Control sizing: the two Control heights
     controlHeight: {
       md: '36px',

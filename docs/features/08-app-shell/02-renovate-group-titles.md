@@ -66,6 +66,10 @@ and `gates/renovate/renovate.test.ts`. `renovate.json` is not a gate file
       `a group rule sets commitMessageTopic to its groupName`.
 - [ ] A group whose topic is `Node.js` fails `subject-case` through the
       `check:commits` commitlint config; the committed config passes.
+- [ ] The gate lints every group's commit message, not only the node
+      group's, through the commitlint config `check:commits` uses: a test
+      gives each of the three groups in turn a text that breaks a commit
+      rule, and the gate fails on each.
 - [ ] The "no `commitMessageTopic`" test is gone; the lockfile maintenance
       and vulnerability alert tests are unchanged.
 - [ ] `findRenovateViolations` keeps its signature, and every new assertion

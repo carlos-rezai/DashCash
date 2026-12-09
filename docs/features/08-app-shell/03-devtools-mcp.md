@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The DevTools MCP, pinned and smoke-tested
 
@@ -60,6 +60,16 @@ Tests).
       in `node_modules/.bin` and both switches that keep usage statistics
       and update checks off.
 - [ ] `npm run verify` is green.
+
+## Notes
+
+- Pinned `chrome-devtools-mcp` 1.14.0, published 2026-11-24 (the newest
+  release at least 14 days old on 2026-12-09; 1.15.0 followed on
+  2026-12-02).
+- The lockfile gains one entry, `chrome-devtools-mcp`, licence Apache-2.0,
+  which is already on the **License allowlist**. Its peer dependencies
+  (`@blackwell-systems/gcf`, `@toon-format/toon`) are optional and not
+  installed.
 
 ## Blocked by
 

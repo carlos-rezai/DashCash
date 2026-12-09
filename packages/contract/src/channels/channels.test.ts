@@ -1,10 +1,48 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
-import { CHANNELS, isChannel } from './channels.ts';
+import { CHANNELS, PAGE_IDS, isChannel, type PageId } from './channels.ts';
 
 // The Contract (design log Q19–Q21, Q23): the Channels the page may send on,
 // as a runtime list, and the guard the Bridge checks a channel with.
+
+// The seven Page ids, in the Sidebar's order (design log Q22).
+const LISTED_PAGE_IDS = [
+  'dashboard',
+  'accounts',
+  'import',
+  'compare',
+  'categories',
+  'uncategorised',
+  'settings',
+] as const;
+
+// Typecheck fails when PAGE_IDS is not this readonly tuple, or PageId is not
+// derived from it.
+type Exactly<Actual, Expected> = [Actual] extends [Expected]
+  ? [Expected] extends [Actual]
+    ? true
+    : false
+  : false;
+const PAGE_IDS_IS_THE_TUPLE: Exactly<typeof PAGE_IDS, typeof LISTED_PAGE_IDS> =
+  true;
+const PAGE_ID_IS_DERIVED: Exactly<PageId, (typeof PAGE_IDS)[number]> = true;
+const PAGE_ID_IS_THE_SEVEN: Exactly<PageId, (typeof LISTED_PAGE_IDS)[number]> =
+  true;
+
+describe('PAGE_IDS', () => {
+  it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
+    expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
+    expect(PAGE_ID_IS_DERIVED).toBe(true);
+    expect(PAGE_ID_IS_THE_SEVEN).toBe(true);
+    expect(PAGE_IDS).toEqual(LISTED_PAGE_IDS);
+  });
+
+  it('is exported by the @dashcash/contract package', () => {
+    expect(contractByName.PAGE_IDS).toEqual(LISTED_PAGE_IDS);
+    expect(contractByName.PAGE_IDS).toBe(PAGE_IDS);
+  });
+});
 
 describe('CHANNELS', () => {
   it('lists app:info, the one Channel of 04', () => {

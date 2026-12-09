@@ -792,3 +792,14 @@ Alternatives:
   writes, so its **End-to-end test** is RED in ticket 23, the ticket that
   completes it (`docs/conventions.md`, Test layers). Overturn by merging
   tickets 22 and 23.
+
+## Implementation Results
+
+Deviations the human set before the build, 2026-12-09. They supersede the
+answers named; those answers stay as they were written.
+
+- **D1. The CSP allows inline styles, set by the human** (confirms Q39 as a
+  decision, no longer an assumption). `style-src 'self' 'unsafe-inline'` is
+  needed because styled-components injects its styles at run time, and a
+  static **CSP** cannot carry a nonce. `script-src` stays strict, so no
+  inline script can run.

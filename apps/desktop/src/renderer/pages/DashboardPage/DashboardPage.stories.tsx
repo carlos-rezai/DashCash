@@ -73,3 +73,28 @@ export const Dashboard: Story = {
     ).toBe(true);
   },
 };
+
+// Another day, differing from TODAY in day, month and year.
+const OTHER_DAY = new Date(2025, 8, 3);
+const OTHER_DAY_SUBTITLE =
+  'Today · 3 Sep 2025 · balances include imported transactions only';
+
+// The subtitle's day comes from Today: the page inside a TodayProvider fixed at
+// another day shows that day.
+export const DashboardOnAnotherDay: Story = {
+  render: () => (
+    <TodayProvider today={OTHER_DAY}>
+      <div data-testid="page">
+        <DashboardPage />
+      </div>
+    </TodayProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = thePage(canvasElement);
+    const subtitle = within(page).getByText(OTHER_DAY_SUBTITLE);
+    await expect(subtitle).toBeVisible();
+    await expect(subtitle.textContent, 'the subtitle exactly').toBe(
+      OTHER_DAY_SUBTITLE,
+    );
+  },
+};

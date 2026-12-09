@@ -12,7 +12,6 @@ export const Shell = styled.div<{ $height: string }>`
   height: ${({ $height }) => $height};
   min-height: ${({ theme }) => theme.size.shellMinHeight};
   background: ${({ theme }) => theme.color.bg};
-  color: ${({ theme }) => theme.color.text};
   font-family: ${({ theme }) => theme.font.body};
 `;
 
@@ -23,7 +22,6 @@ export const Overlay = styled.div<{ $compact: boolean }>`
   z-index: ${({ theme }) => theme.zIndex.sidebar};
   top: 0;
   bottom: 0;
-  left: 0;
   width: ${({ $compact, theme }) =>
     $compact ? theme.size.sidebarWidthCompact : theme.size.sidebarWidth};
   box-shadow: ${({ $compact, theme }) => ($compact ? 'none' : theme.shadow.lg)};
@@ -40,7 +38,6 @@ export const Main = styled.main`
 
 // The content column: centred, capped, padded.
 export const Content = styled.div`
-  box-sizing: border-box;
   max-width: ${({ theme }) => theme.size.contentMaxWidth};
   margin: 0 auto;
   padding: ${({ theme }) => theme.space.pagePad}

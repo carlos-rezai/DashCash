@@ -856,14 +856,16 @@ export const GivenHeight: Story = {
   args: { height: `${String(GIVEN_HEIGHT)}px` },
   play: async ({ canvasElement }) => {
     await expectHeight(canvasElement, GIVEN_HEIGHT);
+    await expectForm(canvasElement, false);
   },
 };
 
-// Never lower than 600 px.
+// Never lower than 600 px; the Sidebar still spans the whole shell.
 export const MinimumHeight: Story = {
   args: { height: `${String(BELOW_MIN_HEIGHT)}px` },
   play: async ({ canvasElement }) => {
     await expectHeight(canvasElement, MIN_HEIGHT);
+    await expectForm(canvasElement, false);
   },
 };
 

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AppShell
 
@@ -71,8 +71,13 @@ write both the code and its tests (`CLAUDE.md`, Tests).
 - Left out, as they change nothing visible in any state the app can reach:
   `display: flex; flex-direction: column` on the Sidebar's layer (the
   **Sidebar** fills it with `height: 100%`, and its `flex: 1` / `min-height: 0`
-  have no effect outside a flex parent), and `min-width: 0` on `<main>` (the
-  grid column is already `minmax(0, 1fr)`).
+  have no effect outside a flex parent), `min-width: 0` on `<main>` (`<main>`
+  scrolls itself with `overflow: auto`, so its minimum width is 0 anyway),
+  `left: 0` on the Sidebar's layer (an absolutely positioned grid child
+  already starts at the grid's left content edge), `color: theme.color.text`
+  on the shell (GlobalStyle already sets it on `html, body`) and
+  `box-sizing: border-box` on the content column (GlobalStyle gives every
+  element `border-box`).
 
 ## Blocked by
 

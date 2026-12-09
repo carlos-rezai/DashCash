@@ -35,14 +35,14 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the **Story** and fails on them.
-- [ ] `formatDay` unit tests: "26 Oct 2026"; "3 Sep 2026" (no leading zero,
+- [x] A RED commit adds the unit tests and the **Story** and fails on them.
+- [x] `formatDay` unit tests: "26 Oct 2026"; "3 Sep 2026" (no leading zero,
       "Sep", not "Sept"); every month's short name as store.js writes it.
-- [ ] `useToday` outside a provider throws an error naming
+- [x] `useToday` outside a provider throws an error naming
       `TodayProvider`; inside one it returns the provider's day.
-- [ ] The **Story** shows the heading "Dashboard" and the subtitle exactly
+- [x] The **Story** shows the heading "Dashboard" and the subtitle exactly
       "Today · 26 Oct 2026 · balances include imported transactions only".
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

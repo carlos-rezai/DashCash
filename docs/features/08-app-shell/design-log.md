@@ -723,3 +723,32 @@ Alternatives:
   tests use. Reason: Q31 fixes the duration in the App; a timer's length
   does not depend on the day, so the stories stay deterministic, and a
   prop only tests set is no part of the prototype's App (`DashCash.dc.html`).
+
+### Assumptions from prd-to-plan
+
+- **P1. Each Contract type arrives with its first user.** **Assumption:**
+  `PAGE_IDS` and `PageId` enter the **Contract** with the **Sidebar** phase
+  (its `active` and `onNavigate`), `Route` with the App in the window (its
+  **Route** state), and `UserSettings`, the guards `isPageId`, `isRoute`,
+  `isUserSettings` and the **Channels** `settings:read` and
+  `settings:write` with the **User settings** in main. Reason: Q22 and Q36
+  put them in the **Contract**, and the ticket order (Q5, PRD) builds the
+  **Sidebar** and the App before the settings ticket; a type without a
+  user would be dead code in its ticket. Overturn by moving every type
+  into the **Sidebar** ticket.
+- **P2. The Splash waits for the User settings only from the persistence
+  phase.** **Assumption:** the **Splash** phase closes the **Splash** on
+  its 1,6 s timer alone and renders the shell under it from the start; the
+  persistence phase adds Q31's "and not before the **User settings** have
+  been read" and Q32's "nothing until they are read". Reason:
+  `settings:read` exists only from the **User settings** in main, which the
+  PRD orders after the **Splash**; Q31 and Q32 hold once the feature is
+  complete. Overturn by moving the **Splash** after the persistence phase.
+- **P3. Until the persistence phase the App keeps no Sidebar choice.**
+  **Assumption:** in the App-in-the-window phase the App passes no
+  `sidebarCompact` and stores nothing on `onSidebarCompactChange`; AppShell
+  keeps the choice in its own state for the session (A1). Reason: the
+  **Sidebar choice** is a **User setting** (Q34), which has no **Channel**
+  before the persistence phase, and A1 already makes AppShell hold the
+  choice after the toggle. Overturn by keeping the choice in App state from
+  the start.

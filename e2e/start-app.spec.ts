@@ -152,6 +152,38 @@ test('Start the app', async ({ app, window }) => {
     'rgb(22, 34, 47)',
   );
 
+  // The global style and the fonts, which only the real entry brings (the
+  // Storybook preview wraps every story in both): the ground and ink of the
+  // body (--color-bg, #1b2a39; --color-text, #e9f1fa) with no margin, the
+  // heading in Barlow Condensed 600 (compared without quotes, as Chromium
+  // quotes only a name with a space), and that face actually loaded from the
+  // self-hosted files, which only the entry's font import declares.
+  const body = window.locator('body');
+  await expect(body).toHaveCSS('background-color', 'rgb(27, 42, 57)');
+  await expect(body).toHaveCSS('color', 'rgb(233, 241, 250)');
+  await expect(body).toHaveCSS('margin', '0px');
+  const heading = await window
+    .getByRole('heading', { level: 1, name: 'Dashboard' })
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        family: (style.fontFamily.split(',')[0] ?? '')
+          .trim()
+          .replace(/^(["'])(.*)\1$/, '$2'),
+        weight: style.fontWeight,
+      };
+    });
+  expect(heading).toEqual({ family: 'Barlow Condensed', weight: '600' });
+  const loadedFaces = await window.evaluate(async () => {
+    const faces = await document.fonts.load('600 16px "Barlow Condensed"');
+    return faces.map(
+      (face) => `${face.family.replace(/["']/g, '')} ${face.status}`,
+    );
+  });
+  expect(loadedFaces, 'Barlow Condensed 600 is loaded').toEqual([
+    'Barlow Condensed loaded',
+  ]);
+
   // The policy is in force, not just present: without 'unsafe-eval' in
   // script-src the page cannot turn a string into code, so any loosening that
   // allows it fails here. DevTools lets code evaluated through it generate

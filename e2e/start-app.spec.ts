@@ -20,8 +20,9 @@ const BUILT_PRELOAD = new URL(
 // The User flow "Start the app" (design log Q40): on a fresh Data folder the
 // App build opens exactly one window, titled "DashCash", with context
 // isolation and the sandbox on, Node integration off, and no `require` or
-// `process` in the page; the page shows the App on the Dashboard, with the
-// App version in the expanded Sidebar. Later
+// `process` in the page; the page opens on the Splash and, once it has gone,
+// shows the App on the Dashboard, with the App version in the expanded
+// Sidebar. Later
 // tickets add their facts to this one test.
 //
 // The App fixture has no test of its own (design log Q39): this flow checks
@@ -53,7 +54,14 @@ test.afterAll(() => {
   expect(existsSync(dataFolder), 'the Data folder is deleted').toBe(false);
 });
 
+// The Splash (design log Q31): the App opens on the LoadingOverlay's splash, a
+// status named by its fallback title, for one loader loop of 1,6 s.
+const SPLASH_NAME = 'Opening your accounts…';
+
 test('Start the app', async ({ app, window }) => {
+  const splash = window.getByRole('status', { name: SPLASH_NAME });
+  await expect(splash, 'the App opens on the Splash').toBeVisible();
+
   const dataFolder = await app.evaluate(() => process.env.DASHCASH_DATA_FOLDER);
   const rendererUrl = await app.evaluate(
     () => process.env.ELECTRON_RENDERER_URL,
@@ -141,6 +149,9 @@ test('Start the app', async ({ app, window }) => {
     ],
     scripts: [{ type: 'module', hasSrc: true }],
   });
+
+  // The shell checks wait for the Splash to go, which takes the 1,6 s timer.
+  await expect(splash, 'the Splash gone').toBeHidden();
 
   // The App on a real screen (design log Q21): the Dashboard heading, and the
   // Sidebar styled by the Theme, its computed background the sunken ground

@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PageId, Route } from '@dashcash/contract';
+import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -38,6 +39,16 @@ const NAV_NAME = 'Main';
 const TO_DO = 'To do';
 // The Logo's accessible name.
 const LOGO_NAME = 'DashCash';
+
+// The Splash: the LoadingOverlay's splash variant without a title, a status
+// named by its fallback title, with the wordmark above that title.
+const SPLASH_NAME = 'Opening your accounts…';
+const WORDMARK = 'DashCash';
+// The Splash timer (design log Q31): one loader loop, 1,6 s from mount.
+const SPLASH_MS = 1600;
+// How long a story waits for the Splash to go: above the timer, below the
+// 4 s fallback of DashCash.dc.html, which the App leaves out.
+const SPLASH_WAIT = 3000;
 
 // Each Page's title, which is also its Sidebar link's label.
 const TITLES: Record<PageId, string> = {
@@ -101,7 +112,7 @@ function appInfoRequests(): { channel: string; request: unknown }[] {
 
 // The App on TODAY and beside it, never shown, what it should show on this
 // Page: the Sidebar with this link marked, this version (none when
-// undefined) and no uncategorised rows, and the Page itself.
+// undefined) and no uncategorised rows, the Page itself, and the Splash.
 function renderApp(page: PageId, version: string | undefined) {
   return (
     <>
@@ -119,6 +130,9 @@ function renderApp(page: PageId, version: string | undefined) {
       </div>
       <div hidden data-testid="reference-page">
         <TodayProvider today={TODAY}>{PAGES[page]}</TodayProvider>
+      </div>
+      <div hidden data-testid="reference-splash">
+        <LoadingOverlay open variant="splash" />
       </div>
     </>
   );
@@ -154,6 +168,33 @@ function sameMarkup(actual: Element, expected: Element): boolean {
     return template.content;
   };
   return parse(actual).isEqualNode(parse(expected));
+}
+
+function querySplash(canvasElement: HTMLElement): HTMLElement | null {
+  return within(theApp(canvasElement)).queryByRole('status', {
+    name: SPLASH_NAME,
+  });
+}
+
+// Waits for the Splash to go, letting the real timer run (A9): it waits up to
+// SPLASH_WAIT, and resolves once the App shows no Splash.
+async function waitForSplashToGo(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(
+    async () => {
+      await expect(querySplash(canvasElement), 'the Splash gone').toBeNull();
+    },
+    { timeout: SPLASH_WAIT },
+  );
+}
+
+// Before a story acts: the App opens on the Splash, which goes once the real
+// timer has run.
+async function waitOutSplash(canvasElement: HTMLElement): Promise<void> {
+  await expect(
+    querySplash(canvasElement),
+    'the App opens on the Splash',
+  ).not.toBeNull();
+  await waitForSplashToGo(canvasElement);
 }
 
 // The App shows this Page and nothing else in its main column, and its
@@ -213,6 +254,7 @@ function navigateTo(page: PageId): Story {
   return {
     render: () => renderApp(page, VERSION),
     play: async ({ canvasElement }) => {
+      await waitOutSplash(canvasElement);
       await userEvent.click(theLink(canvasElement, page));
       await expectShows(canvasElement, page, VERSION);
       await expect(
@@ -249,6 +291,7 @@ export const Dashboard: Story = {
     await expect(TODAY_IS_A_DATE).toBe(true);
     await expect(ROUTE_IS_A_PAGE_AND_AN_ACCOUNT).toBe(true);
 
+    await waitOutSplash(canvasElement);
     await expectShows(canvasElement, 'dashboard', VERSION);
     const subtitle = within(theMain(canvasElement)).getByText(
       DASHBOARD_SUBTITLE,
@@ -257,6 +300,67 @@ export const Dashboard: Story = {
     await expect(subtitle.textContent, 'the subtitle exactly').toBe(
       DASHBOARD_SUBTITLE,
     );
+  },
+};
+
+// When the running story last rendered the App: before its mount, so before
+// the Splash timer starts.
+let renderedAt = 0;
+
+// True when the element on top at the centre of the window is the given one
+// or lies inside it.
+function isOnTopAtCentre(element: Element): boolean {
+  const top = document.elementFromPoint(
+    window.innerWidth / 2,
+    window.innerHeight / 2,
+  );
+  return top !== null && element.contains(top);
+}
+
+// The App opens on the Splash: the LoadingOverlay's splash without a title, a
+// status named "Opening your accounts…" with the wordmark, over the whole
+// window. Once the real 1,6 s timer has run it is gone, and the Dashboard is
+// shown.
+export const SplashAtStart: Story = {
+  render: () => {
+    renderedAt = performance.now();
+    return renderApp('dashboard', VERSION);
+  },
+  play: async ({ canvasElement }) => {
+    const splash = within(theApp(canvasElement)).getByRole('status', {
+      name: SPLASH_NAME,
+    });
+    await expect(splash, 'the Splash').toBeVisible();
+    await expect(
+      within(splash).getByText(WORDMARK),
+      'the wordmark on the Splash',
+    ).toBeVisible();
+    await expect(
+      within(splash).getByText(SPLASH_NAME),
+      'the title on the Splash',
+    ).toBeVisible();
+    const reference =
+      within(canvasElement).getByTestId('reference-splash').firstElementChild;
+    await expect(
+      reference !== null && sameMarkup(splash, reference),
+      'the LoadingOverlay as the Splash, without a title',
+    ).toBe(true);
+    await expect(isOnTopAtCentre(splash), 'the Splash over the window').toBe(
+      true,
+    );
+
+    await waitForSplashToGo(canvasElement);
+    await expect(
+      performance.now() - renderedAt,
+      'the Splash stays for the whole 1,6 s timer',
+    ).toBeGreaterThanOrEqual(SPLASH_MS);
+
+    await expectShows(canvasElement, 'dashboard', VERSION);
+    const heading = within(theMain(canvasElement)).getByRole('heading', {
+      level: 1,
+      name: TITLES.dashboard,
+    });
+    await expect(heading, 'the Dashboard heading').toBeVisible();
   },
 };
 
@@ -273,6 +377,7 @@ export const NavigateToSettings: Story = navigateTo('settings');
 // From another Page, the Dashboard link brings the Dashboard back.
 export const NavigateBackToDashboard: Story = {
   play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
     await userEvent.click(theLink(canvasElement, 'accounts'));
     await expect(
       within(theMain(canvasElement)).getByRole('heading', {
@@ -297,6 +402,7 @@ export const NavigateBackToDashboard: Story = {
 // it as the version line under the logo: "Version 9.8.7".
 export const VersionUnderTheLogo: Story = {
   play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
     await expectShows(canvasElement, 'dashboard', VERSION);
     const nav = theNav(canvasElement);
     const line = within(nav).getByText(VERSION_LINE);
@@ -349,6 +455,7 @@ export const VersionUnreadable: Story = {
   },
   render: () => renderApp('dashboard', undefined),
   play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
     await waitFor(async () => {
       await expect(
         appInfoRequests(),

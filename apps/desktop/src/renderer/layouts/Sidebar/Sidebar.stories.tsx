@@ -6,6 +6,7 @@ import type { PageId } from '@dashcash/contract';
 import { Logo } from '../../components/Logo/Logo.tsx';
 import { NavItem } from '../../components/NavItem/NavItem.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
+import { elementAt } from '../../test-support/elementAt/elementAt.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { Sidebar } from './Sidebar.tsx';
@@ -417,7 +418,8 @@ async function expectNoVersion(
   const nav = theNav(canvasElement);
   await expect(within(nav).queryByText(/Version/), 'no version').toBeNull();
   await expect(
-    box(theButtons(canvasElement)[0]).top - box(theMark(canvasElement)).bottom,
+    box(elementAt(theButtons(canvasElement), 0)).top -
+      box(theMark(canvasElement)).bottom,
     'links under the Logo',
   ).toBeCloseTo(GROUP_GAP, 1);
   await expectLogo(canvasElement, compact);
@@ -439,7 +441,7 @@ async function expectLinks(
   ];
   for (const [index, link] of links.entries()) {
     await expect(
-      buttons[index].outerHTML === references[index]?.outerHTML,
+      elementAt(buttons, index).outerHTML === references[index]?.outerHTML,
       `the ${link.label} NavItem`,
     ).toBe(true);
   }
@@ -465,16 +467,16 @@ async function expectPageLinks(
   const buttons = theButtons(canvasElement);
   const edges = contentEdges(canvasElement, compact);
   await expect(
-    box(buttons[0]).top - box(above).bottom,
+    box(elementAt(buttons, 0)).top - box(above).bottom,
     'group gap',
   ).toBeCloseTo(GROUP_GAP, 1);
   for (const [index] of LINKS.entries()) {
-    const link = box(buttons[index]);
+    const link = box(elementAt(buttons, index));
     await expect(link.left, 'link left').toBeCloseTo(edges.left, 1);
     await expect(link.right, 'link right').toBeCloseTo(edges.right, 1);
     if (index > 0) {
       await expect(
-        link.top - box(buttons[index - 1]).bottom,
+        link.top - box(elementAt(buttons, index - 1)).bottom,
         'link gap',
       ).toBeCloseTo(LINK_GAP, 1);
     }
@@ -487,7 +489,7 @@ async function expectToDoGroup(canvasElement: HTMLElement): Promise<void> {
   const nav = theNav(canvasElement);
   const buttons = theButtons(canvasElement);
   const kicker = within(nav).getByText(KICKER);
-  const uncategorised = buttons[LINKS.length];
+  const uncategorised = elementAt(buttons, LINKS.length);
   await expect(kicker.innerText, 'in capitals').toBe(KICKER.toUpperCase());
   const style = getComputedStyle(kicker);
   await expect(style.fontSize, 'kicker size').toBe(KICKER_FONT_SIZE);
@@ -500,7 +502,7 @@ async function expectToDoGroup(canvasElement: HTMLElement): Promise<void> {
     'kicker inset',
   ).toBeCloseTo(KICKER_INSET, 1);
   await expect(
-    box(kicker).top - box(buttons[LINKS.length - 1]).bottom,
+    box(kicker).top - box(elementAt(buttons, LINKS.length - 1)).bottom,
     'kicker gap',
   ).toBeCloseTo(GROUP_GAP, 1);
   await expect(
@@ -518,7 +520,8 @@ async function expectRailToDoGroup(canvasElement: HTMLElement): Promise<void> {
     'no kicker',
   ).toBeNull();
   await expect(
-    box(buttons[LINKS.length]).top - box(buttons[LINKS.length - 1]).bottom,
+    box(elementAt(buttons, LINKS.length)).top -
+      box(elementAt(buttons, LINKS.length - 1)).bottom,
     'Uncategorised gap',
   ).toBeCloseTo(GROUP_GAP, 1);
 }
@@ -541,7 +544,7 @@ async function expectBottom(
 ): Promise<void> {
   const buttons = theButtons(canvasElement);
   const toggle = theToggle(canvasElement, compact);
-  const settings = buttons[buttons.length - 2];
+  const settings = elementAt(buttons, buttons.length - 2);
   const edges = contentEdges(canvasElement, compact);
   await expect(buttons[buttons.length - 1] === toggle, 'toggle last').toBe(
     true,
@@ -701,7 +704,7 @@ async function expectClicks(
   const links = shownLinks(args);
   const buttons = theButtons(canvasElement);
   for (const [index, link] of links.entries()) {
-    await userEvent.click(buttons[index]);
+    await userEvent.click(elementAt(buttons, index));
     await expect(args.onNavigate).toHaveBeenCalledTimes(index + 1);
     await expect(args.onNavigate).toHaveBeenLastCalledWith(link.page);
   }

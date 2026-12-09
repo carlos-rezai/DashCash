@@ -6,9 +6,9 @@ import type { PageId } from '@dashcash/contract';
 import { Logo } from '../../components/Logo/Logo.tsx';
 import { NavItem } from '../../components/NavItem/NavItem.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
-import { elementAt } from '../../test-support/elementAt/elementAt.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
 import { Sidebar } from './Sidebar.tsx';
 
 // The colours a reader sees, written out from dashcash-dark.css and
@@ -418,7 +418,7 @@ async function expectNoVersion(
   const nav = theNav(canvasElement);
   await expect(within(nav).queryByText(/Version/), 'no version').toBeNull();
   await expect(
-    box(elementAt(theButtons(canvasElement), 0)).top -
+    box(takeElementAt(theButtons(canvasElement), 0)).top -
       box(theMark(canvasElement)).bottom,
     'links under the Logo',
   ).toBeCloseTo(GROUP_GAP, 1);
@@ -441,7 +441,7 @@ async function expectLinks(
   ];
   for (const [index, link] of links.entries()) {
     await expect(
-      elementAt(buttons, index).outerHTML === references[index]?.outerHTML,
+      takeElementAt(buttons, index).outerHTML === references[index]?.outerHTML,
       `the ${link.label} NavItem`,
     ).toBe(true);
   }
@@ -467,16 +467,16 @@ async function expectPageLinks(
   const buttons = theButtons(canvasElement);
   const edges = contentEdges(canvasElement, compact);
   await expect(
-    box(elementAt(buttons, 0)).top - box(above).bottom,
+    box(takeElementAt(buttons, 0)).top - box(above).bottom,
     'group gap',
   ).toBeCloseTo(GROUP_GAP, 1);
   for (const [index] of LINKS.entries()) {
-    const link = box(elementAt(buttons, index));
+    const link = box(takeElementAt(buttons, index));
     await expect(link.left, 'link left').toBeCloseTo(edges.left, 1);
     await expect(link.right, 'link right').toBeCloseTo(edges.right, 1);
     if (index > 0) {
       await expect(
-        link.top - box(elementAt(buttons, index - 1)).bottom,
+        link.top - box(takeElementAt(buttons, index - 1)).bottom,
         'link gap',
       ).toBeCloseTo(LINK_GAP, 1);
     }
@@ -489,7 +489,7 @@ async function expectToDoGroup(canvasElement: HTMLElement): Promise<void> {
   const nav = theNav(canvasElement);
   const buttons = theButtons(canvasElement);
   const kicker = within(nav).getByText(KICKER);
-  const uncategorised = elementAt(buttons, LINKS.length);
+  const uncategorised = takeElementAt(buttons, LINKS.length);
   await expect(kicker.innerText, 'in capitals').toBe(KICKER.toUpperCase());
   const style = getComputedStyle(kicker);
   await expect(style.fontSize, 'kicker size').toBe(KICKER_FONT_SIZE);
@@ -502,7 +502,7 @@ async function expectToDoGroup(canvasElement: HTMLElement): Promise<void> {
     'kicker inset',
   ).toBeCloseTo(KICKER_INSET, 1);
   await expect(
-    box(kicker).top - box(elementAt(buttons, LINKS.length - 1)).bottom,
+    box(kicker).top - box(takeElementAt(buttons, LINKS.length - 1)).bottom,
     'kicker gap',
   ).toBeCloseTo(GROUP_GAP, 1);
   await expect(
@@ -520,8 +520,8 @@ async function expectRailToDoGroup(canvasElement: HTMLElement): Promise<void> {
     'no kicker',
   ).toBeNull();
   await expect(
-    box(elementAt(buttons, LINKS.length)).top -
-      box(elementAt(buttons, LINKS.length - 1)).bottom,
+    box(takeElementAt(buttons, LINKS.length)).top -
+      box(takeElementAt(buttons, LINKS.length - 1)).bottom,
     'Uncategorised gap',
   ).toBeCloseTo(GROUP_GAP, 1);
 }
@@ -544,7 +544,7 @@ async function expectBottom(
 ): Promise<void> {
   const buttons = theButtons(canvasElement);
   const toggle = theToggle(canvasElement, compact);
-  const settings = elementAt(buttons, buttons.length - 2);
+  const settings = takeElementAt(buttons, buttons.length - 2);
   const edges = contentEdges(canvasElement, compact);
   await expect(buttons[buttons.length - 1] === toggle, 'toggle last').toBe(
     true,
@@ -704,7 +704,7 @@ async function expectClicks(
   const links = shownLinks(args);
   const buttons = theButtons(canvasElement);
   for (const [index, link] of links.entries()) {
-    await userEvent.click(elementAt(buttons, index));
+    await userEvent.click(takeElementAt(buttons, index));
     await expect(args.onNavigate).toHaveBeenCalledTimes(index + 1);
     await expect(args.onNavigate).toHaveBeenLastCalledWith(link.page);
   }
@@ -733,6 +733,25 @@ function ease(time: number): number {
   return curve((low + high) / 2, 0.1, 1);
 }
 
+// A quarter of the way through the time, the width of an expanding Rail is
+// about 122 px. The Brand's column, with the prototype's min-width: 0, is
+// narrower than the Logo then, so the version line, already shown, wraps onto
+// two lines and pushes the links down one line until the width has passed
+// about 140 px. Without the rule the column would stay as wide as the Logo.
+const EARLY = 0.25;
+
+// The version line's height and the first link's top, as they are now.
+function readVersionAndFirstLink(canvasElement: HTMLElement): {
+  versionHeight: number;
+  firstLinkTop: number;
+} {
+  const line = within(theNav(canvasElement)).getByText(VERSION_TEXT);
+  return {
+    versionHeight: box(line).height,
+    firstLinkTop: box(takeElementAt(theButtons(canvasElement), 0)).top,
+  };
+}
+
 // After a press on the toggle the width moves from one form's to the other's
 // over 180 ms, ease: halfway through the time it stands where ease puts it.
 async function expectWidthMoves(
@@ -741,6 +760,7 @@ async function expectWidthMoves(
   to: number,
 ): Promise<void> {
   const nav = theNav(canvasElement);
+  const expanding = to > from;
   await expect(box(nav).width, 'before').toBeCloseTo(from, 1);
   await userEvent.click(theToggle(canvasElement, from === RAIL_WIDTH));
   await new Promise(requestAnimationFrame);
@@ -759,6 +779,8 @@ async function expectWidthMoves(
     WIDTH_DURATION_MS,
   );
   moving.pause();
+  moving.currentTime = WIDTH_DURATION_MS * EARLY;
+  const early = expanding ? readVersionAndFirstLink(canvasElement) : undefined;
   moving.currentTime = WIDTH_DURATION_MS / 2;
   await expect(box(nav).width, 'halfway').toBeCloseTo(
     from + (to - from) * ease(0.5),
@@ -766,6 +788,17 @@ async function expectWidthMoves(
   );
   moving.finish();
   await expect(box(nav).width, 'after').toBeCloseTo(to, 1);
+  if (early !== undefined) {
+    const settled = readVersionAndFirstLink(canvasElement);
+    await expect(
+      early.versionHeight,
+      'the version on two lines while it widens',
+    ).toBeCloseTo(settled.versionHeight * 2, 1);
+    await expect(
+      early.firstLinkTop - settled.firstLinkTop,
+      'the links pushed down a line',
+    ).toBeCloseTo(settled.versionHeight, 1);
+  }
 }
 
 const meta = {

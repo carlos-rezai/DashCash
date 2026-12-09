@@ -6,7 +6,6 @@ type CompactProps = { $compact: boolean };
 // hairline on its right; 208 px wide, the Rail 64 px with narrower padding.
 // The width moves when the form changes; what does not fit is cut off.
 export const Nav = styled.nav<CompactProps>`
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.space.space6};
@@ -27,7 +26,6 @@ export const Nav = styled.nav<CompactProps>`
 // side, or centred on the Rail.
 export const Brand = styled.div<CompactProps>`
   display: flex;
-  align-items: flex-start;
   justify-content: ${({ $compact }) => ($compact ? 'center' : 'flex-start')};
   padding: 0
     ${({ $compact, theme }) => ($compact ? '0' : theme.space.sidebarLogoInset)};
@@ -81,7 +79,6 @@ export const Bottom = styled.div`
 // The toggle: icon only, its icon inset like a NavItem's or centred on the
 // Rail; it takes the hover tint and the text colour under the pointer.
 export const Toggle = styled.button<CompactProps>`
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: ${({ $compact }) => ($compact ? 'center' : 'flex-start')};

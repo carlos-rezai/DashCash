@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Sidebar
 
@@ -74,7 +74,10 @@ code and its tests (`CLAUDE.md`, Tests).
 - Prototype rules left out because they change nothing visible in any state
   the app can reach: the toggle's `font: inherit` and `font-size: 13px` (it
   holds only an icon, no text) and its `gap: 10px` (one child); likewise the
-  logo row's `gap: 8px` (one child).
+  logo row's `gap: 8px` (one child); the logo row's `align-items: flex-start`
+  (its one child, the column, is as high as itself either way); and the
+  `box-sizing: border-box` on the nav and the toggle (GlobalStyle already
+  sets it on every element).
 
 ## Blocked by
 

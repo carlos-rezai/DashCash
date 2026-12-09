@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Shared story helpers: setViewport and the Fake bridge
 

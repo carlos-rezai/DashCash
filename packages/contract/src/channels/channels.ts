@@ -33,6 +33,9 @@ export const PAGE_IDS = [
 
 export type PageId = (typeof PAGE_IDS)[number];
 
+// Where the app is: a Page id and an account, '' for none.
+export type Route = { page: PageId; accountId: string };
+
 // What the Preload exposes to the page as `window.dashcash`.
 export type DashCashBridge = {
   invoke<C extends Channel>(

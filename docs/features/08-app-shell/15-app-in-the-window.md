@@ -54,19 +54,19 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the App's **Stories** and the extended "Start the
+- [x] A RED commit adds the App's **Stories** and the extended "Start the
       app", and fails on them.
-- [ ] App **Stories** (**Today** 26 Oct 2026): the Dashboard with its
+- [x] App **Stories** (**Today** 26 Oct 2026): the Dashboard with its
       subtitle "Today · 26 Oct 2026 · balances include imported
       transactions only"; a click on each **Sidebar** link, Settings
       included, shows its **Page** and marks the link; no "To do" group.
-- [ ] `index.html` carries exactly the **CSP** above, a root element and
+- [x] `index.html` carries exactly the **CSP** above, a root element and
       one module script; no `@vitejs/plugin-react` and no router library.
-- [ ] End-to-end test for "Start the app" in `e2e/`: it checks the new
+- [x] End-to-end test for "Start the app" in `e2e/`: it checks the new
       **CSP**, the one module script, the Dashboard heading and the styled
       **Sidebar**, and passes against the **App build**; the eval check
       still holds.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

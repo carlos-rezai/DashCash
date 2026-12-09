@@ -589,6 +589,18 @@ describe('the Renovate rule on invented configs', () => {
       expect(await check(config)).toEqual([GROUP_TOPIC]);
     });
 
+    it('takes no title topic from the groupName of a group leaving its topic to Renovate', async () => {
+      const config = sampleConfig({
+        packageRules: [
+          without(group('Npm'), 'commitMessageTopic'),
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+
+      expect(await check(config)).toEqual([GROUP_TOPIC]);
+    });
+
     it('fails the Node group titled update Node.js on subject-case', async () => {
       const config = sampleConfigWithScope('nodeGroup', {
         commitMessageTopic: 'Node.js',

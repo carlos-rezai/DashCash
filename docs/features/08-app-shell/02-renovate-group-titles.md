@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Renovate group titles in lower case
 

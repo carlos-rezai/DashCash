@@ -39,20 +39,14 @@ export function App({ today }: { today: Date }) {
 
   // Read once at mount; a rejected read leaves the version out.
   useEffect(() => {
-    let mounted = true;
     readAppInfo().then(
       (info) => {
-        if (mounted) {
-          setVersion(info.version);
-        }
+        setVersion(info.version);
       },
       () => {
         // No version line, and no error.
       },
     );
-    return () => {
-      mounted = false;
-    };
   }, []);
 
   return (

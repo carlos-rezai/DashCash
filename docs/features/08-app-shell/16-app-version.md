@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The App version under the logo
 
@@ -35,17 +35,17 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the App **Stories**, the `readAppInfo` unit test
+- [x] A RED commit adds the App **Stories**, the `readAppInfo` unit test
       and the "Start the app" change, and fails on them.
-- [ ] `readAppInfo` returns the **Bridge**'s promise for `app:info`.
-- [ ] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
+- [x] `readAppInfo` returns the **Bridge**'s promise for `app:info`.
+- [x] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
       the version line "Version {version}" under the logo; a rejecting
       `app:info` shows no version line and no error; the stories of
       ticket 15 still pass.
-- [ ] End-to-end test for "Start the app" in `e2e/`: the version line with
+- [x] End-to-end test for "Start the app" in `e2e/`: the version line with
       the desktop manifest's version, whatever the screen's width; it
       passes against the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

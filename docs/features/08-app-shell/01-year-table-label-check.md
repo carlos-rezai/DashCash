@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # YearTable's label check on the layout
 

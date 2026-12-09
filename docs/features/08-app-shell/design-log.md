@@ -752,3 +752,43 @@ Alternatives:
   before the persistence phase, and A1 already makes AppShell hold the
   choice after the toggle. Overturn by keeping the choice in App state from
   the start.
+
+### Assumptions from prd-to-issues
+
+- **I1. The App in the window and its version line are two tickets.**
+  **Assumption:** plan phase 15 is cut in two. Ticket 15 brings
+  `index.html` (root element, one module script, the **CSP**), the entry,
+  `Route` in the **Contract** and the App with **Today**, the **Route**
+  state, AppShell and the seven **Pages**; "Start the app" checks the
+  **CSP**, the one module script, the Dashboard heading and the styled
+  **Sidebar**. Ticket 16 brings `api/readAppInfo/`, the `window.dashcash`
+  declaration in `renderer/types/`, the App reading `app:info` (a failure
+  leaves the version out) and "Start the app"'s version line. Reason: phase
+  15 crosses the HTML, the entry, the App, the **Contract**, the renderer
+  `api/` and the **End-to-end tests**; each half is a vertical slice of its
+  own, and the version line is the only part that needs the **Bridge** and
+  the **Fake bridge**, so each step stays inside its 100k budget. Overturn
+  by merging tickets 15 and 16.
+- **I2. Reading and writing the User settings in main are two tickets.**
+  **Assumption:** plan phase 19 is cut in two. Ticket 20 brings
+  `UserSettings`, `isPageId`, `isRoute` and `settings:read` in the
+  **Contract**, the **Migration** `create the settings table`,
+  `main/db/readUserSettings/` and its handler in `startApp`. Ticket 21
+  brings `isUserSettings`, `settings:write`, `main/db/writeUserSettings/`
+  and its handler. Reason: each half runs through the **Contract**, the
+  **Database** and the IPC wiring on its own; `readUserSettings` checks each
+  row with its key's guard (`isRoute`, a boolean), not with
+  `isUserSettings`, so the read needs nothing from the write. This refines
+  P1's "the guards and the two **Channels** with the **User settings** in
+  main". Overturn by merging tickets 20 and 21.
+- **I3. Opening on the stored settings and storing them are two
+  tickets.** **Assumption:** plan phase 20 is cut in two. Ticket 22 brings
+  `api/readSettings/` and the App reading `settings:read` at mount: the
+  **Splash** waits for the read, the shell opens on the stored **Route** and
+  **Sidebar choice**, a failed read leaves the defaults. Ticket 23 brings
+  `api/writeSettings/`, the writes on navigation and toggle (a failed write
+  ignored), the **App fixture**'s `relaunch` and "Reopen on the last page".
+  Reason: thinness; the **User flow** is complete only when the App also
+  writes, so its **End-to-end test** is RED in ticket 23, the ticket that
+  completes it (`docs/conventions.md`, Test layers). Overturn by merging
+  tickets 22 and 23.

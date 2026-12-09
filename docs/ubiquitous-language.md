@@ -46,7 +46,7 @@
 | **Pinned action** (new) | A workflow `uses:` that names a full commit SHA, with its release as a trailing comment. | Locked action, tagged action |
 | **Daily run** (updated) | The scheduled workflow on `main` whose jobs run the audit, the **Quarantine check**, a full-history secret scan and the **Mutation run**. | Nightly, cron job |
 | **Renovate PR** (new) | A pull request from a `renovate/*` branch that updates dependencies, its commits naming the feature `supply-chain`. | Bot PR, dependency PR |
-| **Commit-message parts** (new) | Renovate's prefix, action, topic, extra and suffix, from which it assembles every commit message and **Renovate PR** title; `renovate.json` sets only these, never the whole message or title. | Commit template, PR title setting |
+| **Commit-message parts** (updated) | Renovate's prefix, action, topic, extra and suffix, from which it assembles every commit message and **Renovate PR** title; `renovate.json` sets only these, never the whole message or title, and each group rule sets its topic to its lower-case `groupName`. | Commit template, PR title setting |
 | **Hold rule** (new) | A Renovate rule that keeps a dependency back: Node and TypeScript majors disabled, `@types/node` capped at the major in `.nvmrc`; a human lifts it in a ticket. | Pin, freeze, ignore rule |
 | **Release age** (new) | The days since a dependency version was published; Renovate proposes, and a ticket pins, only versions at least 14 days old. | Cooldown, quarantine, waiting period |
 | **Lockfile refresh** (new) | Re-resolving every transitive dependency in `package-lock.json` to the newest version its range allows, the exact pins in `package.json` unchanged; Renovate's lockfile maintenance does it, titled "refresh the lockfile". | Lockfile maintenance, npm update, reinstall |
@@ -166,6 +166,26 @@
 | **Entry date rules** (new) | The rules an **Audit exception** and a **Quarantine entry** share: added no later than today, and an **Expiry date** not before the added date and at most the limit after it (90 or 30 days). | Date checks, expiry logic |
 | **Quarantine check** (new) | The gate, in **Verify** and the **Daily run**, that fails on a malformed **Quarantine**, a missing test or ticket file, or a **Quarantine entry** past its **Expiry date**. | Flaky check, expiry job |
 
+## App shell and navigation
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Layout** (new) | A React component of the layouts **Layer**: page chrome without data, such as AppShell, Sidebar or PageLayout. | Template, frame, wrapper |
+| **App shell** (new) | The AppShell **Layout**: the 64 px slot with the **Sidebar** on top and the scrolling main column around every **Page**. | Chrome, frame, desktop shell |
+| **Sidebar** (new) | The navigation panel of the **App shell**: logo, version, the page links, the "To do" group, Settings and the collapse toggle. | Nav, menu, drawer |
+| **Rail** (new) | The **Sidebar**'s compact 64 px form, icons only. | Collapsed sidebar, mini sidebar, compact mode |
+| **Sidebar choice** (new) | The **Rail** or the expanded **Sidebar** the user picked with the toggle, kept as a **User setting**; without one the **Sidebar** is a **Rail** below a 1200 px window. | Compact preference, pinned state |
+| **Page** (new) | One screen of the pages **Layer**, a PageLayout with feature modules, shown for one **Page id**. | Screen, view, tab |
+| **Page id** (new) | The name of a **Page**: `dashboard`, `accounts`, `import`, `compare`, `categories`, `uncategorised` or `settings`. | Route name, page key |
+| **Route** (new) | The **Page id** and account (`''` for none) the app shows; navigating sets it and keeps it as a **User setting**. | URL, path, location |
+| **User setting** (new) | One preference the app keeps for the user in the **Database**'s settings table, read and written over the `settings:read` and `settings:write` **Channels**, such as the **Route** or the **Sidebar choice**. | Preference, localStorage, config |
+| **Splash** (new) | The LoadingOverlay's full-screen splash variant, shown once at start for one loader loop and until the **User settings** are read. | Boot screen, loading screen |
+| **Loading overlay** (new) | The LoadingOverlay's overlay variant: a backdrop with a raised panel that blocks the app during a long task. | Spinner, modal loader |
+| **Snackbar host** (new) | The SnackbarHost **Component** that stacks the newest three snackbars at the bottom right. | Toaster, toast container |
+| **Today** (new) | The calendar day the app treats as now: read once from the clock when the App starts and passed down by a provider, fixed at 26 Oct 2026 in **Stories** and tests; the domain takes it as a parameter. | Now, current date, `Date.now()` |
+| **Fake bridge** (new) | The `test-support/` stand-in for `window.dashcash` in **Stories**: it answers each **Channel** from given values, records the requests and rejects where told. | Mock IPC, stub API |
+| **DevTools MCP** (new) | The `chrome-devtools-mcp` server, a pinned root dev dependency, through which an agent inspects the app running from `npm run dev` on the **Debug port**. | Chrome MCP, browser tool |
+
 ## Relationships
 
 - A **Feature** has exactly one **Feature folder**, one branch and one feature pull request.
@@ -197,6 +217,12 @@
 - (new) Each **Story** is one **Story test**; its **Play function** and the **Accessibility check** run inside it, and **Verify** runs every **Story test**.
 - (new) **Changed-lines coverage** counts the unit tests and the **Story tests** together; below the **Coverage threshold** it fails **Verify**.
 - (new) The Amount **Primitive** shows **Cents** in the **Money format**, coloured by **Polarity** unless its **Tone** says otherwise; the payoff uses the **Milestone tone**.
+- (new) The App shows exactly one **Page**, the one its **Route** names, inside exactly one **App shell** with one **Sidebar**; navigating stores the **Route** as a **User setting**.
+- (new) The **Sidebar** is a **Rail** below a 1200 px window unless a **Sidebar choice** is stored; the **App shell** always reserves only the **Rail**'s width, so the expanded **Sidebar** covers the content and never moves it.
+- (new) The **Splash** covers the **App shell** at start until one loader loop has passed and the **User settings** are read; a failed read leaves the defaults, the Dashboard and the automatic **Rail**.
+- (new) Every **User setting** passes its **Contract** guard in the **Main process** on each write and each read; a stored value that fails it counts as unset.
+- (new) A **Story** that reads data runs against a **Fake bridge**; a **Story** that shows **Today** gets the fixed day from a provider.
+- (updated) Every **Renovate PR** title is assembled from the **Commit-message parts** and passes the commitlint config of the commit gate, each group's title included.
 
 ## Example dialogue
 
@@ -238,6 +264,12 @@
 > **Domain expert:** "Never. The amount is **Cents**; the Amount **Primitive** renders it in the **Money format** through the domain's formatter and colours it by **Polarity**, unless you pass a **Tone** such as `danger`. Colours come from **Tokens** of the **Theme**, never a hex in your styles."
 > **Dev:** "My pull request is red on `check:coverage`, but every test passes."
 > **Domain expert:** "Your **Changed-lines coverage** is under the **Coverage threshold**: some of your **Changed lines** run in no unit test and no **Story test**. The gate names them by file. Cover them; the threshold only goes up."
+> **Dev:** "I collapsed the **Sidebar** to the **Rail**, restarted, and it came back collapsed on the Import **Page**. Is that `localStorage`?"
+> **Domain expert:** "No. The **Route** and your **Sidebar choice** are **User settings** in the **Database**, read through `settings:read` while the **Splash** is up. Without a choice the **Sidebar** is a **Rail** only below a 1200 px window."
+> **Dev:** "My AppShell **Story** always shows the **Rail**."
+> **Domain expert:** "Story tests start in a small window. Size it with `setViewport` from `test-support/`; for the App's **Stories**, a **Fake bridge** answers the settings **Channels**, and a provider fixes **Today** at 26 Oct 2026."
+> **Dev:** "Can the reviewer look at the running app the way it looks at **Stories**?"
+> **Domain expert:** "Through the **DevTools MCP**, attached to the **Debug port** of `npm run dev`, once the human has given the reviewer its tools. It is a different server from the **Storybook MCP**."
 
 ## Flagged ambiguities
 
@@ -279,3 +311,13 @@
 - "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
 - "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.
 - "fix" (new) means a **Fixed version** of a package and a `fix:` commit. Say **Fixed version** for the version.
+- "settings" (new) means **User settings**, the Settings **Page** (21, 24) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
+- "page" (new) means a **Page** of the pages **Layer**, the **Renderer**'s web page in the window, and Playwright's `page`. Say **Page** for the screen only, **Renderer** for the window's content.
+- "shell" (new) means the **App shell**, the desktop-shell feature 04 (the **Main process**, **Preload** and window) and a command shell. Say **App shell** for the AppShell **Layout**.
+- "route" (new) is only the **Route** of the app; it stays an alias to avoid for a **Channel** and a **Dependency path**.
+- "compact", "collapsed" and "rail" (new) name one form of the **Sidebar**: say **Rail**; "collapse" and "expand" are only the toggle's actions.
+- "overlay" (new) means the **Loading overlay** and the expanded **Sidebar** lying over the content. Say **Loading overlay** for the component's variant; the **Sidebar** "covers" the content.
+- "toast" (new): store.js keeps its snackbars in `toasts`. Say snackbar, and **Snackbar host** for the stack.
+- "today" (new) is **Today**: the day the app reads at start, or the design's fixed 26 Oct 2026 in **Stories** and tests. In the domain it is always a parameter.
+- "MCP" (new) means the **Storybook MCP** and the **DevTools MCP**. Name which.
+- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (22). Name which.

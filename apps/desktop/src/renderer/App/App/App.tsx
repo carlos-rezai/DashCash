@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeProvider } from 'styled-components';
 import type { PageId, Route } from '@dashcash/contract';
+import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -34,6 +35,25 @@ function ignoreCompactChange(): void {
 // shows the Page of the Route.
 export function App({ today }: { today: Date }) {
   const [route, setRoute] = useState<Route>(START);
+  const [version, setVersion] = useState<string>();
+
+  // Read once at mount; a rejected read leaves the version out.
+  useEffect(() => {
+    let mounted = true;
+    readAppInfo().then(
+      (info) => {
+        if (mounted) {
+          setVersion(info.version);
+        }
+      },
+      () => {
+        // No version line, and no error.
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   return (
     <ThemeProvider theme={theme}>
@@ -41,6 +61,7 @@ export function App({ today }: { today: Date }) {
       <TodayProvider today={today}>
         <AppShell
           active={route.page}
+          version={version}
           uncategorised={0}
           onNavigate={(page, accountId) => {
             setRoute({ page, accountId: accountId ?? '' });

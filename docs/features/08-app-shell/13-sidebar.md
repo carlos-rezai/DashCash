@@ -51,11 +51,11 @@ code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Contract** test for `PAGE_IDS` and the
+- [x] A RED commit adds the **Contract** test for `PAGE_IDS` and the
       **Stories**, and fails on them.
-- [ ] `PAGE_IDS` holds exactly the seven **Page ids** in the order above;
+- [x] `PAGE_IDS` holds exactly the seven **Page ids** in the order above;
       `PageId` is derived from it.
-- [ ] **Stories**: expanded and **Rail**; with a version, without one, and
+- [x] **Stories**: expanded and **Rail**; with a version, without one, and
       with an empty one (no version line); with uncategorised rows (group
       and badge) and with 0 (no group); each of the five links active and
       Settings active; the **Rail** hides the kicker, shows the mark and the
@@ -63,11 +63,18 @@ code and its tests (`CLAUDE.md`, Tests).
       ring (driven by `userEvent.tab()`); every link and the toggle
       reachable by Tab; the toggle's name and icon in both forms; the width
       transition.
-- [ ] A click on each link reports its **Page id**; the toggle reports once.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] A click on each link reports its **Page id**; the toggle reports once.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it; a prototype rule that changes nothing
       visible is left out and listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
+
+## Notes
+
+- Prototype rules left out because they change nothing visible in any state
+  the app can reach: the toggle's `font: inherit` and `font-size: 13px` (it
+  holds only an icon, no text) and its `gap: 10px` (one child); likewise the
+  logo row's `gap: 8px` (one child).
 
 ## Blocked by
 

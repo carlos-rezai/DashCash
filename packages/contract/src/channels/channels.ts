@@ -20,6 +20,19 @@ export function isChannel(value: unknown): value is Channel {
   return typeof value === 'string' && CHANNELS.includes(value as Channel);
 }
 
+// The Page ids, in the Sidebar's order: the pages the app can show.
+export const PAGE_IDS = [
+  'dashboard',
+  'accounts',
+  'import',
+  'compare',
+  'categories',
+  'uncategorised',
+  'settings',
+] as const;
+
+export type PageId = (typeof PAGE_IDS)[number];
+
 // What the Preload exposes to the page as `window.dashcash`.
 export type DashCashBridge = {
   invoke<C extends Channel>(

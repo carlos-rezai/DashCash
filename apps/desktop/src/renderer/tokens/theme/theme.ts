@@ -307,6 +307,18 @@ export const theme = {
     navBadgePadding: '6px',
     navChipPadding: '3px',
     navChipInset: '3px',
+    // Sidebar.dc.html: the Rail's side padding; the Logo's inset from the
+    // side; the version line's inset (the Logo's mark and its gap, so it sits
+    // under the wordmark) and its gap below the Logo; the gap between the
+    // page links; between the kicker and Uncategorised; between Settings and
+    // the toggle
+    sidebarRailPadding: '10px',
+    sidebarLogoInset: '6px',
+    sidebarVersionInset: '37px',
+    sidebarVersionGap: '4px',
+    sidebarLinkGap: '2px',
+    sidebarKickerGap: '6px',
+    sidebarBottomGap: '8px',
     // Stepper.dc.html: the padding of a step, and the gap between its square
     // and its label
     stepperPaddingY: '10px',
@@ -420,6 +432,8 @@ export const theme = {
     meterWidth: '300ms',
     // SPEC, Transitions and Accordion.dc.html: the chevron's turn, 160 ms
     accordionTurn: '160ms',
+    // Sidebar.dc.html: the Sidebar's width, 180 ms
+    sidebarWidth: '180ms',
     // SPEC section 5: the streak's fill, 400 ms
     streakFill: '400ms',
   },

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Renovate group titles in lower case
 

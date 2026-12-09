@@ -631,3 +631,95 @@ Alternatives:
 - Out of scope: page content of later features, the snackbar store, start
   reminders and update checks, the start page setting, the Playwright
   upgrade, a `.mcp.json`.
+
+### Assumptions from write-a-prd
+
+- **A1. AppShell holds the Sidebar choice it starts from.** **Assumption:**
+  AppShell keeps the **Sidebar choice** in its own state, seeded from
+  `sidebarCompact` when it mounts; a later change of the prop does not move
+  it. The toggle sets the choice to the opposite of the form shown and
+  reports it through `onSidebarCompactChange(compact)`; without a choice the
+  form follows the 1200 px rule. Reason: SPEC §3 says AppShell "owns the
+  sidebar state", and `AppShell.dc.html` reads the stored choice once, when
+  it is created; the App renders the shell only after the **User settings**
+  are read (Q32), so the seed is already the stored one. Overturn by making
+  AppShell controlled by the App.
+- **A2. Today is a Date, read by the entry and passed to the App.**
+  **Assumption:** **Today** is a `Date` at local midnight of the day. The
+  entry `renderer.tsx` reads the clock once at start and renders
+  `<App today={…} />`; the App renders `TodayProvider` (and the
+  ThemeProvider and `GlobalStyle`), so its **Stories** pass 26 Oct 2026 and
+  the page **Stories** wrap in a `TodayProvider` fixed at that day.
+  `useToday()` outside a provider throws, naming the provider.
+  `formatDay(day)` writes the day of the month without a leading zero ("3
+  Sep 2026"). Reason: Q33 has **Stories** fix the day through a provider,
+  which works only if the clock is read outside what a story renders; a
+  silent fallback to the real clock would make a story depend on the day it
+  runs; store.js writes days without padding (`importAge`). A `Date` adds no
+  domain type before the projection (17) needs one. Overturn by giving the
+  domain a calendar-day type and passing that instead.
+- **A3. The Contract guards are strict, and a write is all or nothing.**
+  **Assumption:** `isRoute` accepts exactly the keys `page` (a **Page id**)
+  and `accountId` (any string, `''` included); `isUserSettings` accepts an
+  object whose keys are only `route` and `sidebarCompact`, each absent,
+  `undefined` or passing its guard. A `settings:write` request that fails
+  `isUserSettings` is refused whole and writes nothing; a key holding
+  `undefined` is absent and writes nothing. No **User setting** can be
+  cleared in 08. Reason: Q36 gives each value a guard and refuses a request
+  that fails it, but not what an extra key or a partly valid request means;
+  a write is one transaction (Q36), so refusing it whole keeps the stored
+  settings exactly as the page sent them or unchanged; no part of 08 clears
+  a setting.
+- **A4. The settings modules in main.** **Assumption:**
+  `readUserSettings(db): UserSettings` and `writeUserSettings(db, request:
+  unknown): void`, each in its own folder in `main/db/`; the table's keys
+  are the `UserSettings` field names (`route`, `sidebarCompact`); a stored
+  row with another key is left out on read; a write upserts each present key
+  in one transaction. `writeUserSettings` narrows the request itself with
+  `isUserSettings` and throws when it fails, so the handler is one line.
+  `startApp` keeps the **Database** the Data-folder step opened and hands it
+  to both handlers. Reason: Q36 and Q38 fix the **Channels** and the
+  behaviour, not the modules; SQLite access stays in `main/db/` (`CLAUDE.md`,
+  Architecture); a module that takes the unchecked request is the one place
+  that can be tested for every malformed input.
+- **A5. The helper interfaces.** **Assumption:** `setViewport(width,
+  height): Promise<void>` resolves once `window.innerWidth` and
+  `innerHeight` follow. `installFakeBridge(handlers): FakeBridge` sets
+  `window.dashcash` to a **Bridge** whose `invoke` calls the story's handler
+  for the **Channel** with the request: a value or promise answers (a
+  promise that never settles keeps the request pending, for the **Splash**
+  story), a throw rejects, a **Channel** without a handler rejects naming
+  it; `requests` lists every `{ channel, request }` in order; each install
+  replaces the previous one. Reason: Q20 names what the helpers do, not
+  their shape; one handler per **Channel** covers answering, rejecting and
+  waiting without a separate option for each.
+- **A6. The end-to-end tests do not depend on the screen's width.**
+  **Assumption:** "Start the app" presses "Expand sidebar" when the
+  **Sidebar** starts as a **Rail**, before it reads the version line;
+  "Reopen on the last page" presses the toggle once, whichever form it shows
+  first, notes the form it chose and expects that form after the relaunch.
+  Reason: the window is capped at the work area (04), so on a screen
+  narrower than 1200 px the **Sidebar** starts as a **Rail**, hides the
+  version and has nothing to collapse; Q41's "collapse" assumes a wide
+  screen.
+- **A7. The App fixture's relaunch.** **Assumption:** the **App fixture**
+  gains `relaunch(): Promise<{ app, window }>`, which closes the running app
+  and launches the App build again with the same environment and **Data
+  folder**; teardown closes whichever app runs last, then deletes the
+  folder, so "Start the app"'s closing checks still hold. It stays in the
+  persistence ticket, its one caller's. Reason: Q41 asks for a way to
+  relaunch without fixing its shape; returning both handles lets the test
+  keep the fixture's names for the first launch.
+- **A8. No clock override in the app.** **Assumption:** the app reads the
+  real clock in the **End-to-end tests**, and neither test asserts a date;
+  the first flow that needs **Today** (an import age, 16 or 21) brings a
+  way to fix it. Reason: `docs/quality-gates.md` asks for a fixed clock so
+  that tests never depend on the day they run; a test that reads no date
+  does not, and an override such as an environment variable would be
+  shipping code only tests use.
+- **A9. App stories wait out the Splash.** **Assumption:** the App's
+  **Stories** let the real 1,6 s timer run and wait for the **Splash** to
+  go (a find with a timeout above 1,6 s); the App gets no prop that only
+  tests use. Reason: Q31 fixes the duration in the App; a timer's length
+  does not depend on the day, so the stories stay deterministic, and a
+  prop only tests set is no part of the prototype's App (`DashCash.dc.html`).

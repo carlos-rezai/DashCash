@@ -8,6 +8,7 @@ import { NavItem } from '../../components/NavItem/NavItem.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { stripIds } from '../../test-support/stripIds/stripIds.ts';
 import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
 import { Sidebar } from './Sidebar.tsx';
 
@@ -300,11 +301,6 @@ function contentEdges(
   return { left: nav.left + pad, right: nav.right - HAIRLINE - pad };
 }
 
-// The markup of a Logo, without the clip path's id, which useId makes unique.
-function withoutIds(html: string): string {
-  return html.replace(/id="[^"]*"/g, '').replace(/url\(#[^)]*\)/g, '');
-}
-
 // Lets the pointer reach the Sidebar again.
 function release(canvasElement: HTMLElement): void {
   theFrame(canvasElement).removeAttribute('data-resting');
@@ -359,7 +355,7 @@ async function expectLogo(
   await expect(
     logo !== null &&
       reference !== null &&
-      withoutIds(logo.outerHTML) === withoutIds(reference.outerHTML),
+      stripIds(logo.outerHTML) === stripIds(reference.outerHTML),
     compact ? 'the mark' : 'the full Logo',
   ).toBe(true);
   const nav = box(theNav(canvasElement));

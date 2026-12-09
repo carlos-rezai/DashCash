@@ -6,6 +6,7 @@ import type { PageId } from '@dashcash/contract';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
+import { stripIds } from '../../test-support/stripIds/stripIds.ts';
 import { Sidebar } from '../Sidebar/Sidebar.tsx';
 import { AppShell } from './AppShell.tsx';
 
@@ -388,7 +389,8 @@ async function expectSidebarProps(
   ).firstElementChild;
   await expect(
     reference !== null &&
-      theNav(canvasElement).outerHTML === reference.outerHTML,
+      stripIds(theNav(canvasElement).outerHTML) ===
+        stripIds(reference.outerHTML),
     'the Sidebar for these props',
   ).toBe(true);
 }

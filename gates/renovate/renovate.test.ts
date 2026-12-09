@@ -860,7 +860,12 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies'),
-          { matchPackageNames: ['*'], groupName: 'all', ...parts('update') },
+          {
+            matchPackageNames: ['*'],
+            groupName: 'all',
+            commitMessageTopic: 'all',
+            ...parts('update'),
+          },
           nodeRule(),
           ...holdRules(),
         ],

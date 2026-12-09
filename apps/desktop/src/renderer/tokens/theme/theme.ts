@@ -243,6 +243,8 @@ export const theme = {
     tableHead: '11px',
     // YearTable.dc.html: the year of a year row
     yearTableYear: '19px',
+    // LoadingOverlay.dc.html: the splash's wordmark
+    splashWordmark: '28px',
   },
   space: {
     // SPEC section 2: --space-1, -2, -3, -4, -6 and -8 (0.85x density), the
@@ -354,6 +356,13 @@ export const theme = {
     yearTableMonthGap: '8px',
     yearTableMonthInset: '40px',
     yearTableDotGap: '6px',
+    // LoadingOverlay.dc.html: the gap between the splash's Loader, wordmark and
+    // title; the gap between the overlay panel's parts; the panel's padding
+    // above and below, and at the sides
+    splashGap: '18px',
+    loadingOverlayGap: '14px',
+    loadingOverlayPaddingY: '28px',
+    loadingOverlayPaddingX: '32px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -423,6 +432,8 @@ export const theme = {
     // width of each data column
     yearTableFirstColumn: '230px',
     yearTableColumnMin: '130px',
+    // LoadingOverlay.dc.html: the least width of the overlay's panel
+    loadingOverlayMinWidth: '280px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

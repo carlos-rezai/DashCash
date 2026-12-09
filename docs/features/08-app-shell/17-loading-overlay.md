@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # LoadingOverlay
 
@@ -38,16 +38,26 @@ write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: closed (nothing rendered); overlay with and without
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: closed (nothing rendered); overlay with and without
       message; overlay with a given title and with the fallback; splash
       with the fallback and with a given title; an empty title showing the
       fallback; an empty message leaving no message element; each announced
       as a status named by its title.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it; a prototype rule that changes nothing
       visible is left out and listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
+
+## Notes
+
+Prototype rules left out because they change nothing visible in any state
+the app can reach:
+
+- The Loader's wrapper (`width`/`height` 72 px or 48 px, `display: grid`,
+  `place-items: center`): the Loader is already a box of that size, centred
+  by the column's `align-items`, so the wrapper only repeats it.
+- `box-sizing`: `GlobalStyle` sets it on every element.
 
 ## Blocked by
 

@@ -1,6 +1,7 @@
 export { Accordion } from './Accordion/Accordion.tsx';
 export { Card } from './Card/Card.tsx';
 export { FormField } from './FormField/FormField.tsx';
+export { LoadingOverlay } from './LoadingOverlay/LoadingOverlay.tsx';
 export { Logo } from './Logo/Logo.tsx';
 export { Modal } from './Modal/Modal.tsx';
 export { NavItem } from './NavItem/NavItem.tsx';

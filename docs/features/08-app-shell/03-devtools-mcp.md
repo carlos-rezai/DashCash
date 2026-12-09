@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The DevTools MCP, pinned and smoke-tested
 

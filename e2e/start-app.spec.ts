@@ -20,7 +20,8 @@ const BUILT_PRELOAD = new URL(
 // The User flow "Start the app" (design log Q40): on a fresh Data folder the
 // App build opens exactly one window, titled "DashCash", with context
 // isolation and the sandbox on, Node integration off, and no `require` or
-// `process` in the page. Later tickets add their facts to this one test.
+// `process` in the page; the page shows the App on the Dashboard. Later
+// tickets add their facts to this one test.
 //
 // The App fixture has no test of its own (design log Q39): this flow checks
 // what it promises. During the test the app runs on its own Data folder, a
@@ -118,21 +119,38 @@ test('Start the app', async ({ app, window }) => {
   }));
   expect(pageGlobals).toEqual({ require: 'undefined', process: 'undefined' });
 
-  // The CSP (design log Q17, Q18): exactly one meta tag carrying exactly the
-  // policy, and still no script in the page.
+  // The CSP (design log Q17, Q18, Q39): exactly one meta tag carrying exactly
+  // the policy, which lets styled-components write its rules into a <style>
+  // element at run time; and exactly one script, the entry, of type module
+  // with a src.
+  await window.waitForLoadState('domcontentloaded');
   const page = await window.evaluate(() => ({
     policies: Array.from(
       document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]'),
       (meta) => meta.getAttribute('content'),
     ),
-    scripts: document.querySelectorAll('script').length,
+    scripts: Array.from(document.querySelectorAll('script'), (script) => ({
+      type: script.getAttribute('type'),
+      hasSrc: (script.getAttribute('src') ?? '') !== '',
+    })),
   }));
   expect(page).toEqual({
     policies: [
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
     ],
-    scripts: 0,
+    scripts: [{ type: 'module', hasSrc: true }],
   });
+
+  // The App on a real screen (design log Q21): the Dashboard heading, and the
+  // Sidebar styled by the Theme, its computed background the sunken ground
+  // (--sb-ground-sunken, #16222f).
+  await expect(
+    window.getByRole('heading', { level: 1, name: 'Dashboard' }),
+  ).toBeVisible();
+  await expect(window.getByRole('navigation', { name: 'Main' })).toHaveCSS(
+    'background-color',
+    'rgb(22, 34, 47)',
+  );
 
   // The policy is in force, not just present: without 'unsafe-eval' in
   // script-src the page cannot turn a string into code, so any loosening that

@@ -20,7 +20,8 @@ const BUILT_PRELOAD = new URL(
 // The User flow "Start the app" (design log Q40): on a fresh Data folder the
 // App build opens exactly one window, titled "DashCash", with context
 // isolation and the sandbox on, Node integration off, and no `require` or
-// `process` in the page; the page shows the App on the Dashboard. Later
+// `process` in the page; the page shows the App on the Dashboard, with the
+// App version in the expanded Sidebar. Later
 // tickets add their facts to this one test.
 //
 // The App fixture has no test of its own (design log Q39): this flow checks
@@ -247,4 +248,26 @@ test('Start the app', async ({ app, window }) => {
     ),
   );
   expect(appInfo).toEqual({ version });
+
+  // The App version in the Sidebar (design log Q37, A6), whatever the
+  // screen's width: the window may open below 1200 px, where the Sidebar
+  // starts as a Rail without the version line, so "Expand sidebar" is pressed
+  // first when the toggle offers it. The expanded nav then shows "Version"
+  // with the desktop manifest's version.
+  const nav = window.getByRole('navigation', { name: 'Main' });
+  const toggle = nav.getByRole('button', {
+    name: /^(Expand|Collapse) sidebar$/,
+  });
+  await expect(toggle, 'the Sidebar toggle').toBeVisible();
+  if ((await toggle.getAttribute('aria-label')) === 'Expand sidebar') {
+    await toggle.click();
+  }
+  await expect(
+    nav.getByRole('button', { name: 'Collapse sidebar' }),
+    'the Sidebar expanded',
+  ).toBeVisible();
+  await expect(
+    nav.getByText(`Version ${version}`, { exact: true }),
+    'the version line with the desktop manifest version',
+  ).toBeVisible();
 });

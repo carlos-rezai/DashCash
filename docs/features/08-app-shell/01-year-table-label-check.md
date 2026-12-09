@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # YearTable's label check on the layout
 
@@ -84,5 +84,9 @@ None — can start immediately.
 
 ## Notes
 
+- Removing `justify-content` alone (the `th` keeping its `text-align`) is
+  not caught by the new check: the label is `inline-flex`, so it is only as
+  wide as its content and `text-align` alone places it at the same edge. The
+  rule stays because this ticket names it (`CLAUDE.md`, Design; Q7).
 - Manual check after the merge: Renovate PR 16 (Playwright 1.65, Chromium
   159) passes its **Required check** with the rewritten check.

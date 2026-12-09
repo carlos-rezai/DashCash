@@ -10,9 +10,8 @@ const SUBTITLE = 'Reminders, updates, bank profiles and your local data.';
 
 // The page takes no props in 08. Typecheck fails when one is added.
 type SettingsPageProps = ComponentProps<typeof SettingsPage>;
-const TAKES_NO_PROPS: [keyof SettingsPageProps] extends [never]
-  ? true
-  : false = true;
+const TAKES_NO_PROPS: [keyof SettingsPageProps] extends [never] ? true : false =
+  true;
 
 // The page, and beside it, never shown, the PageLayout it should render: the
 // title, the subtitle and nothing else.

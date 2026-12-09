@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Shared story helpers: setViewport and the Fake bridge
 
@@ -43,17 +43,17 @@ write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds both helpers' **Stories** and fails on them.
-- [ ] The `setViewport` **Story** shows `innerWidth` and `innerHeight`
+- [x] A RED commit adds both helpers' **Stories** and fails on them.
+- [x] The `setViewport` **Story** shows `innerWidth` and `innerHeight`
       following two different sizes, one wider and one narrower than
       1200 px.
-- [ ] The **Fake bridge** **Story** shows an answered request (a value and
+- [x] The **Fake bridge** **Story** shows an answered request (a value and
       a promise), a pending request, a handler that throws (the call
       rejects), a **Channel** without a handler (the rejection names it),
       the recorded requests in order, and a second install replacing the
       first.
-- [ ] Neither helper is imported by **Shipping code** (`lint:deps`).
-- [ ] `npm run verify` is green.
+- [x] Neither helper is imported by **Shipping code** (`lint:deps`).
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

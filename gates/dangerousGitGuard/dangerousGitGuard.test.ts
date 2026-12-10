@@ -21,6 +21,10 @@ const HOOK = join(ROOT, '.claude', 'hooks', 'block-dangerous-git.sh');
 
 const CHAINED = 'git push chained with another command';
 
+// Each case spawns the hook as a process; under the full parallel run with
+// coverage one takes longer than Vitest's 5 s default.
+const SPAWNS_HOOK = { timeout: 15_000 };
+
 type Branch = 'main' | 'feat/sample' | 'refactor/sample';
 
 const BRANCHES: Branch[] = ['main', 'feat/sample', 'refactor/sample'];
@@ -78,7 +82,7 @@ function runHook(command: string, branch: Branch): HookResult {
   );
 }
 
-describe('a git push chained with another command', () => {
+describe('a git push chained with another command', SPAWNS_HOOK, () => {
   const chainedPushes = [
     'git push && gh pr create --base main',
     'git switch main && git push',
@@ -102,7 +106,7 @@ describe('a git push chained with another command', () => {
   });
 });
 
-describe('a lone git push', () => {
+describe('a lone git push', SPAWNS_HOOK, () => {
   it.each<[string, Branch]>([
     ['git push', 'feat/sample'],
     ['git push', 'refactor/sample'],
@@ -133,7 +137,7 @@ describe('a lone git push', () => {
   });
 });
 
-describe('a pull request against main without a push', () => {
+describe('a pull request against main without a push', SPAWNS_HOOK, () => {
   it('allows gh pr create --base main on its own', () => {
     const result = runHook('gh pr create --base main', 'feat/sample');
 
@@ -141,7 +145,7 @@ describe('a pull request against main without a push', () => {
   });
 });
 
-describe('every other rule', () => {
+describe('every other rule', SPAWNS_HOOK, () => {
   it.each([
     ['git reset --hard HEAD~1', 'git reset --hard'],
     ['git clean -fd', 'git clean -fd'],

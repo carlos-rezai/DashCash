@@ -64,3 +64,9 @@ tests (`CLAUDE.md`, Tests).
 
 - User stories 54, 55, 56 (the read **Channel**, `PageId`, `Route`,
   `UserSettings` and their guards), 58, 68
+
+## Notes
+
+- The non-string branch in `readUserSettings.ts` has no test; the
+  `startApp` test "ignores what the page sends" passes with any handler.
+  For the refactor.

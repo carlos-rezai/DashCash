@@ -56,3 +56,9 @@ tests (`CLAUDE.md`, Tests).
 ## User stories addressed
 
 - User stories 56 (the write **Channel** and its guard), 57, 59, 68
+
+## Notes
+
+- If SQLite rolls a failed write back itself, the `ROLLBACK` in
+  `writeUserSettings.ts` throws and hides the original error; check
+  `db.isTransaction` first. For the refactor.

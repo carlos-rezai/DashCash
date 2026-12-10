@@ -64,3 +64,8 @@ Tests).
 ## User stories addressed
 
 - User stories 60, 61, 62 (a failed write), 63, 68
+
+## Notes
+
+- The comment around lines 108-110 of `e2e/reopen-last-page.spec.ts`
+  suggests one read is enough, though the test polls. For the refactor.

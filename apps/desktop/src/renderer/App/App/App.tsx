@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeProvider } from 'styled-components';
 import type { PageId, Route } from '@dashcash/contract';
 import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
+import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -27,6 +28,9 @@ const PAGES: Record<PageId, ReactNode> = {
 
 const START: Route = { page: 'dashboard', accountId: '' };
 
+// The Splash timer: one loader loop (design log Q31).
+const SPLASH_MS = 1600;
+
 function ignoreCompactChange(): void {
   // Nothing is stored yet.
 }
@@ -36,6 +40,7 @@ function ignoreCompactChange(): void {
 export function App({ today }: { today: Date }) {
   const [route, setRoute] = useState<Route>(START);
   const [version, setVersion] = useState<string>();
+  const [splash, setSplash] = useState(true);
 
   // Read once at mount; a rejected read leaves the version out.
   useEffect(() => {
@@ -49,9 +54,20 @@ export function App({ today }: { today: Date }) {
     );
   }, []);
 
+  // The Splash stays for one loader loop, counted from mount.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSplash(false);
+    }, SPLASH_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, []);
+
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
+      <LoadingOverlay open={splash} variant="splash" />
       <TodayProvider today={today}>
         <AppShell
           active={route.page}

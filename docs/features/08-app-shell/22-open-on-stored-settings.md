@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The App opens on the stored settings
 
@@ -33,18 +33,18 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the App **Stories** and the `readSettings` unit
+- [x] A RED commit adds the App **Stories** and the `readSettings` unit
       test, and fails on them.
-- [ ] `readSettings` returns the **Bridge**'s promise for `settings:read`.
-- [ ] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
+- [x] `readSettings` returns the **Bridge**'s promise for `settings:read`.
+- [x] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
       a stored **Route** opens its **Page** with its link marked; a stored
       choice either way sets the form against the width (compact on a wide
       window, expanded on a narrow one, with `setViewport`); the **Splash**
       stays while `settings:read` is pending past 1,6 s and no **Page**
       renders behind it; a rejecting read shows the Dashboard and the
       automatic form.
-- [ ] The **Stories** of tickets 15, 16 and 18 still pass.
-- [ ] `npm run verify:full` is green.
+- [x] The **Stories** of tickets 15, 16 and 18 still pass.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

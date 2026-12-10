@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeProvider } from 'styled-components';
 import type { PageId, Route } from '@dashcash/contract';
 import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
+import { readSettings } from '../../api/readSettings/readSettings.ts';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
@@ -40,7 +41,11 @@ function ignoreCompactChange(): void {
 export function App({ today }: { today: Date }) {
   const [route, setRoute] = useState<Route>(START);
   const [version, setVersion] = useState<string>();
-  const [splash, setSplash] = useState(true);
+  const [timerRun, setTimerRun] = useState(false);
+  // The stored Sidebar choice; undefined until the read has settled, and
+  // after it when none is stored.
+  const [sidebarCompact, setSidebarCompact] = useState<boolean>();
+  const [settingsSettled, setSettingsSettled] = useState(false);
 
   // Read once at mount; a rejected read leaves the version out.
   useEffect(() => {
@@ -54,10 +59,24 @@ export function App({ today }: { today: Date }) {
     );
   }, []);
 
+  // Read once at mount, with app:info; a rejected read leaves the defaults.
+  useEffect(() => {
+    readSettings().then(
+      (settings) => {
+        setRoute(settings.route ?? START);
+        setSidebarCompact(settings.sidebarCompact);
+        setSettingsSettled(true);
+      },
+      () => {
+        setSettingsSettled(true);
+      },
+    );
+  }, []);
+
   // The Splash stays for one loader loop, counted from mount.
   useEffect(() => {
     const timer = setTimeout(() => {
-      setSplash(false);
+      setTimerRun(true);
     }, SPLASH_MS);
     return () => {
       clearTimeout(timer);
@@ -67,20 +86,23 @@ export function App({ today }: { today: Date }) {
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
-      <LoadingOverlay open={splash} variant="splash" />
-      <TodayProvider today={today}>
-        <AppShell
-          active={route.page}
-          version={version}
-          uncategorised={0}
-          onNavigate={(page, accountId) => {
-            setRoute({ page, accountId: accountId ?? '' });
-          }}
-          onSidebarCompactChange={ignoreCompactChange}
-        >
-          {PAGES[route.page]}
-        </AppShell>
-      </TodayProvider>
+      <LoadingOverlay open={!(timerRun && settingsSettled)} variant="splash" />
+      {settingsSettled ? (
+        <TodayProvider today={today}>
+          <AppShell
+            active={route.page}
+            version={version}
+            uncategorised={0}
+            onNavigate={(page, accountId) => {
+              setRoute({ page, accountId: accountId ?? '' });
+            }}
+            sidebarCompact={sidebarCompact}
+            onSidebarCompactChange={ignoreCompactChange}
+          >
+            {PAGES[route.page]}
+          </AppShell>
+        </TodayProvider>
+      ) : null}
     </ThemeProvider>
   );
 }

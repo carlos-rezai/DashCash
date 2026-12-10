@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Writing the User settings in main
 
@@ -35,19 +35,19 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them.
-- [ ] Guard tests: `isUserSettings` with each key absent, `undefined`,
+- [x] A RED commit adds the unit tests and fails on them.
+- [x] Guard tests: `isUserSettings` with each key absent, `undefined`,
       valid and invalid, an unknown key refused, a non-object refused. The
       **Channel** list holds `app:info`, `settings:read` and
       `settings:write`.
-- [ ] `writeUserSettings` against in-memory `node:sqlite`: a refused
+- [x] `writeUserSettings` against in-memory `node:sqlite`: a refused
       request throws and writes nothing; only the given keys change; a key
       holding `undefined` writes nothing; a failure part-way leaves the
       table unchanged (one transaction); what it writes, `readUserSettings`
       reads back.
-- [ ] `startApp` with the fake Electron registers the `settings:write`
+- [x] `startApp` with the fake Electron registers the `settings:write`
       handler on the opened **Database**.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

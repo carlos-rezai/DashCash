@@ -6,6 +6,7 @@ export type AppInfo = { version: string };
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
+  'settings:write': { request: UserSettings; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -14,6 +15,7 @@ export type Channel = keyof ChannelMap;
 const CHANNEL_SET = {
   'app:info': true,
   'settings:read': true,
+  'settings:write': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -61,6 +63,26 @@ export function isRoute(value: unknown): value is Route {
 
 // The User settings the page may read; a field is absent when unset.
 export type UserSettings = { route?: Route; sidebarCompact?: boolean };
+
+// A settings:write request: only route and sidebarCompact, each absent,
+// undefined or passing its guard.
+export function isUserSettings(value: unknown): value is UserSettings {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  if (!Object.keys(value).every(isUserSettingsKey)) {
+    return false;
+  }
+  const { route, sidebarCompact } = value as Record<string, unknown>;
+  return (
+    (route === undefined || isRoute(route)) &&
+    (sidebarCompact === undefined || typeof sidebarCompact === 'boolean')
+  );
+}
+
+function isUserSettingsKey(key: string): boolean {
+  return key === 'route' || key === 'sidebarCompact';
+}
 
 // What the Preload exposes to the page as `window.dashcash`.
 export type DashCashBridge = {

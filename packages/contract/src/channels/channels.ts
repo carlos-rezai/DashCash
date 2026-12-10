@@ -5,6 +5,7 @@ export type AppInfo = { version: string };
 
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
+  'settings:read': { request: undefined; response: UserSettings };
 };
 
 export type Channel = keyof ChannelMap;
@@ -12,6 +13,7 @@ export type Channel = keyof ChannelMap;
 // The runtime list of the Channels; a missing one fails the type check.
 const CHANNEL_SET = {
   'app:info': true,
+  'settings:read': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -35,6 +37,30 @@ export type PageId = (typeof PAGE_IDS)[number];
 
 // Where the app is: a Page id and an account, '' for none.
 export type Route = { page: PageId; accountId: string };
+
+export function isPageId(value: unknown): value is PageId {
+  return PAGE_IDS.some((pageId) => pageId === value);
+}
+
+// A Route has exactly the keys page and accountId, no more.
+export function isRoute(value: unknown): value is Route {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 2 &&
+    keys.includes('page') &&
+    keys.includes('accountId') &&
+    'page' in value &&
+    isPageId(value.page) &&
+    'accountId' in value &&
+    typeof value.accountId === 'string'
+  );
+}
+
+// The User settings the page may read; a field is absent when unset.
+export type UserSettings = { route?: Route; sidebarCompact?: boolean };
 
 // What the Preload exposes to the page as `window.dashcash`.
 export type DashCashBridge = {

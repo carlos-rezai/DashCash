@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Reading the User settings in main
 
@@ -40,21 +40,21 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them.
-- [ ] Guard tests: `isPageId` for each **Page id** and for other values;
+- [x] A RED commit adds the unit tests and fails on them.
+- [x] Guard tests: `isPageId` for each **Page id** and for other values;
       `isRoute` with exactly `page` and `accountId` (`''` accepted), an
       extra key, a missing key, a wrong **Page id** and a non-string
       `accountId` refused. The **Channel** list holds `app:info` and
       `settings:read`.
-- [ ] **Migration** tests: a new database has the settings table at
+- [x] **Migration** tests: a new database has the settings table at
       version 1; an existing version-0 database migrates to it.
-- [ ] `readUserSettings` against in-memory `node:sqlite`: valid `route`
+- [x] `readUserSettings` against in-memory `node:sqlite`: valid `route`
       and `sidebarCompact` rows read; a row failing its guard, a row that is
       no JSON and a row with an unknown key left out; an empty table reads
       `{}`.
-- [ ] `startApp` with the fake Electron registers the `settings:read`
+- [x] `startApp` with the fake Electron registers the `settings:read`
       handler on the opened **Database**.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

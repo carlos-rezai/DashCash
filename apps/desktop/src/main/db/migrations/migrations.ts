@@ -8,5 +8,16 @@ export type Migration = {
   up: (db: DatabaseSync) => void;
 };
 
-// The ordered list, empty in 04: no table exists yet.
-export const MIGRATIONS: Migration[] = [];
+// The ordered list. Version 1: one row per User setting, keyed by the
+// UserSettings field name, its value JSON; values are checked in code.
+export const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    name: 'create the settings table',
+    up: (db) => {
+      db.exec(
+        'CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+      );
+    },
+  },
+];

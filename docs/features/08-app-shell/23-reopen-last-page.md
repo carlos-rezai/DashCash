@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Reopen on the last page
 

@@ -100,12 +100,13 @@ function noop(): void {
 // story; a story may replace it.
 let bridge: FakeBridge | undefined;
 
-// A Fake bridge that answers app:info with VERSION and settings:read with
-// these User settings.
+// A Fake bridge that answers app:info with VERSION, settings:read with these
+// User settings, and settings:write by storing nothing and resolving.
 function answerVersionAnd(settings: UserSettings): FakeBridge {
   return installFakeBridge({
     'app:info': () => ({ version: VERSION }),
     'settings:read': () => settings,
+    'settings:write': () => undefined,
   });
 }
 
@@ -714,5 +715,134 @@ export const SettingsUnreadable: Story = {
       'no error shown',
     ).toBeNull();
     await expect(unhandledRejections, 'the rejection is handled').toEqual([]);
+  },
+};
+
+// The App keeps the Route and the Sidebar choice (ticket 23): navigating
+// writes exactly { route } through settings:write, the toggle exactly
+// { sidebarCompact }; a failed write is ignored.
+
+// The requests the App sent on settings:write so far, in order.
+function writtenSettings(): unknown[] {
+  return requestsOn('settings:write').map(({ request }) => request);
+}
+
+// Waits until the App has sent exactly these settings:write requests, each
+// with exactly these keys.
+async function expectWritten(
+  expected: UserSettings[],
+  message: string,
+): Promise<void> {
+  await waitFor(async () => {
+    await expect(writtenSettings(), message).toStrictEqual(expected);
+  });
+}
+
+function theToggle(canvasElement: HTMLElement, name: string): HTMLElement {
+  return within(theNav(canvasElement)).getByRole('button', { name });
+}
+
+// A click on a Sidebar link writes exactly { route } with the new Route; the
+// App writes nothing at mount.
+export const NavigateWritesRoute: Story = {
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await expectShows(canvasElement, 'dashboard', VERSION);
+    await expect(writtenSettings(), 'nothing written at mount').toEqual([]);
+
+    await userEvent.click(theLink(canvasElement, 'import'));
+    await expectWritten(
+      [{ route: { page: 'import', accountId: '' } }],
+      'the Import Route written, and nothing else',
+    );
+
+    await userEvent.click(theLink(canvasElement, 'accounts'));
+    await expectWritten(
+      [
+        { route: { page: 'import', accountId: '' } },
+        { route: { page: 'accounts', accountId: '' } },
+      ],
+      'each navigation writes its own Route',
+    );
+  },
+};
+
+// A press of the toggle writes exactly { sidebarCompact } with the form it
+// chose: the Rail from the expanded Sidebar on a wide window, then expanded
+// again.
+export const ToggleWritesSidebarChoice: Story = {
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await expectForm(canvasElement, false);
+    await expect(writtenSettings(), 'nothing written at mount').toEqual([]);
+
+    await userEvent.click(theToggle(canvasElement, COLLAPSE));
+    await expectForm(canvasElement, true);
+    await expectWritten(
+      [{ sidebarCompact: true }],
+      'the Rail written as the Sidebar choice, and nothing else',
+    );
+
+    await userEvent.click(theToggle(canvasElement, EXPAND));
+    await expectForm(canvasElement, false);
+    await expectWritten(
+      [{ sidebarCompact: true }, { sidebarCompact: false }],
+      'the expanded Sidebar written as the next Sidebar choice',
+    );
+  },
+};
+
+// A rejecting settings:write is ignored: the Page and the Sidebar's form
+// follow the clicks as they would after a stored write, the Splash stays
+// gone, no error shows and the rejection is handled.
+export const WriteFails: Story = {
+  beforeEach: () => {
+    bridge = installFakeBridge({
+      'app:info': () => ({ version: VERSION }),
+      'settings:read': () => ({}),
+      'settings:write': () => {
+        throw new Error('settings:write failed');
+      },
+    });
+    return recordUnhandledRejections();
+  },
+  render: () => renderApp('import', VERSION),
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+
+    await userEvent.click(theLink(canvasElement, 'import'));
+    await userEvent.click(theToggle(canvasElement, COLLAPSE));
+    await waitFor(async () => {
+      await expect(
+        requestsOn('settings:write'),
+        'the Route and the Rail written',
+      ).toHaveLength(2);
+    });
+    await settle();
+    await expectForm(canvasElement, true);
+    await expect(
+      within(theMain(canvasElement)).getByRole('heading', {
+        level: 1,
+        name: TITLES.import,
+      }),
+      'still on the Import Page after the failed writes',
+    ).toBeVisible();
+
+    await userEvent.click(theToggle(canvasElement, EXPAND));
+    await waitFor(async () => {
+      await expect(
+        requestsOn('settings:write'),
+        'the expanded Sidebar written',
+      ).toHaveLength(3);
+    });
+    await settle();
+    await expectForm(canvasElement, false);
+    await expectShows(canvasElement, 'import', VERSION);
+    await expect(querySplash(canvasElement), 'no Splash again').toBeNull();
+    await expect(
+      within(theApp(canvasElement)).queryByRole('alert'),
+      'no error shown',
+    ).toBeNull();
+    await expect(unhandledRejections, 'the rejections are handled').toEqual([]);
   },
 };

@@ -14,6 +14,9 @@ import { registerIpcHandlers } from './registerIpcHandlers.ts';
 // it, anything else is refused with `Refused <channel> from <origin>`.
 
 const INVENTED_APP_INFO = { version: '7.7.7-invented' };
+
+// The handlers of every Channel but app:info, which each test gives its own.
+const OTHER_HANDLERS = { 'settings:read': () => ({}) };
 const DEV_URL = 'http://localhost:5173';
 
 // The App origins of the App build, and of `npm run dev`.
@@ -52,6 +55,7 @@ function registerCounting(origins: readonly string[]) {
   registerIpcHandlers(
     fake.electron.ipcMain,
     {
+      ...OTHER_HANDLERS,
       'app:info': () => {
         calls.count += 1;
         return INVENTED_APP_INFO;
@@ -68,7 +72,7 @@ describe('registerIpcHandlers', () => {
 
     registerIpcHandlers(
       fake.electron.ipcMain,
-      { 'app:info': () => INVENTED_APP_INFO },
+      { ...OTHER_HANDLERS, 'app:info': () => INVENTED_APP_INFO },
       BUILD_ORIGINS,
     );
 
@@ -80,7 +84,7 @@ describe('registerIpcHandlers', () => {
     const fake = createFakeElectron();
     registerIpcHandlers(
       fake.electron.ipcMain,
-      { 'app:info': () => INVENTED_APP_INFO },
+      { ...OTHER_HANDLERS, 'app:info': () => INVENTED_APP_INFO },
       BUILD_ORIGINS,
     );
 
@@ -91,7 +95,10 @@ describe('registerIpcHandlers', () => {
     const fake = createFakeElectron();
     registerIpcHandlers(
       fake.electron.ipcMain,
-      { 'app:info': () => Promise.resolve(INVENTED_APP_INFO) },
+      {
+        ...OTHER_HANDLERS,
+        'app:info': () => Promise.resolve(INVENTED_APP_INFO),
+      },
       BUILD_ORIGINS,
     );
 
@@ -104,6 +111,7 @@ describe('registerIpcHandlers', () => {
     registerIpcHandlers(
       fake.electron.ipcMain,
       {
+        ...OTHER_HANDLERS,
         'app:info': (...args: unknown[]) => {
           requests.push(args);
           return INVENTED_APP_INFO;
@@ -122,6 +130,7 @@ describe('registerIpcHandlers', () => {
     registerIpcHandlers(
       fake.electron.ipcMain,
       {
+        ...OTHER_HANDLERS,
         'app:info': () => {
           throw new Error('Invented handler failure');
         },
@@ -139,6 +148,7 @@ describe('registerIpcHandlers', () => {
     registerIpcHandlers(
       fake.electron.ipcMain,
       {
+        ...OTHER_HANDLERS,
         'app:info': () =>
           Promise.reject(new Error('Invented async handler failure')),
       },

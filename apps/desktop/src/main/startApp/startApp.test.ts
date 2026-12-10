@@ -187,7 +187,58 @@ describe('startApp', () => {
 
     expect(fake.ipcHandlers).toEqual([
       { channel: 'app:info', when: 'after-ready' },
+      { channel: 'settings:read', when: 'after-ready' },
     ]);
+  });
+
+  describe('settings:read', () => {
+    // A row of the settings table, written through the app's own connection.
+    function storeSetting(key: string, value: string): void {
+      const [database] = watch.connections();
+      database
+        ?.prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
+        .run(key, value);
+    }
+
+    it('answers with the User settings of the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('settings:read')).resolves.toStrictEqual({});
+
+      storeSetting(
+        'route',
+        JSON.stringify({ page: 'import', accountId: 'acc-invented-3' }),
+      );
+      storeSetting('sidebarCompact', 'true');
+      storeSetting('invented-unknown', '"left out"');
+
+      await expect(fake.invoke('settings:read')).resolves.toStrictEqual({
+        route: { page: 'import', accountId: 'acc-invented-3' },
+        sidebarCompact: true,
+      });
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it('ignores what the page sends', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('settings:read', { sidebarCompact: true }),
+      ).resolves.toStrictEqual({});
+    });
+
+    it("rejects the page's promise once the Database is closed on will-quit", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('settings:read')).resolves.toStrictEqual({});
+
+      fake.app.emit('will-quit', { preventDefault: () => undefined });
+
+      await expect(fake.invoke('settings:read')).rejects.toThrow();
+    });
   });
 
   it("answers the page's app:info with the App version, ignoring what the page sends", async () => {
@@ -352,7 +403,8 @@ describe('startApp', () => {
     await fake.ready();
 
     // The protocol handler, then the session's permission handlers (in
-    // either order), then the IPC handlers, then the window.
+    // either order), then the IPC handlers (app:info and settings:read), then
+    // the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -365,7 +417,11 @@ describe('startApp', () => {
       'session.setPermissionCheckHandler',
       'session.setPermissionRequestHandler',
     ]);
-    expect(calls.slice(7)).toEqual(['ipcMain.handle', 'new BrowserWindow']);
+    expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
+      'ipcMain.handle',
+      'new BrowserWindow',
+    ]);
   });
 
   describe('Debug port', () => {

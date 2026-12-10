@@ -339,6 +339,10 @@ export const theme = {
     snackbarActionsPadding: '6px',
     snackbarIconNudge: '1px',
     snackbarClosePull: '-6px',
+    // SnackbarHost.dc.html: the host's distance from the window's right and
+    // bottom edges, and the gap between its snackbars
+    snackbarHostEdge: '24px',
+    snackbarHostGap: '10px',
     // Accordion.dc.html: the padding of its header above and below, and at the
     // sides; the gap between the header's parts; the content's inset from the
     // left
@@ -432,6 +436,8 @@ export const theme = {
     // width of each data column
     yearTableFirstColumn: '230px',
     yearTableColumnMin: '130px',
+    // SnackbarHost.dc.html: the width of the host
+    snackbarHostWidth: '400px',
     // LoadingOverlay.dc.html: the least width of the overlay's panel
     loadingOverlayMinWidth: '280px',
   },

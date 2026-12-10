@@ -7,6 +7,8 @@ export { Modal } from './Modal/Modal.tsx';
 export { NavItem } from './NavItem/NavItem.tsx';
 export { PageHeader } from './PageHeader/PageHeader.tsx';
 export { Snackbar } from './Snackbar/Snackbar.tsx';
+export { SnackbarHost } from './SnackbarHost/SnackbarHost.tsx';
+export type { SnackbarItem } from './SnackbarHost/SnackbarHost.tsx';
 export { Sparkline } from './Sparkline/Sparkline.tsx';
 export { StatTile } from './StatTile/StatTile.tsx';
 export { Stepper } from './Stepper/Stepper.tsx';

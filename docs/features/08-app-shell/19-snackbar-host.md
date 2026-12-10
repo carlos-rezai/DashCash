@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # SnackbarHost
 
@@ -43,17 +43,17 @@ gate file. The issue-loop's agents write both the code and its tests
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: empty; one item; three; more than three (only the
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: empty; one item; three; more than three (only the
       newest three, newest at the bottom); the action with
       `dismissOnAction` absent and false; the secondary action; close;
       `loading` passed on; inline; the width cap on a window narrower than
       448 px (with `setViewport`); a click on the space around the stack
       reaching the page behind it; the "Notifications" label.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it; a prototype rule that changes nothing
       visible is left out and listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

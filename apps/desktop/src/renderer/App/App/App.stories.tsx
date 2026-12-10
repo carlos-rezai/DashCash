@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { PageId, Route } from '@dashcash/contract';
+import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
@@ -96,18 +96,29 @@ function noop(): void {
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
-// app:info with VERSION before every story; a story may replace it.
+// app:info with VERSION and settings:read with no User settings before every
+// story; a story may replace it.
 let bridge: FakeBridge | undefined;
 
-function answerVersion(): FakeBridge {
-  return installFakeBridge({ 'app:info': () => ({ version: VERSION }) });
+// A Fake bridge that answers app:info with VERSION and settings:read with
+// these User settings.
+function answerVersionAnd(settings: UserSettings): FakeBridge {
+  return installFakeBridge({
+    'app:info': () => ({ version: VERSION }),
+    'settings:read': () => settings,
+  });
+}
+
+// The requests the App sent on this Channel so far.
+function requestsOn(channel: string): { channel: string; request: unknown }[] {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === channel,
+  );
 }
 
 // The requests the App sent on app:info so far.
 function appInfoRequests(): { channel: string; request: unknown }[] {
-  return (bridge?.requests ?? []).filter(
-    (request) => request.channel === 'app:info',
-  );
+  return requestsOn('app:info');
 }
 
 // The App on TODAY and beside it, never shown, what it should show on this
@@ -270,7 +281,7 @@ const meta = {
   component: App,
   parameters: { layout: 'fullscreen' },
   beforeEach: async () => {
-    bridge = answerVersion();
+    bridge = answerVersionAnd({});
     await setViewport(PREVIEW.width, PREVIEW.height);
   },
   args: { today: TODAY },
@@ -425,6 +436,19 @@ export const VersionUnderTheLogo: Story = {
 // Rejections nobody handled while the running story was open.
 const unhandledRejections: unknown[] = [];
 
+// Records every rejection nobody handled from now on; the returned cleanup
+// stops it.
+function recordUnhandledRejections(): () => void {
+  unhandledRejections.length = 0;
+  const record = (event: PromiseRejectionEvent): void => {
+    unhandledRejections.push(event.reason);
+  };
+  window.addEventListener('unhandledrejection', record);
+  return () => {
+    window.removeEventListener('unhandledrejection', record);
+  };
+}
+
 // Lets the rejected read settle: two tasks, after which a rejection nobody
 // handled has been reported and any update React made has rendered.
 async function settle(): Promise<void> {
@@ -443,15 +467,9 @@ export const VersionUnreadable: Story = {
       'app:info': () => {
         throw new Error('app:info failed');
       },
+      'settings:read': () => ({}),
     });
-    unhandledRejections.length = 0;
-    const record = (event: PromiseRejectionEvent): void => {
-      unhandledRejections.push(event.reason);
-    };
-    window.addEventListener('unhandledrejection', record);
-    return () => {
-      window.removeEventListener('unhandledrejection', record);
-    };
+    return recordUnhandledRejections();
   },
   render: () => renderApp('dashboard', undefined),
   play: async ({ canvasElement }) => {
@@ -470,6 +488,227 @@ export const VersionUnreadable: Story = {
       within(nav).queryByText(/^Version/),
       'no version line',
     ).toBeNull();
+    await expect(
+      within(theApp(canvasElement)).queryByRole('alert'),
+      'no error shown',
+    ).toBeNull();
+    await expect(unhandledRejections, 'the rejection is handled').toEqual([]);
+  },
+};
+
+// The stored User settings (ticket 22): the App reads settings:read at mount
+// and opens on the stored Route and Sidebar choice.
+
+// An invented stored Route: the Import Page, no account.
+const STORED_ROUTE: Route = { page: 'import', accountId: '' };
+
+// The Sidebar's two forms, as AppShell.dc.html gives them: the 64 px Rail,
+// whose toggle expands, and the 208 px expanded Sidebar, whose toggle
+// collapses. The form follows a 1200 px window unless a choice is stored.
+const RAIL_WIDTH = 64;
+const SIDEBAR_WIDTH = 208;
+const EXPAND = 'Expand sidebar';
+const COLLAPSE = 'Collapse sidebar';
+// An invented window narrower than 1200 px.
+const NARROW = { width: 960, height: 900 };
+
+// How long a story looks for the stored Page under the Splash: well inside
+// the 1,6 s timer, so the Splash is still over it.
+const UNDER_SPLASH_WAIT = 1000;
+// A moment past the 1,6 s timer, when a Splash that waited on the timer alone
+// would have gone.
+const PAST_SPLASH_MS = SPLASH_MS + 600;
+
+// The Sidebar is in this form: its toggle names the other form, and it is
+// the form's width. It waits out the width's move after a resize.
+async function expectForm(
+  canvasElement: HTMLElement,
+  compact: boolean,
+): Promise<void> {
+  const form = compact ? 'the Rail' : 'expanded';
+  await waitFor(async () => {
+    const nav = theNav(canvasElement);
+    await expect(
+      within(nav).queryByRole('button', { name: compact ? EXPAND : COLLAPSE }),
+      `${form}: the toggle`,
+    ).not.toBeNull();
+    await expect(
+      nav.getBoundingClientRect().width,
+      `${form}: width`,
+    ).toBeCloseTo(compact ? RAIL_WIDTH : SIDEBAR_WIDTH, 1);
+  });
+}
+
+// A stored Route opens its Page: already under the Splash, and once the
+// Splash has gone with its Sidebar link marked. The App reads settings:read
+// once, with no request value.
+export const StoredRoute: Story = {
+  beforeEach: () => {
+    bridge = answerVersionAnd({ route: STORED_ROUTE });
+  },
+  render: () => renderApp(STORED_ROUTE.page, VERSION),
+  play: async ({ canvasElement }) => {
+    await expect(
+      querySplash(canvasElement),
+      'the App opens on the Splash',
+    ).not.toBeNull();
+    await waitFor(
+      async () => {
+        await expect(
+          within(theApp(canvasElement)).queryByRole('heading', {
+            level: 1,
+            name: TITLES.import,
+          }),
+          'the stored Page under the Splash',
+        ).not.toBeNull();
+      },
+      { timeout: UNDER_SPLASH_WAIT },
+    );
+    await expect(
+      querySplash(canvasElement),
+      'the Splash still over the stored Page',
+    ).not.toBeNull();
+
+    await waitForSplashToGo(canvasElement);
+    await expectShows(canvasElement, STORED_ROUTE.page, VERSION);
+    await expect(
+      requestsOn('settings:read'),
+      'one read of settings:read, with no request value',
+    ).toEqual([{ channel: 'settings:read', request: undefined }]);
+  },
+};
+
+// A stored Rail holds on a wide window, where the automatic form is
+// expanded.
+export const StoredRailOnWide: Story = {
+  beforeEach: () => {
+    bridge = answerVersionAnd({ sidebarCompact: true });
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await expectForm(canvasElement, true);
+    await expect(
+      within(theMain(canvasElement)).getByRole('heading', {
+        level: 1,
+        name: TITLES.dashboard,
+      }),
+      'the Dashboard, as no Route is stored',
+    ).toBeVisible();
+  },
+};
+
+// A stored expanded Sidebar holds on a narrow window, where the automatic
+// form is the Rail.
+export const StoredExpandedOnNarrow: Story = {
+  beforeEach: async () => {
+    bridge = answerVersionAnd({ sidebarCompact: false });
+    await setViewport(NARROW.width, NARROW.height);
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await expectForm(canvasElement, false);
+    await expect(
+      within(theMain(canvasElement)).getByRole('heading', {
+        level: 1,
+        name: TITLES.dashboard,
+      }),
+      'the Dashboard, as no Route is stored',
+    ).toBeVisible();
+  },
+};
+
+// Settles the pending settings:read of the running story with these User
+// settings.
+let answerSettings: (settings: UserSettings) => void = () => {
+  // Replaced by the story that keeps settings:read pending.
+};
+
+// While settings:read is pending the Splash stays past its 1,6 s timer, over
+// the whole window, and nothing renders behind it: no Sidebar, no Page. The
+// App asked for app:info and settings:read at once, at mount. Once the read
+// settles the Splash goes and the stored Page shows.
+export const SplashWhileSettingsPending: Story = {
+  beforeEach: () => {
+    bridge = installFakeBridge({
+      'app:info': () => ({ version: VERSION }),
+      'settings:read': () =>
+        new Promise<UserSettings>((resolve) => {
+          answerSettings = resolve;
+        }),
+    });
+  },
+  render: () => {
+    renderedAt = performance.now();
+    return renderApp(STORED_ROUTE.page, VERSION);
+  },
+  play: async ({ canvasElement }) => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, PAST_SPLASH_MS - (performance.now() - renderedAt));
+    });
+    const splash = querySplash(canvasElement);
+    await expect(splash, 'the Splash past its 1,6 s timer').not.toBeNull();
+    await expect(splash, 'the Splash shown').toBeVisible();
+    await expect(
+      splash !== null && isOnTopAtCentre(splash),
+      'the Splash over the window',
+    ).toBe(true);
+    const app = within(theApp(canvasElement));
+    await expect(
+      app.queryByRole('navigation'),
+      'no Sidebar behind the Splash',
+    ).toBeNull();
+    await expect(
+      app.queryByRole('main'),
+      'no Page behind the Splash',
+    ).toBeNull();
+    await expect(
+      app.queryAllByRole('heading'),
+      'no Page heading behind the Splash',
+    ).toEqual([]);
+    const channels = (bridge?.requests ?? [])
+      .map((request) => ({ ...request }))
+      .sort((a, b) => a.channel.localeCompare(b.channel));
+    await expect(
+      channels,
+      'app:info and settings:read at once, each with no request value',
+    ).toEqual([
+      { channel: 'app:info', request: undefined },
+      { channel: 'settings:read', request: undefined },
+    ]);
+
+    answerSettings({ route: STORED_ROUTE });
+    await waitForSplashToGo(canvasElement);
+    await expectShows(canvasElement, STORED_ROUTE.page, VERSION);
+  },
+};
+
+// A rejecting settings:read leaves the defaults: the Dashboard and the
+// automatic form, expanded on a wide window and the Rail on a narrow one,
+// with no error shown and the rejection handled.
+export const SettingsUnreadable: Story = {
+  beforeEach: () => {
+    bridge = installFakeBridge({
+      'app:info': () => ({ version: VERSION }),
+      'settings:read': () => {
+        throw new Error('settings:read failed');
+      },
+    });
+    return recordUnhandledRejections();
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await waitFor(async () => {
+      await expect(
+        requestsOn('settings:read'),
+        'the App reads settings:read at mount',
+      ).toHaveLength(1);
+    });
+    await settle();
+
+    await expectShows(canvasElement, 'dashboard', VERSION);
+    await expectForm(canvasElement, false);
+    await setViewport(NARROW.width, NARROW.height);
+    await expectForm(canvasElement, true);
     await expect(
       within(theApp(canvasElement)).queryByRole('alert'),
       'no error shown',

@@ -53,3 +53,9 @@ tests (`CLAUDE.md`, Tests).
 - User stories 44, 45 (one loader loop)
 - User story 64 (after the **Splash**)
 - User story 68
+
+## Notes
+
+- No story fails if the splash stays up to about 2.5 s: the stories only
+  check it waits at least 1.6 s. And "the shell renders under the splash
+  from the start" has no test of its own. For the refactor.

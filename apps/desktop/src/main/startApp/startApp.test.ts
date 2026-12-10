@@ -188,7 +188,86 @@ describe('startApp', () => {
     expect(fake.ipcHandlers).toEqual([
       { channel: 'app:info', when: 'after-ready' },
       { channel: 'settings:read', when: 'after-ready' },
+      { channel: 'settings:write', when: 'after-ready' },
     ]);
+  });
+
+  describe('settings:write', () => {
+    // Every row of the settings table, read through the app's own connection.
+    function storedRows(): { key: unknown; value: unknown }[] {
+      const [database] = watch.connections();
+      return (
+        database
+          ?.prepare('SELECT key, value FROM settings ORDER BY key')
+          .all()
+          .map(({ key, value }) => ({ key, value })) ?? []
+      );
+    }
+
+    it('writes the User settings into the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('settings:write', {
+          route: { page: 'compare', accountId: 'acc-invented-5' },
+          sidebarCompact: true,
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(
+        storedRows().map(({ key, value }) => ({
+          key,
+          value:
+            typeof value === 'string' ? (JSON.parse(value) as unknown) : value,
+        })),
+      ).toStrictEqual([
+        {
+          key: 'route',
+          value: { page: 'compare', accountId: 'acc-invented-5' },
+        },
+        { key: 'sidebarCompact', value: true },
+      ]);
+      await expect(fake.invoke('settings:read')).resolves.toStrictEqual({
+        route: { page: 'compare', accountId: 'acc-invented-5' },
+        sidebarCompact: true,
+      });
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('settings:write', { sidebarCompact: false }),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('settings:write', {
+          sidebarCompact: true,
+          theme: 'invented-dark',
+        }),
+      ).rejects.toThrow();
+
+      expect(storedRows()).toStrictEqual([
+        { key: 'sidebarCompact', value: 'false' },
+      ]);
+    });
+
+    it("rejects the page's promise once the Database is closed on will-quit", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('settings:write', { sidebarCompact: true }),
+      ).resolves.toBeUndefined();
+
+      fake.app.emit('will-quit', { preventDefault: () => undefined });
+
+      await expect(
+        fake.invoke('settings:write', { sidebarCompact: false }),
+      ).rejects.toThrow();
+    });
   });
 
   describe('settings:read', () => {
@@ -403,8 +482,8 @@ describe('startApp', () => {
     await fake.ready();
 
     // The protocol handler, then the session's permission handlers (in
-    // either order), then the IPC handlers (app:info and settings:read), then
-    // the window.
+    // either order), then the IPC handlers (app:info, settings:read and
+    // settings:write), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -418,6 +497,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'new BrowserWindow',

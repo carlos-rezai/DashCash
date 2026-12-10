@@ -16,7 +16,10 @@ import { registerIpcHandlers } from './registerIpcHandlers.ts';
 const INVENTED_APP_INFO = { version: '7.7.7-invented' };
 
 // The handlers of every Channel but app:info, which each test gives its own.
-const OTHER_HANDLERS = { 'settings:read': () => ({}) };
+const OTHER_HANDLERS = {
+  'settings:read': () => ({}),
+  'settings:write': () => undefined,
+};
 const DEV_URL = 'http://localhost:5173';
 
 // The App origins of the App build, and of `npm run dev`.

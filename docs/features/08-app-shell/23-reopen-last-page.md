@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Reopen on the last page
 
@@ -40,21 +40,21 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the App **Stories**, the `writeSettings` unit test
+- [x] A RED commit adds the App **Stories**, the `writeSettings` unit test
       and the new **End-to-end test**, and fails on them.
-- [ ] `writeSettings` returns the **Bridge**'s promise for
+- [x] `writeSettings` returns the **Bridge**'s promise for
       `settings:write` with the settings it is given.
-- [ ] App **Stories** (with the **Fake bridge**): a click on a link and a
+- [x] App **Stories** (with the **Fake bridge**): a click on a link and a
       press of the toggle record `settings:write` requests with exactly
       `{ route }` and `{ sidebarCompact }`; a rejecting write changes
       nothing visible and shows no error.
-- [ ] `relaunch` keeps the environment and the **Data folder**; teardown
+- [x] `relaunch` keeps the environment and the **Data folder**; teardown
       closes the last app, then deletes the folder; "Start the app"'s
       closing checks still hold.
-- [ ] End-to-end test for "Reopen on the last page" in `e2e/`
+- [x] End-to-end test for "Reopen on the last page" in `e2e/`
       (`e2e/reopen-last-page.spec.ts`); it and "Start the app" pass against
       the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

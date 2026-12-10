@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeProvider } from 'styled-components';
-import type { PageId, Route } from '@dashcash/contract';
+import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
 import { readSettings } from '../../api/readSettings/readSettings.ts';
+import { writeSettings } from '../../api/writeSettings/writeSettings.ts';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
@@ -32,8 +33,11 @@ const START: Route = { page: 'dashboard', accountId: '' };
 // The Splash timer: one loader loop (design log Q31).
 const SPLASH_MS = 1600;
 
-function ignoreCompactChange(): void {
-  // Nothing is stored yet.
+// Stores User settings; a rejected write is ignored, with no error shown.
+function storeSettings(settings: UserSettings): void {
+  writeSettings(settings).catch(() => {
+    // The write is lost, and nothing changes on screen.
+  });
 }
 
 // The app: the Theme, the global style and Today around the shell, which
@@ -94,10 +98,14 @@ export function App({ today }: { today: Date }) {
             version={version}
             uncategorised={0}
             onNavigate={(page, accountId) => {
-              setRoute({ page, accountId: accountId ?? '' });
+              const next: Route = { page, accountId: accountId ?? '' };
+              setRoute(next);
+              storeSettings({ route: next });
             }}
             sidebarCompact={sidebarCompact}
-            onSidebarCompactChange={ignoreCompactChange}
+            onSidebarCompactChange={(compact) => {
+              storeSettings({ sidebarCompact: compact });
+            }}
           >
             {PAGES[route.page]}
           </AppShell>

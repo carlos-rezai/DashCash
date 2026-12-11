@@ -27,6 +27,13 @@ function store(rows: Record<string, string>): void {
   }
 }
 
+function storeBlob(key: string, text: string): void {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').run(
+    key,
+    new TextEncoder().encode(text),
+  );
+}
+
 const IMPORT_ROUTE = { page: 'import', accountId: '' };
 const ACCOUNT_ROUTE = { page: 'accounts', accountId: 'acc-invented-7' };
 
@@ -131,6 +138,23 @@ describe('readUserSettings', () => {
 
     expect(settings).toStrictEqual({ sidebarCompact: true });
     expect(Object.getPrototypeOf(settings)).toBe(Object.prototype);
+  });
+
+  // A BLOB keeps its type in a TEXT column, and its bytes are never decoded: a
+  // value of another SQLite type counts as unset, even when its bytes are JSON
+  // that would pass the key's guard.
+  it('leaves out a sidebarCompact row stored as a BLOB and keeps a valid route', () => {
+    storeBlob('sidebarCompact', 'true');
+    store({ route: JSON.stringify(ACCOUNT_ROUTE) });
+
+    expect(readUserSettings(db)).toStrictEqual({ route: ACCOUNT_ROUTE });
+  });
+
+  it('leaves out a route row stored as a BLOB and keeps a valid sidebarCompact', () => {
+    storeBlob('route', JSON.stringify(ACCOUNT_ROUTE));
+    store({ sidebarCompact: 'true' });
+
+    expect(readUserSettings(db)).toStrictEqual({ sidebarCompact: true });
   });
 
   it('leaves out an unknown key that holds a valid route', () => {

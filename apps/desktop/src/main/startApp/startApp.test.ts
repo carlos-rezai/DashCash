@@ -303,9 +303,19 @@ describe('startApp', () => {
       const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
       await fake.ready();
 
+      storeSetting('sidebarCompact', 'false');
+
+      await expect(fake.invoke('settings:read')).resolves.toStrictEqual({
+        sidebarCompact: false,
+      });
       await expect(
         fake.invoke('settings:read', { sidebarCompact: true }),
-      ).resolves.toStrictEqual({});
+      ).resolves.toStrictEqual({ sidebarCompact: false });
+      await expect(
+        fake.invoke('settings:read', {
+          route: { page: 'import', accountId: 'acc-invented-3' },
+        }),
+      ).resolves.toStrictEqual({ sidebarCompact: false });
     });
 
     it("rejects the page's promise once the Database is closed on will-quit", async () => {

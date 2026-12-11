@@ -99,7 +99,7 @@ verify:full` as well. No step changes code that Stryker mutates
 run**.
 
 - [x] 01 pin a blob row in read user settings
-- [ ] 02 pin that settings read ignores the request
+- [x] 02 pin that settings read ignores the request
 - [ ] 03 pin the splash closing with its timer
 - [ ] 04 pin prototype keys in is user settings
 - [ ] 05 add the user setting guards to the contract

@@ -110,7 +110,7 @@ run**.
 - [x] 10 use the shadow probe in loading overlay stories
 - [x] 11 use the shadow probe in the app shell stories
 - [x] 12 add the shared ease curve helper
-- [ ] 13 use the ease helper in the sidebar stories
+- [x] 13 use the ease helper in the sidebar stories
 - [ ] 14 use the ease helper in the app shell stories
 - [ ] 15 rename the sidebar layer in the app shell
 - [ ] 16 rename the overlay names in app shell stories

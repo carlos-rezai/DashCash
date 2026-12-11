@@ -243,6 +243,8 @@ export const theme = {
     tableHead: '11px',
     // YearTable.dc.html: the year of a year row
     yearTableYear: '19px',
+    // LoadingOverlay.dc.html: the splash's wordmark
+    splashWordmark: '28px',
   },
   space: {
     // SPEC section 2: --space-1, -2, -3, -4, -6 and -8 (0.85x density), the
@@ -307,6 +309,20 @@ export const theme = {
     navBadgePadding: '6px',
     navChipPadding: '3px',
     navChipInset: '3px',
+    // Sidebar.dc.html: the Rail's side padding; the Logo's inset from the
+    // side; the version line's inset (the Logo's mark and its gap, so it sits
+    // under the wordmark) and its gap below the Logo; the gap between the
+    // page links; between the kicker and Uncategorised; between Settings and
+    // the toggle
+    sidebarRailPadding: '10px',
+    sidebarLogoInset: '6px',
+    sidebarVersionInset: '37px',
+    sidebarVersionGap: '4px',
+    sidebarLinkGap: '2px',
+    sidebarKickerGap: '6px',
+    sidebarBottomGap: '8px',
+    // AppShell.dc.html: the content column's padding below the page
+    contentPaddingBottom: '48px',
     // Stepper.dc.html: the padding of a step, and the gap between its square
     // and its label
     stepperPaddingY: '10px',
@@ -323,6 +339,10 @@ export const theme = {
     snackbarActionsPadding: '6px',
     snackbarIconNudge: '1px',
     snackbarClosePull: '-6px',
+    // SnackbarHost.dc.html: the host's distance from the window's right and
+    // bottom edges, and the gap between its snackbars
+    snackbarHostEdge: '24px',
+    snackbarHostGap: '10px',
     // Accordion.dc.html: the padding of its header above and below, and at the
     // sides; the gap between the header's parts; the content's inset from the
     // left
@@ -340,6 +360,13 @@ export const theme = {
     yearTableMonthGap: '8px',
     yearTableMonthInset: '40px',
     yearTableDotGap: '6px',
+    // LoadingOverlay.dc.html: the gap between the splash's Loader, wordmark and
+    // title; the gap between the overlay panel's parts; the panel's padding
+    // above and below, and at the sides
+    splashGap: '18px',
+    loadingOverlayGap: '14px',
+    loadingOverlayPaddingY: '28px',
+    loadingOverlayPaddingX: '32px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -351,6 +378,13 @@ export const theme = {
     // --sb-sidebar-width and --sb-sidebar-width-compact
     sidebarWidth: '208px',
     sidebarWidthCompact: '64px',
+    // AppShell.dc.html: the window width below which the Sidebar is the Rail
+    // unless chosen; the widest the content column grows; the shell's least
+    // height; and its height unless told otherwise
+    sidebarBreakpoint: '1200px',
+    contentMaxWidth: '1320px',
+    shellMinHeight: '600px',
+    shellHeight: '100vh',
     // SPEC, Control sizing: the two Control heights
     controlHeight: {
       md: '36px',
@@ -402,6 +436,10 @@ export const theme = {
     // width of each data column
     yearTableFirstColumn: '230px',
     yearTableColumnMin: '130px',
+    // SnackbarHost.dc.html: the width of the host
+    snackbarHostWidth: '400px',
+    // LoadingOverlay.dc.html: the least width of the overlay's panel
+    loadingOverlayMinWidth: '280px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)
@@ -420,6 +458,8 @@ export const theme = {
     meterWidth: '300ms',
     // SPEC, Transitions and Accordion.dc.html: the chevron's turn, 160 ms
     accordionTurn: '160ms',
+    // Sidebar.dc.html: the Sidebar's width, 180 ms
+    sidebarWidth: '180ms',
     // SPEC section 5: the streak's fill, 400 ms
     streakFill: '400ms',
   },

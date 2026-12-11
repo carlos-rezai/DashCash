@@ -9,11 +9,12 @@ import { findRenovateViolations } from './renovate.ts';
 // The Renovate config: no object sets a whole commitMessage or prTitle; every
 // title is assembled from the Commit-message parts the way Renovate's default
 // template does (the root prefix, then each PR-opening scope's action, its
-// topic or groupName, its extra and its suffix; trimmed, inner whitespace
-// collapsed), and each assembled title names the feature supply-chain,
-// passes the commitlint config and passes the Pull-request check on a
-// renovate/* branch; no part holds a template; every PR-opening scope sets its
-// own action and extra, and a group rule sets no topic. The base settings stay
+// own topic, its extra and its suffix; trimmed, inner whitespace collapsed),
+// and each assembled title, every group's included, names the feature
+// supply-chain, passes the commitlint config check:commits uses and passes the
+// Pull-request check on a renovate/* branch; no part holds a template; every
+// PR-opening scope sets its own action and extra, and a group rule sets its
+// topic to its groupName, so Renovate never takes its own. The base settings stay
 // as the PRD fixes them, no schedule, lockfile maintenance at any time; the
 // Node rule covers both .nvmrc (the nvm manager) and engines.node (the npm
 // manager's engines); lockfile maintenance is enabled; the vulnerability-alert
@@ -65,9 +66,9 @@ const SETS_EXTRA = {
   subject: 'renovate.json',
   reason: 'a scope that opens a PR sets commitMessageExtra',
 };
-const NO_GROUP_TOPIC = {
+const GROUP_TOPIC = {
   subject: 'renovate.json',
-  reason: 'a group rule sets no commitMessageTopic',
+  reason: 'a group rule sets commitMessageTopic to its groupName',
 };
 const RULE_ORDER = {
   subject: 'renovate.json',
@@ -129,13 +130,14 @@ function parts(action: string): Config {
   };
 }
 
-// An npm group, whose title topic is its groupName.
+// An npm group, whose topic is its groupName.
 function group(groupName: string, changes: Config = {}): Config {
   return {
     matchManagers: ['npm'],
     matchUpdateTypes: PACKAGE_UPDATE_TYPES,
     groupName,
     ...parts('update'),
+    commitMessageTopic: groupName,
     ...changes,
   };
 }
@@ -148,6 +150,7 @@ function nodeRule(changes: Config = {}): Config {
     matchDepNames: ['node'],
     groupName: 'node',
     ...parts('update'),
+    commitMessageTopic: 'node',
     ...changes,
   };
 }
@@ -293,12 +296,13 @@ function collectValues(value: unknown, key: string): unknown[] {
   ]);
 }
 
-// The title Renovate's default template assembles for one PR-opening scope.
+// The title Renovate's default template assembles for one PR-opening scope,
+// from the scope's own topic.
 function assembleTitle(prefix: unknown, scope: Config): string {
   return [
     prefix,
     scope['commitMessageAction'],
-    scope['commitMessageTopic'] ?? scope['groupName'],
+    scope['commitMessageTopic'],
     scope['commitMessageExtra'],
     scope['commitMessageSuffix'],
   ]
@@ -535,18 +539,86 @@ describe('the Renovate rule on invented configs', () => {
     });
 
     it.each([
-      ['the npm group', 'npmGroup', 'npm dependencies'],
-      ['the Node group', 'nodeGroup', 'node'],
+      ['the npm group', 'npmGroup'],
+      ['the Node group', 'nodeGroup'],
     ] as const)(
-      'fails %s setting a topic, with one violation',
+      'fails %s leaving its topic to Renovate, with one violation',
+      async (_case, name) => {
+        const config = sampleConfigWithoutPart(name, 'commitMessageTopic');
+
+        expect(await check(config)).toEqual([GROUP_TOPIC]);
+      },
+    );
+
+    it.each([
+      ['the npm group', 'npmGroup'],
+      ['the Node group', 'nodeGroup'],
+    ] as const)(
+      'fails %s setting a topic that is not a string, with one violation',
+      async (_case, name) => {
+        const config = sampleConfigWithScope(name, { commitMessageTopic: 42 });
+
+        expect(await check(config)).toEqual([GROUP_TOPIC]);
+      },
+    );
+
+    it.each([
+      ['the npm group', 'npmGroup', 'npm packages'],
+      ['the Node group', 'nodeGroup', 'nodejs'],
+    ] as const)(
+      'fails %s setting a topic other than its groupName, with one violation',
       async (_case, name, topic) => {
         const config = sampleConfigWithScope(name, {
           commitMessageTopic: topic,
         });
 
-        expect(await check(config)).toEqual([NO_GROUP_TOPIC]);
+        expect(await check(config)).toEqual([GROUP_TOPIC]);
       },
     );
+
+    it('fails a second group leaving its topic to Renovate, with one violation', async () => {
+      const config = sampleConfig({
+        packageRules: [
+          group('npm dependencies'),
+          without(group('github actions'), 'commitMessageTopic'),
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+
+      expect(await check(config)).toEqual([GROUP_TOPIC]);
+    });
+
+    it('takes no title topic from the groupName of a group leaving its topic to Renovate', async () => {
+      const config = sampleConfig({
+        packageRules: [
+          without(group('Npm'), 'commitMessageTopic'),
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+
+      expect(await check(config)).toEqual([GROUP_TOPIC]);
+    });
+
+    it('fails the Node group titled update Node.js on subject-case', async () => {
+      const config = sampleConfigWithScope('nodeGroup', {
+        commitMessageTopic: 'Node.js',
+      });
+
+      const violations = await check(config);
+
+      expect(violations).toHaveLength(2);
+      expect(violations).toEqual(
+        expect.arrayContaining([
+          GROUP_TOPIC,
+          {
+            subject: 'chore: [supply-chain] update Node.js',
+            reason: 'subject must be lower-case',
+          },
+        ]),
+      );
+    });
   });
 
   describe('the assembled titles', () => {
@@ -667,6 +739,46 @@ describe('the Renovate rule on invented configs', () => {
       },
     );
 
+    // Each of the three groups in turn breaks a commit rule in a part the topic
+    // check leaves alone, so only the commitlint config of check:commits can
+    // report it.
+    it.each([
+      [
+        'npm dependencies',
+        { commitMessageExtra: 'to V2' },
+        'chore: [supply-chain] update npm dependencies to V2',
+        'subject must be lower-case',
+      ],
+      [
+        'github actions',
+        { commitMessageSuffix: '.' },
+        'chore: [supply-chain] update github actions .',
+        'the description must not end with a full stop',
+      ],
+      [
+        'node',
+        { commitMessageExtra: 'to v25 #15' },
+        'chore: [supply-chain] update node to v25 #15',
+        'the message must not contain "@" or "#": GitHub turns them into mentions and links',
+      ],
+    ])(
+      'fails the %s group on the commitlint config, with one violation',
+      async (name, changes, title, reason) => {
+        const changesFor = (groupName: string) =>
+          groupName === name ? changes : {};
+        const config = sampleConfig({
+          packageRules: [
+            group('npm dependencies', changesFor('npm dependencies')),
+            group('github actions', changesFor('github actions')),
+            nodeRule(changesFor('node')),
+            ...holdRules(),
+          ],
+        });
+
+        expect(await check(config)).toEqual([{ subject: title, reason }]);
+      },
+    );
+
     it('collapses the whitespace around a part before it checks the title', async () => {
       const config = sampleConfigWithScope('npmGroup', {
         commitMessageAction: '  Update  ',
@@ -760,7 +872,12 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies'),
-          { matchPackageNames: ['*'], groupName: 'all', ...parts('update') },
+          {
+            matchPackageNames: ['*'],
+            groupName: 'all',
+            commitMessageTopic: 'all',
+            ...parts('update'),
+          },
           nodeRule(),
           ...holdRules(),
         ],
@@ -1288,6 +1405,18 @@ describe('renovate.json', () => {
     });
     expect(node).not.toHaveProperty('matchUpdateTypes');
     expect(node).not.toHaveProperty('enabled', false);
+  });
+
+  it('sets each group topic to its groupName', () => {
+    const groups = readRules().filter((rule) => 'groupName' in rule);
+
+    expect(
+      groups.map((rule) => [rule['groupName'], rule['commitMessageTopic']]),
+    ).toEqual([
+      ['npm dependencies', 'npm dependencies'],
+      ['github actions', 'github actions'],
+      ['node', 'node'],
+    ]);
   });
 
   it('has no schedule, and runs lockfile maintenance at any time', () => {

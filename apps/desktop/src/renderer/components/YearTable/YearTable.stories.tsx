@@ -794,9 +794,26 @@ async function expectHeaders(
     const labelStyle = getComputedStyle(label);
     await expect(labelStyle.display, 'label row').toBe('inline-flex');
     await expect(labelStyle.alignItems, 'label centred').toBe('center');
-    await expect(labelStyle.justifyContent, 'label justified').toBe(
-      align === 'right' ? 'flex-end' : 'flex-start',
-    );
+    const headerStyle = getComputedStyle(header);
+    if (align === 'right') {
+      const contentRight =
+        box(header).right -
+        parseFloat(headerStyle.borderRightWidth) -
+        parseFloat(headerStyle.paddingRight);
+      await expect(
+        box(label).right,
+        `${column.label} label at the right edge`,
+      ).toBeCloseTo(contentRight, 1);
+    } else {
+      const contentLeft =
+        box(header).left +
+        parseFloat(headerStyle.borderLeftWidth) +
+        parseFloat(headerStyle.paddingLeft);
+      await expect(
+        box(label).left,
+        `${column.label} label at the left edge`,
+      ).toBeCloseTo(contentLeft, 1);
+    }
     await expect(labelStyle.columnGap, 'dot gap').toBe(`${String(DOT_GAP)}px`);
     const dotId = referenceId('dot', index);
     const dot = hasReference(canvasElement, dotId)

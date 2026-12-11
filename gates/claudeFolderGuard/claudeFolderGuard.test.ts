@@ -16,6 +16,10 @@ const SETTINGS = join(ROOT, '.claude', 'settings.json');
 const POSIX_ROOT = '/home/sample/dashcash';
 const WINDOWS_ROOT = 'C:\\Users\\Sample\\dashcash';
 
+// Each case spawns the hook as a process; under the full parallel run with
+// coverage one takes longer than Vitest's 5 s default.
+const SPAWNS_HOOK = { timeout: 15_000 };
+
 interface HookResult {
   status: number | null;
   stderr: string;
@@ -93,7 +97,7 @@ const GUARDED_FILES = [
 
 const FILE_TOOLS = ['Edit', 'Write'] as const;
 
-describe('Edit and Write', () => {
+describe('Edit and Write', SPAWNS_HOOK, () => {
   describe.each(FILE_TOOLS)('%s', (tool) => {
     describe('blocks a path under .claude/', () => {
       it.each(GUARDED_FILES)('%s as an absolute path with /', (file) => {
@@ -160,7 +164,7 @@ const GIT_BASH_HOME = '/c/Users/Sample';
 // A project outside every home folder above.
 const OTHER_ROOT = '/work/dashcash';
 
-describe('the Home settings', () => {
+describe('the Home settings', SPAWNS_HOOK, () => {
   describe.each(FILE_TOOLS)('%s', (tool) => {
     describe('blocks', () => {
       it.each<[string, Home, string]>([
@@ -281,7 +285,7 @@ describe('the Home settings', () => {
   });
 });
 
-describe('Bash', () => {
+describe('Bash', SPAWNS_HOOK, () => {
   describe('blocks a command that writes under .claude/', () => {
     it.each([
       `node -e "require('fs').writeFileSync('.claude/settings.json', '{}')"`,
@@ -347,7 +351,7 @@ describe('Bash', () => {
   });
 });
 
-describe('unparseable input', () => {
+describe('unparseable input', SPAWNS_HOOK, () => {
   it('blocks', () => {
     const result = runHook('{ not json', POSIX_ROOT);
 

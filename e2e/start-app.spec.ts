@@ -20,7 +20,10 @@ const BUILT_PRELOAD = new URL(
 // The User flow "Start the app" (design log Q40): on a fresh Data folder the
 // App build opens exactly one window, titled "DashCash", with context
 // isolation and the sandbox on, Node integration off, and no `require` or
-// `process` in the page. Later tickets add their facts to this one test.
+// `process` in the page; the page opens on the Splash and, once it has gone,
+// shows the App on the Dashboard, with the App version in the expanded
+// Sidebar. Later
+// tickets add their facts to this one test.
 //
 // The App fixture has no test of its own (design log Q39): this flow checks
 // what it promises. During the test the app runs on its own Data folder, a
@@ -51,7 +54,14 @@ test.afterAll(() => {
   expect(existsSync(dataFolder), 'the Data folder is deleted').toBe(false);
 });
 
+// The Splash (design log Q31): the App opens on the LoadingOverlay's splash, a
+// status named by its fallback title, for one loader loop of 1,6 s.
+const SPLASH_NAME = 'Opening your accounts…';
+
 test('Start the app', async ({ app, window }) => {
+  const splash = window.getByRole('status', { name: SPLASH_NAME });
+  await expect(splash, 'the App opens on the Splash').toBeVisible();
+
   const dataFolder = await app.evaluate(() => process.env.DASHCASH_DATA_FOLDER);
   const rendererUrl = await app.evaluate(
     () => process.env.ELECTRON_RENDERER_URL,
@@ -118,21 +128,73 @@ test('Start the app', async ({ app, window }) => {
   }));
   expect(pageGlobals).toEqual({ require: 'undefined', process: 'undefined' });
 
-  // The CSP (design log Q17, Q18): exactly one meta tag carrying exactly the
-  // policy, and still no script in the page.
+  // The CSP (design log Q17, Q18, Q39): exactly one meta tag carrying exactly
+  // the policy, which lets styled-components write its rules into a <style>
+  // element at run time; and exactly one script, the entry, of type module
+  // with a src.
+  await window.waitForLoadState('domcontentloaded');
   const page = await window.evaluate(() => ({
     policies: Array.from(
       document.querySelectorAll('meta[http-equiv="Content-Security-Policy"]'),
       (meta) => meta.getAttribute('content'),
     ),
-    scripts: document.querySelectorAll('script').length,
+    scripts: Array.from(document.querySelectorAll('script'), (script) => ({
+      type: script.getAttribute('type'),
+      hasSrc: (script.getAttribute('src') ?? '') !== '',
+    })),
   }));
   expect(page).toEqual({
     policies: [
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'",
     ],
-    scripts: 0,
+    scripts: [{ type: 'module', hasSrc: true }],
   });
+
+  // The shell checks wait for the Splash to go, which takes the 1,6 s timer.
+  await expect(splash, 'the Splash gone').toBeHidden();
+
+  // The App on a real screen (design log Q21): the Dashboard heading, and the
+  // Sidebar styled by the Theme, its computed background the sunken ground
+  // (--sb-ground-sunken, #16222f).
+  await expect(
+    window.getByRole('heading', { level: 1, name: 'Dashboard' }),
+  ).toBeVisible();
+  await expect(window.getByRole('navigation', { name: 'Main' })).toHaveCSS(
+    'background-color',
+    'rgb(22, 34, 47)',
+  );
+
+  // The global style and the fonts, which only the real entry brings (the
+  // Storybook preview wraps every story in both): the ground and ink of the
+  // body (--color-bg, #1b2a39; --color-text, #e9f1fa) with no margin, the
+  // heading in Barlow Condensed 600 (compared without quotes, as Chromium
+  // quotes only a name with a space), and that face actually loaded from the
+  // self-hosted files, which only the entry's font import declares.
+  const body = window.locator('body');
+  await expect(body).toHaveCSS('background-color', 'rgb(27, 42, 57)');
+  await expect(body).toHaveCSS('color', 'rgb(233, 241, 250)');
+  await expect(body).toHaveCSS('margin', '0px');
+  const heading = await window
+    .getByRole('heading', { level: 1, name: 'Dashboard' })
+    .evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        family: (style.fontFamily.split(',')[0] ?? '')
+          .trim()
+          .replace(/^(["'])(.*)\1$/, '$2'),
+        weight: style.fontWeight,
+      };
+    });
+  expect(heading).toEqual({ family: 'Barlow Condensed', weight: '600' });
+  const loadedFaces = await window.evaluate(async () => {
+    const faces = await document.fonts.load('600 16px "Barlow Condensed"');
+    return faces.map(
+      (face) => `${face.family.replace(/["']/g, '')} ${face.status}`,
+    );
+  });
+  expect(loadedFaces, 'Barlow Condensed 600 is loaded').toEqual([
+    'Barlow Condensed loaded',
+  ]);
 
   // The policy is in force, not just present: without 'unsafe-eval' in
   // script-src the page cannot turn a string into code, so any loosening that
@@ -197,4 +259,26 @@ test('Start the app', async ({ app, window }) => {
     ),
   );
   expect(appInfo).toEqual({ version });
+
+  // The App version in the Sidebar (design log Q37, A6), whatever the
+  // screen's width: the window may open below 1200 px, where the Sidebar
+  // starts as a Rail without the version line, so "Expand sidebar" is pressed
+  // first when the toggle offers it. The expanded nav then shows "Version"
+  // with the desktop manifest's version.
+  const nav = window.getByRole('navigation', { name: 'Main' });
+  const toggle = nav.getByRole('button', {
+    name: /^(Expand|Collapse) sidebar$/,
+  });
+  await expect(toggle, 'the Sidebar toggle').toBeVisible();
+  if ((await toggle.getAttribute('aria-label')) === 'Expand sidebar') {
+    await toggle.click();
+  }
+  await expect(
+    nav.getByRole('button', { name: 'Collapse sidebar' }),
+    'the Sidebar expanded',
+  ).toBeVisible();
+  await expect(
+    nav.getByText(`Version ${version}`, { exact: true }),
+    'the version line with the desktop manifest version',
+  ).toBeVisible();
 });

@@ -1,14 +1,291 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
-import { CHANNELS, isChannel } from './channels.ts';
+import {
+  CHANNELS,
+  PAGE_IDS,
+  isChannel,
+  isPageId,
+  isRoute,
+  isUserSettings,
+  type ChannelMap,
+  type PageId,
+  type Route,
+  type UserSettings,
+} from './channels.ts';
 
 // The Contract (design log Q19–Q21, Q23): the Channels the page may send on,
 // as a runtime list, and the guard the Bridge checks a channel with.
 
+// The seven Page ids, in the Sidebar's order (design log Q22).
+const LISTED_PAGE_IDS = [
+  'dashboard',
+  'accounts',
+  'import',
+  'compare',
+  'categories',
+  'uncategorised',
+  'settings',
+] as const;
+
+// Typecheck fails when PAGE_IDS is not this readonly tuple, or PageId is not
+// derived from it.
+type Exactly<Actual, Expected> = [Actual] extends [Expected]
+  ? [Expected] extends [Actual]
+    ? true
+    : false
+  : false;
+const PAGE_IDS_IS_THE_TUPLE: Exactly<typeof PAGE_IDS, typeof LISTED_PAGE_IDS> =
+  true;
+const PAGE_ID_IS_DERIVED: Exactly<PageId, (typeof PAGE_IDS)[number]> = true;
+const PAGE_ID_IS_THE_SEVEN: Exactly<PageId, (typeof LISTED_PAGE_IDS)[number]> =
+  true;
+
+// Typecheck fails when UserSettings or the settings:read Channel differ from
+// the Contract of 08 (design log Q36, A3).
+const USER_SETTINGS_ARE_THE_TWO: Exactly<
+  UserSettings,
+  { route?: Route; sidebarCompact?: boolean }
+> = true;
+const SETTINGS_READ_IS_TYPED: Exactly<
+  ChannelMap['settings:read'],
+  { request: undefined; response: UserSettings }
+> = true;
+
+// Typecheck fails when the settings:write Channel differs from the Contract
+// of 08 (design log Q36, A3).
+const SETTINGS_WRITE_IS_TYPED: Exactly<
+  ChannelMap['settings:write'],
+  { request: UserSettings; response: undefined }
+> = true;
+
+describe('PAGE_IDS', () => {
+  it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
+    expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
+    expect(PAGE_ID_IS_DERIVED).toBe(true);
+    expect(PAGE_ID_IS_THE_SEVEN).toBe(true);
+    expect(PAGE_IDS).toEqual(LISTED_PAGE_IDS);
+  });
+
+  it('is exported by the @dashcash/contract package', () => {
+    expect(contractByName.PAGE_IDS).toEqual(LISTED_PAGE_IDS);
+    expect(contractByName.PAGE_IDS).toBe(PAGE_IDS);
+  });
+});
+
 describe('CHANNELS', () => {
-  it('lists app:info, the one Channel of 04', () => {
-    expect(CHANNELS).toEqual(['app:info']);
+  it('lists app:info, settings:read and settings:write', () => {
+    expect(CHANNELS).toEqual(['app:info', 'settings:read', 'settings:write']);
+  });
+
+  it('types settings:read as no request and the User settings as response', () => {
+    expect(USER_SETTINGS_ARE_THE_TWO).toBe(true);
+    expect(SETTINGS_READ_IS_TYPED).toBe(true);
+    expect(isChannel('settings:read')).toBe(true);
+  });
+
+  it('types settings:write as the User settings as request and no response', () => {
+    expect(SETTINGS_WRITE_IS_TYPED).toBe(true);
+    expect(isChannel('settings:write')).toBe(true);
+  });
+});
+
+// Values that are no Page id and no Route: not an object, or not a string.
+const NON_OBJECTS = [
+  { case: 'undefined', value: undefined },
+  { case: 'null', value: null },
+  { case: 'a number', value: 0 },
+  { case: 'a boolean', value: true },
+  { case: 'a symbol', value: Symbol('dashcash') },
+  { case: 'a function', value: () => 'dashcash' },
+];
+
+describe('isPageId', () => {
+  it.each(LISTED_PAGE_IDS)('accepts the Page id %s', (pageId) => {
+    expect(isPageId(pageId)).toBe(true);
+  });
+
+  it.each([
+    '',
+    'Dashboard',
+    'DASHBOARD',
+    ' dashboard',
+    'dashboard ',
+    'home',
+    'account',
+    'uncategorized',
+    'app:info',
+    'toString',
+    'constructor',
+    '__proto__',
+    'length',
+    '0',
+  ])('refuses the string %j', (value) => {
+    expect(isPageId(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'an empty object', value: {} },
+    { case: 'an array holding a Page id', value: ['dashboard'] },
+    { case: 'a String object', value: new String('dashboard') },
+  ])('refuses $case', ({ value }) => {
+    expect(isPageId(value)).toBe(false);
+  });
+});
+
+describe('isRoute', () => {
+  it.each(LISTED_PAGE_IDS)(
+    'accepts exactly page %s and an empty accountId',
+    (page) => {
+      expect(isRoute({ page, accountId: '' })).toBe(true);
+    },
+  );
+
+  it('accepts any string as accountId', () => {
+    expect(isRoute({ page: 'accounts', accountId: 'acc-invented-1' })).toBe(
+      true,
+    );
+    expect(isRoute({ accountId: ' ', page: 'dashboard' })).toBe(true);
+  });
+
+  it.each([
+    {
+      case: 'an extra key',
+      value: { page: 'import', accountId: '', extra: true },
+    },
+    {
+      case: 'an extra key holding undefined',
+      value: { page: 'import', accountId: '', extra: undefined },
+    },
+    { case: 'no page', value: { accountId: '' } },
+    { case: 'no accountId', value: { page: 'import' } },
+    { case: 'neither key', value: {} },
+    { case: 'a wrong Page id', value: { page: 'home', accountId: '' } },
+    {
+      case: 'a Page id in other case',
+      value: { page: 'Import', accountId: '' },
+    },
+    { case: 'a page that is no string', value: { page: 2, accountId: '' } },
+    {
+      case: 'a numeric accountId',
+      value: { page: 'accounts', accountId: 1 },
+    },
+    {
+      case: 'a null accountId',
+      value: { page: 'accounts', accountId: null },
+    },
+    {
+      case: 'an undefined accountId',
+      value: { page: 'accounts', accountId: undefined },
+    },
+    {
+      case: 'a String object as accountId',
+      value: { page: 'accounts', accountId: new String('acc-invented-1') },
+    },
+    { case: 'an array', value: ['import', ''] },
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'import' },
+  ])('refuses $case', ({ value }) => {
+    expect(isRoute(value)).toBe(false);
+  });
+});
+
+// The User settings a settings:write request may carry (design log Q36, A3):
+// only route and sidebarCompact, each absent, undefined or passing its guard.
+const VALID_ROUTE = { page: 'accounts', accountId: 'acc-invented-4' };
+
+describe('isUserSettings', () => {
+  it.each([
+    { case: 'both keys absent', value: {} },
+    { case: 'a valid route alone', value: { route: VALID_ROUTE } },
+    {
+      case: 'a route with no account alone',
+      value: { route: { page: 'import', accountId: '' } },
+    },
+    { case: 'sidebarCompact true alone', value: { sidebarCompact: true } },
+    { case: 'sidebarCompact false alone', value: { sidebarCompact: false } },
+    {
+      case: 'both keys valid',
+      value: { route: VALID_ROUTE, sidebarCompact: false },
+    },
+    { case: 'route undefined', value: { route: undefined } },
+    { case: 'sidebarCompact undefined', value: { sidebarCompact: undefined } },
+    {
+      case: 'both keys undefined',
+      value: { route: undefined, sidebarCompact: undefined },
+    },
+    {
+      case: 'a valid route and sidebarCompact undefined',
+      value: { route: VALID_ROUTE, sidebarCompact: undefined },
+    },
+    {
+      case: 'route undefined and a valid sidebarCompact',
+      value: { route: undefined, sidebarCompact: true },
+    },
+  ])('accepts $case', ({ value }) => {
+    expect(isUserSettings(value)).toBe(true);
+  });
+
+  it.each([
+    {
+      case: 'a route with a wrong Page id',
+      value: { route: { page: 'home', accountId: '' } },
+    },
+    {
+      case: 'a route with an extra key',
+      value: { route: { ...VALID_ROUTE, extra: true } },
+    },
+    { case: 'a route with no accountId', value: { route: { page: 'import' } } },
+    { case: 'a route that is a string', value: { route: 'import' } },
+    { case: 'a null route', value: { route: null } },
+    { case: 'a route that is an array', value: { route: ['import', ''] } },
+    { case: 'sidebarCompact as a string', value: { sidebarCompact: 'true' } },
+    { case: 'sidebarCompact as a number', value: { sidebarCompact: 1 } },
+    { case: 'a null sidebarCompact', value: { sidebarCompact: null } },
+    {
+      case: 'sidebarCompact as a Boolean object',
+      value: { sidebarCompact: new Boolean(true) },
+    },
+    {
+      case: 'a valid route beside an invalid sidebarCompact',
+      value: { route: VALID_ROUTE, sidebarCompact: 0 },
+    },
+    {
+      case: 'a valid sidebarCompact beside an invalid route',
+      value: { route: { page: 'home', accountId: '' }, sidebarCompact: true },
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isUserSettings(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'an unknown key alone', value: { theme: 'dark' } },
+    {
+      case: 'an unknown key beside valid settings',
+      value: { route: VALID_ROUTE, sidebarCompact: true, theme: 'dark' },
+    },
+    {
+      case: 'an unknown key holding undefined',
+      value: { sidebarCompact: true, extra: undefined },
+    },
+    { case: 'route in other case', value: { Route: VALID_ROUTE } },
+    {
+      case: 'sidebarCompact in snake case',
+      value: { sidebar_compact: true },
+    },
+    { case: 'a Route itself', value: VALID_ROUTE },
+  ])('refuses $case', ({ value }) => {
+    expect(isUserSettings(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'settings' },
+    { case: 'an empty array', value: [] },
+    { case: 'an array holding settings', value: [{ sidebarCompact: true }] },
+  ])('refuses $case, which is no object', ({ value }) => {
+    expect(isUserSettings(value)).toBe(false);
   });
 });
 
@@ -54,6 +331,18 @@ describe('the @dashcash/contract package', () => {
   it('resolves by its package name to this module', () => {
     expect(contractByName.isChannel).toBe(isChannel);
     expect(contractByName.CHANNELS).toBe(CHANNELS);
+  });
+
+  it('exports the guards isPageId and isRoute', () => {
+    expect(typeof contractByName.isPageId).toBe('function');
+    expect(contractByName.isPageId).toBe(isPageId);
+    expect(typeof contractByName.isRoute).toBe('function');
+    expect(contractByName.isRoute).toBe(isRoute);
+  });
+
+  it('exports the guard isUserSettings', () => {
+    expect(typeof contractByName.isUserSettings).toBe('function');
+    expect(contractByName.isUserSettings).toBe(isUserSettings);
   });
 
   it('is private and an ES module package', () => {

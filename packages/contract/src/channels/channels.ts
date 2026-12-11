@@ -5,6 +5,8 @@ export type AppInfo = { version: string };
 
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
+  'settings:read': { request: undefined; response: UserSettings };
+  'settings:write': { request: UserSettings; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -12,12 +14,74 @@ export type Channel = keyof ChannelMap;
 // The runtime list of the Channels; a missing one fails the type check.
 const CHANNEL_SET = {
   'app:info': true,
+  'settings:read': true,
+  'settings:write': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
 
 export function isChannel(value: unknown): value is Channel {
   return typeof value === 'string' && CHANNELS.includes(value as Channel);
+}
+
+// The Page ids, in the Sidebar's order: the pages the app can show.
+export const PAGE_IDS = [
+  'dashboard',
+  'accounts',
+  'import',
+  'compare',
+  'categories',
+  'uncategorised',
+  'settings',
+] as const;
+
+export type PageId = (typeof PAGE_IDS)[number];
+
+// Where the app is: a Page id and an account, '' for none.
+export type Route = { page: PageId; accountId: string };
+
+export function isPageId(value: unknown): value is PageId {
+  return PAGE_IDS.some((pageId) => pageId === value);
+}
+
+// A Route has exactly the keys page and accountId, no more.
+export function isRoute(value: unknown): value is Route {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 2 &&
+    keys.includes('page') &&
+    keys.includes('accountId') &&
+    'page' in value &&
+    isPageId(value.page) &&
+    'accountId' in value &&
+    typeof value.accountId === 'string'
+  );
+}
+
+// The User settings the page may read; a field is absent when unset.
+export type UserSettings = { route?: Route; sidebarCompact?: boolean };
+
+// A settings:write request: only route and sidebarCompact, each absent,
+// undefined or passing its guard.
+export function isUserSettings(value: unknown): value is UserSettings {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  if (!Object.keys(value).every(isUserSettingsKey)) {
+    return false;
+  }
+  const { route, sidebarCompact } = value as Record<string, unknown>;
+  return (
+    (route === undefined || isRoute(route)) &&
+    (sidebarCompact === undefined || typeof sidebarCompact === 'boolean')
+  );
+}
+
+function isUserSettingsKey(key: string): boolean {
+  return key === 'route' || key === 'sidebarCompact';
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

@@ -17,6 +17,8 @@ import {
 import { listAppOrigins } from '../matchAppOrigin/matchAppOrigin.ts';
 import { enableDebugPort } from '../enableDebugPort/enableDebugPort.ts';
 import { openDataFolderDatabase } from '../db/openDataFolderDatabase/openDataFolderDatabase.ts';
+import { readUserSettings } from '../db/readUserSettings/readUserSettings.ts';
+import { writeUserSettings } from '../db/writeUserSettings/writeUserSettings.ts';
 import { getAppInfo } from '../ipc/getAppInfo/getAppInfo.ts';
 import {
   registerIpcHandlers,
@@ -29,6 +31,10 @@ import {
 import { readDevServerUrl } from '../readDevServerUrl/readDevServerUrl.ts';
 import { resolveDataFolder } from '../resolveDataFolder/resolveDataFolder.ts';
 import { showStartupError } from '../showStartupError/showStartupError.ts';
+
+// The Database, as openDataFolderDatabase returns it; node:sqlite is imported
+// only in main/db/.
+type OpenedDatabase = ReturnType<typeof openDataFolderDatabase>;
 
 type App = HardenSessionElectron['app'] & {
   readonly isPackaged: boolean;
@@ -69,7 +75,8 @@ export type ElectronParts<Window extends MainWindow & FocusableWindow> = {
 // app is ready, creates the Data folder, opens and migrates the Database
 // (closed on will-quit; a failure ends in the Startup error); once the
 // Database is open, serves the App protocol, hardens the session, registers
-// the IPC handlers and opens the main window. Quits when the last window
+// the IPC handlers (app:info, settings:read and settings:write, on the opened Database)
+// and opens the main window. Quits when the last window
 // closes. Electron's default menu stays.
 export function startApp<Window extends MainWindow & FocusableWindow>(
   {
@@ -107,12 +114,13 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
     return;
   }
   app.enableSandbox();
-  // Settles when the Data folder exists and the Database is open and
+  // Settles with the Database once the Data folder exists and it is open and
   // migrated; never after the Startup error, so nothing else starts then.
-  const dataFolderReady = new Promise<void>((resolve) => {
+  const dataFolderReady = new Promise<OpenedDatabase>((resolve) => {
     void app.whenReady().then(() => {
+      let database: OpenedDatabase;
       try {
-        const database = openDataFolderDatabase(dataFolder.folder);
+        database = openDataFolderDatabase(dataFolder.folder);
         app.on('will-quit', () => {
           database.close();
         });
@@ -125,14 +133,14 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
         );
         return;
       }
-      resolve();
+      resolve(database);
     });
   });
   registerAppProtocol(protocol);
   app.on('window-all-closed', () => {
     app.quit();
   });
-  void dataFolderReady.then(() => {
+  void dataFolderReady.then((database) => {
     serveAppProtocol(
       { protocol, net },
       join(app.getAppPath(), 'out', 'renderer'),
@@ -142,7 +150,13 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
     hardenSession({ app, session }, origins);
     registerIpcHandlers(
       ipcMain,
-      { 'app:info': () => getAppInfo(app) },
+      {
+        'app:info': () => getAppInfo(app),
+        'settings:read': () => readUserSettings(database),
+        'settings:write': (request) => {
+          writeUserSettings(database, request);
+        },
+      },
       origins,
     );
     main.window = createMainWindow(BrowserWindow, {

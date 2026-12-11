@@ -288,13 +288,13 @@ function textOf(part: unknown): string {
 }
 
 // The title Renovate's default template assembles for one PR-opening scope:
-// the root prefix, then the scope's action, its topic or groupName, extra and
-// suffix; trimmed, inner whitespace collapsed.
+// the root prefix, then the scope's action, its own topic, extra and suffix;
+// trimmed, inner whitespace collapsed.
 function assembleTitle(prefix: unknown, scope: Settings): string {
   return [
     prefix,
     scope['commitMessageAction'],
-    scope['commitMessageTopic'] ?? scope['groupName'],
+    scope['commitMessageTopic'],
     scope['commitMessageExtra'],
     scope['commitMessageSuffix'],
   ]
@@ -338,9 +338,9 @@ function findPartViolations(config: Settings): Violation[] {
   for (const rule of rules) {
     if (
       rule['groupName'] !== undefined &&
-      rule['commitMessageTopic'] !== undefined
+      rule['commitMessageTopic'] !== rule['groupName']
     ) {
-      fail('a group rule sets no commitMessageTopic');
+      fail('a group rule sets commitMessageTopic to its groupName');
     }
   }
   for (const scope of listOpeningScopes(config)) {
@@ -379,11 +379,13 @@ async function findTitleViolations(
 
 // The Renovate rule: no commitMessage or prTitle anywhere, no template in a
 // Commit-message part, every PR-opening scope sets its own action and extra
-// (a group rule no topic), each title assembled from the parts names the
-// feature and passes the commitlint config and the Pull-request check, and the
-// base settings hold, no schedule, lockfile maintenance at any time. Three Hold rules come last,
-// after the Node rule: the @types/node cap at the major of .nvmrc (nodeVersion
-// is its text), TypeScript majors disabled and Node majors disabled.
+// (a group rule its topic, equal to its groupName, so Renovate never takes
+// its own), each title assembled from the parts names the feature and passes
+// the commitlint config and the Pull-request check, and the base settings
+// hold, no schedule, lockfile maintenance at any time. Three Hold rules come
+// last, after the Node rule: the @types/node cap at the major of .nvmrc
+// (nodeVersion is its text), TypeScript majors disabled and Node majors
+// disabled.
 export async function findRenovateViolations(
   config: unknown,
   commitConfig: CommitConfig,

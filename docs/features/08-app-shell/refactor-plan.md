@@ -115,7 +115,7 @@ run**.
 - [x] 15 rename the sidebar layer in the app shell
 - [x] 16 rename the overlay names in app shell stories
 - [x] 17 fix the poll comment in reopen last page
-- [ ] 18 refuse inherited settings in is user settings
+- [x] 18 refuse inherited settings in is user settings
 
 ### What each step does
 

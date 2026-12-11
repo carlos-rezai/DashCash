@@ -262,6 +262,26 @@ describe('isUserSettings', () => {
   });
 
   it.each([
+    {
+      case: 'an inherited invalid route',
+      value: Object.create({ route: 'bad' }) as unknown,
+    },
+    {
+      case: 'an inherited invalid sidebarCompact',
+      value: Object.create({ sidebarCompact: 'yes' }) as unknown,
+    },
+    {
+      case: 'a non-enumerable invalid sidebarCompact',
+      value: Object.defineProperty({}, 'sidebarCompact', {
+        value: 1,
+        enumerable: false,
+      }),
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isUserSettings(value)).toBe(false);
+  });
+
+  it.each([
     { case: 'an unknown key alone', value: { theme: 'dark' } },
     {
       case: 'an unknown key beside valid settings',

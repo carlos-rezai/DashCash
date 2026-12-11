@@ -87,17 +87,22 @@ export function isUserSettingKey(key: string): key is keyof UserSettings {
 }
 
 // A settings:write request: only route and sidebarCompact, each absent,
-// undefined or passing its guard.
+// undefined or passing its guard. Every key's value is read by name, so an
+// inherited or non-enumerable value is checked too.
 export function isUserSettings(value: unknown): value is UserSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
-  return Object.entries(value).every(([key, setting]) => {
-    if (!isUserSettingKey(key)) {
-      return false;
-    }
-    return setting === undefined || USER_SETTING_GUARDS[key](setting);
-  });
+  const settings = value as Record<string, unknown>;
+  if (!Object.keys(settings).every(isUserSettingKey)) {
+    return false;
+  }
+  return (Object.keys(USER_SETTING_GUARDS) as (keyof UserSettings)[]).every(
+    (key) => {
+      const setting = settings[key];
+      return setting === undefined || USER_SETTING_GUARDS[key](setting);
+    },
+  );
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

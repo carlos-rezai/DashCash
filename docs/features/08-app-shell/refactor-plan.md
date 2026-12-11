@@ -104,7 +104,7 @@ run**.
 - [x] 04 pin prototype keys in is user settings
 - [x] 05 add the user setting guards to the contract
 - [x] 06 use the setting guards in is user settings
-- [ ] 07 use the setting guards in read user settings
+- [x] 07 use the setting guards in read user settings
 - [ ] 08 use the setting guards in write user settings
 - [ ] 09 add the shared computed shadow probe
 - [ ] 10 use the shadow probe in loading overlay stories

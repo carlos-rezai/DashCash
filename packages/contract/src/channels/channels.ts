@@ -64,6 +64,28 @@ export function isRoute(value: unknown): value is Route {
 // The User settings the page may read; a field is absent when unset.
 export type UserSettings = { route?: Route; sidebarCompact?: boolean };
 
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+// One guard per User setting, keyed by the setting's name, in the order the
+// settings are stored. Typed against UserSettings: a missing key, an extra key
+// or a guard of the wrong type fails the type check.
+export const USER_SETTING_GUARDS: {
+  [K in keyof Required<UserSettings>]: (
+    value: unknown,
+  ) => value is Required<UserSettings>[K];
+} = {
+  route: isRoute,
+  sidebarCompact: isBoolean,
+};
+
+// True only for the own keys of USER_SETTING_GUARDS, never for a name on
+// Object.prototype.
+export function isUserSettingKey(key: string): key is keyof UserSettings {
+  return Object.hasOwn(USER_SETTING_GUARDS, key);
+}
+
 // A settings:write request: only route and sidebarCompact, each absent,
 // undefined or passing its guard.
 export function isUserSettings(value: unknown): value is UserSettings {

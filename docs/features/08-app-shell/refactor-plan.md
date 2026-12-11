@@ -102,7 +102,7 @@ run**.
 - [x] 02 pin that settings read ignores the request
 - [x] 03 pin the splash closing with its timer
 - [x] 04 pin prototype keys in is user settings
-- [ ] 05 add the user setting guards to the contract
+- [x] 05 add the user setting guards to the contract
 - [ ] 06 use the setting guards in is user settings
 - [ ] 07 use the setting guards in read user settings
 - [ ] 08 use the setting guards in write user settings

@@ -106,6 +106,9 @@ Both prompts ask for this format, so every comment reads the same:
 > - when the feature touches Stories and the storybook tools are available,
 >   the changed Stories as Storybook shows them; otherwise say so in one
 >   line
+> - when the feature changes what the running app shows or does and the
+>   chrome-devtools tools are available, the change in the running app;
+>   otherwise say so in one line
 >
 > Name the ticket each finding belongs to (`<nn>`). Change no files.
 > Answer in the verdict format of `.claude/skills/pr-review/SKILL.md`.

@@ -195,6 +195,9 @@ Fill `<path>`, `<feature>`, `<nn>`, `<description>` and `<range>`.
 >   are available, the changed Stories as Storybook shows them; otherwise
 >   say so in one line
 > - nothing was built that no test or acceptance criterion asks for
+> - when the diff changes what the running app shows or does and the
+>   chrome-devtools tools are available, the change in the running app;
+>   otherwise say so in one line
 >
 > Change no files. Answer with `APPROVE`, or `CHANGES` followed by a numbered
 > list of what must change and why. Style preferences are not changes.

@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # The reviewer's DevTools MCP tools
 
@@ -37,12 +37,12 @@ design log Q44), so the issue-loop stops at this ticket. It must be
 
 ## Acceptance criteria
 
-- [ ] The reviewer's agent file lists the `chrome-devtools` tools the
+- [x] The reviewer's agent file lists the `chrome-devtools` tools the
       smoke test checks.
-- [ ] Both review prompts carry the three rules above.
-- [ ] No `.mcp.json` is committed.
-- [ ] `npm run verify` is green.
-- [ ] The human marks the ticket `done`.
+- [x] Both review prompts carry the three rules above.
+- [x] No `.mcp.json` is committed.
+- [x] `npm run verify` is green.
+- [x] The human marks the ticket `done`.
 
 ## Blocked by
 

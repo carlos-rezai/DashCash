@@ -808,3 +808,11 @@ answers named; those answers stay as they were written.
   `tabIndex={0}`: a scrollable main column must be reachable by keyboard
   (axe `scrollable-region-focusable`). The global `:focus-visible` ring
   shows only on keyboard focus; the prototype is mouse-only.
+- **D3. The reviewer's DevTools tools, set by the human** (ticket 24,
+  2026-12-11). The reviewer gets the seven `chrome-devtools` tools the smoke
+  test of ticket 03 checks (`take_snapshot`, `take_screenshot`,
+  `list_console_messages`, `evaluate_script`, `navigate_page`, `click`,
+  `resize_page`) plus `list_pages`, `select_page`, `get_css_styles`,
+  `get_console_message`, `hover` and `press_key`. Tools that write files or
+  change more than the page are left out. The human starts `npm run dev`
+  before a run, as with Storybook (06 D15).

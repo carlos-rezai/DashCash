@@ -100,7 +100,7 @@ run**.
 
 - [x] 01 pin a blob row in read user settings
 - [x] 02 pin that settings read ignores the request
-- [ ] 03 pin the splash closing with its timer
+- [x] 03 pin the splash closing with its timer
 - [ ] 04 pin prototype keys in is user settings
 - [ ] 05 add the user setting guards to the contract
 - [ ] 06 use the setting guards in is user settings

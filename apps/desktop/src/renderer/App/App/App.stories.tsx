@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
@@ -329,11 +329,54 @@ function isOnTopAtCentre(element: Element): boolean {
   return top !== null && element.contains(top);
 }
 
+// The timers the running story saw started with the Splash's duration, and
+// when the callback of the first of them ran (undefined until it has).
+let splashTimersStarted = 0;
+let splashTimerRanAt: number | undefined;
+
+// Records the timers started with SPLASH_MS on window.setTimeout from now on,
+// calling through to the real one; the returned cleanup restores it. Installed
+// before the App mounts, so the App's own timer is seen.
+function recordSplashTimers(): () => void {
+  splashTimersStarted = 0;
+  splashTimerRanAt = undefined;
+  const realSetTimeout = window.setTimeout.bind(window);
+  const spy = spyOn(window, 'setTimeout').mockImplementation(((
+    handler: TimerHandler,
+    timeout?: number,
+    ...args: unknown[]
+  ) => {
+    if (timeout !== SPLASH_MS || typeof handler !== 'function') {
+      return realSetTimeout(handler, timeout, ...args);
+    }
+    splashTimersStarted += 1;
+    return realSetTimeout(() => {
+      splashTimerRanAt ??= performance.now();
+      Reflect.apply(handler, window, args);
+    }, timeout);
+  }) as typeof window.setTimeout);
+  return () => {
+    spy.mockRestore();
+  };
+}
+
+// Two animation frames: a render React scheduled at the time has painted.
+async function waitTwoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+  }
+}
+
 // The App opens on the Splash: the LoadingOverlay's splash without a title, a
 // status named "Opening your accounts…" with the wordmark, over the whole
 // window. Once the real 1,6 s timer has run it is gone, and the Dashboard is
-// shown.
+// shown. The App starts exactly one timer of 1,6 s, and the Splash is gone
+// within two animation frames of its callback, as settings:read answers at
+// once and only the timer holds the Splash.
 export const SplashAtStart: Story = {
+  beforeEach: () => recordSplashTimers(),
   render: () => {
     renderedAt = performance.now();
     return renderApp('dashboard', VERSION);
@@ -361,6 +404,24 @@ export const SplashAtStart: Story = {
       true,
     );
 
+    await waitFor(
+      async () => {
+        await expect(
+          splashTimerRanAt,
+          'the callback of the 1,6 s timer has run',
+        ).not.toBeUndefined();
+      },
+      { timeout: SPLASH_WAIT },
+    );
+    await expect(
+      splashTimersStarted,
+      'the App started exactly one 1,6 s timer',
+    ).toBe(1);
+    await waitTwoFrames();
+    await expect(
+      querySplash(canvasElement),
+      'the Splash gone within two frames of the timer',
+    ).toBeNull();
     await waitForSplashToGo(canvasElement);
     await expect(
       performance.now() - renderedAt,

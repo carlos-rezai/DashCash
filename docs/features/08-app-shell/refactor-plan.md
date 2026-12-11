@@ -115,6 +115,7 @@ run**.
 - [x] 15 rename the sidebar layer in the app shell
 - [x] 16 rename the overlay names in app shell stories
 - [x] 17 fix the poll comment in reopen last page
+- [ ] 18 refuse inherited settings in is user settings
 
 ### What each step does
 
@@ -248,6 +249,18 @@ final `settings:read` in "Reopen on the last page": the test reads the stored
 **User settings** through the page's own **Bridge** and polls until both
 writes have reached the **Database**, before the app is closed. Only the
 comment changes; the poll stays.
+
+**18 refuse inherited settings in is user settings.** From the review of the
+refactor pull request (Further Notes). First pin, in the **Contract**'s tests,
+that `isUserSettings` refuses an object with an inherited invalid `route`
+(`Object.create({ route: 'bad' })`), one with an inherited invalid
+`sidebarCompact` (`Object.create({ sidebarCompact: 'yes' })`) and one with a
+non-enumerable invalid `sidebarCompact` (`1`); these fail on step 06's code.
+Then keep the own-key check over `Object.keys(value)` and check each key of
+`USER_SETTING_GUARDS` against `(value as Record<string, unknown>)[key]`,
+undefined allowed, as the code before step 06 did by destructuring. Every
+existing assertion keeps what it compares. Runs `npm run verify:full` as steps
+05 to 08 do.
 
 ## Decision Document
 
@@ -383,3 +396,12 @@ another feature's code, or needs a decision the design log leaves open.
   two **End-to-end tests** wait for the **Splash** in different places of
   their flow, so one shared wait would not fit both. `formatDay` stays in
   `utils/` until the projection (17) needs month labels (Q33).
+- **Step 18, from the review of the refactor pull request.** Step 06 made
+  `isUserSettings` read only `Object.entries`, so it now accepts objects it
+  refused before: an inherited invalid `route` or `sidebarCompact`, or a
+  non-enumerable invalid `sidebarCompact`. The old code destructured both keys
+  and so saw them. `writeUserSettings` then reads `request[key]` through the
+  prototype and upserts the invalid value instead of throwing. The IPC path
+  cannot produce such an object (structured clone), but the exported guard
+  can, and the Decision Document promises the guards accept and refuse the
+  same values.

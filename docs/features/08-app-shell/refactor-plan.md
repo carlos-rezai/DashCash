@@ -108,7 +108,7 @@ run**.
 - [x] 08 use the setting guards in write user settings
 - [x] 09 add the shared computed shadow probe
 - [x] 10 use the shadow probe in loading overlay stories
-- [ ] 11 use the shadow probe in the app shell stories
+- [x] 11 use the shadow probe in the app shell stories
 - [ ] 12 add the shared ease curve helper
 - [ ] 13 use the ease helper in the sidebar stories
 - [ ] 14 use the ease helper in the app shell stories

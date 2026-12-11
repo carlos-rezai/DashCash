@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { PageId } from '@dashcash/contract';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
+import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { stripIds } from '../../test-support/stripIds/stripIds.ts';
@@ -286,23 +287,6 @@ function visibleArea(main: HTMLElement): {
     right: left + main.clientWidth,
     bottom: top + main.clientHeight,
   };
-}
-
-// What Chromium computes as the box-shadow of a probe element for a CSS
-// value, so a written-out shadow can be compared with what an element
-// computes.
-function readComputedShadow(css: string): string {
-  const probe = document.createElement('div');
-  probe.style.boxShadow = css;
-  if (probe.style.boxShadow === '') {
-    throw new Error(`not a CSS shadow: ${css}`);
-  }
-  document.body.append(probe);
-  try {
-    return getComputedStyle(probe).boxShadow;
-  } finally {
-    probe.remove();
-  }
 }
 
 function nextFrame(): Promise<void> {

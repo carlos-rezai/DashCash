@@ -105,7 +105,7 @@ run**.
 - [x] 05 add the user setting guards to the contract
 - [x] 06 use the setting guards in is user settings
 - [x] 07 use the setting guards in read user settings
-- [ ] 08 use the setting guards in write user settings
+- [x] 08 use the setting guards in write user settings
 - [ ] 09 add the shared computed shadow probe
 - [ ] 10 use the shadow probe in loading overlay stories
 - [ ] 11 use the shadow probe in the app shell stories

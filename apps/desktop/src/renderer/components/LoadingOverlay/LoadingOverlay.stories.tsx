@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { expect, within } from 'storybook/test';
 import { Loader } from '../../primitives/Loader/Loader.tsx';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
+import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { stripIds } from '../../test-support/stripIds/stripIds.ts';
 import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
@@ -120,21 +121,6 @@ const MESSAGE_IS_A_STRING: Exactly<
   NonNullable<LoadingOverlayProps['message']>,
   string
 > = true;
-
-// What Chromium computes for a box shadow, read from a probe element.
-function computedShadow(css: string): string {
-  const probe = document.createElement('span');
-  probe.style.boxShadow = css;
-  if (probe.style.boxShadow === '') {
-    throw new Error(`not a CSS box shadow: ${css}`);
-  }
-  document.body.append(probe);
-  try {
-    return getComputedStyle(probe).boxShadow;
-  } finally {
-    probe.remove();
-  }
-}
 
 // The preview frame. Its transform makes it the containing block of the fixed
 // ground. It holds the LoadingOverlay out of the pointer's reach while its
@@ -348,7 +334,9 @@ async function expectOverlay(
       readComputedColour(CARD_BORDER),
     );
   }
-  await expect(style.boxShadow, 'panel shadow').toBe(computedShadow(SHADOW_LG));
+  await expect(style.boxShadow, 'panel shadow').toBe(
+    readComputedShadow(SHADOW_LG),
+  );
 
   const frame = box(theFrame(canvasElement));
   const outer = box(panel);

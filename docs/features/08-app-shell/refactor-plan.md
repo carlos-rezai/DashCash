@@ -113,7 +113,7 @@ run**.
 - [x] 13 use the ease helper in the sidebar stories
 - [x] 14 use the ease helper in the app shell stories
 - [x] 15 rename the sidebar layer in the app shell
-- [ ] 16 rename the overlay names in app shell stories
+- [x] 16 rename the overlay names in app shell stories
 - [ ] 17 fix the poll comment in reopen last page
 
 ### What each step does

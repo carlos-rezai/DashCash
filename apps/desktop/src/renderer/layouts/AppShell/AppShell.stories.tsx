@@ -247,14 +247,14 @@ function theNav(canvasElement: HTMLElement): HTMLElement {
   });
 }
 
-// The layer the Sidebar lies in, over the content: the element around it,
-// which carries the shadow (AppShell.dc.html).
-function theOverlay(canvasElement: HTMLElement): HTMLElement {
-  const overlay = theNav(canvasElement).parentElement;
-  if (overlay === null) {
+// The layer the Sidebar lies in, which covers the content: the element around
+// it, which carries the shadow (AppShell.dc.html).
+function theSidebarLayer(canvasElement: HTMLElement): HTMLElement {
+  const layer = theNav(canvasElement).parentElement;
+  if (layer === null) {
     throw new Error('no layer around the Sidebar');
   }
-  return overlay;
+  return layer;
 }
 
 function theMain(canvasElement: HTMLElement): HTMLElement {
@@ -341,15 +341,15 @@ async function expectForm(
   ).not.toBeNull();
   const width = compact ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const shell = box(theShell(canvasElement));
-  const overlay = theOverlay(canvasElement);
-  for (const element of [nav, overlay]) {
+  const layer = theSidebarLayer(canvasElement);
+  for (const element of [nav, layer]) {
     const edges = box(element);
     await expect(edges.width, `${form}: width`).toBeCloseTo(width, 1);
     await expect(edges.left, `${form}: left`).toBeCloseTo(shell.left, 1);
     await expect(edges.top, `${form}: top`).toBeCloseTo(shell.top, 1);
     await expect(edges.bottom, `${form}: bottom`).toBeCloseTo(shell.bottom, 1);
   }
-  await expect(getComputedStyle(overlay).boxShadow, `${form}: shadow`).toBe(
+  await expect(getComputedStyle(layer).boxShadow, `${form}: shadow`).toBe(
     compact ? 'none' : readComputedShadow(SHADOW_LG),
   );
   const main = box(theMain(canvasElement));
@@ -410,17 +410,17 @@ async function expectFormMoves(
   canvasElement: HTMLElement,
   compact: boolean,
 ): Promise<void> {
-  const overlay = theOverlay(canvasElement);
+  const layer = theSidebarLayer(canvasElement);
   const from = compact ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const to = compact ? SIDEBAR_WIDTH : RAIL_WIDTH;
   await userEvent.click(theToggle(canvasElement, compact));
   await nextFrame();
-  const shadow = findTransition(overlay, 'box-shadow');
+  const shadow = findTransition(layer, 'box-shadow');
   await expect(shadow, 'a shadow transition').toBeDefined();
   await expect(shadow?.effect?.getTiming().duration, 'shadow duration').toBe(
     DURATION_MS,
   );
-  const moving = findTransition(overlay, 'width');
+  const moving = findTransition(layer, 'width');
   await expect(moving, 'a width transition').toBeDefined();
   if (moving === undefined) {
     return;
@@ -430,7 +430,7 @@ async function expectFormMoves(
   );
   moving.pause();
   moving.currentTime = DURATION_MS / 2;
-  await expect(box(overlay).width, 'halfway').toBeCloseTo(
+  await expect(box(layer).width, 'halfway').toBeCloseTo(
     from + (to - from) * computeEaseProgress(0.5),
     0,
   );
@@ -635,16 +635,16 @@ export const LaterChoiceWithoutSeed: Story = {
   },
 };
 
-// The expanded Sidebar lies over the page, even over its stacked content, and
-// casts the shadow; collapsing it leaves the page where it was.
-export const OverlaysTheContent: Story = {
+// The expanded Sidebar covers the page, even its stacked content, and casts
+// the shadow; collapsing it leaves the page where it was.
+export const CoversTheContent: Story = {
   play: async ({ canvasElement }) => {
     await expectForm(canvasElement, false);
-    const overlay = box(theOverlay(canvasElement));
+    const layer = box(theSidebarLayer(canvasElement));
     const content = box(theContent(canvasElement));
-    await expect(content.left < overlay.right, 'the page under it').toBe(true);
+    await expect(content.left < layer.right, 'the page under it').toBe(true);
     const hit = document.elementFromPoint(
-      (content.left + overlay.right) / 2,
+      (content.left + layer.right) / 2,
       content.top + PAD_TOP / 2,
     );
     await expect(

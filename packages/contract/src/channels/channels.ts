@@ -64,24 +64,45 @@ export function isRoute(value: unknown): value is Route {
 // The User settings the page may read; a field is absent when unset.
 export type UserSettings = { route?: Route; sidebarCompact?: boolean };
 
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+// One guard per User setting, keyed by the setting's name, in the order the
+// settings are stored. Typed against UserSettings: a missing key, an extra key
+// or a guard of the wrong type fails the type check.
+export const USER_SETTING_GUARDS: {
+  [K in keyof Required<UserSettings>]: (
+    value: unknown,
+  ) => value is Required<UserSettings>[K];
+} = {
+  route: isRoute,
+  sidebarCompact: isBoolean,
+};
+
+// True only for the own keys of USER_SETTING_GUARDS, never for a name on
+// Object.prototype.
+export function isUserSettingKey(key: string): key is keyof UserSettings {
+  return Object.hasOwn(USER_SETTING_GUARDS, key);
+}
+
 // A settings:write request: only route and sidebarCompact, each absent,
-// undefined or passing its guard.
+// undefined or passing its guard. Every key's value is read by name, so an
+// inherited or non-enumerable value is checked too.
 export function isUserSettings(value: unknown): value is UserSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
-  if (!Object.keys(value).every(isUserSettingsKey)) {
+  const settings = value as Record<string, unknown>;
+  if (!Object.keys(settings).every(isUserSettingKey)) {
     return false;
   }
-  const { route, sidebarCompact } = value as Record<string, unknown>;
-  return (
-    (route === undefined || isRoute(route)) &&
-    (sidebarCompact === undefined || typeof sidebarCompact === 'boolean')
+  return (Object.keys(USER_SETTING_GUARDS) as (keyof UserSettings)[]).every(
+    (key) => {
+      const setting = settings[key];
+      return setting === undefined || USER_SETTING_GUARDS[key](setting);
+    },
   );
-}
-
-function isUserSettingsKey(key: string): boolean {
-  return key === 'route' || key === 'sidebarCompact';
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

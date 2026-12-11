@@ -7,7 +7,9 @@ import {
   isChannel,
   isPageId,
   isRoute,
+  isUserSettingKey,
   isUserSettings,
+  USER_SETTING_GUARDS,
   type ChannelMap,
   type PageId,
   type Route,
@@ -260,6 +262,26 @@ describe('isUserSettings', () => {
   });
 
   it.each([
+    {
+      case: 'an inherited invalid route',
+      value: Object.create({ route: 'bad' }) as unknown,
+    },
+    {
+      case: 'an inherited invalid sidebarCompact',
+      value: Object.create({ sidebarCompact: 'yes' }) as unknown,
+    },
+    {
+      case: 'a non-enumerable invalid sidebarCompact',
+      value: Object.defineProperty({}, 'sidebarCompact', {
+        value: 1,
+        enumerable: false,
+      }),
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isUserSettings(value)).toBe(false);
+  });
+
+  it.each([
     { case: 'an unknown key alone', value: { theme: 'dark' } },
     {
       case: 'an unknown key beside valid settings',
@@ -275,6 +297,13 @@ describe('isUserSettings', () => {
       value: { sidebar_compact: true },
     },
     { case: 'a Route itself', value: VALID_ROUTE },
+    { case: 'the key toString', value: { toString: true } },
+    { case: 'the key constructor', value: { constructor: true } },
+    { case: 'the key hasOwnProperty', value: { hasOwnProperty: true } },
+    {
+      case: 'an own __proto__ key',
+      value: JSON.parse('{"__proto__": true}') as unknown,
+    },
   ])('refuses $case', ({ value }) => {
     expect(isUserSettings(value)).toBe(false);
   });
@@ -286,6 +315,100 @@ describe('isUserSettings', () => {
     { case: 'an array holding settings', value: [{ sidebarCompact: true }] },
   ])('refuses $case, which is no object', ({ value }) => {
     expect(isUserSettings(value)).toBe(false);
+  });
+});
+
+// The guard of each User setting (08 refactor step 05): the key's own guard,
+// by the key's name.
+describe('USER_SETTING_GUARDS', () => {
+  it('holds the guards of route and sidebarCompact, in that order', () => {
+    expect(Object.keys(USER_SETTING_GUARDS)).toEqual([
+      'route',
+      'sidebarCompact',
+    ]);
+  });
+
+  it('guards route with isRoute', () => {
+    expect(USER_SETTING_GUARDS.route).toBe(isRoute);
+  });
+
+  it.each([
+    ...LISTED_PAGE_IDS.map((page) => ({
+      case: `page ${page} and an empty accountId`,
+      value: { page, accountId: '' },
+    })),
+    { case: 'an account', value: VALID_ROUTE },
+    { case: 'a blank accountId', value: { accountId: ' ', page: 'dashboard' } },
+  ])('the route guard accepts $case', ({ value }) => {
+    expect(USER_SETTING_GUARDS.route(value)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an extra key', value: { ...VALID_ROUTE, extra: true } },
+    { case: 'no accountId', value: { page: 'import' } },
+    { case: 'neither key', value: {} },
+    { case: 'a wrong Page id', value: { page: 'home', accountId: '' } },
+    { case: 'a numeric accountId', value: { page: 'accounts', accountId: 1 } },
+    { case: 'an array', value: ['import', ''] },
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'import' },
+  ])('the route guard refuses $case', ({ value }) => {
+    expect(USER_SETTING_GUARDS.route(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'true', value: true },
+    { case: 'false', value: false },
+  ])('the sidebarCompact guard accepts $case', ({ value }) => {
+    expect(USER_SETTING_GUARDS.sidebarCompact(value)).toBe(true);
+  });
+
+  it.each([
+    { case: 'a string', value: 'true' },
+    { case: 'a number', value: 1 },
+    { case: 'zero', value: 0 },
+    { case: 'null', value: null },
+    { case: 'undefined', value: undefined },
+    { case: 'a Boolean object', value: new Boolean(true) },
+    { case: 'an array', value: [true] },
+    { case: 'an object', value: { sidebarCompact: true } },
+    { case: 'a symbol', value: Symbol('dashcash') },
+    { case: 'a function', value: () => true },
+  ])('the sidebarCompact guard refuses $case', ({ value }) => {
+    expect(USER_SETTING_GUARDS.sidebarCompact(value)).toBe(false);
+  });
+
+  it('is exported by the @dashcash/contract package', () => {
+    expect(contractByName.USER_SETTING_GUARDS).toBe(USER_SETTING_GUARDS);
+  });
+});
+
+describe('isUserSettingKey', () => {
+  it.each(['route', 'sidebarCompact'])('accepts the key %s', (key) => {
+    expect(isUserSettingKey(key)).toBe(true);
+  });
+
+  it.each([
+    '',
+    'theme',
+    'Route',
+    'sidebar_compact',
+    ' route',
+    'route ',
+    'sidebarcompact',
+    'toString',
+    'constructor',
+    'hasOwnProperty',
+    '__proto__',
+    'valueOf',
+    'length',
+    '0',
+  ])('refuses the key %j', (key) => {
+    expect(isUserSettingKey(key)).toBe(false);
+  });
+
+  it('is exported by the @dashcash/contract package', () => {
+    expect(contractByName.isUserSettingKey).toBe(isUserSettingKey);
   });
 });
 

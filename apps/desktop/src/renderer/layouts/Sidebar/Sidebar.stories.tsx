@@ -6,6 +6,7 @@ import type { PageId } from '@dashcash/contract';
 import { Logo } from '../../components/Logo/Logo.tsx';
 import { NavItem } from '../../components/NavItem/NavItem.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
+import { computeEaseProgress } from '../../test-support/computeEaseProgress/computeEaseProgress.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { stripIds } from '../../test-support/stripIds/stripIds.ts';
@@ -711,24 +712,6 @@ async function expectClicks(
   await expect(args.onNavigate).toHaveBeenCalledTimes(links.length);
 }
 
-// CSS's ease, cubic-bezier(0.25, 0.1, 0.25, 1): how far the width has moved
-// at a share of the time.
-function ease(time: number): number {
-  const curve = (t: number, p1: number, p2: number): number =>
-    3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3;
-  let low = 0;
-  let high = 1;
-  for (let step = 0; step < 50; step += 1) {
-    const middle = (low + high) / 2;
-    if (curve(middle, 0.25, 0.25) < time) {
-      low = middle;
-    } else {
-      high = middle;
-    }
-  }
-  return curve((low + high) / 2, 0.1, 1);
-}
-
 // A quarter of the way through the time, the width of an expanding Rail is
 // about 122 px. The Brand's column, with the prototype's min-width: 0, is
 // narrower than the Logo then, so the version line, already shown, wraps onto
@@ -779,7 +762,7 @@ async function expectWidthMoves(
   const early = expanding ? readVersionAndFirstLink(canvasElement) : undefined;
   moving.currentTime = WIDTH_DURATION_MS / 2;
   await expect(box(nav).width, 'halfway').toBeCloseTo(
-    from + (to - from) * ease(0.5),
+    from + (to - from) * computeEaseProgress(0.5),
     0,
   );
   moving.finish();

@@ -3,7 +3,7 @@ import { useTheme } from 'styled-components';
 import type { PageId } from '@dashcash/contract';
 import { hasText } from '../../utils/hasText/hasText.ts';
 import { Sidebar } from '../Sidebar/Sidebar.tsx';
-import { Content, Main, Overlay, Shell } from './AppShell.styles.ts';
+import { Content, Main, Shell, SidebarLayer } from './AppShell.styles.ts';
 
 type AppShellProps = {
   active: PageId;
@@ -58,7 +58,7 @@ export function AppShell({
   return (
     <Shell $height={hasText(height) ? height : size.shellHeight}>
       <div aria-hidden="true" />
-      <Overlay $compact={compact}>
+      <SidebarLayer $compact={compact}>
         <Sidebar
           active={active}
           version={version}
@@ -70,7 +70,7 @@ export function AppShell({
             onSidebarCompactChange(!compact);
           }}
         />
-      </Overlay>
+      </SidebarLayer>
       <Main ref={mainRef} tabIndex={0}>
         <Content>{children}</Content>
       </Main>

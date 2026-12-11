@@ -3,7 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { PageId } from '@dashcash/contract';
+import { computeEaseProgress } from '../../test-support/computeEaseProgress/computeEaseProgress.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
+import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { stripIds } from '../../test-support/stripIds/stripIds.ts';
@@ -245,14 +247,14 @@ function theNav(canvasElement: HTMLElement): HTMLElement {
   });
 }
 
-// The layer the Sidebar lies in, over the content: the element around it,
-// which carries the shadow (AppShell.dc.html).
-function theOverlay(canvasElement: HTMLElement): HTMLElement {
-  const overlay = theNav(canvasElement).parentElement;
-  if (overlay === null) {
+// The layer the Sidebar lies in, which covers the content: the element around
+// it, which carries the shadow (AppShell.dc.html).
+function theSidebarLayer(canvasElement: HTMLElement): HTMLElement {
+  const layer = theNav(canvasElement).parentElement;
+  if (layer === null) {
     throw new Error('no layer around the Sidebar');
   }
-  return overlay;
+  return layer;
 }
 
 function theMain(canvasElement: HTMLElement): HTMLElement {
@@ -286,23 +288,6 @@ function visibleArea(main: HTMLElement): {
     right: left + main.clientWidth,
     bottom: top + main.clientHeight,
   };
-}
-
-// What Chromium computes as the box-shadow of a probe element for a CSS
-// value, so a written-out shadow can be compared with what an element
-// computes.
-function readComputedShadow(css: string): string {
-  const probe = document.createElement('div');
-  probe.style.boxShadow = css;
-  if (probe.style.boxShadow === '') {
-    throw new Error(`not a CSS shadow: ${css}`);
-  }
-  document.body.append(probe);
-  try {
-    return getComputedStyle(probe).boxShadow;
-  } finally {
-    probe.remove();
-  }
 }
 
 function nextFrame(): Promise<void> {
@@ -356,15 +341,15 @@ async function expectForm(
   ).not.toBeNull();
   const width = compact ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const shell = box(theShell(canvasElement));
-  const overlay = theOverlay(canvasElement);
-  for (const element of [nav, overlay]) {
+  const layer = theSidebarLayer(canvasElement);
+  for (const element of [nav, layer]) {
     const edges = box(element);
     await expect(edges.width, `${form}: width`).toBeCloseTo(width, 1);
     await expect(edges.left, `${form}: left`).toBeCloseTo(shell.left, 1);
     await expect(edges.top, `${form}: top`).toBeCloseTo(shell.top, 1);
     await expect(edges.bottom, `${form}: bottom`).toBeCloseTo(shell.bottom, 1);
   }
-  await expect(getComputedStyle(overlay).boxShadow, `${form}: shadow`).toBe(
+  await expect(getComputedStyle(layer).boxShadow, `${form}: shadow`).toBe(
     compact ? 'none' : readComputedShadow(SHADOW_LG),
   );
   const main = box(theMain(canvasElement));
@@ -406,24 +391,6 @@ async function expectHeight(
   );
 }
 
-// CSS's ease, cubic-bezier(0.25, 0.1, 0.25, 1): how far a value has moved at
-// a share of the time.
-function ease(time: number): number {
-  const curve = (t: number, p1: number, p2: number): number =>
-    3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3;
-  let low = 0;
-  let high = 1;
-  for (let step = 0; step < 50; step += 1) {
-    const middle = (low + high) / 2;
-    if (curve(middle, 0.25, 0.25) < time) {
-      low = middle;
-    } else {
-      high = middle;
-    }
-  }
-  return curve((low + high) / 2, 0.1, 1);
-}
-
 function findTransition(
   element: Element,
   property: string,
@@ -443,17 +410,17 @@ async function expectFormMoves(
   canvasElement: HTMLElement,
   compact: boolean,
 ): Promise<void> {
-  const overlay = theOverlay(canvasElement);
+  const layer = theSidebarLayer(canvasElement);
   const from = compact ? RAIL_WIDTH : SIDEBAR_WIDTH;
   const to = compact ? SIDEBAR_WIDTH : RAIL_WIDTH;
   await userEvent.click(theToggle(canvasElement, compact));
   await nextFrame();
-  const shadow = findTransition(overlay, 'box-shadow');
+  const shadow = findTransition(layer, 'box-shadow');
   await expect(shadow, 'a shadow transition').toBeDefined();
   await expect(shadow?.effect?.getTiming().duration, 'shadow duration').toBe(
     DURATION_MS,
   );
-  const moving = findTransition(overlay, 'width');
+  const moving = findTransition(layer, 'width');
   await expect(moving, 'a width transition').toBeDefined();
   if (moving === undefined) {
     return;
@@ -463,8 +430,8 @@ async function expectFormMoves(
   );
   moving.pause();
   moving.currentTime = DURATION_MS / 2;
-  await expect(box(overlay).width, 'halfway').toBeCloseTo(
-    from + (to - from) * ease(0.5),
+  await expect(box(layer).width, 'halfway').toBeCloseTo(
+    from + (to - from) * computeEaseProgress(0.5),
     0,
   );
   await settle();
@@ -668,16 +635,16 @@ export const LaterChoiceWithoutSeed: Story = {
   },
 };
 
-// The expanded Sidebar lies over the page, even over its stacked content, and
-// casts the shadow; collapsing it leaves the page where it was.
-export const OverlaysTheContent: Story = {
+// The expanded Sidebar covers the page, even its stacked content, and casts
+// the shadow; collapsing it leaves the page where it was.
+export const CoversTheContent: Story = {
   play: async ({ canvasElement }) => {
     await expectForm(canvasElement, false);
-    const overlay = box(theOverlay(canvasElement));
+    const layer = box(theSidebarLayer(canvasElement));
     const content = box(theContent(canvasElement));
-    await expect(content.left < overlay.right, 'the page under it').toBe(true);
+    await expect(content.left < layer.right, 'the page under it').toBe(true);
     const hit = document.elementFromPoint(
-      (content.left + overlay.right) / 2,
+      (content.left + layer.right) / 2,
       content.top + PAD_TOP / 2,
     );
     await expect(

@@ -15,9 +15,9 @@ export const Shell = styled.div<{ $height: string }>`
   font-family: ${({ theme }) => theme.font.body};
 `;
 
-// The layer the Sidebar lies in, over the content and out of the grid: its
-// width and shadow move when the form changes.
-export const Overlay = styled.div<{ $compact: boolean }>`
+// The layer the Sidebar lies in, which covers the content and is out of the
+// grid: its width and shadow move when the form changes.
+export const SidebarLayer = styled.div<{ $compact: boolean }>`
   position: absolute;
   z-index: ${({ theme }) => theme.zIndex.sidebar};
   top: 0;

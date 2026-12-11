@@ -104,9 +104,8 @@ test('Reopen on the last page', async ({ app, window, relaunch }) => {
     'the toggle switched the form',
   ).toBeVisible();
 
-  // The page's own Bridge answers settings:read once main has stored both
-  // writes: main handles one page's requests in order, so this waits out the
-  // writes before the app is closed.
+  // Read the stored User settings through the page's own Bridge and poll
+  // until both writes have reached the Database, before the app is closed.
   const stored: UserSettings = {
     route: { page: 'import', accountId: '' },
     sidebarCompact: chosenCompact,

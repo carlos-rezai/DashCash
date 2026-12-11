@@ -55,28 +55,28 @@ and `gates/renovate/renovate.test.ts`. `renovate.json` is not a gate file
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the Renovate gate test and fails on it: the
+- [x] A RED commit changes the Renovate gate test and fails on it: the
       committed `renovate.json` has no group topics, and the `Node.js`
       sample is not reported.
-- [ ] Each of the three group rules in `renovate.json` has
+- [x] Each of the three group rules in `renovate.json` has
       `commitMessageTopic` equal to its lower-case `groupName`; nothing
       else in `renovate.json` changes.
-- [ ] The gate fails a group rule whose topic is missing, not a string or
+- [x] The gate fails a group rule whose topic is missing, not a string or
       differs from its `groupName`, with
       `a group rule sets commitMessageTopic to its groupName`.
-- [ ] A group whose topic is `Node.js` fails `subject-case` through the
+- [x] A group whose topic is `Node.js` fails `subject-case` through the
       `check:commits` commitlint config; the committed config passes.
-- [ ] The gate lints every group's commit message, not only the node
+- [x] The gate lints every group's commit message, not only the node
       group's, through the commitlint config `check:commits` uses: a test
       gives each of the three groups in turn a text that breaks a commit
       rule, and the gate fails on each.
-- [ ] The "no `commitMessageTopic`" test is gone; the lockfile maintenance
+- [x] The "no `commitMessageTopic`" test is gone; the lockfile maintenance
       and vulnerability alert tests are unchanged.
-- [ ] `findRenovateViolations` keeps its signature, and every new assertion
+- [x] `findRenovateViolations` keeps its signature, and every new assertion
       is shown failing without its change.
-- [ ] The **Mutation score** of the Renovate gate module stays at or above
+- [x] The **Mutation score** of the Renovate gate module stays at or above
       the **Break threshold** of 83.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

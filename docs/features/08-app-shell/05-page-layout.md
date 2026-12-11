@@ -30,15 +30,15 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: title and subtitle; title only; no title (no header);
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: title and subtitle; title only; no title (no header);
       an empty title (no header); an empty subtitle (none shown); a primary
       action with and without icon, whose click reaches the handler; the
       children below the header, `--space-6` apart.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it; a prototype rule that changes
       nothing visible is left out and listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

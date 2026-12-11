@@ -23,10 +23,10 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Story** and fails on it.
-- [ ] The **Story** shows the heading "Uncategorised" and the subtitle
+- [x] A RED commit adds the **Story** and fails on it.
+- [x] The **Story** shows the heading "Uncategorised" and the subtitle
       verbatim from `UncategorisedPage.dc.html`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

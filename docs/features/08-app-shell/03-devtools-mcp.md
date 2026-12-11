@@ -47,19 +47,19 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the smoke test and fails on it, because the package
+- [x] A RED commit adds the smoke test and fails on it, because the package
       is not installed.
-- [ ] `chrome-devtools-mcp` is pinned exactly in the root `package.json`;
+- [x] `chrome-devtools-mcp` is pinned exactly in the root `package.json`;
       the version and its publish date are in the Notes; every licence the
       lockfile gains is listed in the Notes and on the **License
       allowlist**; `check:licenses` and `check:audit` pass.
-- [ ] The smoke test passes, starts no browser, uses no network, leaves no
+- [x] The smoke test passes, starts no browser, uses no network, leaves no
       process behind and never calls `npx`.
-- [ ] No `.mcp.json` and no other new dependency.
-- [ ] The README's debug-port line names the **DevTools MCP**, its binary
+- [x] No `.mcp.json` and no other new dependency.
+- [x] The README's debug-port line names the **DevTools MCP**, its binary
       in `node_modules/.bin` and both switches that keep usage statistics
       and update checks off.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Notes
 

@@ -59,20 +59,20 @@ Tests). Touches no gate file.
 
 ## Acceptance criteria
 
-- [ ] No **Story** reads `justifyContent`; the label check compares the
+- [x] No **Story** reads `justifyContent`; the label check compares the
       label's edge with its header cell's content edge for every column.
-- [ ] The removal run (both alignment rules mapped to left) fails the
+- [x] The removal run (both alignment rules mapped to left) fails the
       check for the right-aligned columns; its output is in the RED report;
       afterwards `YearTable.styles.ts` is unchanged and
       `git status --porcelain` is empty after the commit.
-- [ ] `HeadLabel` keeps `justify-content: flex-end | flex-start`; the Notes
+- [x] `HeadLabel` keeps `justify-content: flex-end | flex-start`; the Notes
       say whether removing `justify-content` alone fails the new check.
-- [ ] The label's other assertions are unchanged; no other **Story**
+- [x] The label's other assertions are unchanged; no other **Story**
       changes.
-- [ ] `docs/conventions.md` holds the convention line, after the font
+- [x] `docs/conventions.md` holds the convention line, after the font
       check in Test layers.
-- [ ] `@playwright/test` stays at 1.64.1.
-- [ ] `npm run verify` is green.
+- [x] `@playwright/test` stays at 1.64.1.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

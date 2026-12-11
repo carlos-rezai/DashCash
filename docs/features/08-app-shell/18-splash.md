@@ -34,16 +34,16 @@ agents write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the App **Stories** and the "Start the app" change,
+- [x] A RED commit adds the App **Stories** and the "Start the app" change,
       and fails on them.
-- [ ] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
+- [x] App **Stories** (with the **Fake bridge**, **Today** 26 Oct 2026):
       at start the **Splash** shows the wordmark and "Opening your
       accounts…" as a status; after the real 1,6 s it is gone and the
       Dashboard is shown.
-- [ ] End-to-end test for "Start the app" in `e2e/`: it waits for the
+- [x] End-to-end test for "Start the app" in `e2e/`: it waits for the
       **Splash** to go, then its shell checks pass against the **App
       build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

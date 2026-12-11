@@ -22,10 +22,10 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Story** and fails on it.
-- [ ] The **Story** shows the heading "Compare" and the subtitle verbatim
+- [x] A RED commit adds the **Story** and fails on it.
+- [x] The **Story** shows the heading "Compare" and the subtitle verbatim
       from `ComparePage.dc.html`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

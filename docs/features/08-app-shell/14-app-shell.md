@@ -51,8 +51,8 @@ write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: wider and narrower than 1200 px without a choice; a
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: wider and narrower than 1200 px without a choice; a
       resize across 1200 px switches the form; a stored choice either way
       (`sidebarCompact` true on a wide window, false on a narrow one) holds
       against the width; the toggle sets and reports the choice, which then
@@ -62,10 +62,10 @@ write both the code and its tests (`CLAUDE.md`, Tests).
       when `active` changes; the content column's width cap, centring and
       padding; `overflow-anchor: none`; the minimum height; a given
       `height` and the default.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it; a prototype rule that changes nothing
       visible is left out and listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Notes
 

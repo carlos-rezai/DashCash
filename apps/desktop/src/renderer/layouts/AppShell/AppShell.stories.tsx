@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { PageId } from '@dashcash/contract';
+import { computeEaseProgress } from '../../test-support/computeEaseProgress/computeEaseProgress.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
@@ -390,24 +391,6 @@ async function expectHeight(
   );
 }
 
-// CSS's ease, cubic-bezier(0.25, 0.1, 0.25, 1): how far a value has moved at
-// a share of the time.
-function ease(time: number): number {
-  const curve = (t: number, p1: number, p2: number): number =>
-    3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3;
-  let low = 0;
-  let high = 1;
-  for (let step = 0; step < 50; step += 1) {
-    const middle = (low + high) / 2;
-    if (curve(middle, 0.25, 0.25) < time) {
-      low = middle;
-    } else {
-      high = middle;
-    }
-  }
-  return curve((low + high) / 2, 0.1, 1);
-}
-
 function findTransition(
   element: Element,
   property: string,
@@ -448,7 +431,7 @@ async function expectFormMoves(
   moving.pause();
   moving.currentTime = DURATION_MS / 2;
   await expect(box(overlay).width, 'halfway').toBeCloseTo(
-    from + (to - from) * ease(0.5),
+    from + (to - from) * computeEaseProgress(0.5),
     0,
   );
   await settle();

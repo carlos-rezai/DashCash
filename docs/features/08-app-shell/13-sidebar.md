@@ -42,6 +42,15 @@ Logo, NavItem (with its `compact`) and Icon.
 - A click on a link calls `onNavigate` with its **Page id**; the toggle
   calls `onToggleCompact()`.
 
+Its **Stories** use two shared test helpers in `renderer/test-support/`,
+neither named by the PRD or the plan (design log, Implementation Results,
+D6): `takeElementAt(items, index)` (`takeElementAt/`, first built here as
+`elementAt`, commit f8613db, renamed in 77f1883), which returns the item at
+an index or throws, naming the index, so a **Story** fails at a missing
+element; and `stripIds(html)` (`stripIds/`, built in ticket 14, commit
+45a44d2), which they use to compare the Logo's markup without its ids. Each
+helper has its own **Story**.
+
 Every value comes from the **Theme**: reuse an existing token first; a
 value the **Theme** lacks (such as the version line's inset and type, the
 180 ms) is added with a comment naming `Sidebar.dc.html`. Every prototype

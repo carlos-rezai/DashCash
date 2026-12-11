@@ -833,3 +833,17 @@ answers named; those answers stay as they were written.
   hook. The hook tests time out under load at the default timeout. These
   are gate files, which the ticket did not name; the human approved the
   change.
+- **D6. Two shared story helpers were built inside component tickets**
+  (tickets 13 and 14, review). The design log (item 3 of the planner's
+  brief) says shared story or test helpers get their own ticket before the
+  first component that needs them, and `prd.md` and `plan.md` name only `setViewport` and the Fake
+  bridge. Two more helpers exist in `renderer/test-support/`:
+  `takeElementAt` (ticket 13, commit f8613db as `elementAt`, renamed in
+  77f1883), which returns the item at an index or throws, naming the index,
+  and `stripIds` (ticket 14, commit 45a44d2), which removes ids and `url(#…)`
+  references so two renders of the Logo compare equal. The **Stories** of
+  tickets 13, 14, 15, 17 and 19 use them. Reason: both were found necessary
+  while writing those **Stories** (the index lookups needed a typed guard
+  under `noUncheckedIndexedAccess`; `useId` makes each Logo render's clip-path
+  id unique), after the plan was fixed, and no ticket was added. Tickets 13
+  and 14 now name them.

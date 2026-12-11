@@ -36,7 +36,13 @@ with `AppShell.tsx`, `AppShell.styles.ts` and `AppShell.stories.tsx`
   through `onSidebarCompactChange(compact)`.
 - A change of `active` sets the main column's `scrollTop` to 0.
 
-Its **Stories** size the window with `setViewport` (ticket 04). Every value
+Its **Stories** size the window with `setViewport` (ticket 04). They also
+use `stripIds(html)` in `renderer/test-support/stripIds/`, built in this
+ticket (commit 45a44d2) and not named by the PRD or the plan (design log,
+Implementation Results, D6): it removes the ids and the `url(#…)` references
+to them from markup, so two renders of the Logo, whose clip path is named
+with `useId`, compare equal. Ticket 13's **Sidebar** **Stories** use it too.
+The helper has its own **Story**. Every value
 comes from the **Theme**: reuse an existing token first; a value the
 **Theme** lacks (the 1320 px content width, the 600 px minimum height, the
 48 px bottom padding, the 1200 px window width) is added with a comment

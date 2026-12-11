@@ -275,6 +275,13 @@ describe('isUserSettings', () => {
       value: { sidebar_compact: true },
     },
     { case: 'a Route itself', value: VALID_ROUTE },
+    { case: 'the key toString', value: { toString: true } },
+    { case: 'the key constructor', value: { constructor: true } },
+    { case: 'the key hasOwnProperty', value: { hasOwnProperty: true } },
+    {
+      case: 'an own __proto__ key',
+      value: JSON.parse('{"__proto__": true}') as unknown,
+    },
   ])('refuses $case', ({ value }) => {
     expect(isUserSettings(value)).toBe(false);
   });

@@ -103,7 +103,7 @@ run**.
 - [x] 03 pin the splash closing with its timer
 - [x] 04 pin prototype keys in is user settings
 - [x] 05 add the user setting guards to the contract
-- [ ] 06 use the setting guards in is user settings
+- [x] 06 use the setting guards in is user settings
 - [ ] 07 use the setting guards in read user settings
 - [ ] 08 use the setting guards in write user settings
 - [ ] 09 add the shared computed shadow probe

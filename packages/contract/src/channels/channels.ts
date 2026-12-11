@@ -92,18 +92,12 @@ export function isUserSettings(value: unknown): value is UserSettings {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
-  if (!Object.keys(value).every(isUserSettingsKey)) {
-    return false;
-  }
-  const { route, sidebarCompact } = value as Record<string, unknown>;
-  return (
-    (route === undefined || isRoute(route)) &&
-    (sidebarCompact === undefined || typeof sidebarCompact === 'boolean')
-  );
-}
-
-function isUserSettingsKey(key: string): boolean {
-  return key === 'route' || key === 'sidebarCompact';
+  return Object.entries(value).every(([key, setting]) => {
+    if (!isUserSettingKey(key)) {
+      return false;
+    }
+    return setting === undefined || USER_SETTING_GUARDS[key](setting);
+  });
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

@@ -816,3 +816,13 @@ answers named; those answers stay as they were written.
   `get_console_message`, `hover` and `press_key`. Tools that write files or
   change more than the page are left out. The human starts `npm run dev`
   before a run, as with Storybook (06 D15).
+- **D4. `setViewport` leaves the window as it is outside Vitest** (ticket 04,
+  review). `prd.md` and `plan.md` say `setViewport` resolves once
+  `window.innerWidth` and `innerHeight` follow the given size. That holds
+  under the **Story tests**. In the Storybook UI, `import('vitest/browser')`
+  throws ("can be imported only inside the Browser Mode"), which stopped 55
+  **Stories** (`App`, `AppShell`, `SnackbarHost`, `Test support/setViewport`)
+  from rendering, since their `beforeEach` waits for it. The call now catches
+  that error and returns at once, so the window keeps the Storybook UI's own
+  size and the **Stories** render. Reason: Q20 and A5 require the Storybook
+  UI to still load.

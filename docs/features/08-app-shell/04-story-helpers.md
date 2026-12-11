@@ -19,7 +19,9 @@ Implementation Decisions "Shared story helpers"; design log Q20, A5).
   `window.innerWidth` and `window.innerHeight` equal the given size. The
   mechanism (Vitest's browser `page.viewport` or Storybook's viewport
   globals) is the builder's, provided the **Story tests** and the
-  Storybook UI both still load. AppShell (ticket 14), SnackbarHost (ticket
+  Storybook UI both still load. Outside Vitest, where `vitest/browser`
+  cannot be imported, it returns at once and leaves the window as it is, so
+  the **Stories** that call it still render in the Storybook UI. AppShell (ticket 14), SnackbarHost (ticket
   19) and the App use it.
 - `fakeBridge/fakeBridge.ts`: `installFakeBridge(handlers): FakeBridge`
   sets `window.dashcash` to a **Bridge** whose `invoke(channel, request)`

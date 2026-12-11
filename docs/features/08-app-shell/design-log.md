@@ -826,3 +826,10 @@ answers named; those answers stay as they were written.
   that error and returns at once, so the window keeps the Storybook UI's own
   size and the **Stories** render. Reason: Q20 and A5 require the Storybook
   UI to still load.
+- **D5. The hook tests get a 15 s timeout, set by the human** (ticket 18,
+  commit 2867237). `gates/claudeFolderGuard/claudeFolderGuard.test.ts` and
+  `gates/dangerousGitGuard/dangerousGitGuard.test.ts` each gain
+  `SPAWNS_HOOK = { timeout: 15_000 }`, passed to the tests that spawn the
+  hook. The hook tests time out under load at the default timeout. These
+  are gate files, which the ticket did not name; the human approved the
+  change.

@@ -27,8 +27,10 @@ design log Q31, A9, P2).
   for the **Splash** (`role="status"` named "Opening your accounts…") to go
   before its shell checks.
 
-Touches no gate file. The issue-loop's agents write both the code and its
-tests (`CLAUDE.md`, Tests).
+The ticket also gave the hook tests in `gates/claudeFolderGuard/claudeFolderGuard.test.ts`
+and `gates/dangerousGitGuard/dangerousGitGuard.test.ts` a 15 s timeout under
+load (commit 2867237), approved by the human (design log D5). The issue-loop's
+agents write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 

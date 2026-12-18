@@ -176,9 +176,19 @@ describe('checkTicketReferences', () => {
   it.each([
     "Merge branch 'main' into feat/01-sample",
     "Merge remote-tracking branch 'origin/main' into feat/01-sample",
-    "feat: [missing] 01 add sample\n\nMerge branch 'main' into feat/01-sample",
   ])('skips the merge commit %s', (message) => {
     expect(failingHeaders([message], 'feat/01-sample')).toEqual([]);
+  });
+
+  it('reports a commit that names a merge only in its body', () => {
+    expect(
+      failingHeaders(
+        [
+          "feat: [missing] 01 add sample\n\nMerge branch 'main' into feat/01-sample",
+        ],
+        'feat/01-sample',
+      ),
+    ).toEqual(['feat: [missing] 01 add sample']);
   });
 
   it.each([

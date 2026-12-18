@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # Fix main's red Daily run
 

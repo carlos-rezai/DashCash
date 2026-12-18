@@ -101,14 +101,24 @@ equal [ 'feat: [missing] 01 add sample' ]`; the other 62 tests in the
   - dependency-cruiser 18.9.0 (exact pins): semver 7.8.5 to 7.8.6,
     commander 15.0.0 to 15.1.0, enhanced-resolve 5.26.0 to 5.27.0, the
     nested `dependency-cruiser/node_modules/ignore` 7.0.12 to 7.0.16;
-  - vite 8.4.1: postcss 8.5.32 to 8.5.35 (`^8.5.34`), source-map-js 1.2.2
-    to 1.3.0 (postcss `^1.3.0`), added `vite/node_modules/rolldown` 1.3.4
+  - vite 8.4.1: postcss 8.5.32 to 8.5.34 (`^8.5.34`), source-map-js 1.2.2
+    to 1.3.0 (postcss 8.5.34's `^1.2.4`), added `vite/node_modules/rolldown` 1.3.4
     with its `@oxc-project/types` 0.160.0 and 15 nested
     `@rolldown/binding-*` 1.3.4 platform packages, added
     `@rolldown/binding-wasm32-wasi` 1.3.4 with its own
     `@oxc-project/types` 0.160.0, added
     `napi-windows-process-start-time` 0.1.0;
   - the `apps/desktop` workspace entry's vite range.
+- Review: npm had also taken postcss 8.5.35 (2026-12-11, 7 days old),
+  which nothing forces; its entry was set by hand to 8.5.34 (2026-11-27),
+  the lowest version vite's `^8.5.34` allows, with resolved, integrity and
+  dependencies from `npm view postcss@8.5.34`. source-map-js 1.3.0
+  (2026-11-29) still fits 8.5.34's `^1.2.4` and stays. The same proof was
+  repeated: `node_modules` deleted, `npm ci` with no flags, `npm ls`,
+  `npm audit`, verify and verify:full.
+- Review: `docs/ubiquitous-language.md` renumbered too (import wizard 13,
+  data-settings 25, release-pipeline 23, Settings page 22 and 25), and its
+  "feature numbers" entry records the 09 insert and the new reading guide.
 - `quality/audit-exceptions.json` unchanged; `npm run check:audit` exit 0.
 - `npm run verify`: exit 0. `npm run verify:full`: exit 0; electron-vite
   built main, preload and renderer with no warning, and both end-to-end

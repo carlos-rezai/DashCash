@@ -39,9 +39,9 @@
     "prepare": "git config core.hooksPath .githooks"
   },
   "devDependencies": {
-    "@commitlint/is-ignored": "21.2.3",
-    "@commitlint/lint": "21.2.4",
-    "@commitlint/load": "21.2.4",
+    "@commitlint/is-ignored": "21.3.0",
+    "@commitlint/lint": "21.3.0",
+    "@commitlint/load": "21.3.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.64.1",
     "@storybook/addon-a11y": "10.6.5",
@@ -55,7 +55,7 @@
     "@vitest/coverage-v8": "5.0.5",
     "@vitest/eslint-plugin": "1.6.28",
     "chrome-devtools-mcp": "1.14.0",
-    "dependency-cruiser": "18.7.0",
+    "dependency-cruiser": "18.9.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-react-hooks": "7.1.1",

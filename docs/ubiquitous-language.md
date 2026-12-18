@@ -274,7 +274,7 @@
 ## Flagged ambiguities
 
 - "feature" means both a checklist **Feature** and the renderer's `features/` **Layer**. Use **Feature** for the checklist row; say "feature module" or the folder path `features/<name>/` for the layer.
-- "step" means both a **Refactor step** and a step of the import wizard (12). Always qualify it: **Refactor step** or "wizard step".
+- "step" means both a **Refactor step** and a step of the import wizard (13). Always qualify it: **Refactor step** or "wizard step".
 - "layer" means both a renderer **Layer** and a test layer (domain, story, end-to-end) in `docs/conventions.md`. Use **Layer** for the renderer; say "test layer" for the other.
 - "status" means both **Ticket status** (`open`, `in-progress`, `done`) and **Feature status** (`planned`, `in-progress`, `done`, `refactored`). Name which one.
 - "issue" appears in skill names (`prd-to-issues`, `issue-loop`) but the files are **Tickets**; GitHub issues are not used. Say **Ticket**.
@@ -288,15 +288,15 @@
 - "mutation" (new) is the technique; one edit is a **Mutant**. Avoid "a mutation" for a single edit.
 - "workflow" (new) means a GitHub Actions file and the planning-and-build workflow of `docs/conventions.md`. Say "CI workflow" for the file, or name it: the push workflow, the pull-request workflow, the **Daily run**.
 - "app" (new) means the product, Electron's `app` object, the renderer's `App/` **Layer**, the `app:` area of **Channels** and the **App protocol**. Say "the app" for the product only, and name the others.
-- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 24), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
+- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 25), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
 - "contract", "bridge" and "API" (new) are three things: the **Contract** is the types package, the **Bridge** is the runtime object in the page, and the renderer's `api/` folder holds the calls a feature makes through the **Bridge**. Avoid "API" alone.
 - "version" (new) means the **App version**, the **Schema version** and a dependency's version. Name which.
-- "build" (new) means the **App build**, the issue-loop's build step and the installer (22). Say **App build** for `npm run build`, "installer" for 22.
+- "build" (new) means the **App build**, the issue-loop's build step and the installer (23). Say **App build** for `npm run build`, "installer" for 23.
 - "quarantine" and "exception" (new): a **Quarantine entry** takes a **Flaky test** out of the run; an **Audit exception** accepts an **Advisory**. Both expire, in different files, with different limits (30 and 90 days).
 - "harness" (new): the checklist's "Playwright harness" is the Playwright config, the **App fixture** and `npm run test:e2e` together; the **App fixture** is only the per-test part.
 - "flow" (new): a **User flow** is what one **End-to-end test** covers; a behaviour inside one component or module is never one, and gets a story or a Vitest test.
-- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, and on 2026-12-08 dependency-maintenance as 07; each time the planned features moved up by one (now app-shell 08 to data-settings 24). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06 and their 06 to 22 as 08 to 24, and 05 and 06's 07 to 23 as 08 to 24.
-- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (22). Name which one.
+- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, on 2026-12-08 dependency-maintenance as 07, and on 2026-12-18 security-maintenance as 09; each time the planned features moved up by one (now accounts 10 to data-settings 25). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06, their 06 as 08 and their 07 to 22 as 10 to 25; 05 and 06's 07 as 08 and their 08 to 23 as 10 to 25; and 07 and 08's 09 to 24 as 10 to 25.
+- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (23). Name which one.
 - "hold" and "disabled" (new) both name a **Hold rule**, whatever Renovate option it uses (`enabled: false` or `allowedVersions`). Say **Hold rule**.
 - "hook" (updated): the dangerous-git hook is now the **Dangerous-git hook**.
 - "debug port" (new) is only the **Debug port** of `npm run dev`; the port Playwright opens to drive the **App build** is Playwright's own and not part of the app.
@@ -311,7 +311,7 @@
 - "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
 - "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.
 - "fix" (new) means a **Fixed version** of a package and a `fix:` commit. Say **Fixed version** for the version.
-- "settings" (new) means **User settings**, the Settings **Page** (21, 24) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
+- "settings" (new) means **User settings**, the Settings **Page** (22, 25) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
 - "page" (new) means a **Page** of the pages **Layer**, the **Renderer**'s web page in the window, and Playwright's `page`. Say **Page** for the screen only, **Renderer** for the window's content.
 - "shell" (new) means the **App shell**, the desktop-shell feature 04 (the **Main process**, **Preload** and window) and a command shell. Say **App shell** for the AppShell **Layout**.
 - "route" (new) is only the **Route** of the app; it stays an alias to avoid for a **Channel** and a **Dependency path**.
@@ -320,4 +320,4 @@
 - "toast" (new): store.js keeps its snackbars in `toasts`. Say snackbar, and **Snackbar host** for the stack.
 - "today" (new) is **Today**: the day the app reads at start, or the design's fixed 26 Oct 2026 in **Stories** and tests. In the domain it is always a parameter.
 - "MCP" (new) means the **Storybook MCP** and the **DevTools MCP**. Name which.
-- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (22). Name which.
+- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (23). Name which.

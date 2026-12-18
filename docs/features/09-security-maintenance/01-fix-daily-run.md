@@ -50,22 +50,66 @@ when:
 
 ## Acceptance criteria
 
-- [ ] A RED commit inverts the third merge case in
+- [x] A RED commit inverts the third merge case in
       `scripts/checkTickets/checkTickets.test.ts`, and it fails on
       commitlint 21.2.x.
-- [ ] `apps/desktop/package.json` pins `vite` and `package.json` pins
+- [x] `apps/desktop/package.json` pins `vite` and `package.json` pins
       `dependency-cruiser`, `@commitlint/is-ignored`, `@commitlint/lint`
       and `@commitlint/load` exactly at the versions the 14-day rule picks;
       no other pin changes, no `overrides`.
-- [ ] `git diff package-lock.json` changes only those packages, semver,
+- [x] `git diff package-lock.json` changes only those packages, semver,
       and what the upgrades require; the Notes list the entries that
       changed.
-- [ ] `quality/audit-exceptions.json` is unchanged and `npm run check:audit`
+- [x] `quality/audit-exceptions.json` is unchanged and `npm run check:audit`
       is green.
-- [ ] `npm run verify` and `npm run verify:full` are green.
+- [x] `npm run verify` and `npm run verify:full` are green.
 
 ## Blocked by
 
 None — can start immediately.
 
 ## Notes
+
+- The same agent wrote the test change and the fix.
+- RED: on `@commitlint/is-ignored` 21.2.3 the new case "reports a commit
+  that names a merge only in its body" fails with `expected [] to deeply
+equal [ 'feat: [missing] 01 add sample' ]`; the other 62 tests in the
+  file pass. It passes on 21.3.0.
+- Versions taken (2026-12-18, release dates from
+  `npm view <package> time --json`), all as named, each at least 14 days
+  old: vite 8.4.1 (2026-12-02), dependency-cruiser 18.9.0 (2026-11-22),
+  `@commitlint/is-ignored`, `@commitlint/lint` and `@commitlint/load`
+  21.3.0 (2026-11-28). No `overrides`.
+- semver: the root copy moved from 7.8.5 to 7.8.6 by itself, so semver was
+  not named in the update.
+- Lockfile: `npm update` by name for the five packages, and `npm install`
+  against the pins, both also bumped five packages no new range forces:
+  argue-cli 3.2.1, `@conventional-changelog/template` 1.4.1,
+  conventional-changelog-angular 9.4.1, conventional-commits-parser 7.1.5
+  and es-toolkit 1.54.0 (three of them under 14 days old). Their entries
+  were set back by hand to main's (version, resolved, integrity, and
+  angular's `^1.4.0` range for template). Then, with `node_modules`
+  deleted, `npm ci` passed with no flags, `npm ls` shows each of the five
+  at main's version with nothing invalid or missing, and `npm audit` names
+  neither GHSA-p4f5-76q4-ffq7 nor GHSA-rfgr-cjwv-66j6.
+- Lockfile entries changed against main, all forced by the upgrades:
+  - named: vite 8.3.5 to 8.4.1, dependency-cruiser 18.7.0 to 18.9.0,
+    `@commitlint/is-ignored` 21.2.3, `@commitlint/lint` 21.2.4 and
+    `@commitlint/load` 21.2.4 to 21.3.0;
+  - commitlint 21.3.0 (`^21.3.0`): `@commitlint/config-validator`,
+    `ensure`, `parse`, `resolve-extends`, `rules` and `types` to 21.3.0;
+  - dependency-cruiser 18.9.0 (exact pins): semver 7.8.5 to 7.8.6,
+    commander 15.0.0 to 15.1.0, enhanced-resolve 5.26.0 to 5.27.0, the
+    nested `dependency-cruiser/node_modules/ignore` 7.0.12 to 7.0.16;
+  - vite 8.4.1: postcss 8.5.32 to 8.5.35 (`^8.5.34`), source-map-js 1.2.2
+    to 1.3.0 (postcss `^1.3.0`), added `vite/node_modules/rolldown` 1.3.4
+    with its `@oxc-project/types` 0.160.0 and 15 nested
+    `@rolldown/binding-*` 1.3.4 platform packages, added
+    `@rolldown/binding-wasm32-wasi` 1.3.4 with its own
+    `@oxc-project/types` 0.160.0, added
+    `napi-windows-process-start-time` 0.1.0;
+  - the `apps/desktop` workspace entry's vite range.
+- `quality/audit-exceptions.json` unchanged; `npm run check:audit` exit 0.
+- `npm run verify`: exit 0. `npm run verify:full`: exit 0; electron-vite
+  built main, preload and renderer with no warning, and both end-to-end
+  tests passed (`e2e/start-app.spec.ts`, `e2e/reopen-last-page.spec.ts`).

@@ -624,3 +624,76 @@ Alternatives:
   it; every later table owned by an account must cascade on delete.
 - Out of scope: AccountDetail, history, recurring items, the projection
   proper, streaks, headroom, import age, BalanceTable, the snackbar store.
+
+### Assumptions from write-a-prd
+
+- **A1. The fake accounts helper comes before the provider, which its own
+  Story proves.** **Assumption:** the Implementation Plan's steps 5 and 6
+  swap: the fake accounts helper (Q35) is ticket 5, the accounts provider
+  (Q30) ticket 6. The provider is proved by a **Story** beside it, with the
+  **Fake bridge** (loading, ready, failed, the re-read after each write, a
+  rejected write, a failed re-read); only "`useAccounts()` outside a
+  provider throws" is a Vitest test, as `useToday`'s. Reason: the unit tests
+  render to a string in Node (`useToday.test.ts`) and cannot see the
+  provider's state change after a read settles; the helper's own **Story**
+  needs no provider, while the provider's **Story** needs the helper's
+  answers. Q4 names no layer for the provider. Overturn by testing the
+  provider with a DOM test environment in Vitest.
+- **A2. A write resolves once its re-read has settled; a failed re-read is
+  a failed list.** **Assumption:** the provider's `createAccount`,
+  `updateAccount` and `deleteAccount` resolve once the write and the re-read
+  of `accounts:list` have settled, and reject only when the write rejects;
+  a re-read that fails sets `status` to `failed`, so the list renders
+  nothing (Q22), and the modal still closes. Reason: Q30 says a write
+  re-reads and a rejected write rejects, but not what a failed re-read
+  means; the write is stored then, so the form must not stay open as
+  though it failed; a list that cannot be read is treated the same
+  whenever it is read. Overturn by keeping the last list on a failed
+  re-read.
+- **A3. A second press during a pending write does nothing.**
+  **Assumption:** while a create, update or delete is pending,
+  AccountFormModal ignores a further press of *Create account*, *Save
+  changes* or *Delete account*; nothing on screen changes (no disabled
+  look, no loader), and *Cancel* and the close button still close the
+  modal. Reason: store.js writes synchronously, so one press is one
+  account; ignoring the press keeps that true over IPC without styling the
+  prototype lacks (`CLAUDE.md`, Design); a local write settles in
+  milliseconds. Overturn by showing the Button's `loading` state.
+- **A4. The fake accounts helper's options.** **Assumption:**
+  `installFakeAccounts(accounts, options?)` returns the **Fake bridge**
+  (its recorded requests); `options.pending` and `options.failing` list
+  accounts **Channels** that stay pending or reject; `options.handlers`
+  answers every other **Channel**, so the App's **Stories** can serve
+  `app:info` and the settings with the accounts. It exports
+  `SAMPLE_ACCOUNTS`, store.js's five invented accounts with store.js's ids
+  as **Accounts**. Created accounts get the ids `a101`, `a102` … (store.js
+  `uid`); delete also clears a credit card's `settledFrom` that named the
+  deleted account, as the foreign key does in main. Reason: Q35 gives the
+  helper's purpose, not its interface; `installFakeBridge` replaces any
+  earlier install, so one call must answer every **Channel** a **Story**
+  uses; fixed ids keep **Stories** deterministic.
+- **A5. Main checks the Settlement account's shape, the foreign key its
+  existence.** **Assumption:** the request guards check that
+  `settledFrom` is a string or `null`, and `null` on every type but
+  `card`; a `settledFrom` naming no account is refused by the foreign key
+  (`openDatabase` turns foreign keys on), so the request rejects and
+  nothing is written; main does not check that it names an income or
+  spending account. Reason: Q28 leaves the guard to the shape; the form
+  offers only income and spending accounts (Q24), and a card whose
+  settlement account later changes type keeps its id until edited (Q26).
+  Overturn by checking the type in `createAccount` and `updateAccount`.
+- **A6. The contract declares its dependency on the domain.**
+  **Assumption:** ticket 4, the first to import the domain into the
+  **Contract**, adds `@dashcash/domain` to the contract's package manifest
+  (and the lockfile follows). Reason: npm workspaces resolve the import
+  either way, but an import the manifest does not name is a hidden
+  dependency; `.dependency-cruiser.js` already allows the import. The
+  manifest is not a gate file. Overturn by leaving the manifest as it is.
+- **A7. The card's month labels come from a renderer util.**
+  **Assumption:** `utils/formatShortMonth/` gives `formatShortMonth(day:
+  Date): string`, store.js's English short month, sharing its month list
+  with `formatDay`; AccountCard writes the month of **Today** 12 months back
+  and 12 months ahead with it ("Oct · Today · Oct"). Reason: store.js's
+  `mShort(TODAY_IDX ± 12)`; month names are display, like `formatDay`, not
+  domain; Q14 names the labels but no module. Overturn by moving the month
+  list into the domain when the projection (19) needs it.

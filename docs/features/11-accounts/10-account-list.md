@@ -67,7 +67,7 @@ Tests).
 
 ## Blocked by
 
-- Blocked by `10-account-card-rows.md`
+- Blocked by `09-account-card-rows.md`
 
 ## User stories addressed
 

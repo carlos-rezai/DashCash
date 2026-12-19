@@ -33,7 +33,7 @@ Tests).
 
 ## Blocked by
 
-- Blocked by `12-parse-euros.md` (the round trip)
+- Blocked by `11-parse-euros.md` (the round trip)
 
 ## User stories addressed
 

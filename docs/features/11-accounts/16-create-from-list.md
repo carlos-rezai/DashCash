@@ -44,7 +44,7 @@ tests (`CLAUDE.md`, Tests).
 
 ## Blocked by
 
-- Blocked by `11-account-list.md`
+- Blocked by `10-account-list.md`
 - Blocked by `15-create-save.md`
 
 ## User stories addressed

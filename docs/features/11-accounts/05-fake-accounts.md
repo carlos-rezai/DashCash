@@ -30,7 +30,7 @@ accounts"; design log Q35, A1, A4).
   (savings, 11.880,00 €, 600,00 €), Visa Card (credit card, −86,40 €,
   150,00 €, settled from Postbank Giro) and Darlehen (mortgage,
   90.000,00 €, 955,00 €). Money through `toCents`, never a cast.
-- The write **Channels** join it in `13-create-in-main.md`,
+- The write **Channels** join it in `12-create-in-main.md`,
   `18-update-in-main.md` and `22-delete-in-main.md`.
 
 Touches no gate file. Before the RED commit,

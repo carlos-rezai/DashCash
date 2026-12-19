@@ -59,7 +59,7 @@ Tests).
 
 ## Blocked by
 
-- Blocked by `13-create-in-main.md` (`AccountDraft`, `isAccountDraft`)
+- Blocked by `12-create-in-main.md` (`AccountDraft`, `isAccountDraft`)
 
 ## User stories addressed
 

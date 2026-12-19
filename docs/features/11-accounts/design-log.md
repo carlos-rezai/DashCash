@@ -738,7 +738,7 @@ Alternatives:
 
 - **I1. Each AccountFormModal phase is two tickets: the form first, the
   write second.** **Assumption:** plan phases 14, 18 and 21 each become two
-  tickets: `14-create-form.md` (the create form, its labels by type, Settled
+  tickets: `13-create-form.md` (the create form, its labels by type, Settled
   from, the disabled primary, Cancel, the reset) and `15-create-save.md`
   (`formatIsoDay`, `api/createAccount`, the provider's create, the draft, a
   rejected save, a second press); `19-edit-form.md` (the filled form, the
@@ -775,3 +775,25 @@ Alternatives:
   changes a user flow (`CLAUDE.md`, Definition of done); the modal is not
   reachable in the app before tickets 16 and 21. Overturn by finishing 23
   with `npm run verify`.
+
+## Implementation Results
+
+- **D1. An account without history shows an honest empty state, set by the
+  human** (before the build; tickets 08 and 09). The app never shows an
+  invented value. An account without **Imported history**, which is every
+  account in this feature, shows no Sparkline, no month labels, no Streak
+  and no "Paid off" row; Last import reads "No import yet" in accent-600,
+  the prototype's own wording for an account with no import. store.js's
+  sample values (the sample accounts, the flat projection, "0 months in a
+  row", "n/a", `payment || 95500`) appear only in **Stories** and the fake
+  accounts helper, never in app code. This supersedes Q18 and A7, and the
+  parts of Q19, the Design, the Implementation Plan, `prd.md` (user stories
+  35–37, "AccountCard", the domain and test lists) and `plan.md` (phases 9
+  and 10) that build the Sparkline, its month labels, Streak / Paid off,
+  `projectWithoutHistory` and `formatShortMonth`. The flat projection for
+  an account without history moves to the projection feature (19), where
+  it is designed against real history; the Sparkline goes there too, and
+  the Streak to saving (21). Ticket `09-projection-without-history.md` is
+  deleted and tickets 10–14 are renumbered 09–13; this amends I2: plan
+  phase 9 has no ticket, phases 10–13 are tickets 09–12, phase 14 is
+  tickets 13 and 15. `prd.md` and `plan.md` are not changed.

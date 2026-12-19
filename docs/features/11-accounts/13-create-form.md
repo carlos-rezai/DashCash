@@ -74,7 +74,7 @@ Tests).
 ## Blocked by
 
 - Blocked by `06-accounts-provider.md`
-- Blocked by `12-parse-euros.md`
+- Blocked by `11-parse-euros.md`
 
 ## User stories addressed
 

@@ -63,8 +63,8 @@ Tests).
 
 ## Blocked by
 
-- Blocked by `13-create-in-main.md`
-- Blocked by `14-create-form.md`
+- Blocked by `12-create-in-main.md`
+- Blocked by `13-create-form.md`
 
 ## User stories addressed
 

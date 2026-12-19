@@ -11,8 +11,10 @@ status: open
 
 The first half of AccountCard, 1:1 with `AccountCard.dc.html` (plan Phase
 8; PRD "AccountCard", Implementation Decisions "AccountCard", first
-ticket; design log Q13–Q16, Q19, Q20). The Sparkline, its month labels,
-Last import and Streak / Paid off follow in `10-account-card-rows.md`.
+ticket; design log Q13–Q16, Q19, Q20). The Last import row
+follows in `09-account-card-rows.md`; the Sparkline, its month labels and
+Streak / Paid off are not built in this feature (Implementation Results
+D1).
 
 `renderer/features/accounts/AccountCard/` with `AccountCard.tsx`,
 `AccountCard.styles.ts` and `AccountCard.stories.tsx` (titled

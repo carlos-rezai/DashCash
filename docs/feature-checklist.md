@@ -15,24 +15,25 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 07 | dependency-maintenance | Open advisories resolved: a targeted update by package name brings cross-spawn to 7.1.x and, with eslint 10.15.0 and typescript-eslint 8.74.0 (the newest 14 days old; Renovate brings 10.16.0 and 8.75.0 later), minimatch to 11.0.8 or later on the lint paths, the rest of the lockfile unchanged, 90-day audit exceptions for what no upgrade reaches, the stale glob exception removed, no overrides; Renovate without a schedule for its groups and lockfile maintenance, throttled by the 14-day release age | refactored |
 | 08 | app-shell | First: YearTable's label check on the layout, not a computed keyword, and stories check the visible result (conventions); Renovate group titles in lower case, every group's commit message linted by the commitlint config. Then: the DevTools MCP installed and smoke-tested, AppShell, Sidebar with collapse, PageLayout, routing with persisted route and sidebar choice as user settings, empty pages, SnackbarHost, splash, LoadingOverlay, reviewer gets the DevTools MCP tools (built by the human) | refactored |
 | 09 | security-maintenance | Main's red Daily run fixed: vite 8.4.1 (GHSA-p4f5-76q4-ffq7), dependency-cruiser 18.9.0 with semver 7.8.6 (GHSA-rfgr-cjwv-66j6), commitlint 21.3.0, which ignores only merge commits whose first line starts with Merge; a targeted lockfile update, no audit exceptions, no overrides | done |
-| 10 | accounts | Five account types, anchor, AccountList, AccountCard, AccountFormModal, delete | planned |
-| 11 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | planned |
-| 12 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
-| 13 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
-| 14 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
-| 15 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
-| 16 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
-| 17 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
-| 18 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
-| 19 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
-| 20 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
-| 21 | compare | CompareTable with months and years, like-for-like comparison | planned |
-| 22 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
-| 23 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
-| 24 | auto-update | UpdateSettings, update check, update snackbars | planned |
-| 25 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
+| 10 | storybook-11 | Renovate's Storybook 11.0.2 (storybook, react-vite, addon-a11y, addon-mcp, addon-vitest, eslint-plugin-storybook), a targeted lockfile update; the glob audit exceptions removed and its Fixed version checked, the minimatch exceptions narrowed to the paths left; `skipLibCheck` dropped from the two Storybook projects if 11 fixes 06 D8's misplaced `@ts-expect-error`; the reviewer's Storybook MCP tool names checked | done |
+| 11 | accounts | Five account types, anchor, AccountList, AccountCard, AccountFormModal, delete | planned |
+| 12 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | planned |
+| 13 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
+| 14 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
+| 15 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
+| 16 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
+| 17 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
+| 18 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
+| 19 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
+| 20 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
+| 21 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
+| 22 | compare | CompareTable with months and years, like-for-like comparison | planned |
+| 23 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
+| 24 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
+| 25 | auto-update | UpdateSettings, update check, update snackbars | planned |
+| 26 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
 
-**Release 1.0:** every feature through 25 merged.
+**Release 1.0:** every feature through 26 merged.
 
 ## Later
 

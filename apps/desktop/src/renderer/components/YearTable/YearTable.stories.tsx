@@ -254,13 +254,13 @@ function detailYear(
   startBalance: Cents,
   stage: (month: number) => 'past' | 'today' | 'future',
 ): Year {
-  let running: number = startBalance;
+  let balance = startBalance;
   let met = 0;
   const rows: Row[] = MONTH_LABELS.map((label, month) => {
     const kind = stage(month);
     const change =
       key === TODAY_YEAR && label === MISSED_MONTH ? MISSED_CHANGE : MONTHLY;
-    running += change;
+    balance = toCents(balance + change);
     const future = kind === 'future';
     const tone = future ? 'muted' : 'auto';
     let goal: Cell = EMPTY;
@@ -282,7 +282,7 @@ function detailYear(
       muted: future,
       ...(kind === 'today' ? { highlight: 'today' as const } : {}),
       cells: [
-        amount(toCents(running), { tone }),
+        amount(balance, { tone }),
         amount(toCents(change), { sign: 'always', size: 'sm', tone }),
         goal,
       ],
@@ -294,8 +294,8 @@ function detailYear(
     tag,
     tagTone,
     cells: [
-      amount(toCents(running)),
-      amount(toCents(running - startBalance), { sign: 'always', size: 'sm' }),
+      amount(balance),
+      amount(toCents(balance - startBalance), { sign: 'always', size: 'sm' }),
       met > 0 ? text(`${String(met)} of 12 met`) : EMPTY,
     ],
     rows,

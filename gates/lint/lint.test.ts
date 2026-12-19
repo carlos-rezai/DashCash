@@ -493,6 +493,34 @@ describe('the Cents lint rule', { timeout: 60_000 }, () => {
     }
   });
 
+  it('still reports Date.now(), new Date() and a money name with number inside the cents module', async () => {
+    const dates = `export const stamp = Date.now();
+export const day = new Date();
+`;
+
+    expect(await restrictedSeverities(dates, CENTS_MODULE_PATH)).toEqual([
+      2, 2,
+    ]);
+    expect(
+      await restrictedSeverities(
+        annotated('balance', 'number'),
+        CENTS_MODULE_PATH,
+      ),
+    ).toEqual([2, 2, 2]);
+  });
+
+  it('reports a money name with number as a class property and passes count: number', async () => {
+    const classWith = (name: string): string => `export class Row {
+  ${name}: number = 0;
+}
+`;
+
+    expect(
+      await restrictedSeverities(classWith('balance'), RENDERER_PATH),
+    ).toEqual([2]);
+    expect(await lintUntyped(classWith('count'), RENDERER_PATH)).toEqual([]);
+  });
+
   it('reports a cast to Cents and passes toCents(…)', async () => {
     expect(await restrictedSeverities(CAST_WITH_AS, RENDERER_PATH)).toEqual([
       2,

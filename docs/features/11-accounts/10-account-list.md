@@ -12,7 +12,8 @@ status: open
 The thinnest path from the **Database** to the screen: the stored accounts
 on the Accounts page (plan Phase 11; PRD "AccountList and the Accounts
 Page", Implementation Decisions "AccountList and AccountsPage" and
-"Renderer data"; design log Q21, Q22).
+"Renderer data"; design log Q21, Q22; Implementation Results D2, which
+supersedes Q22's failed read).
 
 - `renderer/features/accounts/AccountList/` with `AccountList.tsx`,
   `AccountList.styles.ts` and `AccountList.stories.tsx` (titled
@@ -23,10 +24,16 @@ Page", Implementation Decisions "AccountList and AccountsPage" and
   border, `plus` 22, "New account" in the heading font 18 px 600, "Income,
   spending, savings, credit card or mortgage" 12 px faint, 10 px gaps;
   hover: accent border, ink, `--sb-hover` fill; its focus ring).
-- `status` `loading` and `failed` render nothing; `ready` with no accounts
-  renders the tile alone. The tile opens nothing yet
-  (`16-create-from-list.md`); a card's *Edit* opens nothing yet
-  (`21-edit-from-list.md`).
+- `status` `loading` renders nothing. `failed` renders the read error
+  instead of the grid: the existing Snackbar, inline in the page flow,
+  `tone="error"`, title "Couldn't load your accounts", no message, no
+  action and no `onClose` (so no close button), and neither cards nor the
+  *New account* tile, so nobody creates an account while the existing ones
+  cannot be read. The prototype has no error state for accounts: this goes
+  beyond it, with the existing error tone and component (Implementation
+  Results D2). `ready` with no accounts renders the tile alone. The tile
+  opens nothing yet (`16-create-from-list.md`); a card's *Edit* opens
+  nothing yet (`21-edit-from-list.md`).
 - 300 px and 330 px become **Theme** tokens with exactly those values;
   every other value an existing token.
 - `features/accounts/index.ts` also exports AccountList.
@@ -51,11 +58,13 @@ Tests).
 
 - [ ] A RED commit adds the **Stories** (AccountList, AccountsPage, App)
       and fails on them.
-- [ ] AccountList **Stories**: loading and a failed read (nothing
-      rendered); empty (the tile alone); the five sample accounts in order
-      with the tile last; the grid's column minimum and gaps (with
-      `setViewport`); the tile's hover rule and focus ring; a card's open
-      reporting `onOpenAccount` with its id.
+- [ ] AccountList **Stories**: loading (nothing rendered); a failed read
+      (the error Snackbar with its title, `role="alert"` and no close
+      button; no card and no tile), distinct from empty; empty (the tile
+      alone); the five sample accounts in order with the tile last; the
+      grid's column minimum and gaps (with `setViewport`); the tile's hover
+      rule and focus ring; a card's open reporting `onOpenAccount` with its
+      id.
 - [ ] AccountsPage **Story**: the title, the subtitle, then the list.
 - [ ] App **Stories**: the Accounts page shows the cards; every existing
       App **Story** still passes.

@@ -797,3 +797,16 @@ Alternatives:
   deleted and tickets 10–14 are renumbered 09–13; this amends I2: plan
   phase 9 has no ticket, phases 10–13 are tickets 09–12, phase 14 is
   tickets 13 and 15. `prd.md` and `plan.md` are not changed.
+- **D2. A failed read shows an error state, set by the human** (before the
+  build; ticket 10). When `accounts:list` fails, AccountList shows the
+  existing Snackbar inline in the page flow, tone error, title "Couldn't
+  load your accounts", without message, action or close button, and hides
+  the cards and the *New account* tile, so nobody creates an account while
+  the existing ones cannot be read. It has its own **Story**, distinct
+  from the empty list (`CLAUDE.md`: stories cover every state). Loading
+  still renders nothing. The prototype has no error state for accounts:
+  this goes beyond it, with the existing error tone and component; the
+  title's wording was chosen while applying this correction, in the form
+  of the prototype's error Snackbar ("Couldn't …").
+  This supersedes Q22's and Q29's failed read, A2's "shows nothing" and
+  the matching lines of `prd.md` and `plan.md`, which are not changed.

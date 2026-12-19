@@ -43,19 +43,19 @@ agents write both the code and its tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the gate samples to `gates/lint/lint.test.ts` and
+- [x] A RED commit adds the gate samples to `gates/lint/lint.test.ts` and
       fails on them.
-- [ ] Samples linted with the real config: a cast to `Cents` reports; each
+- [x] Samples linted with the real config: a cast to `Cents` reports; each
       money name with `number` reports; the twins pass (`toCents(…)`,
       `cents: Cents`, `count: number`, `goalKind: string`, the cast inside
       `cents.ts`); a domain sample still reports `Date.now()`.
-- [ ] `eslint.config.js` carries both selectors as errors over `apps/` and
+- [x] `eslint.config.js` carries both selectors as errors over `apps/` and
       `packages/`; the domain block holds all four selectors.
-- [ ] `YearTable.stories.tsx` declares its money as **Cents**; `npm run
+- [x] `YearTable.stories.tsx` declares its money as **Cents**; `npm run
       lint` and `gates/lint/lintTree.test.ts` pass with zero warnings.
-- [ ] Every new assertion is shown failing without its change before it is
+- [x] Every new assertion is shown failing without its change before it is
       kept.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

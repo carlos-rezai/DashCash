@@ -13,7 +13,7 @@ status: open
 account" (plan Phase 21, the delete half; PRD "AccountFormModal: delete",
 "Failures" and "End-to-end and process", Implementation Decisions
 "Renderer data", "AccountFormModal" and "End-to-end"; design log Q24,
-Q29, Q30, Q36, A2, A3, I1).
+Q29, Q30, Q36, A2, A3, I1; Implementation Results D3).
 
 - `renderer/features/accounts/api/deleteAccount/deleteAccount.ts` (with
   its unit test against a stubbed **Bridge**): calls
@@ -22,8 +22,10 @@ Q29, Q30, Q36, A2, A3, I1).
 - `useAccounts()` gains `deleteAccount(id)`, with the same re-read,
   resolve and reject rules as `createAccount` (A2).
 - *Delete account* calls `deleteAccount(accountId)`, then `onDeleted` (when
-  given) and `onClose`. A rejected delete keeps the confirmation; a second
-  press while pending does nothing, and nothing on screen changes (A3).
+  given) and `onClose`. A rejected delete keeps the confirmation and shows
+  the error snackbar as create does, titled "Couldn't delete the account"
+  (D3); a second press while pending does nothing, and nothing on screen
+  changes (A3).
 - In AccountList the card is gone.
 - `e2e/delete-account.spec.ts`, "Delete an account", RED in this ticket:
   create an account, *Edit*, *Delete*, *Delete account*; the card is gone
@@ -45,7 +47,8 @@ tests (`CLAUDE.md`, Tests).
       `accounts:delete` with `{ id }`.
 - [ ] Modal **Stories**: *Delete account* recording one `accounts:delete`
       with the id, then `onDeleted` and `onClose`; a rejected delete
-      keeping the confirmation; a second press while pending recording no
+      keeping the confirmation and showing the error snackbar "Couldn't
+      delete the account"; a second press while pending recording no
       second request.
 - [ ] Provider **Story**: `deleteAccount` re-reads the list; a rejected
       write rejects.

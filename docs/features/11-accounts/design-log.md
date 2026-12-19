@@ -810,3 +810,21 @@ Alternatives:
   of the prototype's error Snackbar ("Couldn't …").
   This supersedes Q22's and Q29's failed read, A2's "shows nothing" and
   the matching lines of `prd.md` and `plan.md`, which are not changed.
+- **D3. A failed save or delete shows an error snackbar, set by the human**
+  (before the build; tickets 14, 15, 20 and 24). A rejected create, update
+  or delete keeps the modal open as entered and shows an error snackbar
+  through the existing SnackbarHost: tone error, key `accounts-write` (a
+  repeat replaces it), titles "Couldn't create the account", "Couldn't
+  save the changes" and "Couldn't delete the account", no message, no
+  action, staying until dismissed (SPEC §3). Each has its own **Story**.
+  Nothing mounted SnackbarHost yet, so the new ticket
+  `14-snackbars.md` adds the store SPEC §3 describes
+  (`hooks/useSnackbars/`, `notify` with same-key replace, `dismiss`)
+  and mounts it with SnackbarHost in the App; it fills the gap D1 left at
+  14, so plan phase 14 is now tickets 13 and 15, with 14 before them.
+  `autoHide` is left to the first feature that shows a success snackbar.
+  The prototype has no error snackbar for account writes: this goes beyond
+  it, with the existing error tone and components; the titles were chosen
+  while applying this correction, in the form of the prototype's error
+  Snackbar. This supersedes Q29's "no message" and the matching lines of
+  `prd.md` and `plan.md`, which are not changed.

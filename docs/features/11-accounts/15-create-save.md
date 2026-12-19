@@ -12,7 +12,7 @@ status: open
 *Create account* stores the account (plan Phase 14, the save half; PRD
 "AccountFormModal: create" and "Failures", Implementation Decisions
 "Renderer data" and "AccountFormModal"; design log Q24, Q29, Q30, Q34,
-A2, A3, I1).
+A2, A3, I1; Implementation Results D3).
 
 - `renderer/utils/formatIsoDay/formatIsoDay.ts` (with its unit test),
   exported from `utils/index.ts`: `formatIsoDay(day: Date): string`,
@@ -29,9 +29,13 @@ A2, A3, I1).
   `settledFrom` for a credit card only (the chosen account, `null` when
   there is none), else `null`, and `today` = `formatIsoDay(useToday())`;
   it calls `createAccount` and calls `onClose` on success. A rejected
-  write keeps the modal open with the form as entered and no message
-  (Q29). While the write is pending a second press does nothing, and
-  nothing on screen changes (A3).
+  write keeps the modal open with the form as entered and calls
+  `useSnackbars().notify({ key: 'accounts-write', tone: 'error', title:
+  "Couldn't create the account" })`: no message, no action, the close
+  button only; it stays until dismissed (D3, which supersedes Q29's "no
+  message"; beyond the prototype, with its existing error tone and
+  components). While the write is pending a second press does nothing,
+  and nothing on screen changes (A3).
 
 The **Stories** extend `AccountFormModal.stories.tsx` and
 `useAccounts.stories.tsx` as before (P3).
@@ -55,7 +59,9 @@ Tests).
       exact draft (`today` `2026-10-26`) and calling `onClose`; an
       unparseable goal saved as 0; a credit card saved with its
       `settledFrom`, another type with `null`; a rejected save keeping the
-      form as entered; a second press while pending recording no second
+      form as entered and showing the error snackbar "Couldn't create the
+      account" in the Notifications region (the **Story** renders inside a
+      `SnackbarsProvider`); a second press while pending recording no second
       request.
 - [ ] Provider **Story**: `createAccount` re-reads the list; a rejected
       write rejects; a failed re-read sets `failed` and still resolves.
@@ -65,6 +71,7 @@ Tests).
 
 - Blocked by `12-create-in-main.md`
 - Blocked by `13-create-form.md`
+- Blocked by `14-snackbars.md`
 
 ## User stories addressed
 

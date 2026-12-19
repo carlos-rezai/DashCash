@@ -12,7 +12,7 @@ status: open
 *Save changes* stores the edits (plan Phase 18, the save half; PRD
 "AccountFormModal: edit" and "Failures", Implementation Decisions
 "Renderer data" and "AccountFormModal"; design log Q24, Q29, Q30, A2, A3,
-I1).
+I1; Implementation Results D3).
 
 - `renderer/features/accounts/api/updateAccount/updateAccount.ts` (with
   its unit test against a stubbed **Bridge**): calls
@@ -24,8 +24,9 @@ I1).
   trimmed name, the type, the parsed balance, the parsed goal or 0,
   `settledFrom` for a credit card only, `today` from `formatIsoDay`), adds
   the `id`, calls `updateAccount` and calls `onClose` on success. A
-  rejected write keeps the form as entered; a second press while pending
-  does nothing, and nothing on screen changes (A3).
+  rejected write keeps the form as entered and shows the error snackbar as
+  create does, titled "Couldn't save the changes" (D3); a second press
+  while pending does nothing, and nothing on screen changes (A3).
 
 The **Stories** extend `AccountFormModal.stories.tsx` and
 `useAccounts.stories.tsx` as before (P3).
@@ -44,7 +45,8 @@ Tests).
       `accounts:update` with the update it is given.
 - [ ] Modal **Stories**: save recording one `accounts:update` with the
       exact request (the id, `today` `2026-10-26`) and calling `onClose`; a
-      rejected save keeping the form; a second press while pending
+      rejected save keeping the form and showing the error snackbar
+      "Couldn't save the changes"; a second press while pending
       recording no second request.
 - [ ] Provider **Story**: `updateAccount` re-reads the list; a rejected
       write rejects.

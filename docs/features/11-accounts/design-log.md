@@ -1,0 +1,626 @@
+# 11 accounts: design log
+
+## Grill-me, 2026-12-19
+
+### Background
+
+Features 01 to 10 are merged. The renderer holds the **Theme**, 13
+**Primitives**, 14 **Components**, the three **Layouts**, seven empty
+**Pages** and the App with the **Splash**, **Today** and the persisted
+**Route** and **Sidebar choice** (08). `features/` holds only `.gitkeep`;
+`AccountsPage` is its list state with no content ("Accounts" and its
+subtitle) and takes no props (08 Q24).
+
+Row 11 of `docs/feature-checklist.md`: "Five account types, anchor,
+AccountList, AccountCard, AccountFormModal, delete". The human's description
+adds four rules for cutting the tickets: one component per ticket; shared
+story or test helpers and any new domain module (`Cents` and money
+formatting) in their own tickets before the first component that needs them;
+a component with more than about four states split into two tickets; before
+each RED commit, Prettier, ESLint and typecheck run on the files written.
+
+Source text (planner brief): `lib/store.js`, `docs/design/SPEC.md`, the
+`.dc.html` files with `Component Inventory.dc.html`, `docs/concept.md`.
+Target language: `CLAUDE.md`, `docs/conventions.md`,
+`docs/ubiquitous-language.md`, `docs/quality-gates.md`, the code in `apps/`,
+`packages/`, `scripts/` and `gates/`.
+
+State on 2026-12-19 (checked):
+
+- `packages/domain` has `money/cents/` (`Cents`, `toCents`) and
+  `money/formatCents/` (06 Q16 to Q18); the other domain folders hold only
+  `.gitkeep`. The member exports each module by path (`"./*"`).
+- The **Contract** has `app:info`, `settings:read` and `settings:write`;
+  `MIGRATIONS` has version 1, `create the settings table`; `openDatabase`
+  turns foreign keys on; `.dependency-cruiser.js` lets the contract import
+  only the domain, and main may import both.
+- `docs/quality-gates.md` (Rollout): "**11 accounts:** the `Cents` lint
+  rule, with the first money"; `README.md`'s gate table: "Money is never a
+  plain number | `Cents` branded type + lint rule | 06 (type), 11 (lint
+  rule)". 06 Q17 left the rule to this feature. The row does not name it.
+- `eslint.config.js` has one `no-restricted-syntax` block, for
+  `packages/domain/**` (`Date.now()` and `new Date()`); `gates/lint/` pins
+  the ESLint config with samples.
+- `YearTable.stories.tsx` declares money as `number` (`cents: number`,
+  line 206; `startBalance: number`, line 254).
+- The **Fake bridge** (`renderer/test-support/fakeBridge/`) answers each
+  **Channel** from a handler; the App fixture has `relaunch()` (08 A7).
+- The **Theme** has `color.account.<type>`, `color.milestone`,
+  `color.hover` and the accent ramp.
+
+### Problem
+
+Let the user create, edit and delete accounts of the five **Account
+types**, each with its **Anchor** (the balance today) and an optional
+monthly **Goal**, stored in the **Database**, and show them on the Accounts
+page as a grid of AccountCards with a *New account* tile, 1:1 with
+`AccountList.dc.html`, `AccountCard.dc.html` and `AccountFormModal.dc.html`.
+Add the `Cents` lint rule with this first money in a feature.
+
+### Questions and Answers
+
+**Scope and naming**
+
+1. *Feature name and number?* `accounts`, row 11 of
+   `docs/feature-checklist.md`; folder `docs/features/11-accounts/`, branch
+   `feat/11-accounts`; row status `in-progress`. The row's Contents gain
+   "the `Cents` lint rule" (`docs/quality-gates.md` Rollout gives it to 11;
+   the brief: the gate docs are the specification of a gate).
+2. *What is in?*
+   - the `Cents` lint rule (Q31 to Q33);
+   - domain: the **Account types** with their label, **Goal kind** and
+     **Projection rule** (store.js `TYPES`); parsing German euro input
+     (`parseEur`); writing **Cents** into an input (`inputEur`); the goal
+     sentence (`goalText`); the **Balance today** from the **Anchor** and
+     its **Balance corrections**; the projection of an account without
+     **Imported history** (Q18);
+   - main: a **Migration** with the accounts tables, and the **Channels**
+     `accounts:list`, `accounts:create`, `accounts:update`,
+     `accounts:delete` (Q23 to Q27);
+   - renderer: `features/accounts/` with AccountCard, AccountList,
+     AccountFormModal (SPEC §1 features/accounts; `Component
+     Inventory.dc.html` section 04), their `api/` calls and the accounts
+     provider (Q28 to Q30); AccountsPage showing AccountList; a story helper
+     for the accounts **Channels** (Q35);
+   - **End-to-end tests** for creating, editing and deleting an account
+     (Q36).
+3. *What is out, and where does it go?*
+   - AccountDetail with its year accordion, Goal card, recurring items and
+     projection assumptions, and the AccountsPage detail state (19); the
+     card's *Open details* navigation therefore does nothing yet (Q21).
+   - The projection proper: imported history, recurring items, typical
+     spending, the mortgage plan and payoff, the credit-card settlement
+     estimate (16, 19). In 11 every account has no **Imported history**
+     (Q18).
+   - Streaks, StreakStrip, headroom, SavingPanel, the Goal card (21); last
+     import, stale state and the *Import* link (23).
+   - BalanceTable and `account.short` (20); BalanceChart (20).
+   - Recurring items and transactions; deleting an account removes them once
+     their features exist (Q27).
+   - The snackbar store (08 Q40): nothing here posts a snackbar (Q29).
+4. *Which test layers?* Domain tests (Vitest) for every store.js rule
+   translated (Q11 to Q18); Vitest for the **Contract** guards, the
+   **Migration**, the main db modules, the IPC wiring and the `api/` calls;
+   **Story tests** for AccountCard, AccountList, AccountFormModal,
+   AccountsPage, the App and the story helper; the lint rule in
+   `gates/lint/`; three **End-to-end tests** (Q36). The issue-loop's agents
+   write both the code and its tests; the PRD says so (`CLAUDE.md`, Tests).
+5. *How are the tickets cut and ordered?* As the description says: one
+   component per ticket; each new domain module, and each shared story or
+   test helper, in its own ticket before the first component that needs it;
+   AccountCard in two tickets (Q19, Q20), AccountFormModal in three
+   (create, edit, delete; Q37), AccountList in three (grid, opening the
+   create modal, opening the edit modal); every ticket says that before its
+   RED commit Prettier, ESLint and `npm run typecheck` run clean on the
+   files written (`node_modules/.bin/prettier --check <files>`,
+   `node_modules/.bin/eslint <files>`). The lint rule comes first, so every
+   later ticket is written against it. Each **Channel** arrives in main in
+   its own ticket before the component that calls it, as 08 did with the
+   **User settings**. The Implementation Plan gives the order;
+   prd-to-issues fixes it.
+
+**Domain**
+
+6. *Where do the account modules live?* **Assumption:** a new domain
+   category folder `packages/domain/src/accounts/` for the **Account types**
+   and the **Balance today**; the goal sentence in `saving/`, the projection
+   of an account without history in `projection/`, the input parse and
+   format in `money/`. The ticket that adds `accounts/` adds it to the
+   folder list in `docs/conventions.md` (Folder structure). Reason:
+   conventions list `money/ import/ rules/ projection/ saving/`, none of
+   which holds the account model; the contract imports only the domain
+   (`.dependency-cruiser.js`), so `AccountType` must live in the domain for
+   the **Contract** to use it.
+7. *The Account types?* store.js `TYPES`, in its order:
+   ```ts
+   export const ACCOUNT_TYPES = ['income', 'spending', 'savings', 'card', 'mortgage'] as const;
+   export type AccountType = (typeof ACCOUNT_TYPES)[number];
+   export function isAccountType(value: unknown): value is AccountType;
+   // per type: label, goalKind, projectionRule
+   // income   'Income'      'grow'   'Recurring items only'
+   // spending 'Spending'    'grow'   'Recurring items + typical variable spending'
+   // savings  'Savings'     'grow'   'Recurring items only'
+   // card     'Credit card' 'cap'    'Resets to 0 on settlement day'
+   // mortgage 'Mortgage'    'reduce' 'Recurring transfers + Sondertilgung'
+   ```
+   in `domain/src/accounts/accountTypes/`. The type's colour is the
+   **Token** `theme.color.account[type]`, not domain (SPEC §2 data palette).
+   SPEC §1's `AccountType` union is the same five.
+8. *How is money entered?* store.js `parseEur` (SPEC §5: "amounts parse
+   German input `1.529,60`") as `parseEuros(text: string): Cents | null` in
+   `domain/src/money/parseEuros/`: `€`, spaces, no-break spaces and dots are
+   dropped; U+2212 reads as minus; the comma is the decimal separator; an
+   empty or unparseable text is `null`; more than two decimals round to the
+   cent as `Math.round` does (half towards +∞). **Assumption:** it works on
+   the digits, never through a float, and text with any other character
+   (letters, a second comma, a sign after a digit) is `null`, where
+   `parseFloat` would read a leading number and ignore the rest. Reason:
+   `CLAUDE.md` (Money: never a float); `parseFloat`'s prefix reading is a
+   JavaScript artefact, not a rule the prototype shows: every input the
+   prototype parses as a number parses the same.
+9. *How is money written into an input?* store.js `inputEur` as
+   `formatCentsForInput(cents: Cents): string` in
+   `domain/src/money/formatCentsForInput/`: German grouping and two decimals
+   (`1.529,60`), a hyphen-minus for negatives (`-86,40`), no `€`, no sign
+   for 0 (`0,00`). The edit form fills Balance and Goal with it, so a goal
+   of 0 shows `0,00`, as in the prototype.
+10. *The goal sentence?* store.js `goalText` as `describeGoal(type, goal:
+    Cents): string` in `domain/src/saving/describeGoal/`: 0 → "No goal";
+    `cap` → "Stay under 150,00 € per month"; `reduce` → "Reduce by 955,00 €
+    per month"; `grow` → "Grow by 50,00 € per month", the amount through
+    `formatCents`. A goal of 0 is no goal (store.js `goal || 0`, `!a.goal`).
+11. *What is the Anchor, and what does editing the balance do?* The concept
+    (Accounts, Anchor) and the form hint ("A change adds a correction dated
+    26 Oct 2026; older months stay as they are.") say editing adds a
+    correction dated today; store.js `updateAccount` simply overwrites
+    `anchor`, which the prototype cannot tell apart. **Assumption:** an
+    account stores its **Anchor** (the balance entered at creation) and the
+    **Anchor day** (the creation day); each edit of the balance stores a
+    **Balance correction**: the difference between the balance entered and
+    the **Balance today**, dated **Today**; none when the difference is 0.
+    `domain/src/accounts/balanceToday/` gives `computeBalanceToday(anchor:
+    Cents, corrections: readonly Cents[]): Cents` (the sum) and
+    `computeBalanceCorrection(balanceToday: Cents, entered: Cents): Cents`.
+    Reason: the copy and the concept promise that older months stay, which
+    only a dated correction keeps true once history exists (14, 19); a
+    **Migration** is never edited, so the schema has to hold it from the
+    start. Overturn by storing only the balance and dropping the hint's
+    promise.
+12. *What else of store.js's account record is stored?* Name, type,
+    **Anchor**, **Anchor day**, **Goal** and, for a credit card, the
+    **Settlement account** (`linked`, "Settled from"). **Assumption:**
+    `monthStart`, `spent`, `budget`, `due`, `short`, `lastImport`, `seed`,
+    `missed`, `projGrowth` and the mortgage's `total`, `loan`, `start`,
+    `payment`, `sondertilgung`, `stMonth`, `contractEndIdx` are not stored.
+    Reason: the form edits none of them; the balance at month start, spending,
+    budget and recurring items due are computed from history and recurring
+    items (16, 19, 21); `short` belongs to BalanceTable (20), `lastImport` to
+    23; the rest is sample data of the prototype's mortgage (SPEC, Mortgage
+    sample: "invented sample data").
+
+**AccountCard**
+
+13. *Where and with which props?* `renderer/features/accounts/AccountCard/`
+    (SPEC §1; inventory section 04), props `accountId`, `onOpen(id)`,
+    `onEdit(id)` (SPEC §3); it reads its account from the accounts provider
+    (Q28).
+14. *What does it show?* As `AccountCard.dc.html`: a Card with padding
+    `lg`, kicker the type's label, title the name; "Balance today" or, for a
+    mortgage, "Restschuld today" (12 px, muted) over the Amount `xl` of the
+    **Balance today**, tone `auto`, for a mortgage `negative` (SPEC §2: the
+    Restschuld shows red although stored positive); the Sparkline (height
+    40, the type's colour) with "Oct · Today · Oct" below it (11 px, faint,
+    `margin-top` −6 px; the short months 12 before and 12 after **Today**);
+    three rows (13 px, muted labels, a divider above): Goal (`describeGoal`),
+    Last import, and Streak ("n months in a row", "1 month in a row") or, for
+    a mortgage, "Paid off" in the milestone colour; then "Open details" with
+    `arrowRight` 14 (accent-600) and the secondary sm Button "Edit" with
+    `pencil`. Clicking the card opens it (`onOpen(id)`); Edit calls
+    `onEdit(id)` and not `onOpen`.
+15. *Hover on the card?* `AccountCard.dc.html` tints the frame with
+    `--sb-hover`; the filled Card (SPEC, Card fill) covers the frame, so the
+    tint shows only where the Card does not reach. As `CLAUDE.md` (Design)
+    says: the builder keeps the rule with a **Story** that fails without it
+    if it is visible in any state the app can reach, wide, narrow or short;
+    otherwise it is left out and listed in the ticket's Notes.
+16. *Accessibility?* **Assumption:** the frame keeps the click for the
+    pointer but takes no `role="button"` and no `tabIndex`; "Open details"
+    becomes a real button with the same look (accent-600 text and icon, no
+    frame), which keyboard users reach and press. Reason: the prototype's
+    `role="button"` frame holds the Edit button, which axe reports as
+    `nested-interactive`, and the **Accessibility check** fails on it (06
+    Q10: attributes no one sees are added or changed for it, nothing visible
+    changes). Overturn by keeping the frame as the button and moving Edit
+    out of it.
+17. *Which rows depend on features not built yet?* The Sparkline's past and
+    future (projection, 19), Last import (23), Streak (21) and the
+    mortgage's "Paid off" month (19).
+18. *What do those rows show in 11?* **Assumption:** what store.js shows for
+    an account with no **Imported history**, no recurring items and no
+    import, which is every account in 11: past = the **Balance today** alone
+    (store.js `hist` is all `null` without history, and Sparkline.dc.html
+    drops `null`); future = 13 month-end balances from **Today**, each the
+    **Balance today**, each 0 for a credit card (store.js `series`: `proj` for
+    `card` is 0; without history and recurring items the others stay flat;
+    `assumptions`: "The projection holds the balance today flat until
+    recurring items are added"), from `projectWithoutHistory(type,
+    balanceToday, months): Cents[]` in `domain/src/projection/`; Last import
+    "No import yet" in accent-600 (`importAge` with no `lastImport`:
+    `stale: true`); Streak "0 months in a row" (no month met); "Paid off"
+    "n/a" (no payoff in a flat projection). store.js's mortgage default
+    `payment || 95500` is not applied: it is the sample mortgage's payment,
+    which in the app is a recurring transfer (16), so a new mortgage stays
+    flat too. Reason: the card is built 1:1 now, every row in place, and
+    shows the real state of an account in this feature; 16, 19, 21 and 23
+    replace each value with the computed one and add the **Stories** for
+    their other states (a history line, a fresh import, a streak, a payoff
+    month). Overturn by leaving those rows out until their features.
+19. *Why two tickets?* The card shows more than four states (Q5): the first
+    ticket builds the frame, kicker, name, balance label and Amount, the Goal
+    row, *Open details* and Edit (states: a positive account, a credit card,
+    a mortgage, no goal, plus open and edit); the second adds the
+    Sparkline with its month labels, Last import and Streak / Paid off
+    (states: a flat line, a credit card falling to 0, the mortgage's Paid
+    off).
+20. *Stories?* One per visible state above, with the five invented sample
+    accounts of store.js (name, type, balance, goal) as story data, served by
+    the story helper (Q35); the hover and focus states of the Edit Button
+    and the *Open details* button as the Button's own (`CLAUDE.md`, Design).
+
+**AccountList and AccountsPage**
+
+21. *What happens on "Open details" in 11?* **Assumption:** AccountsPage
+    passes an `onOpenAccount` that does nothing, and AccountsPage still
+    takes no props; 19 wires it to `onNavigate('accounts', id)` and the
+    detail state. Reason: the detail page (AccountDetail) is row 19;
+    navigating to a **Route** with an account now would show an empty page
+    with no way back but the **Sidebar**. AccountCard's and AccountList's
+    callbacks are built and proven by **Stories** now.
+22. *AccountList?* `renderer/features/accounts/AccountList/`, prop
+    `onOpenAccount(id)` (SPEC §3), as `AccountList.dc.html`: a grid
+    `repeat(auto-fill, minmax(300px, 1fr))` with `--space-6` gaps, one
+    AccountCard per account in creation order (store.js pushes new accounts
+    last), then the dashed *New account* tile (min-height 330 px; `plus` 22;
+    "New account" in the heading font 18 px 600; "Income, spending, savings,
+    credit card or mortgage" 12 px faint; hover: accent border, ink, `--sb-hover`
+    fill). It owns AccountFormModal: the tile opens it for a new account, a
+    card's Edit for that account; closing it closes it. The 300 px and 330 px
+    become **Tokens** with exactly those values (06 Q12). **Assumption:**
+    until the accounts are read, and when the read fails, the list renders
+    nothing, neither cards nor tile; with no accounts it renders the tile
+    alone. Reason: the prototype reads synchronously and has no loading or
+    error state; showing the tile before the read would show an empty list
+    that is not true; a local read is near instant. Stories: loading,
+    failed read, empty, five accounts, the tile's hover.
+
+**AccountFormModal**
+
+23. *Props?* `open`, `accountId?` (absent = create), `onClose`,
+    `onDeleted?` (SPEC §3); AccountList passes no `onDeleted` (AccountDetail,
+    19, does). **Assumption:** an empty `accountId` is absent (`CLAUDE.md`,
+    Design: an empty string is absent), as the prototype's `''`.
+24. *What does it show and do?* As `AccountFormModal.dc.html`, width 500:
+    - title "New account" / "Edit account" / "Delete account" (confirming);
+      subtitle on create "History is calculated backwards from the balance
+      you enter.", on edit "<label> · <projection rule>" of the type chosen
+      in the form, following it live;
+    - a two-column grid (`--space-4`): Name across both (placeholder "e.g.
+      Sparkasse Giro"); Type (Select of the five labels; hint the type's
+      **Projection rule**); "Balance today" or "Restschuld today" (Input,
+      `€` suffix, right aligned, numeric; hint on create "The anchor for
+      history and projection.", on edit "A change adds a correction dated
+      <Today>; older months stay as they are." with `formatDay`); the goal
+      by **Goal kind**: "Goal · grow by per month" / "Goal · stay under per
+      month" / "Goal · reduce by per month", hint "Met when card spending
+      stays under this amount." for `cap`, else "Leave empty for no
+      streak."; for a credit card "Settled from" (Select of the income and
+      spending accounts by name; hint "Settled to 0 on the 28th as a
+      transfer.");
+    - actions: on edit a danger "Delete" with `trash` on the left; then
+      "Cancel" (secondary) and the primary with `check`, "Create account" /
+      "Save changes", disabled while the name is blank after trimming or the
+      balance does not parse (SPEC §5; no error text: the prototype shows
+      none);
+    - opening, or a change of `accountId`, resets the form: create = name
+      "", type Spending, balance "", goal ""; edit = the account's name, type,
+      `formatCentsForInput` of its **Balance today** and **Goal**, its
+      **Settlement account**;
+    - save sends the trimmed name, the type, the parsed balance, the parsed
+      goal or 0 when it does not parse (store.js `goal || 0`) and, for a
+      credit card only, the **Settlement account**; then closes;
+    - Delete shows the confirmation in place of the form: a danger box
+      (danger border and tint, `alert` 18 in danger) "Delete **<name>**? Its
+      imported history and recurring items are removed. This cannot be
+      undone." with the name as typed in the form; "Keep account" returns to
+      the form as it was; "Delete account" (danger, `trash`) deletes, then
+      calls `onDeleted` and `onClose`.
+25. *The Type options' colours?* `AccountFormModal.dc.html` passes each
+    option's colour, but the Select shows a colour only with `showSwatch`,
+    which it does not pass: the colours change nothing visible, so they are
+    left out and listed in the ticket's Notes (`CLAUDE.md`, Design).
+26. *Settled from's default?* **Assumption:** the first account of its
+    options (income and spending accounts, creation order), also when the
+    stored **Settlement account** is gone or no longer income or spending;
+    with no such account the Select is empty and the card is saved without
+    one. Reason: store.js defaults to `'postbank'`, the sample's income
+    account, an id the app does not have; the first option is what a
+    native select shows for a value it lacks.
+
+**Main process and Contract**
+
+27. *Which schema?* **Assumption:** **Migration** 2, `create the accounts
+    tables`:
+    ```sql
+    CREATE TABLE accounts (
+      id TEXT PRIMARY KEY,            -- crypto.randomUUID() in main
+      name TEXT NOT NULL,
+      type TEXT NOT NULL,
+      anchor_cents INTEGER NOT NULL,
+      anchor_day TEXT NOT NULL,       -- 'YYYY-MM-DD'
+      goal_cents INTEGER NOT NULL,    -- 0 = no goal
+      settled_from TEXT REFERENCES accounts(id) ON DELETE SET NULL
+    );
+    CREATE TABLE balance_corrections (
+      id INTEGER PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      cents INTEGER NOT NULL
+    );
+    ```
+    The list is ordered by `rowid` (creation order); values are checked in
+    code by the **Contract** guards, as the settings table (08 Q35). Reason:
+    string ids match `Route.accountId` (a string, `''` for none) and
+    store.js's string ids; deleting an account deletes its corrections, and
+    a credit card settled from it keeps no dangling id. Later tables that
+    belong to an account (transactions, recurring items, imported files)
+    reference it `ON DELETE CASCADE`, so the confirmation's "Its imported
+    history and recurring items are removed" holds.
+28. *Which Channels and types?* **Assumption:** in the **Contract**, using
+    `AccountType`, `isAccountType` and `Cents` from the domain (the domain
+    gains `isCents(value: unknown): value is Cents`, a safe integer):
+    ```ts
+    export type Account = {
+      id: string; name: string; type: AccountType;
+      balanceToday: Cents; goal: Cents; settledFrom: string | null;
+    };
+    export type AccountDraft = {
+      name: string; type: AccountType; balanceToday: Cents; goal: Cents;
+      settledFrom: string | null; // only a credit card has one
+      today: string;              // Today, 'YYYY-MM-DD'
+    };
+    // 'accounts:list':   { request: undefined;                    response: Account[] }
+    // 'accounts:create': { request: AccountDraft;                 response: undefined }
+    // 'accounts:update': { request: AccountDraft & { id: string }; response: undefined }
+    // 'accounts:delete': { request: { id: string };               response: undefined }
+    ```
+    with a guard per request, which main uses before writing (04 Q23): a
+    name that is empty or not equal to its trim, a type outside the five, a
+    balance or goal that is not a safe integer, a `settledFrom` on another
+    type, or a `today` that is no calendar day fails, and the request
+    rejects. Create stores the **Anchor** and **Anchor day** (= `today`);
+    update stores name, type, goal and **Settlement account** and adds the
+    **Balance correction** dated `today` (Q11); an update or delete of an
+    unknown id changes nothing and succeeds (store.js: `if (a)`, `filter`).
+    Each main module lives in its own folder in `main/db/`
+    (`listAccounts`, `createAccount`, `updateAccount`, `deleteAccount`),
+    takes the unchecked request and narrows it, as `writeUserSettings` does
+    (08 A4). Reason: `<area>:<action>` (conventions); one write per form
+    action; the renderer sends **Today** so the correction carries the day
+    the hint names, the day the App read at start (08 Q33), not a second
+    clock in main.
+29. *What if a read or write fails?* **Assumption:** a failed
+    `accounts:list` leaves the list empty of everything (Q22); a failed
+    create, update or delete keeps the modal open with the form as entered,
+    and shows no message. Reason: the prototype has no error state for
+    accounts, and new UI would be redesign (`CLAUDE.md`, Design); a local
+    SQLite write fails only on a broken **Database**. Overturn by bringing
+    the snackbar store with an error snackbar.
+
+**Renderer data**
+
+30. *How do the components read accounts?* **Assumption:**
+    `features/accounts/useAccounts/` exports `AccountsProvider` and
+    `useAccounts()` (as `hooks/useToday/` does): the provider reads
+    `accounts:list` once when it mounts and holds `{ status: 'loading' |
+    'ready' | 'failed', accounts }`; `createAccount`, `updateAccount` and
+    `deleteAccount` call their **Channel** and, once it answers, read
+    `accounts:list` again; a rejected write rejects to the caller. The calls
+    sit in `features/accounts/api/<name>/` (conventions: one caller stays in
+    the feature). The App mounts the provider around the shell, exported
+    through `features/accounts/index.ts`, so every **Page** shares one list,
+    as store.js's one `state`. Reason: SPEC §1 ("features read via hooks"),
+    SPEC §3 (AccountCard takes an `accountId` and reads the account);
+    conventions: `App/` holds the router and providers; one writer and a
+    fresh read after each write keep the list equal to the **Database**.
+    `useAccounts()` outside a provider throws, naming it (08 A2).
+
+**The `Cents` lint rule**
+
+31. *What does it report?* **Assumption:** two `no-restricted-syntax`
+    selectors in `eslint.config.js`, over every TypeScript file in `apps/`
+    and `packages/`:
+    - a type assertion to `Cents` (`as Cents`, `<Cents>`) anywhere but
+      `packages/domain/src/money/cents/cents.ts`: money becomes `Cents` only
+      through `toCents`, `parseEuros` or another domain function, which
+      check it is a safe integer;
+    - a `number` type annotation on a parameter, property or variable whose
+      name is money: `cents` or ending in `Cents`, or starting with
+      `amount`, `anchor`, `balance`, `budget`, `goal`, `payment` or `spent`
+      followed by nothing or an upper-case letter (`balanceToday`,
+      `goal`), the money fields of store.js.
+    Reason: `docs/quality-gates.md` and `README.md` name the rule ("Money is
+    never a plain number") but not its shape; `CLAUDE.md` (Money): "Never a
+    float or plain `number`"; a syntax rule needs no new plugin. Overturn by a
+    typed custom rule.
+32. *What about the existing code and the domain block?* The ticket fixes
+    every violation it finds (`YearTable.stories.tsx`'s `cents` and
+    `startBalance` become `Cents`), and keeps the domain's `Date.now()` and
+    `new Date()` selectors: in a flat config a later `no-restricted-syntax`
+    replaces an earlier one for the same files, so the domain's block lists
+    all four. The rule is an error from the start: lint runs with zero
+    warnings, and nothing is left to block once the existing code is fixed
+    (`docs/quality-gates.md`: informative only where a gate could block
+    existing work).
+33. *Its tests?* `gates/lint/lint.test.ts` gains samples linted with the
+    real config: each selector reports its sample (a cast, each money name
+    with `number`), and the twins pass (`toCents(…)`, `cents: Cents`,
+    `count: number`, `goalKind: string`, the cast inside `cents.ts`), and a
+    domain sample still reports `Date.now()`. Gate files named:
+    `eslint.config.js`, `gates/lint/lint.test.ts`; so `/feature-pipeline`
+    pauses for the human's `go`.
+
+**Engineering**
+
+34. *Today's ISO day?* **Assumption:** `utils/formatIsoDay/` writes
+    **Today** as `YYYY-MM-DD` from its local date parts, for the requests;
+    the **Contract**'s `isIsoDay` accepts exactly that shape for a real
+    calendar day. Reason: Q28; **Today** is a `Date` at local midnight (08
+    A2), and `toISOString()` would shift it to UTC, a day early east of
+    Greenwich.
+35. *Which story helper?* **Assumption:**
+    `renderer/test-support/fakeAccounts/`, with its own **Story**, in a
+    ticket before AccountCard: `installFakeAccounts(accounts)` installs the
+    **Fake bridge** with an in-memory list that answers `accounts:list` (a
+    copy, in order), or stays pending or rejects when told, and exports the
+    five invented sample accounts as story data. Each later write
+    **Channel** joins it in the ticket that adds the **Channel** in main,
+    applying the request to the list (create appends with a new id, update
+    replaces, delete removes), so a **Play function** sees the change.
+    Reason: the description puts shared helpers in their own ticket; every
+    accounts **Story**, AccountsPage's and the App's need the same answers.
+36. *Which end-to-end tests?* **Assumption:** three **User flows**, each RED
+    in the ticket that completes it: `e2e/create-account.spec.ts` (Accounts
+    in the **Sidebar**, *New account*, name, type, balance `1.529,60`,
+    *Create account*; the card shows the name and `1.529,60 €`; after
+    `relaunch()` it is still there); `e2e/edit-account.spec.ts` (create,
+    *Edit*, a new name and balance, *Save changes*; the card shows them);
+    `e2e/delete-account.spec.ts` (create, *Edit*, *Delete*, *Delete
+    account*; the card is gone and only the tile remains). None reads a
+    date, so no clock override is needed (08 A8). Reason: conventions (Test
+    layers) name creating an account as a main flow; each crosses the
+    **Page**, IPC and the **Database**; three stay within "a handful".
+37. *Why three modal tickets?* The modal shows more than four states (Q5):
+    create (a new account, a mortgage's labels, a credit card's Settled from
+    and cap goal, Save disabled and enabled); edit (filled form, live
+    subtitle, the correction hint, Delete, Save changes); delete (the
+    confirmation, Keep account, Delete account with `onDeleted`).
+38. *What changes in the docs?* `docs/feature-checklist.md` (Q1);
+    `docs/conventions.md`'s domain folder list gains `accounts/` (Q6); the
+    glossary gains this session's terms. `CLAUDE.md` and `README.md` are
+    unchanged (the gate table already names the rule for 11).
+
+### Design
+
+```mermaid
+flowchart TB
+  subgraph domain["packages/domain"]
+    at["accounts/accountTypes"]
+    bt["accounts/balanceToday"]
+    pe["money/parseEuros, formatCentsForInput"]
+    dg["saving/describeGoal"]
+    pw["projection/projectWithoutHistory"]
+  end
+  subgraph contract["packages/contract"]
+    ch["Account, AccountDraft, guards; accounts:list/create/update/delete"]
+  end
+  subgraph main["Main process"]
+    mig["db/migrations: 2 create the accounts tables"]
+    db["db: listAccounts, createAccount, updateAccount, deleteAccount"]
+    ipc["startApp: handlers"]
+  end
+  subgraph renderer["Renderer"]
+    app["App/App mounts AccountsProvider"]
+    page["pages/AccountsPage"] --> list["features/accounts/AccountList"]
+    list --> card["AccountCard"]
+    list --> modal["AccountFormModal"]
+    prov["features/accounts/useAccounts"] --> api["features/accounts/api/*"]
+  end
+  ch --> at
+  db --> bt
+  api -->|Bridge| ipc --> db --> mig
+  card --> dg
+  card --> pw
+  modal --> pe
+```
+
+| Path | Change |
+| --- | --- |
+| `eslint.config.js`, `gates/lint/lint.test.ts`, `YearTable.stories.tsx` | `Cents` lint rule ✅ |
+| `packages/domain/src/accounts/accountTypes/`, `balanceToday/` | types, balance today, correction ✅ |
+| `packages/domain/src/money/parseEuros/`, `formatCentsForInput/`, `cents/` (`isCents`) | euro input ✅ |
+| `packages/domain/src/saving/describeGoal/` | goal sentence ✅ |
+| `packages/domain/src/projection/projectWithoutHistory/` | flat projection, credit card 0 ✅ |
+| `packages/contract/src/channels/` | `Account`, `AccountDraft`, guards, four **Channels** ✅ |
+| `main/db/migrations/`, `main/db/<four modules>/`, `main/startApp/` | schema, reads and writes, handlers ✅ |
+| `renderer/features/accounts/` | `AccountCard/`, `AccountList/`, `AccountFormModal/`, `useAccounts/`, `api/`, `index.ts` ✅ |
+| `renderer/pages/AccountsPage/`, `renderer/App/App/` | list on the page; provider ✅ |
+| `renderer/utils/formatIsoDay/`, `renderer/test-support/fakeAccounts/` | ISO day; story helper ✅ |
+| `renderer/tokens/theme/` | grid minimum 300 px, tile 330 px and the card's other literals ✅ |
+| `e2e/create-account.spec.ts`, `edit-account.spec.ts`, `delete-account.spec.ts` | flows ✅ |
+| `docs/conventions.md`, `docs/feature-checklist.md`, `docs/ubiquitous-language.md` | folder list, row, terms ✅ |
+
+Alternatives:
+
+- ✅ **Anchor** plus dated **Balance corrections**. ❌ Overwriting the
+  balance (store.js): breaks the hint's "older months stay" once history
+  exists.
+- ✅ The card's later rows built now with the no-history values. ❌ Leaving
+  them out: the card would not be 1:1 until 23.
+- ✅ One provider in the App. ❌ A fetch per AccountCard: one request per
+  card and lists that can disagree.
+- ✅ A re-read after each write. ❌ Patching the list from responses: two
+  places compute the **Balance today**.
+- ✅ The lint rule as `no-restricted-syntax`. ❌ A custom plugin: more code
+  for the same two checks.
+- ✅ *Open details* inert until 19. ❌ Navigating to an empty detail page.
+
+### Implementation Plan
+
+1. **`Cents` lint rule**: the two selectors, the domain block merged, the
+   YearTable story fixed, the gate samples.
+2. **Account types** (domain).
+3. **Balance today** (domain): `computeBalanceToday`,
+   `computeBalanceCorrection`.
+4. **Accounts list in main**: **Migration** 2, `isCents`, `Account`,
+   `accounts:list`, `main/db/listAccounts/`, its handler.
+5. **Accounts provider**: `api/listAccounts/`, `useAccounts/`,
+   `features/accounts/index.ts`.
+6. **Fake accounts** story helper (`accounts:list`).
+7. **Goal sentence** (domain).
+8. **AccountCard**: frame, balance, Goal row, *Open details*, Edit.
+9. **Projection without history** (domain).
+10. **AccountCard rows**: Sparkline and labels, Last import, Streak / Paid
+    off.
+11. **AccountList** (thinnest end-to-end path: stored accounts on the
+    Accounts page): grid, cards, tile, states; AccountsPage shows it; the App
+    mounts the provider.
+12. **Euro input parse** (domain).
+13. **Create in main**: `AccountDraft`, `isIsoDay`, `accounts:create`,
+    `main/db/createAccount/`, handler; the fake joins.
+14. **AccountFormModal, create**: `formatIsoDay`, `api/createAccount/`,
+    the provider's create.
+15. **AccountList opens the create modal**; "Create an account" RED.
+16. **Euro input format** (domain).
+17. **Update in main**: `accounts:update`, `main/db/updateAccount/` with
+    the correction; the fake joins.
+18. **AccountFormModal, edit**: `api/updateAccount/`, the provider's
+    update.
+19. **AccountList opens the edit modal**; "Edit an account" RED.
+20. **Delete in main**: `accounts:delete`, `main/db/deleteAccount/`; the
+    fake joins.
+21. **AccountFormModal, delete**: `api/deleteAccount/`, the provider's
+    delete; "Delete an account" RED.
+
+### Trade-offs
+
+- Easier: accounts exist end to end, so import (14), projection (19) and
+  saving (21) build on a stored account with its **Anchor**, **Anchor day**
+  and corrections; one provider serves every **Page**; money can no longer
+  slip in as a plain `number` or an unchecked cast.
+- Harder: three rows of the card show fixed no-history values until 19, 21
+  and 23 replace them; *Open details* does nothing until 19; a failed write
+  is silent; values are checked only in code, not by SQLite; the lint rule
+  recognises money by name, so a money field with an unlisted name escapes
+  it; every later table owned by an account must cascade on delete.
+- Out of scope: AccountDetail, history, recurring items, the projection
+  proper, streaks, headroom, import age, BalanceTable, the snackbar store.

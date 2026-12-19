@@ -117,6 +117,25 @@
 | **Money format** (new) | How **Cents** read on screen: German grouping and decimals, a no-break space before `€`, U+2212 for minus, such as `−86,40 €`. | Currency string, locale format |
 | **Polarity** (new) | The colour of money by its sign: green above 0, red below 0, ink at 0. | Sign colour, red/green |
 | **Milestone tone** (new) | The colour role of the mortgage payoff: the positive green, never the warning amber. | Payoff highlight, success colour |
+| **Euro input** (new) | Money as the user types it, in German notation such as `1.529,60`, which the domain parses into **Cents** and writes back without `€`. | Amount string, price field |
+| **`Cents` lint rule** (new) | The ESLint rule that reports a cast to **Cents** outside the domain's `cents` module and a money-named value typed as a plain `number`. | Money lint, number check |
+
+## Accounts
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Account** (new) | One bank account the user tracks, with a name, an **Account type**, an **Anchor**, an optional **Goal** and, for a credit card, a **Settlement account**. | Wallet, bank, ledger |
+| **Account type** (new) | One of five kinds of **Account**, `income`, `spending`, `savings`, `card` (shown "Credit card") and `mortgage`, which decides its **Projection rule** and **Goal kind**. | Kind, category, account kind |
+| **Anchor** (new) | The balance the user enters when creating an **Account**, dated the **Anchor day**, from which history is calculated backwards and the projection forwards. | Opening balance, start balance, initial value |
+| **Anchor day** (new) | The day an **Account** was created, on which its **Anchor** holds. | Creation date, start date |
+| **Balance today** (new) | An **Account**'s balance on **Today**: its **Anchor** plus its **Balance corrections** (later also its imported transactions). | Current balance, anchor, saldo |
+| **Balance correction** (new) | The difference between a balance the user enters when editing an **Account** and its **Balance today**, stored dated **Today** so older months stay as they are. | Adjustment, override, reset |
+| **Restschuld** (new) | The **Balance today** of a mortgage: the debt left, stored positive and shown red. | Remaining debt, loan balance, Darlehen |
+| **Goal** (new) | An **Account**'s monthly target in **Cents**, read by its **Goal kind**; 0 means no goal. | Target, savings goal, budget |
+| **Goal kind** (new) | How an **Account type** reads its **Goal**: `grow` (grow by), `cap` (stay under, credit card) or `reduce` (reduce by, mortgage). | Goal type, goal mode |
+| **Projection rule** (new) | The sentence that names how an **Account type** is projected, such as "Recurring items only". | Projection mode, forecast type |
+| **Settlement account** (new) | The income or spending **Account** a credit card is settled from ("Settled from"), by a transfer on the 28th. | Linked account, parent account |
+| **Imported history** (new) | The month-end balances before **Today** that imported transactions give an **Account**; none exists before the first import. | Past, actuals, seed |
 
 ## Coverage
 
@@ -223,6 +242,12 @@
 - (new) Every **User setting** passes its **Contract** guard in the **Main process** on each write and each read; a stored value that fails it counts as unset.
 - (new) A **Story** that reads data runs against a **Fake bridge**; a **Story** that shows **Today** gets the fixed day from a provider.
 - (updated) Every **Renovate PR** title is assembled from the **Commit-message parts** and passes the commitlint config of the commit gate, each group's title included.
+- (new) An **Account** has exactly one **Account type**, one **Anchor** with its **Anchor day**, zero or more **Balance corrections**, and a **Goal** (0 for none).
+- (new) A credit card has at most one **Settlement account**, which is an income or spending **Account**; deleting that **Account** leaves the card without one.
+- (new) Deleting an **Account** deletes its **Balance corrections** and, once they exist, its transactions and recurring items.
+- (new) The **Balance today** is computed in the domain from the **Anchor** and the **Balance corrections**; editing it adds one **Balance correction**, none when the balance is unchanged.
+- (new) An **Account** without **Imported history** projects its **Balance today** flat, and 0 for a credit card, until recurring items exist.
+- (new) **Euro input** becomes **Cents** only through the domain; the **`Cents` lint rule** reports every other way in, a cast or a plain `number`.
 
 ## Example dialogue
 
@@ -270,6 +295,14 @@
 > **Domain expert:** "Story tests start in a small window. Size it with `setViewport` from `test-support/`; for the App's **Stories**, a **Fake bridge** answers the settings **Channels**, and a provider fixes **Today** at 26 Oct 2026."
 > **Dev:** "Can the reviewer look at the running app the way it looks at **Stories**?"
 > **Domain expert:** "Through the **DevTools MCP**, attached to the **Debug port** of `npm run dev`, once the human has given the reviewer its tools. It is a different server from the **Storybook MCP**."
+> **Dev:** "The user edits Sparkasse's balance from 1.412,00 € to 1.529,60 €. Do I overwrite the **Anchor**?"
+> **Domain expert:** "No. The **Anchor** stays as entered on the **Anchor day**. You store a **Balance correction** of +117,60 €, dated **Today**, so older months stay as they are; the **Balance today** is the **Anchor** plus its corrections, computed in the domain."
+> **Dev:** "The field holds the text `1.529,60`. May I `parseFloat` it and cast to `Cents`?"
+> **Domain expert:** "Never: the **`Cents` lint rule** reports the cast. That text is **Euro input**; `parseEuros` turns it into **Cents** or `null`, and a `null` balance keeps *Create account* disabled."
+> **Dev:** "The Darlehen card shows its **Restschuld** in red. Is it stored negative?"
+> **Domain expert:** "Positive: it is a debt, and the **Account type** `mortgage` tells the card to show it red. Its **Goal kind** is `reduce`, so a **Goal** of 955,00 € reads 'Reduce by 955,00 € per month'."
+> **Dev:** "And the Visa card's 'Settled from'?"
+> **Domain expert:** "Its **Settlement account**, an income or spending **Account**. Delete that account and the card simply has none until you pick another."
 
 ## Flagged ambiguities
 
@@ -321,3 +354,10 @@
 - "today" (new) is **Today**: the day the app reads at start, or the design's fixed 26 Oct 2026 in **Stories** and tests. In the domain it is always a parameter.
 - "MCP" (new) means the **Storybook MCP** and the **DevTools MCP**. Name which.
 - "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (24). Name which.
+- "anchor" (new): store.js's `anchor` is the balance today; in DashCash the **Anchor** is only the balance entered at creation, and the **Balance today** adds the **Balance corrections**. Say **Balance today** for what the card shows.
+- "card" (new) means the credit-card **Account type** (`card`, shown "Credit card"), the Card **Component** and the AccountCard **Feature component**. Say "credit card" for the type, Card or AccountCard for the React components.
+- "type" and "kind" (new): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), and later a category's kind (variable, fixed, income) and a transaction's kind (expense, income, transfer). Always name which.
+- "linked" (new): store.js calls the **Settlement account** `linked`; the form labels it "Settled from". Say **Settlement account**.
+- "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (19, 21). Say **Goal** for the amount, "Goal card" for the card.
+- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (14). Name which; a mortgage's balance is its **Restschuld**.
+- "history" (new) is **Imported history**, never the git history of the repository or a browser history.

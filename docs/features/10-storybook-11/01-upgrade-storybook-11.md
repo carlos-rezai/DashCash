@@ -80,21 +80,21 @@ when:
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds glob's **Fixed version** 14.0.6 for
+- [x] A RED commit adds glob's **Fixed version** 14.0.6 for
       GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g to
       `gates/advisoryFixes/advisoryFixes.test.ts`, and it fails on
       glob 13.0.7.
-- [ ] `package.json` pins the six Storybook packages exactly at 11.0.2; no
+- [x] `package.json` pins the six Storybook packages exactly at 11.0.2; no
       other pin changes, no `overrides`.
-- [ ] `git diff package-lock.json` changes only those packages and what
+- [x] `git diff package-lock.json` changes only those packages and what
       their upgrade requires; the Notes list the entries that changed.
-- [ ] `quality/audit-exceptions.json` no longer holds GHSA-qxr8-q827-836c
+- [x] `quality/audit-exceptions.json` no longer holds GHSA-qxr8-q827-836c
       or GHSA-c6wh-w8c3-cv3g, the minimatch exceptions name only the paths
       that remain, and `npm run check:audit` is green.
-- [ ] `skipLibCheck` is gone from `apps/desktop/tsconfig.web.json` and
+- [x] `skipLibCheck` is gone from `apps/desktop/tsconfig.web.json` and
       `.storybook/tsconfig.json` and D8 records its removal condition met,
       or both files are unchanged and the Notes give the typecheck errors.
-- [ ] `npm run verify` and `npm run verify:full` are green.
+- [x] `npm run verify` and `npm run verify:full` are green.
 
 ## Blocked by
 
@@ -135,3 +135,13 @@ None — can start immediately.
 - `npm run verify` exit 0; `npm run build` exit 0; `npm run test:e2e`
   exit 0 (2 passed). No story, component or Storybook configuration
   needed a change.
+- Storybook MCP endpoint check (the driver, 2026-12-19): `npm run
+  storybook` on the upgraded tree, then a POST of `tools/list` to
+  http://localhost:6006/mcp. Storybook 11.0.2's endpoint lists
+  `docs-list`, `docs-show`, `docs-show-story`, `stories-preview`,
+  `stories-changed`, `stories-find-by-component`, `review-create` and
+  `test-run`. `.claude/agents/reviewer.md` still grants
+  `mcp__storybook__get-storybook-story-instructions`, which 11.0.2 no
+  longer registers; `review-create` and `test-run` are new and not
+  granted. `.claude/agents/reviewer.md` is the human's to change (no
+  ticket approves `.claude/`), so it is left as it is.

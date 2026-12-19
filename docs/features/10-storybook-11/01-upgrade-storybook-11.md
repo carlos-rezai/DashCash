@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Upgrade Storybook to 11
 
@@ -101,3 +101,37 @@ when:
 None — can start immediately.
 
 ## Notes
+
+- Lockfile, targeted: `npm install` and `npm update` by name failed with
+  ERESOLVE on the six packages' mutual `storybook ^11.0.2` peers, so the
+  lockfile's `node_modules/storybook`, `eslint-plugin-storybook` and
+  `@storybook/{addon-a11y,addon-mcp,addon-vitest,builder-vite,react,react-dom-shim,react-vite}`
+  entries were dropped and `npm install --ignore-scripts` re-resolved
+  them; every other entry kept main's version except as listed below.
+- Entries changed (version): `storybook`, `@storybook/addon-a11y`,
+  `addon-mcp`, `addon-vitest`, `builder-vite`, `react`, `react-vite` and
+  `eslint-plugin-storybook` 10.6.10 to 11.0.2; `oxc-parser` and its
+  `@oxc-parser/binding-*` and `@oxc-project/types` 0.127.0 to 0.155.0
+  (storybook 11 requires `^0.155.0`, published 2026-10-19);
+  `@tmcp/session-manager` 0.2.2 to 0.3.1 (2026-10-26) and
+  `@tmcp/transport-http` 0.8.6 to 0.9.2 (2026-11-26; npm chose 0.9.3,
+  2026-12-15, younger than 14 days, set back by hand to 0.9.2 with its
+  registry integrity), both required by `@storybook/addon-mcp` 11.0.2.
+  Dropped: `@storybook/react-dom-shim`, `glob` 13.0.7, the docgen plugin
+  and its dependencies (`react-docgen`, `recast`, `@babel/*` copies,
+  `@types/babel__*`), `@testing-library/*`, `@vitest/expect` 3.2.4 and
+  their dependencies, `open` and its helpers, `ts-dedent`, `minipass`,
+  `path-scurry`. Nothing was added. `emnapi` entries gained npm's
+  `peer` marker only.
+- Cleanup: `rm -rf node_modules`, then `npm ci` with no flags, exit 0;
+  `npm ls` exit 0. `npm ls minimatch glob` shows glob gone and minimatch
+  only through Stryker (10.2.6) and ESLint (11.x).
+- Audit: both glob advisories are gone; the two minimatch exceptions now
+  name Stryker alone (`added` and `expires` kept); `npm run check:audit`
+  exit 0.
+- `skipLibCheck` removed from both projects; `npm run typecheck` passes
+  on Storybook 11.0.2, so D8 in 06's design log records its removal
+  condition met (2026-12-19).
+- `npm run verify` exit 0; `npm run build` exit 0; `npm run test:e2e`
+  exit 0 (2 passed). No story, component or Storybook configuration
+  needed a change.

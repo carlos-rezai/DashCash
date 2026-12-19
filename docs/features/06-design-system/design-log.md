@@ -848,7 +848,9 @@ answers named; those answers stay as they were written.
   is unchanged. Precedent: `tsconfig.node.json` already sets
   `skipLibCheck` for electron-vite's types. D6 stands. Removal: drop
   `skipLibCheck` from both projects once a Storybook release at least 14
-  days old fixes the comments (ticket 01, Notes).
+  days old fixes the comments (ticket 01, Notes). Removal condition met by
+  Storybook 11.0.2 (2026-12-19): `skipLibCheck` is gone from both projects
+  and `npm run typecheck` passes.
 - **D9. The coverage ignores are anchored at the root** (set by the human,
   2026-11-18). `.gitignore` and `.prettierignore` held `coverage/` and
   `eslint.config.js` held `'**/coverage/'`, which match any folder named

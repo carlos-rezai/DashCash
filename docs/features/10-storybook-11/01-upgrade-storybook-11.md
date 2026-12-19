@@ -145,3 +145,8 @@ None — can start immediately.
   longer registers; `review-create` and `test-run` are new and not
   granted. `.claude/agents/reviewer.md` is the human's to change (no
   ticket approves `.claude/`), so it is left as it is.
+- The human's decision on the reviewer's Storybook tools (2026-12-19):
+  removed `mcp__storybook__get-storybook-story-instructions` from
+  `.claude/agents/reviewer.md` by hand. `test-run` is deliberately not
+  granted (06 D14), and neither is `review-create`, because it creates
+  something.

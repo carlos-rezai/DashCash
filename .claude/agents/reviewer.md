@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: REVIEW step of the issue-loop and pr-review. Reviews one ticket's diff or one pull request with a fresh context and returns APPROVE or CHANGES. Dispatched by those skills only.
-tools: Read, Grep, Glob, Bash, mcp__storybook__docs-list, mcp__storybook__docs-show, mcp__storybook__docs-show-story, mcp__storybook__stories-find-by-component, mcp__storybook__stories-changed, mcp__storybook__stories-preview, mcp__storybook__get-storybook-story-instructions, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__select_page, mcp__chrome-devtools__take_snapshot, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__list_console_messages, mcp__chrome-devtools__get_console_message, mcp__chrome-devtools__get_css_styles, mcp__chrome-devtools__evaluate_script, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__click, mcp__chrome-devtools__hover, mcp__chrome-devtools__press_key, mcp__chrome-devtools__resize_page
+tools: Read, Grep, Glob, Bash, mcp__storybook__docs-list, mcp__storybook__docs-show, mcp__storybook__docs-show-story, mcp__storybook__stories-find-by-component, mcp__storybook__stories-changed, mcp__storybook__stories-preview, mcp__chrome-devtools__list_pages, mcp__chrome-devtools__select_page, mcp__chrome-devtools__take_snapshot, mcp__chrome-devtools__take_screenshot, mcp__chrome-devtools__list_console_messages, mcp__chrome-devtools__get_console_message, mcp__chrome-devtools__get_css_styles, mcp__chrome-devtools__evaluate_script, mcp__chrome-devtools__navigate_page, mcp__chrome-devtools__click, mcp__chrome-devtools__hover, mcp__chrome-devtools__press_key, mcp__chrome-devtools__resize_page
 model: opus
 effort: high
 ---

@@ -25,7 +25,9 @@ I1; Implementation Results D3).
   `settledFrom` for a credit card only, `today` from `formatIsoDay`), adds
   the `id`, calls `updateAccount` and calls `onClose` on success. A
   rejected write keeps the form as entered and shows the error snackbar as
-  create does, titled "Couldn't save the changes" (D3); a second press
+  create does, with key `accounts-update`, titled "Couldn't save the
+  changes" (D3); a successful save calls `dismissKey('accounts-update')`,
+  and every other snackbar stays (D4); a second press
   while pending does nothing, and nothing on screen changes (A3).
 
 The **Stories** extend `AccountFormModal.stories.tsx` and
@@ -46,7 +48,9 @@ Tests).
 - [ ] Modal **Stories**: save recording one `accounts:update` with the
       exact request (the id, `today` `2026-10-26`) and calling `onClose`; a
       rejected save keeping the form and showing the error snackbar
-      "Couldn't save the changes"; a second press while pending
+      "Couldn't save the changes"; a rejected save, then a successful
+      one, removing "Couldn't save the changes" while another snackbar
+      shown beside it stays (D4); a second press while pending
       recording no second request.
 - [ ] Provider **Story**: `updateAccount` re-reads the list; a rejected
       write rejects.

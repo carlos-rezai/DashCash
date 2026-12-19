@@ -23,8 +23,10 @@ Q29, Q30, Q36, A2, A3, I1; Implementation Results D3).
   resolve and reject rules as `createAccount` (A2).
 - *Delete account* calls `deleteAccount(accountId)`, then `onDeleted` (when
   given) and `onClose`. A rejected delete keeps the confirmation and shows
-  the error snackbar as create does, titled "Couldn't delete the account"
-  (D3); a second press while pending does nothing, and nothing on screen
+  the error snackbar as create does, with key `accounts-delete`, titled
+  "Couldn't delete the account" (D3); a successful delete calls
+  `dismissKey('accounts-delete')`, and every other snackbar stays (D4); a
+  second press while pending does nothing, and nothing on screen
   changes (A3).
 - In AccountList the card is gone.
 - `e2e/delete-account.spec.ts`, "Delete an account", RED in this ticket:
@@ -48,7 +50,9 @@ tests (`CLAUDE.md`, Tests).
 - [ ] Modal **Stories**: *Delete account* recording one `accounts:delete`
       with the id, then `onDeleted` and `onClose`; a rejected delete
       keeping the confirmation and showing the error snackbar "Couldn't
-      delete the account"; a second press while pending recording no
+      delete the account"; a rejected delete, then a successful one,
+      removing "Couldn't delete the account" while another snackbar
+      shown beside it stays (D4); a second press while pending recording no
       second request.
 - [ ] Provider **Story**: `deleteAccount` re-reads the list; a rejected
       write rejects.

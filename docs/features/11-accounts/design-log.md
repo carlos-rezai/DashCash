@@ -827,4 +827,16 @@ Alternatives:
   it, with the existing error tone and components; the titles were chosen
   while applying this correction, in the form of the prototype's error
   Snackbar. This supersedes Q29's "no message" and the matching lines of
-  `prd.md` and `plan.md`, which are not changed.
+  `prd.md` and `plan.md`, which are not changed. D4 replaces the shared
+  key with one key per action.
+- **D4. A successful write removes its own stale error, set by the human**
+  (before the build; tickets 14, 15, 20 and 24). An error that is no
+  longer true is not left on screen: a successful create, save or delete
+  removes the error snackbar of the same action if it is still showing;
+  any other snackbar stays until dismissed, as SPEC §3 says. Each action
+  has its own key (`accounts-create`, `accounts-update`,
+  `accounts-delete`), replacing D3's shared `accounts-write`, so a
+  successful save does not remove a failed delete's error. The store
+  gains `dismissKey(key)` in ticket 14, because the retry may come from a
+  modal opened after the failure, which never saw the snackbar's id.
+  Tickets 15, 20 and 24 each have one **Story** for it.

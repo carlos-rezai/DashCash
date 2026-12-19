@@ -17,13 +17,17 @@ the shell). A shared module, so it comes in its own ticket before
 `15-create-save.md`, the first ticket that needs it.
 
 - `renderer/hooks/useSnackbars/useSnackbars.tsx`: `SnackbarsProvider({
-  children })` and `useSnackbars()`, which returns `{ notify, dismiss }`.
+  children })` and `useSnackbars()`, which returns `{ notify, dismiss,
+  dismissKey }`.
   - `notify(item)` takes a `SnackbarItem` without its `id` plus an
     optional `key`, adds it to the stack and returns its id. A `key` equal
     to one already shown replaces that snackbar (store.js `notify`). Ids
     come from a counter (`snackbar-1`, `snackbar-2`, …), never a clock or
     a random number.
   - `dismiss(id)` removes it; an unknown id changes nothing.
+  - `dismissKey(key)` removes the snackbar shown with that `key`; a key
+    not shown changes nothing (D4: a successful write removes its own
+    stale error, even from a modal opened after the failure).
   - The provider renders its children, then the existing SnackbarHost
     with the items and `onDismiss` = `dismiss`. Error and warning
     snackbars stay until dismissed (SPEC); `autoHide` for success
@@ -54,7 +58,8 @@ Tests).
 - [ ] Provider **Stories**: `notify` shows an error snackbar with its title
       in the Notifications region; a second `notify` with the same `key`
       replaces it, with another key stacks it; the close button and
-      `dismiss` remove it; the returned ids are `snackbar-1`, `snackbar-2`;
+      `dismiss` remove it; `dismissKey` removes the snackbar with that key
+      and leaves the others; the returned ids are `snackbar-1`, `snackbar-2`;
       the **Accessibility check** passes.
 - [ ] App **Story**: the shell renders the Notifications region, empty;
       every existing App **Story** still passes.

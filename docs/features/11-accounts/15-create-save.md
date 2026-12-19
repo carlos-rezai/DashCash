@@ -30,11 +30,12 @@ A2, A3, I1; Implementation Results D3).
   there is none), else `null`, and `today` = `formatIsoDay(useToday())`;
   it calls `createAccount` and calls `onClose` on success. A rejected
   write keeps the modal open with the form as entered and calls
-  `useSnackbars().notify({ key: 'accounts-write', tone: 'error', title:
+  `useSnackbars().notify({ key: 'accounts-create', tone: 'error', title:
   "Couldn't create the account" })`: no message, no action, the close
   button only; it stays until dismissed (D3, which supersedes Q29's "no
   message"; beyond the prototype, with its existing error tone and
-  components). While the write is pending a second press does nothing,
+  components). A successful create calls `dismissKey('accounts-create')`,
+  so its own stale error goes; every other snackbar stays (D4). While the write is pending a second press does nothing,
   and nothing on screen changes (A3).
 
 The **Stories** extend `AccountFormModal.stories.tsx` and
@@ -61,7 +62,9 @@ Tests).
       `settledFrom`, another type with `null`; a rejected save keeping the
       form as entered and showing the error snackbar "Couldn't create the
       account" in the Notifications region (the **Story** renders inside a
-      `SnackbarsProvider`); a second press while pending recording no second
+      `SnackbarsProvider`); a rejected save, then a successful one,
+      removing "Couldn't create the account" while another snackbar
+      shown beside it stays (D4); a second press while pending recording no second
       request.
 - [ ] Provider **Story**: `createAccount` re-reads the list; a rejected
       write rejects; a failed re-read sets `failed` and still resolves.

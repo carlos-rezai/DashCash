@@ -697,3 +697,39 @@ Alternatives:
   `mShort(TODAY_IDX ± 12)`; month names are display, like `formatDay`, not
   domain; Q14 names the labels but no module. Overturn by moving the month
   list into the domain when the projection (19) needs it.
+
+### Assumptions from prd-to-plan
+
+- **P1. The phases keep the ticket cut; the vertical slices are their
+  groups.** **Assumption:** `plan.md` has one phase per ticket of the PRD's
+  order (21 phases), and groups them into four vertical slices, each ending
+  in a phase the running app proves: stored accounts on the Accounts page
+  (phases 2–11), creating (12–15, "Create an account"), editing (16–19,
+  "Edit an account") and deleting (20–21, "Delete an account"); the lint
+  rule (phase 1) comes first. The domain and helper phases are each
+  verifiable alone by their own tests. Reason: the human's description
+  (Background, Q5) puts each new domain module and each shared helper in a
+  ticket of its own before the first component that needs it, which a phase
+  through every layer would break; 08's plan cut its phases the same way.
+  Overturn by merging each domain phase into the main or component phase
+  that first uses it.
+- **P2. Story titles follow the Layer.** **Assumption:** the new **Stories**
+  are titled `Features/AccountCard`, `Features/AccountList`,
+  `Features/AccountFormModal`, `Features/useAccounts` (the provider) and
+  `Test support/fakeAccounts`. Reason: the existing titles name the
+  **Layer** and the module (`Components/Accordion`, `Pages/AccountsPage`,
+  `Test support/fakeBridge`); no source names a title for a feature module.
+  Overturn by nesting the feature name (`Features/accounts/AccountCard`).
+- **P3. No shared story helper beyond fakeAccounts.** **Assumption:** each
+  accounts story file composes `installFakeAccounts`, `AccountsProvider`
+  and a `TodayProvider` fixed at 26 Oct 2026 in its own render function, as
+  `DashboardPage.stories.tsx` wraps its `TodayProvider`, and uses the
+  existing helpers (`readHoveredStyle`, `readComputedColour`,
+  `takeElementAt`, `setViewport`). A function a builder finds it needs stays
+  inside the story file that needs it; no component ticket adds a file to
+  `test-support/`. Reason: the human's description puts shared helpers in
+  tickets of their own before the first component that needs them, and 08
+  D6 records two helpers that were built inside component tickets; a
+  wrapper of two providers is no helper worth a ticket, and the
+  refactor-loop can lift a repeated one later. Overturn by adding a
+  `renderWithAccounts` helper ticket after the provider (phase 6).

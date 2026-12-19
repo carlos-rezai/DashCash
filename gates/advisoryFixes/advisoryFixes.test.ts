@@ -5,14 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { isRecord } from '../../scripts/isRecord/isRecord.ts';
 
 // The Fixed versions: the committed lockfile's packages object holds no entry
-// below the Fixed version of an Advisory it fixes. cross-spawn is checked at
-// every entry; minimatch along the Dependency path of each named dependent
-// whose dependencies name it, at the minimatch Node would load for that
-// dependent (its own node_modules, then each enclosing node_modules up to the
-// root). A version compares by major, minor and patch as numbers; a version
-// that is not plain x.y.z, or a named minimatch the lookup cannot find, is
-// below its floor. A package or dependent the lockfile does not hold is no
-// offender. Reads only the tracked lockfile: no network, no clock.
+// below the Fixed version of an Advisory it fixes. cross-spawn and glob are
+// checked at every entry; minimatch along the Dependency path of each named
+// dependent whose dependencies name it, at the minimatch Node would load for
+// that dependent (its own node_modules, then each enclosing node_modules up to
+// the root). A version compares by major, minor and patch as numbers; a
+// version that is not plain x.y.z, or a named minimatch the lookup cannot
+// find, is below its floor. A package or dependent the lockfile does not hold
+// is no offender. Reads only the tracked lockfile: no network, no clock.
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LOCKFILE = join(ROOT, 'package-lock.json');
@@ -33,6 +33,12 @@ const FIXED_VERSIONS: readonly FixedVersion[] = [
       'GHSA-m6qr-m48x-3xhh',
       'GHSA-w3gc-668g-rf8f',
     ],
+    dependents: 'every entry',
+  },
+  {
+    package: 'glob',
+    fixedVersion: '14.0.6',
+    advisories: ['GHSA-c6wh-w8c3-cv3g', 'GHSA-qxr8-q827-836c'],
     dependents: 'every entry',
   },
   {

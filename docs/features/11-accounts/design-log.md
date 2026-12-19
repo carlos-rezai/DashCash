@@ -733,3 +733,45 @@ Alternatives:
   wrapper of two providers is no helper worth a ticket, and the
   refactor-loop can lift a repeated one later. Overturn by adding a
   `renderWithAccounts` helper ticket after the provider (phase 6).
+
+### Assumptions from prd-to-issues
+
+- **I1. Each AccountFormModal phase is two tickets: the form first, the
+  write second.** **Assumption:** plan phases 14, 18 and 21 each become two
+  tickets: `14-create-form.md` (the create form, its labels by type, Settled
+  from, the disabled primary, Cancel, the reset) and `15-create-save.md`
+  (`formatIsoDay`, `api/createAccount`, the provider's create, the draft, a
+  rejected save, a second press); `19-edit-form.md` (the filled form, the
+  live subtitle, the correction hint, an unknown or switched `accountId`)
+  and `20-edit-save.md` (`api/updateAccount`, the provider's update, the
+  request, a rejected save, a second press); `23-delete-confirmation.md`
+  (*Delete*, the confirmation, *Keep account*) and `24-delete-account.md`
+  (`api/deleteAccount`, the provider's delete, `onDeleted`, a rejected
+  delete, a second press, the AccountList **Story** and
+  `e2e/delete-account.spec.ts`). Until its write ticket lands, the primary
+  or *Delete account* sends nothing; `19-edit-form.md` proves that *Save
+  changes* never sends `accounts:create`. Reason: the human's description
+  splits a component with more than about four states into two tickets
+  (Background), and each of these phases lists 9 to 12 modal **Stories**
+  plus unit tests and provider **Stories**, more than one issue-loop step
+  writes within its 100k-token budget; the form half needs nothing of
+  main, the write half needs the form. Overturn by merging each pair back
+  into its plan phase.
+- **I2. Ticket numbers follow the build order, not the phase numbers.**
+  **Assumption:** with I1 the 21 phases become 24 tickets: phases 1–13 are
+  tickets 01–13; phase 14 is 14 and 15; phase 15 is 16; phase 16 is 17;
+  phase 17 is 18; phase 18 is 19 and 20; phase 19 is 21; phase 20 is 22;
+  phase 21 is 23 and 24. The PRD's "ticket 15", "ticket 19" and "ticket
+  21" for the **End-to-end tests** are tickets 16 (`create-account`), 21
+  (`edit-account`) and 24 (`delete-account`); each ticket names its plan
+  phase. Reason: prd-to-issues numbers tickets in dependency order so the
+  numbers are the build order; `prd.md` and `plan.md` are not changed.
+  Overturn with I1.
+- **I3. The delete confirmation finishes with `verify:full`.**
+  **Assumption:** `23-delete-confirmation.md` and `24-delete-account.md`
+  both finish with `npm run verify:full`, as plan phase 21 does; tickets 14,
+  15, 19 and 20 finish with `npm run verify`. Reason: the confirmation is
+  reachable in the app through a card's *Edit* once ticket 21 lands, so it
+  changes a user flow (`CLAUDE.md`, Definition of done); the modal is not
+  reachable in the app before tickets 16 and 21. Overturn by finishing 23
+  with `npm run verify`.

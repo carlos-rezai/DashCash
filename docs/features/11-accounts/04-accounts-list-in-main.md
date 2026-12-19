@@ -1,0 +1,73 @@
+---
+status: open
+---
+# Accounts list in main
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The stored accounts can be read from the **Database** over IPC (plan
+Phase 4; PRD "Accounts in the Main process", Implementation Decisions
+"Domain", "Contract" and "Main process"; design log Q27, Q28, A6).
+
+- `packages/domain/src/money/cents/`: gains `isCents(value: unknown): value
+  is Cents`, a safe integer.
+- `packages/contract/src/channels/` (with its test): `Account = { id:
+  string; name: string; type: AccountType; balanceToday: Cents; goal:
+  Cents; settledFrom: string | null }`, importing `AccountType`,
+  `isAccountType`, `Cents` and `isCents` from the domain as needed;
+  `ChannelMap` and the runtime **Channel** list gain `'accounts:list': {
+  request: undefined; response: Account[] }`. The contract's package
+  manifest names `@dashcash/domain` as a dependency, and the lockfile
+  follows (A6).
+- `main/db/migrations/`: `MIGRATIONS` gains version 2, `create the accounts
+  tables`, exactly the schema of design log Q27 (`accounts` with
+  `settled_from TEXT REFERENCES accounts(id) ON DELETE SET NULL`;
+  `balance_corrections` with `account_id TEXT NOT NULL REFERENCES
+  accounts(id) ON DELETE CASCADE`). Values are checked in code, never by
+  SQLite. Version 1 stays as committed.
+- `main/db/listAccounts/listAccounts.ts` (with its test against in-memory
+  `node:sqlite`): `listAccounts(db): Account[]`, every account ordered by
+  `rowid`, its **Balance today** from `computeBalanceToday` over its
+  corrections, its **Goal** and its **Settlement account** (`null` when
+  none).
+- `main/startApp/`: registers `'accounts:list': () =>
+  listAccounts(database)` beside the existing handlers.
+
+Touches no gate file: the contract's package manifest and the migrations
+are not gate files; a change that needs `.dependency-cruiser.*` stops the
+builder, who reports it. Before the RED commit,
+`node_modules/.bin/prettier --check <files>`, `node_modules/.bin/eslint
+<files>` and `npm run typecheck` run clean on the files written. The
+issue-loop's agents write both the code and its tests (`CLAUDE.md`,
+Tests).
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the unit tests and fails on them.
+- [ ] `isCents`: safe integers in; fractions, unsafe integers, `NaN` and
+      non-numbers out.
+- [ ] The **Channel** list holds `accounts:list`.
+- [ ] **Migration** tests: a new **Database** has both tables at version 2;
+      a version-1 **Database** migrates with its settings rows kept.
+- [ ] `listAccounts` against in-memory `node:sqlite`: an empty table reads
+      `[]`; rows come back in creation order; the **Balance today** adds
+      the corrections; `settledFrom` is the stored id or `null`.
+- [ ] `startApp` with the fake Electron registers the `accounts:list`
+      handler on the opened **Database**.
+- [ ] The contract's package manifest names `@dashcash/domain`; `npm run
+      lint:deps` passes.
+- [ ] The **Mutation score** stays at or above the **Break threshold**.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `02-account-types.md` (`AccountType`, `isAccountType`)
+- Blocked by `03-balance-today.md` (`computeBalanceToday`)
+
+## User stories addressed
+
+- User stories 21, 22, 24, 65, 67

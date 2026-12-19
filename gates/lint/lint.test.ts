@@ -353,6 +353,213 @@ describe('project rules', { timeout: 60_000 }, () => {
   });
 });
 
+// The Cents lint rule: money becomes Cents only through the domain, and a
+// money name never carries a plain number. Both selectors are syntax only,
+// so the samples are linted untyped, at paths in apps/ and packages/.
+const CAST_WITH_AS = `type Cents = number & { readonly __brand: 'Cents' };
+
+export function fromValue(value: number): Cents {
+  return value as Cents;
+}
+`;
+
+const CAST_WITH_ANGLE_BRACKETS = `type Cents = number & { readonly __brand: 'Cents' };
+
+export function fromValue(value: number): Cents {
+  return <Cents>value;
+}
+`;
+
+const THROUGH_TO_CENTS = `import { toCents } from '../money/cents/cents.ts';
+
+export function fromValue(value: number): ReturnType<typeof toCents> {
+  return toCents(value);
+}
+`;
+
+// One name with one type annotation as a property, a parameter and a
+// variable: a money name with number reports three times.
+function annotated(name: string, type: string, header = ''): string {
+  return `${header}export interface Row {
+  readonly ${name}: ${type};
+}
+
+export function toRow(${name}: ${type}): Row {
+  return { ${name} };
+}
+
+export function fromRow(row: Row): ${type} {
+  const ${name}: ${type} = row.${name};
+  return ${name};
+}
+`;
+}
+
+const CENTS_IMPORT = `import type { Cents } from '../money/cents/cents.ts';
+
+`;
+
+// Date.now(), new Date(), a cast and a money name with number: the domain's
+// block reports all four.
+const DOMAIN_ALL_FOUR = `type Cents = number & { readonly __brand: 'Cents' };
+
+export function fromValue(value: number): Cents {
+  return value as Cents;
+}
+
+export function keep(balance: number): string {
+  return String(balance);
+}
+
+export const stamp = Date.now();
+export const day = new Date();
+`;
+
+const MONEY_NAMES = [
+  'cents',
+  'totalCents',
+  'amount',
+  'amountPaid',
+  'anchor',
+  'anchorDay',
+  'balance',
+  'balanceToday',
+  'budget',
+  'budgetMonthly',
+  'goal',
+  'goalMonthly',
+  'payment',
+  'paymentMonthly',
+  'spent',
+  'spentThisMonth',
+];
+
+const RENDERER_PATH =
+  'apps/desktop/src/renderer/utils/centsSample/centsSample.ts';
+const CENTS_MODULE_PATH = 'packages/domain/src/money/cents/cents.ts';
+const BESIDE_CENTS_MODULE_PATH =
+  'packages/domain/src/money/cents/centsSample.ts';
+
+// Every TypeScript file in apps/ and packages/, tests and stories included.
+const CENTS_RULE_PATHS = [
+  'apps/desktop/src/main/centsSample.ts',
+  'apps/desktop/src/preload/centsSample.ts',
+  RENDERER_PATH,
+  'apps/desktop/src/renderer/components/Sample/Sample.stories.tsx',
+  'apps/desktop/src/renderer/components/Sample/Sample.test.tsx',
+  OUTSIDE_DOMAIN_PATH,
+  DOMAIN_PATH,
+  'packages/domain/src/money/domainSample.test.ts',
+];
+
+// Angle-bracket assertions do not parse in .tsx files.
+const CENTS_RULE_TS_PATHS = CENTS_RULE_PATHS.filter((path) =>
+  path.endsWith('.ts'),
+);
+
+// The severities of the no-restricted-syntax reports on the sample.
+async function restrictedSeverities(
+  code: string,
+  path: string,
+): Promise<number[]> {
+  return (await lintUntyped(code, path))
+    .filter(({ ruleId }) => ruleId === 'no-restricted-syntax')
+    .map(({ severity }) => severity);
+}
+
+describe('the Cents lint rule', { timeout: 60_000 }, () => {
+  it.each(CENTS_RULE_PATHS)(
+    'reports a cast to Cents with as, as an error, at %s',
+    async (path) => {
+      expect(await restrictedSeverities(CAST_WITH_AS, path)).toEqual([2]);
+    },
+  );
+
+  it.each(CENTS_RULE_TS_PATHS)(
+    'reports a cast to Cents with angle brackets, as an error, at %s',
+    async (path) => {
+      expect(
+        await restrictedSeverities(CAST_WITH_ANGLE_BRACKETS, path),
+      ).toEqual([2]);
+    },
+  );
+
+  it('reports a cast to Cents beside the cents module and passes it inside', async () => {
+    for (const cast of [CAST_WITH_AS, CAST_WITH_ANGLE_BRACKETS]) {
+      expect(
+        await restrictedSeverities(cast, BESIDE_CENTS_MODULE_PATH),
+      ).toEqual([2]);
+      expect(await lintUntyped(cast, CENTS_MODULE_PATH)).toEqual([]);
+    }
+  });
+
+  it('reports a cast to Cents and passes toCents(…)', async () => {
+    expect(await restrictedSeverities(CAST_WITH_AS, RENDERER_PATH)).toEqual([
+      2,
+    ]);
+    expect(await lintUntyped(THROUGH_TO_CENTS, RENDERER_PATH)).toEqual([]);
+  });
+
+  it.each(MONEY_NAMES)(
+    'reports %s: number as a property, a parameter and a variable, as errors',
+    async (name) => {
+      expect(
+        await restrictedSeverities(annotated(name, 'number'), RENDERER_PATH),
+      ).toEqual([2, 2, 2]);
+    },
+  );
+
+  it.each(CENTS_RULE_PATHS)(
+    'reports a money name with number, as an error, at %s',
+    async (path) => {
+      expect(
+        await restrictedSeverities(annotated('balanceToday', 'number'), path),
+      ).toEqual([2, 2, 2]);
+    },
+  );
+
+  it('reports cents: number and passes cents: Cents', async () => {
+    expect(
+      await restrictedSeverities(annotated('cents', 'number'), RENDERER_PATH),
+    ).toEqual([2, 2, 2]);
+    expect(
+      await lintUntyped(
+        annotated('cents', 'Cents', CENTS_IMPORT),
+        RENDERER_PATH,
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports amount: number and passes count: number', async () => {
+    expect(
+      await restrictedSeverities(annotated('amount', 'number'), RENDERER_PATH),
+    ).toEqual([2, 2, 2]);
+    expect(
+      await lintUntyped(annotated('count', 'number'), RENDERER_PATH),
+    ).toEqual([]);
+  });
+
+  it('reports goal: number and passes goalKind: string', async () => {
+    expect(
+      await restrictedSeverities(annotated('goal', 'number'), RENDERER_PATH),
+    ).toEqual([2, 2, 2]);
+    expect(
+      await lintUntyped(annotated('goalKind', 'string'), RENDERER_PATH),
+    ).toEqual([]);
+  });
+
+  it('reports Date.now(), new Date() and both Cents selectors under packages/domain', async () => {
+    const reports = (await lintUntyped(DOMAIN_ALL_FOUR, DOMAIN_PATH)).filter(
+      ({ ruleId }) => ruleId === 'no-restricted-syntax',
+    );
+
+    expect(reports.map(({ severity }) => severity)).toEqual([2, 2, 2, 2]);
+    expect(
+      reports.filter(({ message }) => TODAY_IS_A_PARAMETER.test(message)),
+    ).toHaveLength(2);
+  });
+});
+
 describe('lint script', { timeout: 30_000 }, () => {
   // A tree with its own plain config: one rule that warns, one that errors,
   // so the script's handling of each is checked without the typed setup.

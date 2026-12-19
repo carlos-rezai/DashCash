@@ -576,6 +576,18 @@ export const day = new Date();
     ).toEqual([]);
   });
 
+  // A money prefix is a money name only at the start of the name and only
+  // when followed by nothing or an upper-case letter: a lower-case letter
+  // after it, or the prefix inside the name, is an ordinary name.
+  it.each(['goalsMet', 'amounts', 'centsPerDay', 'overbudget', 'mybalance'])(
+    'passes %s: number',
+    async (name) => {
+      expect(
+        await lintUntyped(annotated(name, 'number'), RENDERER_PATH),
+      ).toEqual([]);
+    },
+  );
+
   it('reports Date.now(), new Date() and both Cents selectors under packages/domain', async () => {
     const reports = (await lintUntyped(DOMAIN_ALL_FOUR, DOMAIN_PATH)).filter(
       ({ ruleId }) => ruleId === 'no-restricted-syntax',

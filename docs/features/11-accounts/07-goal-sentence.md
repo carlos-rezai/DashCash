@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Goal sentence
 
@@ -26,13 +26,13 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them.
-- [ ] Tests: "Grow by 50,00 € per month" (income, spending, savings),
+- [x] A RED commit adds the domain tests and fails on them.
+- [x] Tests: "Grow by 50,00 € per month" (income, spending, savings),
       "Stay under 150,00 € per month" (credit card), "Reduce by 955,00 €
       per month" (mortgage), "No goal" for 0 on every **Goal kind**, a
       negative goal, the no-break space of `formatCents`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

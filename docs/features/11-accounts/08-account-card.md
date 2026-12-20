@@ -86,3 +86,16 @@ Tests).
   and covers the frame edge to edge, under its translucent border too, so
   the tint is never seen, wide, narrow or short; no **Story** can fail
   without it.
+- Left out: the Rows column gap (4 px). `Rows` has one child, the Goal row, so
+  the gap changes nothing in any state the app can reach; no **Story** can
+  fail without it. It comes back with the Last import row in
+  `09-account-card-rows.md`.
+- Left out: the 8 px gap on `Row` and on `Actions`. The content is about
+  337 px wide at the story's 380 px and about 257 px at the grid's 300 px
+  minimum, so a label and its value, or Open details and Edit, never meet;
+  `justify-content: space-between` alone gives the visible result and no
+  **Story** can fail without the gap.
+- Left out: `height: 100%` on the frame. Every **Story** renders the card in
+  a cell with no height, and in the AccountList grid the frame is a stretched
+  grid item whose Card already fills it with its own `height: 100%`; no
+  **Story** can fail without it.

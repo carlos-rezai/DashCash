@@ -2,7 +2,6 @@ import { styled } from 'styled-components';
 
 // The card's frame: the pointer cursor over the whole card.
 export const Frame = styled.div`
-  height: 100%;
   cursor: pointer;
 `;
 
@@ -22,7 +21,6 @@ export const BalanceLabel = styled.span`
 export const Rows = styled.div`
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.space.accountCardRowsGap};
   font-size: ${({ theme }) => theme.fontSize.sm};
   padding-top: ${({ theme }) => theme.space.space2};
   border-top: ${({ theme }) => theme.size.hairline} solid
@@ -32,7 +30,6 @@ export const Rows = styled.div`
 export const Row = styled.div`
   display: flex;
   justify-content: space-between;
-  gap: ${({ theme }) => theme.space.accountCardRowGap};
 `;
 
 export const RowLabel = styled.span`
@@ -44,7 +41,6 @@ export const Actions = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: ${({ theme }) => theme.space.accountCardRowGap};
 `;
 
 // A real button with no frame, as the prototype's link-like text.

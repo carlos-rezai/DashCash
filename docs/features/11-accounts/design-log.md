@@ -840,3 +840,20 @@ Alternatives:
   gains `dismissKey(key)` in ticket 14, because the retry may come from a
   modal opened after the failure, which never saw the snackbar's id.
   Tickets 15, 20 and 24 each have one **Story** for it.
+- **D5. The layer rules see package-name imports, set by the human**
+  (during the build; ticket 04). Deviation: before this ticket the layer
+  rules could not see package-name imports. dependency-cruiser could not
+  resolve `@dashcash/domain/*` through the domain's `"./*"` exports map,
+  so every such import reached the rules as the raw specifier, and no rule
+  matched it: the renderer's and `main/`'s imports of the domain went
+  unchecked, and the contract's first import of the domain failed
+  `contract-imports-only-domain`. `.dependency-cruiser.js` now resolves
+  `@dashcash/domain/*` to `packages/domain/src/*`, so the rules see real
+  paths; no rule is widened. `gates/layerRules/layerRules.test.ts` pins the
+  new content exactly and gains a sample in which `packages/domain`
+  imports `@dashcash/contract` by name, which must fail. Ticket 04 names
+  both files and is their approval. If `lint:deps` over the whole
+  repository then shows existing imports as violations, the build stops
+  and reports them. In the same ticket, `listAccounts` rejects on a
+  malformed stored row, which leads to D2's error state, and that branch
+  has a test; the hand-edited lockfile is proven by a clean `npm ci`.

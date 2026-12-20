@@ -36,10 +36,23 @@ Phase 4; PRD "Accounts in the Main process", Implementation Decisions
   none).
 - `main/startApp/`: registers `'accounts:list': () =>
   listAccounts(database)` beside the existing handlers.
+- `listAccounts` rejects on a malformed stored row (a type that is not an
+  **Account type**, or a cents column that is not a safe integer), which
+  leads to D2's error state; that branch has a test.
+- `.dependency-cruiser.js` (gate file, approved by the human, design log
+  D5): resolves `@dashcash/domain/*` to `packages/domain/src/*`, so the
+  layer rules see package-name imports; no rule is widened.
+- `gates/layerRules/layerRules.test.ts` (gate file, approved by the human,
+  design log D5): pins the new content of `.dependency-cruiser.js`
+  exactly, and gains a sample in which `packages/domain` imports
+  `@dashcash/contract` by name, which must fail.
 
-Touches no gate file: the contract's package manifest and the migrations
-are not gate files; a change that needs `.dependency-cruiser.*` stops the
-builder, who reports it. Before the RED commit,
+The contract's package manifest and the migrations are not gate files.
+The two gate files above are approved by the human for this ticket only
+(design log D5); any other gate file stops the builder, who reports it.
+If `npm run lint:deps` over the whole repository shows existing imports
+as violations once the specifier resolves, the builder stops and reports
+them instead of widening any rule. Before the RED commit,
 `node_modules/.bin/prettier --check <files>`, `node_modules/.bin/eslint
 <files>` and `npm run typecheck` run clean on the files written. The
 issue-loop's agents write both the code and its tests (`CLAUDE.md`,
@@ -58,8 +71,15 @@ Tests).
       the corrections; `settledFrom` is the stored id or `null`.
 - [ ] `startApp` with the fake Electron registers the `accounts:list`
       handler on the opened **Database**.
+- [ ] `listAccounts` rejects on a malformed stored row, with a test.
 - [ ] The contract's package manifest names `@dashcash/domain`; `npm run
-      lint:deps` passes.
+      lint:deps` passes over the whole repository with no rule widened.
+- [ ] A gate test: `packages/domain` importing `@dashcash/contract` by
+      name fails `lint:deps`; the pin of `.dependency-cruiser.js` matches
+      its new content exactly.
+- [ ] The hand-edited lockfile holds: a clean `npm ci` succeeds and
+      leaves `package-lock.json` unchanged.
+- [ ] `npm run verify:full` is green.
 - [ ] The **Mutation score** stays at or above the **Break threshold**.
 - [ ] `npm run verify` is green.
 

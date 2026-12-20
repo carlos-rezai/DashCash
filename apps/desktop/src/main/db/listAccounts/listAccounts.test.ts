@@ -142,6 +142,49 @@ describe('listAccounts', () => {
     ]);
   });
 
+  // A malformed stored row rejects, which leads to the error state (11 design
+  // log D2). SQLite checks no value, so the rows are written around the types.
+  describe('a malformed stored row', () => {
+    it('rejects an account whose type is not an Account type', () => {
+      storeAccounts({ ...GIRO, type: 'checking' });
+
+      expect(() => listAccounts(db)).toThrow('A stored account is malformed');
+    });
+
+    it.each([
+      ['Anchor', 'anchor_cents'],
+      ['Goal', 'goal_cents'],
+    ])('rejects an account whose %s is not a safe integer', (_name, column) => {
+      storeAccounts(GIRO);
+      db.exec(`UPDATE accounts SET ${column} = 1.5`);
+
+      expect(() => listAccounts(db)).toThrow('A stored account is malformed');
+    });
+
+    it('rejects a Balance correction that is not a safe integer', () => {
+      storeAccounts(GIRO);
+      db.exec(
+        "INSERT INTO balance_corrections (account_id, day, cents) VALUES ('acc-invented-giro', '2026-10-26', 2.5)",
+      );
+
+      expect(() => listAccounts(db)).toThrow(
+        'A stored Balance correction is no Cents value',
+      );
+    });
+
+    it.each([
+      ['id', 'id'],
+      ['name', 'name'],
+      ['Settlement account', 'settled_from'],
+    ])('rejects an account whose %s is not a text', (_name, column) => {
+      storeAccounts(GIRO);
+      db.exec('PRAGMA foreign_keys = OFF');
+      db.exec(`UPDATE accounts SET ${column} = X'4142'`);
+
+      expect(() => listAccounts(db)).toThrow('A stored account is malformed');
+    });
+  });
+
   it('reads each account in full: a credit card settled from a giro, with a correction', () => {
     storeAccounts(GIRO, CARD);
     storeCorrections(CARD.id, toCents(640));

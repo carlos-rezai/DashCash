@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -625,6 +626,70 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
       writeGateTree(
         importTree(PAGE, FEATURE_ENTRY, PRIMITIVES_LAYER.entry, API),
       );
+
+      const result = runScript('lint:deps', root);
+
+      expect(result.status, result.output).toBe(0);
+    });
+
+    // The workspaces the way npm links them: node_modules/@dashcash/<name> is
+    // a link to packages/<name>, whose manifest names the entry points. The
+    // domain's exports map is the real one.
+    function linkWorkspaces(): void {
+      const manifests: Record<string, object> = {
+        domain: {
+          name: '@dashcash/domain',
+          version: '0.0.0',
+          type: 'module',
+          exports: { './*': './src/*.ts' },
+        },
+        contract: {
+          name: '@dashcash/contract',
+          version: '0.0.0',
+          type: 'module',
+          main: './src/channels/channels.ts',
+          exports: { '.': './src/channels/channels.ts' },
+        },
+      };
+      mkdirSync(join(root, 'node_modules/@dashcash'), { recursive: true });
+      for (const [name, manifest] of Object.entries(manifests)) {
+        mkdirSync(join(root, `packages/${name}`), { recursive: true });
+        writeFileSync(
+          join(root, `packages/${name}/package.json`),
+          JSON.stringify(manifest),
+        );
+        symlinkSync(
+          join(root, `packages/${name}`),
+          join(root, `node_modules/@dashcash/${name}`),
+          'junction',
+        );
+      }
+    }
+
+    // An import by package name, as the code would spell it.
+    function importByName(specifier: string): string {
+      return `import * as imported from '${specifier}';\n\nexport const value = imported;\n`;
+    }
+
+    it('passes on a tree where packages/contract imports the domain by name', () => {
+      writeGateTree({
+        [CONTRACT]: importByName('@dashcash/domain/money/addCents/addCents'),
+      });
+      linkWorkspaces();
+
+      const result = runScript('lint:deps', root);
+
+      expect(result.status, result.output).toBe(0);
+    });
+
+    it('passes on a tree where packages/domain imports itself by name', () => {
+      writeGateTree({
+        [DOMAIN]: importByName(
+          '@dashcash/domain/money/formatCents/formatCents',
+        ),
+        [DOMAIN_SIBLING]: LEAF,
+      });
+      linkWorkspaces();
 
       const result = runScript('lint:deps', root);
 

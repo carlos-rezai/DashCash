@@ -17,6 +17,7 @@ import {
 import { listAppOrigins } from '../matchAppOrigin/matchAppOrigin.ts';
 import { enableDebugPort } from '../enableDebugPort/enableDebugPort.ts';
 import { openDataFolderDatabase } from '../db/openDataFolderDatabase/openDataFolderDatabase.ts';
+import { listAccounts } from '../db/listAccounts/listAccounts.ts';
 import { readUserSettings } from '../db/readUserSettings/readUserSettings.ts';
 import { writeUserSettings } from '../db/writeUserSettings/writeUserSettings.ts';
 import { getAppInfo } from '../ipc/getAppInfo/getAppInfo.ts';
@@ -75,7 +76,8 @@ export type ElectronParts<Window extends MainWindow & FocusableWindow> = {
 // app is ready, creates the Data folder, opens and migrates the Database
 // (closed on will-quit; a failure ends in the Startup error); once the
 // Database is open, serves the App protocol, hardens the session, registers
-// the IPC handlers (app:info, settings:read and settings:write, on the opened Database)
+// the IPC handlers (app:info, settings:read, settings:write and accounts:list,
+// on the opened Database)
 // and opens the main window. Quits when the last window
 // closes. Electron's default menu stays.
 export function startApp<Window extends MainWindow & FocusableWindow>(
@@ -156,6 +158,7 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
         'settings:write': (request) => {
           writeUserSettings(database, request);
         },
+        'accounts:list': () => listAccounts(database),
       },
       origins,
     );

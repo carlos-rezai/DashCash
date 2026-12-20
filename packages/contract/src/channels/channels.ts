@@ -1,12 +1,27 @@
 // The Contract: every Channel the page may send on, with its request and
-// response. It imports nothing.
+// response. It imports only the domain's types.
+
+import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { Cents } from '@dashcash/domain/money/cents/cents';
 
 export type AppInfo = { version: string };
+
+// An account as the page reads it: its Balance today, its Goal and its
+// Settlement account's id, null when it has none.
+export type Account = {
+  id: string;
+  name: string;
+  type: AccountType;
+  balanceToday: Cents;
+  goal: Cents;
+  settledFrom: string | null;
+};
 
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
   'settings:write': { request: UserSettings; response: undefined };
+  'accounts:list': { request: undefined; response: Account[] };
 };
 
 export type Channel = keyof ChannelMap;
@@ -16,6 +31,7 @@ const CHANNEL_SET = {
   'app:info': true,
   'settings:read': true,
   'settings:write': true,
+  'accounts:list': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

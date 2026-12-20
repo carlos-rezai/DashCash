@@ -20,4 +20,27 @@ export const MIGRATIONS: Migration[] = [
       );
     },
   },
+  {
+    version: 2,
+    name: 'create the accounts tables',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE accounts (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          type TEXT NOT NULL,
+          anchor_cents INTEGER NOT NULL,
+          anchor_day TEXT NOT NULL,
+          goal_cents INTEGER NOT NULL,
+          settled_from TEXT REFERENCES accounts(id) ON DELETE SET NULL
+        );
+        CREATE TABLE balance_corrections (
+          id INTEGER PRIMARY KEY,
+          account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          day TEXT NOT NULL,
+          cents INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];

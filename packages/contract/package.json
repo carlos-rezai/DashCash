@@ -6,5 +6,8 @@
   "main": "./src/channels/channels.ts",
   "exports": {
     ".": "./src/channels/channels.ts"
+  },
+  "dependencies": {
+    "@dashcash/domain": "0.0.0"
   }
 }

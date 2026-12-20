@@ -37,15 +37,15 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/` unit test, the `useAccounts` unit test
+- [x] A RED commit adds the `api/` unit test, the `useAccounts` unit test
       and the provider's **Story**, and fails on them.
-- [ ] `listAccounts` returns the **Bridge**'s promise for `accounts:list`.
-- [ ] `useAccounts()` outside a provider throws an error naming
+- [x] `listAccounts` returns the **Bridge**'s promise for `accounts:list`.
+- [x] `useAccounts()` outside a provider throws an error naming
       `AccountsProvider`.
-- [ ] **Story**: `loading` while `accounts:list` is pending; `ready` with
+- [x] **Story**: `loading` while `accounts:list` is pending; `ready` with
       the accounts in order; `failed` when it rejects; one read at mount
       (the recorded requests); the **Accessibility check** passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

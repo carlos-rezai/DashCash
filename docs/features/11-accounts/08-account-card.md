@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # AccountCard
 
@@ -79,3 +79,10 @@ Tests).
 ## User stories addressed
 
 - User stories 19, 20, 32, 33, 34, 37 (the Goal row), 38, 39, 65, 67
+
+## Notes
+
+- Left out (Q15): the frame's `--sb-hover` tint. The Card's fill is opaque
+  and covers the frame edge to edge, under its translucent border too, so
+  the tint is never seen, wide, narrow or short; no **Story** can fail
+  without it.

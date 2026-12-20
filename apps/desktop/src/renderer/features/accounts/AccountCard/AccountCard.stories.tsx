@@ -22,16 +22,17 @@ import { AccountCard } from './AccountCard.tsx';
 // strings, so each colour is compared through what Chromium computes for it.
 // --color-text: an amount of 0, the Goal row's value
 const INK = '#e9f1fa';
-// --sb-text-muted: the balance label and the Goal row's label
+// --sb-text-muted: the balance label and the rows' labels
 const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
 // --sb-positive and --sb-negative: the Amount's tones
 const POSITIVE = '#7cc59a';
 const NEGATIVE = '#ed8c80';
-// --color-accent-600: Open details, its text and its arrow
+// --color-accent-600: Open details, its text and its arrow; "No import yet"
+// (store.js importAge: stale without lastImport)
 const ACCENT_600 = '#94bce3';
 // --color-accent: the focus ring
 const ACCENT = '#749dc4';
-// --color-divider: the line above the Goal row
+// --color-divider: the line above the rows
 const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
 // styles.css, .btn-secondary:hover: Edit's fill under the pointer
 const SECONDARY_HOVER = 'color-mix(in srgb, #e9f1fa 7%, transparent)';
@@ -39,8 +40,9 @@ const TRANSPARENT = 'transparent';
 
 // AccountCard.dc.html and SPEC section 2: the Card's 1 px border and its
 // padding lg (--space-6 at 0.85x density); the balance label 12 px over the
-// Amount xl (34 px), 2 px apart; the Goal row 13 px, --space-2 below its
-// divider; Open details 13 px with a 14 px arrow, 4 px after the text.
+// Amount xl (34 px), 2 px apart; the rows 13 px, the first --space-2 below
+// their divider, each 4 px below the one before; Open details 13 px with a
+// 14 px arrow, 4 px after the text.
 const BORDER = 1;
 const PADDING_LG = 20.4;
 const INSET = BORDER + PADDING_LG;
@@ -49,6 +51,7 @@ const AMOUNT_FONT_SIZE = '34px';
 const LABEL_TO_AMOUNT = 2;
 const ROW_FONT_SIZE = '13px';
 const DIVIDER_TO_ROW = 6.8;
+const ROW_TO_ROW = 4;
 const ARROW_SIZE = 14;
 const ARROW_GAP = 4;
 
@@ -68,6 +71,9 @@ const AS_WRITTEN = { normalizer: (text: string) => text };
 const OPEN_DETAILS = 'Open details';
 const EDIT = 'Edit';
 const GOAL_LABEL = 'Goal';
+// store.js importAge without lastImport: no account here has Imported history.
+const LAST_IMPORT_LABEL = 'Last import';
+const NO_IMPORT_YET = 'No import yet';
 const BALANCE_LABEL = 'Balance today';
 const RESTSCHULD_LABEL = 'Restschuld today';
 
@@ -121,6 +127,15 @@ const CREDIT_CARD: Shown = {
   amount: `${MINUS}86,40${NBSP}€`,
   amountColour: NEGATIVE,
   goal: `Stay under 150,00${NBSP}€ per month`,
+};
+const SAVINGS_CARD: Shown = {
+  id: 'renault',
+  kicker: 'Savings',
+  name: 'Renault Bank Tagesgeld',
+  balanceLabel: BALANCE_LABEL,
+  amount: `11.880,00${NBSP}€`,
+  amountColour: POSITIVE,
+  goal: `Grow by 600,00${NBSP}€ per month`,
 };
 // The Restschuld is stored positive and shows red, with no sign.
 const MORTGAGE_CARD: Shown = {
@@ -275,6 +290,18 @@ function middle(box: DOMRect): number {
   return (box.top + box.bottom) / 2;
 }
 
+// Every text the element shows, in document order.
+function textsOf(element: Element): string[] {
+  const texts: string[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent !== null && node.textContent !== '') {
+      texts.push(node.textContent);
+    }
+  }
+  return texts;
+}
+
 // What the card shows for an account at rest, read inside the resting cell;
 // afterwards the pointer may reach the card again.
 async function expectCard(
@@ -367,6 +394,71 @@ async function expectCard(
     'divider to row',
   ).toBeCloseTo(DIVIDER_TO_ROW, 1);
 
+  // Every text in order: the Last import row after the Goal row, and nothing
+  // else: no month labels under a Sparkline, no Streak or Paid off row (no
+  // account here has Imported history).
+  await expect(textsOf(cell), 'every text').toEqual([
+    shown.kicker,
+    shown.name,
+    shown.balanceLabel,
+    shown.amount,
+    GOAL_LABEL,
+    shown.goal,
+    LAST_IMPORT_LABEL,
+    NO_IMPORT_YET,
+    OPEN_DETAILS,
+    EDIT,
+  ]);
+  // Every drawing is a button's icon: no Sparkline.
+  for (const svg of cell.querySelectorAll('svg')) {
+    await expect(svg.closest('button') !== null, 'a button icon').toBe(true);
+  }
+
+  // The Last import row, 4 px under the Goal row and under the same divider:
+  // 13 px, the muted label at the left, "No import yet" in accent-600 at the
+  // right.
+  const importLabel = card.getByText(LAST_IMPORT_LABEL);
+  const importValue = card.getByText(NO_IMPORT_YET);
+  const importLabelStyle = getComputedStyle(importLabel);
+  const importValueStyle = getComputedStyle(importValue);
+  await expect(importLabel.matches(':hover'), 'import label hovered').toBe(
+    false,
+  );
+  await expect(importValue.matches(':hover'), 'import value hovered').toBe(
+    false,
+  );
+  await expect(importLabelStyle.fontSize, 'import label size').toBe(
+    ROW_FONT_SIZE,
+  );
+  await expect(importValueStyle.fontSize, 'import value size').toBe(
+    ROW_FONT_SIZE,
+  );
+  await expect(importLabelStyle.color, 'import label colour').toBe(
+    readComputedColour(TEXT_MUTED),
+  );
+  await expect(importValueStyle.color, 'import value colour').toBe(
+    readComputedColour(ACCENT_600),
+  );
+  const importLabelBox = importLabel.getBoundingClientRect();
+  const importValueBox = importValue.getBoundingClientRect();
+  await expect(importLabelBox.left, 'import label left').toBeCloseTo(left, 1);
+  await expect(importValueBox.right, 'import value right').toBeCloseTo(
+    right,
+    1,
+  );
+  await expect(importValueBox.top, 'import on the label line').toBeCloseTo(
+    importLabelBox.top,
+    1,
+  );
+  await expect(
+    importLabelBox.top - goalLabelBox.bottom,
+    'goal row to import row',
+  ).toBeCloseTo(ROW_TO_ROW, 1);
+  await expect(
+    borderedAncestor(importLabel, cell) === divided,
+    'under the same divider',
+  ).toBe(true);
+
   // The last row: Open details at the left, Edit at the right, centred on
   // one line.
   const open = openDetails(cell);
@@ -385,6 +477,9 @@ async function expectCard(
   // Open details keeps its own height, so its focus ring hugs it.
   await expect(openBox.height < editBox.height, 'not stretched').toBe(true);
   await expect(openBox.top > goalBox.bottom, 'below the goal row').toBe(true);
+  await expect(openBox.top > importValueBox.bottom, 'below the rows').toBe(
+    true,
+  );
 
   // Edit: the secondary sm Button with the pencil.
   await expect(
@@ -513,6 +608,15 @@ export const Positive: Story = {
     await expectCard(canvasElement, POSITIVE_CARD);
     await expect(args.onOpen).not.toHaveBeenCalled();
     await expect(args.onEdit).not.toHaveBeenCalled();
+  },
+};
+
+// A savings account: the balance in green, the Goal row growing, no Sparkline
+// and no Streak row.
+export const Savings: Story = {
+  args: { accountId: SAVINGS_CARD.id },
+  play: async ({ canvasElement }) => {
+    await expectCard(canvasElement, SAVINGS_CARD);
   },
 };
 

@@ -81,7 +81,7 @@ apps/desktop/src/
     primitives/ components/ features/ layouts/ pages/
     hooks/                 cross-feature hooks, flat
     types/ utils/ test-support/
-packages/domain/src/       money/ import/ rules/ projection/ saving/ test-support/
+packages/domain/src/       money/ import/ rules/ projection/ saving/ accounts/ test-support/
 packages/contract/src/     typed IPC channels
 e2e/                       Playwright flows
 fixtures/                  invented test data only

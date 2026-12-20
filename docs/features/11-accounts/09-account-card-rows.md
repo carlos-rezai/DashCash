@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AccountCard rows
 
@@ -40,17 +40,17 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: the Last import row with "No import yet" in accent-600,
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: the Last import row with "No import yet" in accent-600,
       below the Goal row; for a savings account, a credit card and a
       mortgage, no Sparkline, no month labels and no Streak or "Paid off"
       row are rendered.
-- [ ] No app code under `apps/` holds a store.js sample value; they appear
+- [x] No app code under `apps/` holds a store.js sample value; they appear
       only in **Stories** and `renderer/test-support/fakeAccounts/`.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

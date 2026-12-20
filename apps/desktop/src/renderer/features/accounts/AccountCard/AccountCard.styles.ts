@@ -17,8 +17,11 @@ export const BalanceLabel = styled.span`
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
-// The Goal row's block, under its divider.
+// The fact rows' block, under its divider.
 export const Rows = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.space.accountCardRowGap};
   font-size: ${({ theme }) => theme.fontSize.sm};
   padding-top: ${({ theme }) => theme.space.space2};
   border-top: ${({ theme }) => theme.size.hairline} solid
@@ -32,6 +35,11 @@ export const Row = styled.div`
 
 export const RowLabel = styled.span`
   color: ${({ theme }) => theme.color.textMuted};
+`;
+
+// "No import yet": every account here lacks Imported history.
+export const NoImport = styled.span`
+  color: ${({ theme }) => theme.color.accent[600]};
 `;
 
 // Open details at the left, Edit at the right.

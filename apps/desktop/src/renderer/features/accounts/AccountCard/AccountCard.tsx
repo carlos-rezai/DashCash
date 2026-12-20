@@ -10,6 +10,7 @@ import {
   Balance,
   BalanceLabel,
   Frame,
+  NoImport,
   OpenDetails,
   Row,
   RowLabel,
@@ -24,7 +25,8 @@ type AccountCardProps = {
 
 const ARROW_SIZE = 14;
 
-// One account as a card: its type, name, Balance today and Goal. A click on
+// One account as a card: its type, name, Balance today, Goal and Last import
+// (no account has Imported history yet). A click on
 // the card or on Open details opens it; Edit edits it. An unknown id renders
 // nothing.
 export function AccountCard({ accountId, onOpen, onEdit }: AccountCardProps) {
@@ -61,6 +63,10 @@ export function AccountCard({ accountId, onOpen, onEdit }: AccountCardProps) {
           <Row>
             <RowLabel>Goal</RowLabel>
             <span>{describeGoal(account.type, account.goal)}</span>
+          </Row>
+          <Row>
+            <RowLabel>Last import</RowLabel>
+            <NoImport>No import yet</NoImport>
           </Row>
         </Rows>
         <Actions>

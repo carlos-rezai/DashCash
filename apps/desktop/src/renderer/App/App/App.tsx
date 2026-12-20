@@ -5,6 +5,7 @@ import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
 import { readSettings } from '../../api/readSettings/readSettings.ts';
 import { writeSettings } from '../../api/writeSettings/writeSettings.ts';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
+import { AccountsProvider } from '../../features/accounts/index.ts';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -93,22 +94,24 @@ export function App({ today }: { today: Date }) {
       <LoadingOverlay open={!(timerRun && settingsSettled)} variant="splash" />
       {settingsSettled ? (
         <TodayProvider today={today}>
-          <AppShell
-            active={route.page}
-            version={version}
-            uncategorised={0}
-            onNavigate={(page, accountId) => {
-              const next: Route = { page, accountId: accountId ?? '' };
-              setRoute(next);
-              storeSettings({ route: next });
-            }}
-            sidebarCompact={sidebarCompact}
-            onSidebarCompactChange={(compact) => {
-              storeSettings({ sidebarCompact: compact });
-            }}
-          >
-            {PAGES[route.page]}
-          </AppShell>
+          <AccountsProvider>
+            <AppShell
+              active={route.page}
+              version={version}
+              uncategorised={0}
+              onNavigate={(page, accountId) => {
+                const next: Route = { page, accountId: accountId ?? '' };
+                setRoute(next);
+                storeSettings({ route: next });
+              }}
+              sidebarCompact={sidebarCompact}
+              onSidebarCompactChange={(compact) => {
+                storeSettings({ sidebarCompact: compact });
+              }}
+            >
+              {PAGES[route.page]}
+            </AppShell>
+          </AccountsProvider>
         </TodayProvider>
       ) : null}
     </ThemeProvider>

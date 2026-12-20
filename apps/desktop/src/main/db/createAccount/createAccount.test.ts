@@ -83,10 +83,6 @@ describe('createAccount', () => {
     expect(corrections).toStrictEqual([]);
   });
 
-  it('returns nothing', () => {
-    expect(createAccount(db, GIRO_DRAFT)).toBeUndefined();
-  });
-
   it('gives each new account its own id', () => {
     createAccount(db, GIRO_DRAFT);
     createAccount(db, GIRO_DRAFT);

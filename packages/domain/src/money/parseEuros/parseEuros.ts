@@ -2,7 +2,7 @@ import { toCents } from '../cents/cents.ts';
 import type { Cents } from '../cents/cents.ts';
 
 const DROPPED = /[€ \u00a0.]/g;
-const EURO_TEXT = /^([-\u2212])?(\d+)(?:,(\d*))?$/;
+const EURO_TEXT = /^([-\u2212])?(\d*)(?:,(\d*))?$/;
 const KEPT_DECIMALS = 2;
 const CENTS_PER_EURO = 100;
 const HALF = 5;
@@ -13,6 +13,9 @@ export function parseEuros(text: string): Cents | null {
     return null;
   }
   const [, sign, euros, fraction = ''] = match;
+  if (euros === '' && fraction === '') {
+    return null;
+  }
 
   const digits = fraction.padEnd(KEPT_DECIMALS + 1, '0');
   const kept =
@@ -21,6 +24,9 @@ export function parseEuros(text: string): Cents | null {
   const negative = sign !== undefined;
   const magnitude = kept + (roundsUp(dropped, negative) ? 1 : 0);
 
+  if (!Number.isSafeInteger(magnitude)) {
+    return null;
+  }
   return toCents(negative ? 0 - magnitude : magnitude);
 }
 

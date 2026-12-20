@@ -77,6 +77,44 @@ describe('parseEuros', () => {
     });
   });
 
+  describe('reads decimals without a whole part, and a trailing comma', () => {
+    it.each([
+      { text: ',5', expected: 50 },
+      { text: ',50', expected: 50 },
+      { text: '-,5', expected: -50 },
+      { text: `${MINUS},5`, expected: -50 },
+      { text: '12,', expected: 1_200 },
+      { text: '-12,', expected: -1_200 },
+    ])('reads "$text" as $expected cents', ({ text, expected }) => {
+      expect(parseEuros(text)).toBe(expected);
+    });
+
+    it.each([{ text: ',' }, { text: '-,' }, { text: '€ ,' }])(
+      'reads "$text" as null',
+      ({ text }) => {
+        expect(parseEuros(text)).toBeNull();
+      },
+    );
+  });
+
+  describe('reads an amount beyond the safe integer range as null', () => {
+    it.each([
+      { text: '99999999999999999' },
+      { text: '90071992547409,92' },
+      { text: '-90071992547409,92' },
+      { text: '90071992547409,915' },
+    ])('"$text"', ({ text }) => {
+      expect(parseEuros(text)).toBeNull();
+    });
+
+    it.each([
+      { text: '90071992547409,91', expected: Number.MAX_SAFE_INTEGER },
+      { text: '-90071992547409,91', expected: -Number.MAX_SAFE_INTEGER },
+    ])('reads "$text" as $expected cents', ({ text, expected }) => {
+      expect(parseEuros(text)).toBe(expected);
+    });
+  });
+
   describe('rounds a third decimal half up, towards +infinity, on both signs', () => {
     it.each([
       { text: '1,235', expected: 124 },

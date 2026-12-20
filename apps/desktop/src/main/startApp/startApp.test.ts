@@ -190,7 +190,87 @@ describe('startApp', () => {
       { channel: 'settings:read', when: 'after-ready' },
       { channel: 'settings:write', when: 'after-ready' },
       { channel: 'accounts:list', when: 'after-ready' },
+      { channel: 'accounts:create', when: 'after-ready' },
     ]);
+  });
+
+  describe('accounts:create', () => {
+    // An invented Account draft of a giro, with Today as its Anchor day.
+    const GIRO_DRAFT = {
+      name: 'Invented Giro',
+      type: 'income',
+      balanceToday: 354_612,
+      goal: 5_000,
+      settledFrom: null,
+      today: '2026-10-26',
+    } as const;
+
+    // Every row of the accounts table, read through the app's own connection.
+    function storedAccounts(): Record<string, unknown>[] {
+      const [database] = watch.connections();
+      return (
+        database
+          ?.prepare(
+            'SELECT name, type, anchor_cents, anchor_day, goal_cents, settled_from FROM accounts ORDER BY rowid',
+          )
+          .all()
+          .map((row) => ({ ...row })) ?? []
+      );
+    }
+
+    it('stores the account in the Database it opened, so that accounts:list answers with it, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('accounts:create', GIRO_DRAFT),
+      ).resolves.toBeUndefined();
+
+      expect(storedAccounts()).toStrictEqual([
+        {
+          name: 'Invented Giro',
+          type: 'income',
+          anchor_cents: 354_612,
+          anchor_day: '2026-10-26',
+          goal_cents: 5_000,
+          settled_from: null,
+        },
+      ]);
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([
+        {
+          id: expect.any(String) as unknown,
+          name: 'Invented Giro',
+          type: 'income',
+          balanceToday: 354_612,
+          goal: 5_000,
+          settledFrom: null,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('accounts:create', GIRO_DRAFT),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('accounts:create', { ...GIRO_DRAFT, name: '' }),
+      ).rejects.toThrow();
+      await expect(
+        fake.invoke('accounts:create', {
+          ...GIRO_DRAFT,
+          type: 'card',
+          settledFrom: 'acc-invented-unknown',
+        }),
+      ).rejects.toThrow();
+
+      expect(storedAccounts().map(({ name }) => name)).toStrictEqual([
+        'Invented Giro',
+      ]);
+    });
   });
 
   describe('accounts:list', () => {
@@ -569,7 +649,7 @@ describe('startApp', () => {
 
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
-    // settings:write and accounts:list), then the window.
+    // settings:write, accounts:list and accounts:create), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -583,6 +663,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

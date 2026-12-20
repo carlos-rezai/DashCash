@@ -1,4 +1,9 @@
-import type { Account, AppInfo, DashCashBridge } from '@dashcash/contract';
+import type {
+  Account,
+  AccountDraft,
+  AppInfo,
+  DashCashBridge,
+} from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
@@ -65,6 +70,46 @@ const EXPECTED_ACCOUNTS: Account[] = [
   },
 ];
 
+// Invented accounts:create requests: a savings account, then a credit card
+// settled from one of ACCOUNTS.
+const SAVINGS_DRAFT: AccountDraft = {
+  name: 'Invented Tagesgeld',
+  type: 'savings',
+  balanceToday: toCents(250_000),
+  goal: toCents(20_000),
+  settledFrom: null,
+  today: '2026-10-26',
+};
+
+const CARD_DRAFT: AccountDraft = {
+  name: 'Invented Visa',
+  type: 'card',
+  balanceToday: toCents(-1_500),
+  goal: toCents(0),
+  settledFrom: 'story-a',
+  today: '2026-10-27',
+};
+
+// The Accounts the drafts become: store.js's ids a101, a102, the balance as
+// given, and no Today.
+const CREATED_SAVINGS: Account = {
+  id: 'a101',
+  name: 'Invented Tagesgeld',
+  type: 'savings',
+  balanceToday: toCents(250_000),
+  goal: toCents(20_000),
+  settledFrom: null,
+};
+
+const CREATED_CARD: Account = {
+  id: 'a102',
+  name: 'Invented Visa',
+  type: 'card',
+  balanceToday: toCents(-1_500),
+  goal: toCents(0),
+  settledFrom: 'story-a',
+};
+
 // An invented answer of the app:info Channel.
 const INFO: AppInfo = { version: '4.5.6' };
 
@@ -124,6 +169,57 @@ export const AnswersACopy: Story = {
     await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
       EXPECTED_ACCOUNTS,
     );
+  },
+};
+
+// accounts:create appends the account with the id a101, then a102, and the
+// next accounts:list answers with it.
+export const AppendsACreatedAccount: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+
+    await expect(
+      bridge().invoke('accounts:create', SAVINGS_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      ...EXPECTED_ACCOUNTS,
+      CREATED_SAVINGS,
+    ]);
+
+    await expect(
+      bridge().invoke('accounts:create', CARD_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      ...EXPECTED_ACCOUNTS,
+      CREATED_SAVINGS,
+      CREATED_CARD,
+    ]);
+  },
+};
+
+// A create through one install leaves the accounts passed in unchanged: the
+// next install answers with them alone, and its first create is a101 again.
+export const LeavesThePassedAccountsUnchanged: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+    await expect(
+      bridge().invoke('accounts:create', SAVINGS_DRAFT),
+    ).resolves.toBeUndefined();
+
+    await expect(ACCOUNTS).toEqual(EXPECTED_ACCOUNTS);
+
+    installFakeAccounts(ACCOUNTS);
+
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      EXPECTED_ACCOUNTS,
+    );
+    await expect(
+      bridge().invoke('accounts:create', SAVINGS_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      ...EXPECTED_ACCOUNTS,
+      CREATED_SAVINGS,
+    ]);
   },
 };
 

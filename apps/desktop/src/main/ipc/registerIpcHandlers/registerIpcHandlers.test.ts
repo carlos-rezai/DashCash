@@ -20,6 +20,7 @@ const OTHER_HANDLERS = {
   'settings:read': () => ({}),
   'settings:write': () => undefined,
   'accounts:list': () => [],
+  'accounts:create': () => undefined,
 };
 const DEV_URL = 'http://localhost:5173';
 

@@ -19,8 +19,6 @@ export const BalanceLabel = styled.span`
 
 // The Goal row's block, under its divider.
 export const Rows = styled.div`
-  display: flex;
-  flex-direction: column;
   font-size: ${({ theme }) => theme.fontSize.sm};
   padding-top: ${({ theme }) => theme.space.space2};
   border-top: ${({ theme }) => theme.size.hairline} solid

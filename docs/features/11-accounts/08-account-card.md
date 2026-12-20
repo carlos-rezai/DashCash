@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AccountCard
 
@@ -86,10 +86,11 @@ Tests).
   and covers the frame edge to edge, under its translucent border too, so
   the tint is never seen, wide, narrow or short; no **Story** can fail
   without it.
-- Left out: the Rows column gap (4 px). `Rows` has one child, the Goal row, so
-  the gap changes nothing in any state the app can reach; no **Story** can
-  fail without it. It comes back with the Last import row in
-  `09-account-card-rows.md`.
+- Left out: the Rows column gap (4 px) and Rows' `display: flex` and
+  `flex-direction: column`. `Rows` has one child, the Goal row, a block-level
+  flex container that fills the width either way, so these three rules change
+  nothing in any state the app can reach; no **Story** can fail without them.
+  All three come back with the Last import row in `09-account-card-rows.md`.
 - Left out: the 8 px gap on `Row` and on `Actions`. The content is about
   337 px wide at the story's 380 px and about 257 px at the grid's 300 px
   minimum, so a label and its value, or Open details and Edit, never meet;

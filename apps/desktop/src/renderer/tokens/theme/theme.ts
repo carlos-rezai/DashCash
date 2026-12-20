@@ -360,6 +360,13 @@ export const theme = {
     yearTableMonthGap: '8px',
     yearTableMonthInset: '40px',
     yearTableDotGap: '6px',
+    // AccountCard.dc.html: the gap between the balance label and its Amount;
+    // between the Goal row's lines; between a line's label and its value; and
+    // between Open details' text and its arrow
+    accountCardLabelGap: '2px',
+    accountCardRowsGap: '4px',
+    accountCardRowGap: '8px',
+    accountCardLinkGap: '4px',
     // LoadingOverlay.dc.html: the gap between the splash's Loader, wordmark and
     // title; the gap between the overlay panel's parts; the panel's padding
     // above and below, and at the sides

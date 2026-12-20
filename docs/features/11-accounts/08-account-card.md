@@ -54,22 +54,22 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: a positive account (green amount); a credit card (red,
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: a positive account (green amount); a credit card (red,
       "Stay under"); a mortgage ("Restschuld today", red though positive,
       "Reduce by"); no goal ("No goal"); an amount of 0 in ink; an unknown
       id rendering nothing.
-- [ ] A click on the card and on *Open details* reports `onOpen` with the
+- [x] A click on the card and on *Open details* reports `onOpen` with the
       id; *Edit* reports `onEdit` and not `onOpen`; *Open details* and
       *Edit* are reached with `userEvent.tab()` and pressed by keyboard;
       the Buttons' hover and focus are their own.
-- [ ] The frame carries no `role` and no `tabIndex`; the **Accessibility
+- [x] The frame carries no `role` and no `tabIndex`; the **Accessibility
       check** passes.
-- [ ] The hover tint has a **Story** that fails without it, or this
+- [x] The hover tint has a **Story** that fails without it, or this
       ticket's Notes list it as left out.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

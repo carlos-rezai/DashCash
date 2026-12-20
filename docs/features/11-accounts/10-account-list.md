@@ -100,3 +100,4 @@ Tests).
     10 px (for example `navItemGap`, `switchGap`, `stepperGap`,
     `accordionGap`), so the literal reading is possible, but borrowing
     another component's gap breaks the theme's per-component naming.
+  - Confirmed by the human: both tokens stay, as prototype values.

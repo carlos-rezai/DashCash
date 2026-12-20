@@ -19,6 +19,7 @@ const INVENTED_APP_INFO = { version: '7.7.7-invented' };
 const OTHER_HANDLERS = {
   'settings:read': () => ({}),
   'settings:write': () => undefined,
+  'accounts:list': () => [],
 };
 const DEV_URL = 'http://localhost:5173';
 

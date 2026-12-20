@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
+import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { Cents } from '@dashcash/domain/money/cents/cents';
 import {
   CHANNELS,
   PAGE_IDS,
@@ -10,6 +12,7 @@ import {
   isUserSettingKey,
   isUserSettings,
   USER_SETTING_GUARDS,
+  type Account,
   type ChannelMap,
   type PageId,
   type Route,
@@ -61,6 +64,25 @@ const SETTINGS_WRITE_IS_TYPED: Exactly<
   { request: UserSettings; response: undefined }
 > = true;
 
+// Typecheck fails when Account or the accounts:list Channel differ from the
+// Contract of 11 (design log Q28, A6): the type and the money come from the
+// domain.
+const ACCOUNT_IS_TYPED: Exactly<
+  Account,
+  {
+    id: string;
+    name: string;
+    type: AccountType;
+    balanceToday: Cents;
+    goal: Cents;
+    settledFrom: string | null;
+  }
+> = true;
+const ACCOUNTS_LIST_IS_TYPED: Exactly<
+  ChannelMap['accounts:list'],
+  { request: undefined; response: Account[] }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -76,8 +98,19 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read and settings:write', () => {
-    expect(CHANNELS).toEqual(['app:info', 'settings:read', 'settings:write']);
+  it('lists app:info, settings:read, settings:write and accounts:list', () => {
+    expect(CHANNELS).toEqual([
+      'app:info',
+      'settings:read',
+      'settings:write',
+      'accounts:list',
+    ]);
+  });
+
+  it('types accounts:list as no request and the Accounts as response', () => {
+    expect(ACCOUNT_IS_TYPED).toBe(true);
+    expect(ACCOUNTS_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:list')).toBe(true);
   });
 
   it('types settings:read as no request and the User settings as response', () => {
@@ -420,7 +453,8 @@ describe('isChannel', () => {
   it.each([
     '',
     'app:quit',
-    'accounts:list',
+    'account:list',
+    'accounts:list ',
     'APP:INFO',
     'app:info ',
     ' app:info',
@@ -478,5 +512,13 @@ describe('the @dashcash/contract package', () => {
       private: true,
       type: 'module',
     });
+  });
+
+  it('names @dashcash/domain as its only dependency (design log A6)', () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as Record<string, unknown>;
+
+    expect(manifest['dependencies']).toEqual({ '@dashcash/domain': '0.0.0' });
   });
 });

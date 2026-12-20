@@ -189,7 +189,83 @@ describe('startApp', () => {
       { channel: 'app:info', when: 'after-ready' },
       { channel: 'settings:read', when: 'after-ready' },
       { channel: 'settings:write', when: 'after-ready' },
+      { channel: 'accounts:list', when: 'after-ready' },
     ]);
+  });
+
+  describe('accounts:list', () => {
+    // Rows of the accounts tables, written through the app's own connection.
+    function storeAccount(
+      id: string,
+      name: string,
+      type: string,
+      settledFrom: string | null,
+    ): void {
+      const [database] = watch.connections();
+      database
+        ?.prepare(
+          `INSERT INTO accounts
+             (id, name, type, anchor_cents, anchor_day, goal_cents, settled_from)
+           VALUES (?, ?, ?, 354612, '2026-10-01', 5000, ?)`,
+        )
+        .run(id, name, type, settledFrom);
+    }
+
+    function storeCorrection(accountId: string): void {
+      const [database] = watch.connections();
+      database
+        ?.prepare(
+          "INSERT INTO balance_corrections (account_id, day, cents) VALUES (?, '2026-10-26', -2500)",
+        )
+        .run(accountId);
+    }
+
+    it('answers with the Accounts of the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([]);
+
+      storeAccount('acc-invented-giro', 'Postbank Giro', 'income', null);
+      storeAccount(
+        'acc-invented-card',
+        'Visa Card',
+        'card',
+        'acc-invented-giro',
+      );
+      storeCorrection('acc-invented-card');
+
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([
+        {
+          id: 'acc-invented-giro',
+          name: 'Postbank Giro',
+          type: 'income',
+          balanceToday: 354_612,
+          goal: 5_000,
+          settledFrom: null,
+        },
+        {
+          id: 'acc-invented-card',
+          name: 'Visa Card',
+          type: 'card',
+          balanceToday: 352_112,
+          goal: 5_000,
+          settledFrom: 'acc-invented-giro',
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise once the Database is closed on will-quit", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([]);
+
+      fake.app.emit('will-quit', { preventDefault: () => undefined });
+
+      await expect(fake.invoke('accounts:list')).rejects.toThrow();
+    });
   });
 
   describe('settings:write', () => {
@@ -492,8 +568,8 @@ describe('startApp', () => {
     await fake.ready();
 
     // The protocol handler, then the session's permission handlers (in
-    // either order), then the IPC handlers (app:info, settings:read and
-    // settings:write), then the window.
+    // either order), then the IPC handlers (app:info, settings:read,
+    // settings:write and accounts:list), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -507,6 +583,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

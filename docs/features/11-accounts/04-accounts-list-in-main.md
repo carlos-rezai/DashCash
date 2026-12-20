@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Accounts list in main
 

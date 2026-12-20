@@ -1,0 +1,228 @@
+import type { Account, AppInfo, DashCashBridge } from '@dashcash/contract';
+import { toCents } from '@dashcash/domain/money/cents/cents';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { installFakeAccounts, SAMPLE_ACCOUNTS } from './fakeAccounts.ts';
+
+// The proof of the fake accounts helper: it renders nothing, and its Play
+// functions install it and send requests through window.dashcash, as the
+// Renderer does.
+
+// Invented accounts, in an order no sort would give.
+const ACCOUNTS: Account[] = [
+  {
+    id: 'story-b',
+    name: 'Invented Savings',
+    type: 'savings',
+    balanceToday: toCents(120_000),
+    goal: toCents(10_000),
+    settledFrom: null,
+  },
+  {
+    id: 'story-a',
+    name: 'Invented Giro',
+    type: 'income',
+    balanceToday: toCents(-4_250),
+    goal: toCents(0),
+    settledFrom: null,
+  },
+  {
+    id: 'story-c',
+    name: 'Invented Card',
+    type: 'card',
+    balanceToday: toCents(-990),
+    goal: toCents(5_000),
+    settledFrom: 'story-a',
+  },
+];
+
+// The same accounts, written out again, so a change to the store or to
+// ACCOUNTS cannot hide from the comparison.
+const EXPECTED_ACCOUNTS: Account[] = [
+  {
+    id: 'story-b',
+    name: 'Invented Savings',
+    type: 'savings',
+    balanceToday: toCents(120_000),
+    goal: toCents(10_000),
+    settledFrom: null,
+  },
+  {
+    id: 'story-a',
+    name: 'Invented Giro',
+    type: 'income',
+    balanceToday: toCents(-4_250),
+    goal: toCents(0),
+    settledFrom: null,
+  },
+  {
+    id: 'story-c',
+    name: 'Invented Card',
+    type: 'card',
+    balanceToday: toCents(-990),
+    goal: toCents(5_000),
+    settledFrom: 'story-a',
+  },
+];
+
+// An invented answer of the app:info Channel.
+const INFO: AppInfo = { version: '4.5.6' };
+
+// The Bridge the helper put on the page.
+function bridge(): DashCashBridge {
+  return (window as unknown as { dashcash: DashCashBridge }).dashcash;
+}
+
+// Whether a call has settled once the page has had time to answer it.
+async function settles(call: Promise<unknown>): Promise<boolean> {
+  const settled = call.then(
+    () => true,
+    () => true,
+  );
+  const pending = new Promise<boolean>((resolve) => {
+    setTimeout(() => {
+      resolve(false);
+    }, 50);
+  });
+  return Promise.race([settled, pending]);
+}
+
+const meta = {
+  title: 'Test support/fakeAccounts',
+  render: () => <div />,
+} satisfies Meta;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const AnswersTheAccountsInOrder: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      EXPECTED_ACCOUNTS,
+    );
+  },
+};
+
+export const AnswersACopy: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+
+    const call = bridge().invoke('accounts:list', undefined);
+    await expect(call).resolves.toEqual(EXPECTED_ACCOUNTS);
+    const first = await call;
+    const [account] = first;
+    if (account === undefined) {
+      throw new Error('the first answer holds no account');
+    }
+    account.name = 'Changed by the story';
+    first.reverse();
+    first.pop();
+
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      EXPECTED_ACCOUNTS,
+    );
+  },
+};
+
+export const KeepsAPendingAccountsList: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS, { pending: ['accounts:list'] });
+
+    const call = bridge().invoke('accounts:list', undefined);
+
+    await expect(await settles(call)).toBe(false);
+  },
+};
+
+// The same read answers without the option and rejects with it, so the
+// rejection comes from the option and not from a Channel left unanswered.
+export const RejectsAFailingAccountsList: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      EXPECTED_ACCOUNTS,
+    );
+
+    installFakeAccounts(ACCOUNTS, { failing: ['accounts:list'] });
+
+    await expect(bridge().invoke('accounts:list', undefined)).rejects.toThrow();
+  },
+};
+
+export const AnswersAnotherChannelFromTheHandlers: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS, { handlers: { 'app:info': () => INFO } });
+
+    await expect(bridge().invoke('app:info', undefined)).resolves.toEqual(INFO);
+  },
+};
+
+export const RecordsTheRequests: Story = {
+  play: async () => {
+    const fake = installFakeAccounts(ACCOUNTS, {
+      handlers: { 'app:info': () => INFO },
+    });
+
+    await Promise.allSettled([
+      bridge().invoke('accounts:list', undefined),
+      bridge().invoke('app:info', undefined),
+      bridge().invoke('accounts:list', undefined),
+    ]);
+
+    await expect(fake.requests).toEqual([
+      { channel: 'accounts:list', request: undefined },
+      { channel: 'app:info', request: undefined },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+  },
+};
+
+export const HoldsTheSampleAccounts: Story = {
+  play: async () => {
+    await expect(SAMPLE_ACCOUNTS).toEqual([
+      {
+        id: 'postbank',
+        name: 'Postbank Giro',
+        type: 'income',
+        balanceToday: toCents(354_612),
+        goal: toCents(5_000),
+        settledFrom: null,
+      },
+      {
+        id: 'sparkasse',
+        name: 'Sparkasse Giro',
+        type: 'spending',
+        balanceToday: toCents(152_960),
+        goal: toCents(5_000),
+        settledFrom: null,
+      },
+      {
+        id: 'renault',
+        name: 'Renault Bank Tagesgeld',
+        type: 'savings',
+        balanceToday: toCents(1_188_000),
+        goal: toCents(60_000),
+        settledFrom: null,
+      },
+      {
+        id: 'card',
+        name: 'Visa Card',
+        type: 'card',
+        balanceToday: toCents(-8_640),
+        goal: toCents(15_000),
+        settledFrom: 'postbank',
+      },
+      {
+        id: 'darlehen',
+        name: 'Darlehen',
+        type: 'mortgage',
+        balanceToday: toCents(9_000_000),
+        goal: toCents(95_500),
+        settledFrom: null,
+      },
+    ]);
+  },
+};

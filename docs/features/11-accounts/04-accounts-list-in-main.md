@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Accounts list in main
 
@@ -43,9 +43,14 @@ Phase 4; PRD "Accounts in the Main process", Implementation Decisions
   D5): resolves `@dashcash/domain/*` to `packages/domain/src/*`, so the
   layer rules see package-name imports; no rule is widened.
 - `gates/layerRules/layerRules.test.ts` (gate file, approved by the human,
-  design log D5): pins the new content of `.dependency-cruiser.js`
-  exactly, and gains a sample in which `packages/domain` imports
-  `@dashcash/contract` by name, which must fail.
+  design log D5): no pin of `.dependency-cruiser.js` existed, so none is
+  updated (the test only loads the config and copies it into each test
+  tree). It gains two package-name samples that fail without the
+  resolution: `packages/contract` importing the domain by name passes, and
+  `packages/domain` importing itself by name passes. A sample in which
+  `packages/domain` imports `@dashcash/contract` by name was dropped by the
+  human, because it passes with or without the resolution; the relative-path
+  test already covers that rule.
 
 The contract's package manifest and the migrations are not gate files.
 The two gate files above are approved by the human for this ticket only
@@ -74,9 +79,11 @@ Tests).
 - [ ] `listAccounts` rejects on a malformed stored row, with a test.
 - [ ] The contract's package manifest names `@dashcash/domain`; `npm run
       lint:deps` passes over the whole repository with no rule widened.
-- [ ] A gate test: `packages/domain` importing `@dashcash/contract` by
-      name fails `lint:deps`; the pin of `.dependency-cruiser.js` matches
-      its new content exactly.
+- [ ] Gate tests: `packages/contract` importing the domain by name passes
+      `lint:deps`, and so does `packages/domain` importing itself by name;
+      each fails without the resolution in `.dependency-cruiser.js`. (No
+      pin of that file existed, and the domain -> contract sample was
+      dropped by the human, because it passes either way.)
 - [ ] The hand-edited lockfile holds: a clean `npm ci` succeeds and
       leaves `package-lock.json` unchanged.
 - [ ] `npm run verify:full` is green.

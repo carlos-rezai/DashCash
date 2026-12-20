@@ -849,10 +849,15 @@ Alternatives:
   unchecked, and the contract's first import of the domain failed
   `contract-imports-only-domain`. `.dependency-cruiser.js` now resolves
   `@dashcash/domain/*` to `packages/domain/src/*`, so the rules see real
-  paths; no rule is widened. `gates/layerRules/layerRules.test.ts` pins the
-  new content exactly and gains a sample in which `packages/domain`
-  imports `@dashcash/contract` by name, which must fail. Ticket 04 names
-  both files and is their approval. If `lint:deps` over the whole
+  paths; no rule is widened. `gates/layerRules/layerRules.test.ts` had no
+  pin of `.dependency-cruiser.js` (it only loads the config), so none is
+  updated. The human dropped the sample in which `packages/domain` imports
+  `@dashcash/contract` by name, because it passes with or without the
+  resolution; the relative-path test already covers that rule. The
+  resolution is proven by two package-name samples, each of which fails
+  without it: `packages/contract` importing the domain by name passes, and
+  `packages/domain` importing itself by name passes. Ticket 04 names both
+  files and is their approval. If `lint:deps` over the whole
   repository then shows existing imports as violations, the build stops
   and reports them. In the same ticket, `listAccounts` rejects on a
   malformed stored row, which leads to D2's error state, and that branch

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
+import { AccountsProvider } from '../../features/accounts/index.ts';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -13,8 +14,12 @@ import { ImportPage } from '../../pages/ImportPage/ImportPage.tsx';
 import { SettingsPage } from '../../pages/SettingsPage/SettingsPage.tsx';
 import { UncategorisedPage } from '../../pages/UncategorisedPage/UncategorisedPage.tsx';
 import {
-  installFakeBridge,
-  type FakeBridge,
+  installFakeAccounts,
+  SAMPLE_ACCOUNTS,
+} from '../../test-support/fakeAccounts/fakeAccounts.ts';
+import type {
+  FakeBridge,
+  FakeBridgeHandlers,
 } from '../../test-support/fakeBridge/fakeBridge.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { stripIds } from '../../test-support/stripIds/stripIds.ts';
@@ -96,14 +101,21 @@ function noop(): void {
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
-// app:info with VERSION and settings:read with no User settings before every
-// story; a story may replace it.
+// app:info with VERSION, settings:read with no User settings and accounts:list
+// with the sample accounts before every story; a story may replace it.
 let bridge: FakeBridge | undefined;
 
+// A Fake bridge that answers accounts:list with the sample accounts and the
+// other Channels from these handlers.
+function answerSampleAccountsAnd(handlers: FakeBridgeHandlers): FakeBridge {
+  return installFakeAccounts(SAMPLE_ACCOUNTS, { handlers });
+}
+
 // A Fake bridge that answers app:info with VERSION, settings:read with these
-// User settings, and settings:write by storing nothing and resolving.
+// User settings, settings:write by storing nothing and resolving, and
+// accounts:list with the sample accounts.
 function answerVersionAnd(settings: UserSettings): FakeBridge {
-  return installFakeBridge({
+  return answerSampleAccountsAnd({
     'app:info': () => ({ version: VERSION }),
     'settings:read': () => settings,
     'settings:write': () => undefined,
@@ -120,6 +132,16 @@ function requestsOn(channel: string): { channel: string; request: unknown }[] {
 // The requests the App sent on app:info so far.
 function appInfoRequests(): { channel: string; request: unknown }[] {
   return requestsOn('app:info');
+}
+
+// The Accounts Page reads its accounts from a provider; the other Pages need
+// none, and their references ask the Bridge for nothing.
+function withPageProviders(page: PageId, content: ReactNode): ReactNode {
+  return page === 'accounts' ? (
+    <AccountsProvider>{content}</AccountsProvider>
+  ) : (
+    content
+  );
 }
 
 // The App on TODAY and beside it, never shown, what it should show on this
@@ -141,7 +163,9 @@ function renderApp(page: PageId, version: string | undefined) {
         />
       </div>
       <div hidden data-testid="reference-page">
-        <TodayProvider today={TODAY}>{PAGES[page]}</TodayProvider>
+        <TodayProvider today={TODAY}>
+          {withPageProviders(page, PAGES[page])}
+        </TodayProvider>
       </div>
       <div hidden data-testid="reference-splash">
         <LoadingOverlay open variant="splash" />
@@ -471,6 +495,55 @@ export const NavigateBackToDashboard: Story = {
   },
 };
 
+// The Accounts Page shows the stored accounts' cards in creation order, then
+// the New account tile. The App reads accounts:list once, when the shell
+// mounts, with no request value, already on the Dashboard, and not again
+// when the Accounts Page comes back.
+export const AccountsPageShowsCards: Story = {
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await waitFor(async () => {
+      await expect(
+        requestsOn('accounts:list'),
+        'one read of accounts:list at mount, with no request value',
+      ).toEqual([{ channel: 'accounts:list', request: undefined }]);
+    });
+
+    const expectCards = async (): Promise<void> => {
+      const main = theMain(canvasElement);
+      const tile = await within(main).findByRole('button', {
+        name: /^New account/,
+      });
+      const names = SAMPLE_ACCOUNTS.map((account) =>
+        within(main).getByText(account.name),
+      );
+      const shown = [...names, tile];
+      for (let index = 1; index < shown.length; index += 1) {
+        const before = shown[index - 1];
+        const after = shown[index];
+        await expect(
+          before !== undefined &&
+            after !== undefined &&
+            (before.compareDocumentPosition(after) &
+              Node.DOCUMENT_POSITION_FOLLOWING) !==
+              0,
+          `item ${String(index)} after the one before`,
+        ).toBe(true);
+      }
+    };
+
+    await userEvent.click(theLink(canvasElement, 'accounts'));
+    await expectCards();
+    await userEvent.click(theLink(canvasElement, 'dashboard'));
+    await userEvent.click(theLink(canvasElement, 'accounts'));
+    await expectCards();
+    await expect(
+      requestsOn('accounts:list'),
+      'accounts:list not read again on navigation',
+    ).toHaveLength(1);
+  },
+};
+
 // The App reads the App version through the Bridge once, at mount, and shows
 // it as the version line under the logo: "Version 9.8.7".
 export const VersionUnderTheLogo: Story = {
@@ -525,7 +598,7 @@ async function settle(): Promise<void> {
 // line, the App shows no error, and the rejection is handled.
 export const VersionUnreadable: Story = {
   beforeEach: () => {
-    bridge = installFakeBridge({
+    bridge = answerSampleAccountsAnd({
       'app:info': () => {
         throw new Error('app:info failed');
       },
@@ -691,7 +764,7 @@ let answerSettings: (settings: UserSettings) => void = () => {
 // settles the Splash goes and the stored Page shows.
 export const SplashWhileSettingsPending: Story = {
   beforeEach: () => {
-    bridge = installFakeBridge({
+    bridge = answerSampleAccountsAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () =>
         new Promise<UserSettings>((resolve) => {
@@ -749,7 +822,7 @@ export const SplashWhileSettingsPending: Story = {
 // with no error shown and the rejection handled.
 export const SettingsUnreadable: Story = {
   beforeEach: () => {
-    bridge = installFakeBridge({
+    bridge = answerSampleAccountsAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () => {
         throw new Error('settings:read failed');
@@ -858,7 +931,7 @@ export const ToggleWritesSidebarChoice: Story = {
 // gone, no error shows and the rejection is handled.
 export const WriteFails: Story = {
   beforeEach: () => {
-    bridge = installFakeBridge({
+    bridge = answerSampleAccountsAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () => ({}),
       'settings:write': () => {

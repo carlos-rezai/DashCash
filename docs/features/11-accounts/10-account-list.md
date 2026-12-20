@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # AccountList on the Accounts page
 

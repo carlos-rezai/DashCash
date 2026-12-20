@@ -1,0 +1,640 @@
+import type { ComponentProps, ReactNode } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import styled from 'styled-components';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
+import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import {
+  installFakeAccounts,
+  SAMPLE_ACCOUNTS,
+} from '../../../test-support/fakeAccounts/fakeAccounts.ts';
+import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
+import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { theme } from '../../../tokens/index.ts';
+import { AccountCard } from '../AccountCard/AccountCard.tsx';
+import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
+import { AccountList } from './AccountList.tsx';
+
+// The colours a reader sees, written out from dashcash-dark.css and
+// AccountList.dc.html, apart from the Theme. The mixes stay color-mix()
+// strings, so each colour is compared through what Chromium computes for it.
+// --color-neutral-400: the tile's dashed border at rest
+const NEUTRAL_400 = '#5b6a7a';
+// --color-accent: the tile's border under the pointer, the focus ring
+const ACCENT = '#749dc4';
+// --color-text: the tile's text and icon under the pointer
+const INK = '#e9f1fa';
+// --sb-text-muted: the tile's text and icon at rest
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
+// --sb-text-faint: the tile's second line
+const TEXT_FAINT = 'color-mix(in srgb, #e9f1fa 60%, transparent)';
+// --sb-hover: the tile's fill under the pointer
+const HOVER_FILL = 'color-mix(in srgb, #e9f1fa 6%, transparent)';
+const TRANSPARENT = 'transparent';
+
+// AccountList.dc.html: the grid's column minimum and its --space-6 gaps
+// (20.4 px at 0.85x density); the tile's least height, 1 px border, 22 px
+// plus, 18 px heading and 12 px line, 10 px apart.
+const COLUMN_MIN = 300;
+const GAP = 20.4;
+const TILE_MIN_HEIGHT = 330;
+const BORDER = '1px';
+const PLUS_SIZE = 22;
+const HEADING_FONT_SIZE = '18px';
+const HEADING_FONT_WEIGHT = '600';
+const LINE_FONT_SIZE = '12px';
+const TILE_GAP = 10;
+
+// The ticket's Tokens for the two new values, exactly.
+const COLUMN_MIN_TOKEN = '300px';
+const TILE_MIN_HEIGHT_TOKEN = '330px';
+
+// AccountList.dc.html's preview frame.
+const PREVIEW = { width: 1160, height: 720 };
+// Tall enough that the grid never scrolls while its columns are measured.
+const TALL = 2400;
+// Grid widths on either side of each column count's least width: two columns
+// need 2 x 300 + 20.4 = 620.4 px, three need 3 x 300 + 2 x 20.4 = 940.8 px.
+const GRID_WIDTHS: readonly { width: number; columns: number }[] = [
+  { width: 610, columns: 1 },
+  { width: 630, columns: 2 },
+  { width: 935, columns: 2 },
+  { width: 945, columns: 3 },
+];
+
+// Today in every Story: 26 Oct 2026, local midnight.
+const TODAY = new Date(2026, 9, 26);
+
+const TILE_HEADING = 'New account';
+const TILE_LINE = 'Income, spending, savings, credit card or mortgage';
+const TILE_NAME = /^New account/;
+// D2: the read error's title.
+const READ_ERROR = "Couldn't load your accounts";
+const OPEN_DETAILS = 'Open details';
+const EDIT = 'Edit';
+
+// SPEC section 3: AccountList's one prop, required, taking the account's id.
+// Typecheck fails when it goes, another is added, or it turns optional.
+type AccountListProps = ComponentProps<typeof AccountList>;
+type Exactly<Actual, Expected> = [Actual] extends [Expected]
+  ? [Expected] extends [Actual]
+    ? true
+    : false
+  : false;
+const ONLY_ON_OPEN_ACCOUNT: Exactly<keyof AccountListProps, 'onOpenAccount'> =
+  true;
+const ON_OPEN_ACCOUNT_IS_REQUIRED: object extends Pick<
+  AccountListProps,
+  'onOpenAccount'
+>
+  ? false
+  : true = true;
+const ON_OPEN_ACCOUNT_TAKES_THE_ID: Exactly<
+  AccountListProps['onOpenAccount'],
+  (id: string) => void
+> = true;
+
+function noop(): void {
+  // A reference card is never clicked.
+}
+
+// The Fake bridge of the running story.
+let bridge: FakeBridge | undefined;
+
+// The list's place in the canvas, as wide as the canvas. While its resting
+// colours are read, it holds the list out of the pointer's reach: Chromium on
+// Linux can apply :hover without pointer movement.
+const Holder = styled.div`
+  width: 100%;
+
+  &[data-resting] {
+    pointer-events: none;
+  }
+`;
+
+function theHolder(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByTestId('holder');
+}
+
+// Lets the pointer reach the list again.
+function release(canvasElement: HTMLElement): void {
+  theHolder(canvasElement).removeAttribute('data-resting');
+}
+
+// The New account tile, once the provider has read the accounts.
+async function findTile(canvasElement: HTMLElement): Promise<HTMLElement> {
+  return within(theHolder(canvasElement)).findByRole('button', {
+    name: TILE_NAME,
+  });
+}
+
+// The grid: the element that holds the tile.
+function gridOf(tile: HTMLElement): HTMLElement {
+  const grid = tile.parentElement;
+  if (grid === null) {
+    throw new Error('no grid');
+  }
+  return grid;
+}
+
+function theSvg(element: Element): SVGElement {
+  const svg = element.querySelector('svg');
+  if (svg === null) {
+    throw new Error('no icon');
+  }
+  return svg;
+}
+
+// The reference the story renders hidden beside the list.
+function reference(canvasElement: HTMLElement, testId: string): Element {
+  const element =
+    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
+  if (element === null) {
+    throw new Error(`no reference ${testId}`);
+  }
+  return element;
+}
+
+// Every text the element shows, in document order.
+function textsOf(element: Element): string[] {
+  const texts: string[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.textContent !== null && node.textContent !== '') {
+      texts.push(node.textContent);
+    }
+  }
+  return texts;
+}
+
+function middleX(box: DOMRect): number {
+  return (box.left + box.right) / 2;
+}
+
+// Two animation frames: a render React scheduled at the time has painted.
+async function waitTwoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+  }
+}
+
+// The width of each column of a grid this wide: as many columns of at least
+// COLUMN_MIN as fit with their gaps, sharing the rest alike.
+function columnsFor(width: number): { columns: number; column: number } {
+  const columns = Math.max(1, Math.floor((width + GAP) / (COLUMN_MIN + GAP)));
+  return { columns, column: (width - (columns - 1) * GAP) / columns };
+}
+
+// Sizes the window so the grid is this wide: the window first at the width,
+// then wider by whatever the canvas keeps beside the grid.
+async function sizeGridTo(grid: HTMLElement, width: number): Promise<void> {
+  await setViewport(width, TALL);
+  const beside = window.innerWidth - grid.getBoundingClientRect().width;
+  if (Math.round(beside) !== 0) {
+    await setViewport(width + Math.round(beside), TALL);
+  }
+  await waitTwoFrames();
+}
+
+// The grid's items sit in columns of the computed width, left to right and
+// row by row, with GAP between columns and between rows.
+async function expectColumns(
+  grid: HTMLElement,
+  columns: number,
+): Promise<void> {
+  const box = grid.getBoundingClientRect();
+  const expected = columnsFor(box.width);
+  await expect(expected.columns, 'columns').toBe(columns);
+  const items = [...grid.children];
+  let rowTop = box.top;
+  let rowBottom = box.top;
+  for (const [index, item] of items.entries()) {
+    const itemBox = item.getBoundingClientRect();
+    const column = index % columns;
+    if (column === 0 && index > 0) {
+      await expect(
+        itemBox.top - rowBottom,
+        `row gap before ${String(index)}`,
+      ).toBeCloseTo(GAP, 1);
+      rowTop = itemBox.top;
+    }
+    await expect(itemBox.top, `item ${String(index)} on its row`).toBeCloseTo(
+      rowTop,
+      1,
+    );
+    await expect(itemBox.width, `item ${String(index)} width`).toBeCloseTo(
+      expected.column,
+      1,
+    );
+    await expect(
+      itemBox.left - box.left,
+      `item ${String(index)} left`,
+    ).toBeCloseTo(column * (expected.column + GAP), 1);
+    rowBottom =
+      column === 0 ? itemBox.bottom : Math.max(rowBottom, itemBox.bottom);
+  }
+}
+
+// A keyboard focus shows the 2 px accent ring, offset 2 (SPEC, Focus/hover).
+async function expectFocusRing(element: HTMLElement): Promise<void> {
+  await expect(document.activeElement === element, 'focused').toBe(true);
+  await expect(element.matches(':focus-visible'), 'focus-visible').toBe(true);
+  const style = getComputedStyle(element);
+  await expect(style.outlineStyle, 'outline style').toBe('solid');
+  await expect(style.outlineWidth, 'outline width').toBe('2px');
+  await expect(style.outlineColor, 'outline colour').toBe(
+    readComputedColour(ACCENT),
+  );
+  await expect(style.outlineOffset, 'outline offset').toBe('2px');
+}
+
+function renderWithProviders(content: ReactNode) {
+  return (
+    <TodayProvider today={TODAY}>
+      <AccountsProvider>
+        {content}
+        {/* What AccountList.dc.html draws, for the comparison; never shown. */}
+        {SAMPLE_ACCOUNTS.map((account) => (
+          <div hidden key={account.id} data-testid={`card-${account.id}`}>
+            <AccountCard accountId={account.id} onOpen={noop} onEdit={noop} />
+          </div>
+        ))}
+        <div hidden data-testid="plus-reference">
+          <Icon glyph="plus" size={PLUS_SIZE} />
+        </div>
+        <div hidden data-testid="error-reference">
+          <Snackbar tone="error" title={READ_ERROR} />
+        </div>
+      </AccountsProvider>
+    </TodayProvider>
+  );
+}
+
+const meta = {
+  title: 'Features/AccountList',
+  component: AccountList,
+  parameters: { layout: 'fullscreen' },
+  render: (args) =>
+    renderWithProviders(
+      <Holder data-testid="holder" data-resting="">
+        <AccountList {...args} />
+      </Holder>,
+    ),
+  args: { onOpenAccount: fn() },
+  beforeEach: async () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
+    await setViewport(PREVIEW.width, PREVIEW.height);
+  },
+} satisfies Meta<typeof AccountList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// While the read is pending the list renders nothing: no tile, no card, no
+// error.
+export const Loading: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expect(ONLY_ON_OPEN_ACCOUNT).toBe(true);
+    await expect(ON_OPEN_ACCOUNT_IS_REQUIRED).toBe(true);
+    await expect(ON_OPEN_ACCOUNT_TAKES_THE_ID).toBe(true);
+
+    await waitFor(async () => {
+      await expect(
+        (bridge?.requests ?? []).map((request) => request.channel),
+        'the accounts asked for',
+      ).toContain('accounts:list');
+    });
+    await waitTwoFrames();
+    const holder = theHolder(canvasElement);
+    await expect(holder.childElementCount, 'no element').toBe(0);
+    await expect(holder.textContent, 'no text').toBe('');
+  },
+};
+
+// A failed read shows the error Snackbar instead of the grid: tone error, the
+// title alone, an alert with no close button, as wide as the list and in its
+// flow; no card and no tile, so nobody creates an account while the existing
+// ones cannot be read.
+export const FailedRead: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const holder = theHolder(canvasElement);
+    const alert = await within(holder).findByRole('alert');
+    await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
+    await expect(
+      alert.outerHTML === reference(canvasElement, 'error-reference').outerHTML,
+      'the error Snackbar with the title alone, no message, action or close',
+    ).toBe(true);
+    await expect(
+      within(holder).queryAllByRole('button'),
+      'no close button, no tile, no card button',
+    ).toEqual([]);
+    await expect(textsOf(holder), 'the title and nothing else').toEqual([
+      READ_ERROR,
+    ]);
+    for (const account of SAMPLE_ACCOUNTS) {
+      await expect(
+        within(holder).queryByText(account.name),
+        `no card for ${account.name}`,
+      ).toBeNull();
+    }
+    await expect(
+      within(holder).queryByText(TILE_HEADING),
+      'no tile',
+    ).toBeNull();
+
+    // Instead of the grid: the Snackbar is the list's one element, in the
+    // page flow at the list's corner, as wide as the list.
+    await expect(holder.childElementCount, 'one element').toBe(1);
+    await expect(holder.firstElementChild === alert, 'the Snackbar').toBe(true);
+    const holderBox = holder.getBoundingClientRect();
+    const alertBox = alert.getBoundingClientRect();
+    await expect(alertBox.top, 'in the flow, top').toBeCloseTo(
+      holderBox.top,
+      1,
+    );
+    await expect(alertBox.left, 'in the flow, left').toBeCloseTo(
+      holderBox.left,
+      1,
+    );
+    await expect(alertBox.width, 'as wide as the list').toBeCloseTo(
+      holderBox.width,
+      1,
+    );
+  },
+};
+
+// No accounts: the tile alone, at rest. A dashed neutral-400 hairline, no
+// fill, the pointer cursor, at least 330 px high and one column wide; the 22
+// px plus, "New account" in the heading font 18 px 600 and the faint 12 px
+// line, centred, 10 px apart, in the muted text colour.
+export const Empty: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts([]);
+  },
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    const holder = theHolder(canvasElement);
+    await expect(holder.hasAttribute('data-resting'), 'held at rest').toBe(
+      true,
+    );
+    const grid = gridOf(tile);
+    await expect([...grid.children], 'the tile alone').toEqual([tile]);
+    await expect(within(holder).queryByRole('alert'), 'no error').toBeNull();
+    await expect(textsOf(holder), 'every text').toEqual([
+      TILE_HEADING,
+      TILE_LINE,
+    ]);
+    await expect(theme.size.accountListTileMinHeight, 'the Token').toBe(
+      TILE_MIN_HEIGHT_TOKEN,
+    );
+
+    // Its box: one column of the grid, auto-fill keeping the empty columns,
+    // and at least 330 px high.
+    const gridBox = grid.getBoundingClientRect();
+    const tileBox = tile.getBoundingClientRect();
+    await expect(tileBox.left, 'tile left').toBeCloseTo(gridBox.left, 1);
+    await expect(tileBox.width, 'one column wide').toBeCloseTo(
+      columnsFor(gridBox.width).column,
+      1,
+    );
+    await expect(tileBox.height, 'tile height').toBeCloseTo(TILE_MIN_HEIGHT, 1);
+
+    // The frame at rest.
+    await expect(tile.matches(':hover'), 'tile hovered').toBe(false);
+    const style = getComputedStyle(tile);
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+      await expect(style[`border${side}Style`], `${side} style`).toBe('dashed');
+      await expect(style[`border${side}Width`], `${side} width`).toBe(BORDER);
+      await expect(style[`border${side}Color`], `${side} colour`).toBe(
+        readComputedColour(NEUTRAL_400),
+      );
+    }
+    await expect(style.backgroundColor, 'no fill').toBe(
+      readComputedColour(TRANSPARENT),
+    );
+    await expect(style.cursor, 'pointer cursor').toBe('pointer');
+
+    // The plus: Icon plus 22, muted.
+    const plus = theSvg(tile);
+    await expect(
+      plus.outerHTML === reference(canvasElement, 'plus-reference').outerHTML,
+      'the plus',
+    ).toBe(true);
+    const plusBox = plus.getBoundingClientRect();
+    await expect(plusBox.width, 'plus width').toBeCloseTo(PLUS_SIZE, 1);
+    await expect(plusBox.height, 'plus height').toBeCloseTo(PLUS_SIZE, 1);
+    await expect(getComputedStyle(plus).color, 'plus colour').toBe(
+      readComputedColour(TEXT_MUTED),
+    );
+
+    // "New account": the heading font, 18 px 600, muted.
+    const heading = within(tile).getByText(TILE_HEADING);
+    const headingStyle = getComputedStyle(heading);
+    await expect(readFirstFamily(headingStyle), 'heading font').toBe(
+      'Barlow Condensed',
+    );
+    await expect(headingStyle.fontSize, 'heading size').toBe(HEADING_FONT_SIZE);
+    await expect(headingStyle.fontWeight, 'heading weight').toBe(
+      HEADING_FONT_WEIGHT,
+    );
+    await expect(headingStyle.color, 'heading colour').toBe(
+      readComputedColour(TEXT_MUTED),
+    );
+
+    // The line: Barlow 12 px, faint.
+    const line = within(tile).getByText(TILE_LINE);
+    const lineStyle = getComputedStyle(line);
+    await expect(readFirstFamily(lineStyle), 'line font').toBe('Barlow');
+    await expect(lineStyle.fontSize, 'line size').toBe(LINE_FONT_SIZE);
+    await expect(lineStyle.color, 'line colour').toBe(
+      readComputedColour(TEXT_FAINT),
+    );
+
+    // Stacked, centred both ways, 10 px apart.
+    const headingBox = heading.getBoundingClientRect();
+    const lineBox = line.getBoundingClientRect();
+    for (const [name, box] of [
+      ['plus', plusBox],
+      ['heading', headingBox],
+      ['line', lineBox],
+    ] as const) {
+      await expect(middleX(box), `${name} centred`).toBeCloseTo(
+        middleX(tileBox),
+        1,
+      );
+    }
+    await expect(
+      headingBox.top - plusBox.bottom,
+      'plus to heading',
+    ).toBeCloseTo(TILE_GAP, 1);
+    await expect(
+      lineBox.top - headingBox.bottom,
+      'heading to line',
+    ).toBeCloseTo(TILE_GAP, 1);
+    await expect(plusBox.top - tileBox.top, 'centred vertically').toBeCloseTo(
+      tileBox.bottom - lineBox.bottom,
+      1,
+    );
+  },
+};
+
+// The five sample accounts in creation order, one AccountCard each, then the
+// tile last; no error.
+export const FiveAccounts: Story = {
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    const holder = theHolder(canvasElement);
+    const grid = gridOf(tile);
+    const items = [...grid.children];
+    await expect(items, 'five cards and the tile').toHaveLength(
+      SAMPLE_ACCOUNTS.length + 1,
+    );
+    for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
+      await expect(
+        items[index]?.outerHTML ===
+          reference(canvasElement, `card-${account.id}`).outerHTML,
+        `card ${String(index)} is ${account.name}'s AccountCard`,
+      ).toBe(true);
+    }
+    await expect(items.at(-1) === tile, 'the tile last').toBe(true);
+    await expect(within(holder).queryByRole('alert'), 'no error').toBeNull();
+  },
+};
+
+// The grid at four widths around its column counts' least widths: columns of
+// at least 300 px sharing the width alike, 20.4 px (--space-6) between columns
+// and between rows. The Token holds 300 px exactly.
+export const GridColumns: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(theme.size.accountListColumnMin, 'the Token').toBe(
+      COLUMN_MIN_TOKEN,
+    );
+    const grid = gridOf(await findTile(canvasElement));
+    for (const { width, columns } of GRID_WIDTHS) {
+      await sizeGridTo(grid, width);
+      await expect(
+        grid.getBoundingClientRect().width,
+        `the grid ${String(width)} px wide`,
+      ).toBeCloseTo(width, 1);
+      await expectColumns(grid, columns);
+    }
+  },
+};
+
+// Under the pointer the tile takes the accent border, the ink text and icon
+// and the --sb-hover fill (AccountList.dc.html, style-hover).
+export const TileHover: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts([]);
+  },
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const hovered = readHoveredStyle(tile, (style) => ({
+      borders: [
+        style.borderTopColor,
+        style.borderRightColor,
+        style.borderBottomColor,
+        style.borderLeftColor,
+      ],
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+    }));
+    await expect(hovered.borders, 'accent border').toEqual(
+      Array.from({ length: 4 }, () => readComputedColour(ACCENT)),
+    );
+    await expect(hovered.color, 'ink text').toBe(readComputedColour(INK));
+    await expect(hovered.backgroundColor, 'hover fill').toBe(
+      readComputedColour(HOVER_FILL),
+    );
+    const heading = within(tile).getByText(TILE_HEADING);
+    await expect(
+      readHoveredStyle(heading, (style) => style.color),
+      'ink heading',
+    ).toBe(readComputedColour(INK));
+    await expect(
+      readHoveredStyle(theSvg(tile), (style) => style.color),
+      'ink plus',
+    ).toBe(readComputedColour(INK));
+  },
+};
+
+// The keyboard reaches the tile, which shows the focus ring.
+export const TileFocus: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts([]);
+  },
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    await userEvent.tab();
+    await expectFocusRing(tile);
+  },
+};
+
+// A click on a card reports onOpenAccount with its id, and so does its Open
+// details; its Edit does not.
+export const OpeningACard: Story = {
+  play: async ({ args, canvasElement }) => {
+    await findTile(canvasElement);
+    release(canvasElement);
+    const holder = theHolder(canvasElement);
+    const [, sparkasse, , card, darlehen] = SAMPLE_ACCOUNTS;
+    if (
+      sparkasse === undefined ||
+      card === undefined ||
+      darlehen === undefined
+    ) {
+      throw new Error('fewer sample accounts');
+    }
+
+    await userEvent.click(within(holder).getByText(sparkasse.name));
+    await expect(args.onOpenAccount).toHaveBeenCalledTimes(1);
+    await expect(args.onOpenAccount).toHaveBeenLastCalledWith(sparkasse.id);
+
+    // The grid item that shows the account's name.
+    const cardOf = (name: string): HTMLElement => {
+      const tile = within(holder).getByRole('button', { name: TILE_NAME });
+      const item = [...gridOf(tile).children].find(
+        (element) =>
+          element instanceof HTMLElement &&
+          within(element).queryByText(name) !== null,
+      );
+      if (!(item instanceof HTMLElement)) {
+        throw new Error(`no card ${name}`);
+      }
+      return item;
+    };
+
+    await userEvent.click(
+      within(cardOf(darlehen.name)).getByRole('button', { name: OPEN_DETAILS }),
+    );
+    await expect(args.onOpenAccount).toHaveBeenCalledTimes(2);
+    await expect(args.onOpenAccount).toHaveBeenLastCalledWith(darlehen.id);
+
+    await userEvent.click(
+      within(cardOf(card.name)).getByRole('button', { name: EDIT }),
+    );
+    await expect(
+      args.onOpenAccount,
+      'Edit opens no account',
+    ).toHaveBeenCalledTimes(2);
+  },
+};

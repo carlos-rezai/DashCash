@@ -1,5 +1,6 @@
 // The Contract: every Channel the page may send on, with its request and
-// response. It imports only the domain's types.
+// response. It imports only from the domain, for its types and for the guards
+// isAccountType and isCents.
 
 import {
   isAccountType,

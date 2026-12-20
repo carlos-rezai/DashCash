@@ -647,6 +647,10 @@ describe('isAccountDraft', () => {
     { case: 'a string', value: 'Invented Giro' },
     { case: 'an empty object', value: {} },
     { case: 'an array holding a draft', value: [VALID_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_DRAFT),
+    },
   ])('refuses $case, which is no draft', ({ value }) => {
     expect(isAccountDraft(value)).toBe(false);
   });

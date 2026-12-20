@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Create in main
 
@@ -45,21 +45,21 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change,
+- [x] A RED commit adds the unit tests and the helper's **Story** change,
       and fails on them.
-- [ ] Guard tests: a valid draft passes; an empty or untrimmed name, a type
+- [x] Guard tests: a valid draft passes; an empty or untrimmed name, a type
       outside the five, a balance or goal that is no safe integer, a
       `settledFrom` on a type other than `card`, a `today` that is no
       calendar day (`2026-02-30`, `2026-1-5`) each fail. The **Channel**
       list holds `accounts:create`.
-- [ ] `createAccount` against in-memory `node:sqlite`: the anchor and the
+- [x] `createAccount` against in-memory `node:sqlite`: the anchor and the
       day stored, `listAccounts` returns it last; every refused request and
       an unknown `settledFrom` write nothing.
-- [ ] `startApp` with the fake Electron registers the `accounts:create`
+- [x] `startApp` with the fake Electron registers the `accounts:create`
       handler.
-- [ ] The helper's **Story** shows a create appended with `a101`, then
+- [x] The helper's **Story** shows a create appended with `a101`, then
       `a102`, and answered by the next `accounts:list`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

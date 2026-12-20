@@ -48,6 +48,10 @@ const HEADING_FONT_SIZE = '18px';
 const HEADING_FONT_WEIGHT = '600';
 const LINE_FONT_SIZE = '12px';
 const TILE_GAP = 10;
+// The body's line-height 1.55 that the tile's two spans inherit through the
+// button's `font: inherit`: 18 px and 12 px lines, as boxes.
+const HEADING_BOX_HEIGHT = 27.9;
+const LINE_BOX_HEIGHT = 18.6;
 
 // The ticket's Tokens for the two new values, exactly.
 const COLUMN_MIN_TOKEN = '300px';
@@ -470,6 +474,14 @@ export const Empty: Story = {
     // Stacked, centred both ways, 10 px apart.
     const headingBox = heading.getBoundingClientRect();
     const lineBox = line.getBoundingClientRect();
+    await expect(headingBox.height, 'heading line height').toBeCloseTo(
+      HEADING_BOX_HEIGHT,
+      1,
+    );
+    await expect(lineBox.height, 'line line height').toBeCloseTo(
+      LINE_BOX_HEIGHT,
+      1,
+    );
     for (const [name, box] of [
       ['plus', plusBox],
       ['heading', headingBox],

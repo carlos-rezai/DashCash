@@ -24,8 +24,7 @@ export const NewTile = styled.button`
   border: ${({ theme }) => theme.size.hairline} dashed
     ${({ theme }) => theme.color.neutral[400]};
   color: ${({ theme }) => theme.color.textMuted};
-  font-family: inherit;
-  font-size: ${({ theme }) => theme.fontSize.md};
+  font: inherit;
   cursor: pointer;
 
   &:hover {

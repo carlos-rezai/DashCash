@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AccountList on the Accounts page
 
@@ -56,23 +56,23 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** (AccountList, AccountsPage, App)
+- [x] A RED commit adds the **Stories** (AccountList, AccountsPage, App)
       and fails on them.
-- [ ] AccountList **Stories**: loading (nothing rendered); a failed read
+- [x] AccountList **Stories**: loading (nothing rendered); a failed read
       (the error Snackbar with its title, `role="alert"` and no close
       button; no card and no tile), distinct from empty; empty (the tile
       alone); the five sample accounts in order with the tile last; the
       grid's column minimum and gaps (with `setViewport`); the tile's hover
       rule and focus ring; a card's open reporting `onOpenAccount` with its
       id.
-- [ ] AccountsPage **Story**: the title, the subtitle, then the list.
-- [ ] App **Stories**: the Accounts page shows the cards; every existing
+- [x] AccountsPage **Story**: the title, the subtitle, then the list.
+- [x] App **Stories**: the Accounts page shows the cards; every existing
       App **Story** still passes.
-- [ ] The 300 px and 330 px **Tokens** hold exactly those values.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The 300 px and 330 px **Tokens** hold exactly those values.
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -81,3 +81,22 @@ Tests).
 ## User stories addressed
 
 - User stories 40, 41, 42, 43, 44, 65, 67
+
+## Notes
+
+- Left out: `font-size` on the New account tile (`theme.fontSize.md`). Every
+  child of the tile sets its own size (heading 18 px, line 12 px, `Icon`
+  fixed at 22 px) and the button has no text of its own, so the rule changes
+  nothing in any state the app can reach; no **Story** can fail without it.
+  The tile takes `font: inherit` as the prototype's button does, so both
+  spans inherit the body's line-height 1.55.
+- For the human to confirm or amend the ticket's token sentence ("exactly
+  two new tokens, 300 px and 330 px; every other value an existing token"):
+  two more **Tokens** were added.
+  - `fontSize.accountListTileHeading` (18 px): no `fontSize` token holds
+    18 px, so a new token is the only way to build the heading 1:1; the
+    ticket contradicts itself here.
+  - `space.accountListTileGap` (10 px): twelve `space` tokens already hold
+    10 px (for example `navItemGap`, `switchGap`, `stepperGap`,
+    `accordionGap`), so the literal reading is possible, but borrowing
+    another component's gap breaks the theme's per-component naming.

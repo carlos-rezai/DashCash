@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Balance today and Balance correction
 

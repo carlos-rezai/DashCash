@@ -90,6 +90,13 @@ Tests).
 - [ ] The **Mutation score** stays at or above the **Break threshold**.
 - [ ] `npm run verify` is green.
 
+## Notes
+
+- dependency-cruiser silently skips unresolvable imports: removing
+  `conditionNames` breaks 63 imports with no test failing. A
+  `not-to-unresolvable` rule would make `lint:deps` fail on any import it
+  cannot resolve. For the gate-maintenance-2 list.
+
 ## Blocked by
 
 - Blocked by `02-account-types.md` (`AccountType`, `isAccountType`)

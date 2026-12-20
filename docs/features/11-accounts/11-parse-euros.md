@@ -28,13 +28,13 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them.
-- [ ] Tests: `1.529,60`; with `€` and spaces; a no-break space; U+2212 and
+- [x] A RED commit adds the domain tests and fails on them.
+- [x] Tests: `1.529,60`; with `€` and spaces; a no-break space; U+2212 and
       the hyphen; no decimals; one decimal; rounding half up at the third
       decimal on both signs; empty and blank text; letters; a second
       comma; a sign after a digit.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

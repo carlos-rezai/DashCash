@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Fake accounts story helper
 
@@ -41,15 +41,15 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the helper's **Story** and fails on it.
-- [ ] The **Story** shows: `accounts:list` answering the accounts in order,
+- [x] A RED commit adds the helper's **Story** and fails on it.
+- [x] The **Story** shows: `accounts:list` answering the accounts in order,
       as a copy (changing the answer leaves the next answer as it was); a
       pending `accounts:list`; a failing one; another **Channel** answered
       from `options.handlers`; the recorded requests.
-- [ ] `SAMPLE_ACCOUNTS` holds the five accounts with their names, types,
+- [x] `SAMPLE_ACCOUNTS` holds the five accounts with their names, types,
       balances, goals and the Visa Card settled from Postbank Giro.
-- [ ] No **Shipping code** imports the helper (`npm run lint:deps`).
-- [ ] `npm run verify` is green.
+- [x] No **Shipping code** imports the helper (`npm run lint:deps`).
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

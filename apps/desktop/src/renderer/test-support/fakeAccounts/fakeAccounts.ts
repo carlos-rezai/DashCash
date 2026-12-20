@@ -59,16 +59,34 @@ export const SAMPLE_ACCOUNTS: Account[] = [
   },
 ];
 
+// store.js's first id for a created account; each next one counts up.
+const FIRST_CREATED_ID = 101;
+
 // Installs the Fake bridge with an in-memory copy of the accounts that
-// answers accounts:list with a copy, in order.
+// answers accounts:list with a copy, in order, and accounts:create by
+// appending the account (its Balance today as given, no Today) with the ids
+// a101, a102 and so on, which the next accounts:list returns.
 export function installFakeAccounts(
   accounts: Account[],
   options: FakeAccountsOptions = {},
 ): FakeBridge {
   const store = accounts.map((account) => ({ ...account }));
+  let nextId = FIRST_CREATED_ID;
   const handlers: FakeBridgeHandlers = {
     ...options.handlers,
     'accounts:list': () => store.map((account) => ({ ...account })),
+    'accounts:create': (request) => {
+      store.push({
+        id: `a${String(nextId)}`,
+        name: request.name,
+        type: request.type,
+        balanceToday: request.balanceToday,
+        goal: request.goal,
+        settledFrom: request.settledFrom,
+      });
+      nextId += 1;
+      return undefined;
+    },
   };
   // Any Channel name may be pending or failing, so the handlers are
   // written by name.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Balance today and Balance correction
 
@@ -30,11 +30,11 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them.
-- [ ] `computeBalanceToday`: no corrections, several, negative values.
-- [ ] `computeBalanceCorrection`: up, down, 0.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] A RED commit adds the domain tests and fails on them.
+- [x] `computeBalanceToday`: no corrections, several, negative values.
+- [x] `computeBalanceCorrection`: up, down, 0.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

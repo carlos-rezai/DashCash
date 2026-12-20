@@ -26,18 +26,14 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
   const [state, setState] = useState<AccountsState>(LOADING);
 
   useEffect(() => {
-    let current = true;
     listAccounts().then(
       (accounts) => {
-        if (current) setState({ status: 'ready', accounts });
+        setState({ status: 'ready', accounts });
       },
       () => {
-        if (current) setState(FAILED);
+        setState(FAILED);
       },
     );
-    return () => {
-      current = false;
-    };
   }, []);
 
   return (

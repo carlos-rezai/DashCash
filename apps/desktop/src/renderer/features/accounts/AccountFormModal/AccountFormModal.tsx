@@ -61,15 +61,22 @@ const CREATE_ERROR_KEY = 'accounts-create';
 const CREATE_ERROR_TITLE = "Couldn't create the account";
 const UPDATE_ERROR_KEY = 'accounts-update';
 const UPDATE_ERROR_TITLE = "Couldn't save the changes";
+const DELETE_ERROR_KEY = 'accounts-delete';
+const DELETE_ERROR_TITLE = "Couldn't delete the account";
 
-type AccountFormProps = { accountId?: string; onClose: () => void };
+type AccountFormProps = {
+  accountId?: string;
+  onClose: () => void;
+  onDeleted?: () => void;
+};
 
 // The form of an account, in its Modal. It holds its own values, so each
 // opening, and each change of accountId, which mount it afresh, starts from
 // the account's values, or from empty ones for a new account. An accountId
 // that names no account fills the empty ones, as store.js does.
-function AccountForm({ accountId, onClose }: AccountFormProps) {
-  const { accounts, createAccount, updateAccount } = useAccounts();
+function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
+  const { accounts, createAccount, updateAccount, deleteAccount } =
+    useAccounts();
   const { notify, dismissKey } = useSnackbars();
   const today = useToday();
   const editing = hasText(accountId);
@@ -140,6 +147,29 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
     );
   }
 
+  function remove() {
+    if (saving.current || !editing) {
+      return;
+    }
+    saving.current = true;
+    deleteAccount(accountId).then(
+      () => {
+        saving.current = false;
+        dismissKey(DELETE_ERROR_KEY);
+        onDeleted?.();
+        onClose();
+      },
+      () => {
+        saving.current = false;
+        notify({
+          key: DELETE_ERROR_KEY,
+          tone: 'error',
+          title: DELETE_ERROR_TITLE,
+        });
+      },
+    );
+  }
+
   const subtitle = editing
     ? `${details.label} · ${details.projectionRule}`
     : 'History is calculated backwards from the balance you enter.';
@@ -170,7 +200,12 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
               setConfirming(false);
             }}
           />
-          <Button variant="danger" icon="trash" label="Delete account" />
+          <Button
+            variant="danger"
+            icon="trash"
+            label="Delete account"
+            onClick={remove}
+          />
         </ConfirmActions>
       </Modal>
     );
@@ -284,6 +319,7 @@ export function AccountFormModal({
   open,
   accountId,
   onClose,
+  onDeleted,
 }: AccountFormModalProps) {
   if (!open) {
     return null;
@@ -293,6 +329,7 @@ export function AccountFormModal({
       key={hasText(accountId) ? accountId : ''}
       accountId={accountId}
       onClose={onClose}
+      onDeleted={onDeleted}
     />
   );
 }

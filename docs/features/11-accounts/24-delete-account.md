@@ -42,25 +42,25 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/deleteAccount` unit test, the **Stories**
+- [x] A RED commit adds the `api/deleteAccount` unit test, the **Stories**
       (modal, provider, AccountList) and `e2e/delete-account.spec.ts`, and
       fails on them.
-- [ ] `deleteAccount` returns the **Bridge**'s promise for
+- [x] `deleteAccount` returns the **Bridge**'s promise for
       `accounts:delete` with `{ id }`.
-- [ ] Modal **Stories**: *Delete account* recording one `accounts:delete`
+- [x] Modal **Stories**: *Delete account* recording one `accounts:delete`
       with the id, then `onDeleted` and `onClose`; a rejected delete
       keeping the confirmation and showing the error snackbar "Couldn't
       delete the account"; a rejected delete, then a successful one,
       removing "Couldn't delete the account" while another snackbar
       shown beside it stays (D4); a second press while pending recording no
       second request.
-- [ ] Provider **Story**: `deleteAccount` re-reads the list; a rejected
+- [x] Provider **Story**: `deleteAccount` re-reads the list; a rejected
       write rejects.
-- [ ] AccountList **Story**: deleting through the modal removes the card.
-- [ ] End-to-end test for deleting an account in `e2e/`
+- [x] AccountList **Story**: deleting through the modal removes the card.
+- [x] End-to-end test for deleting an account in `e2e/`
       (`e2e/delete-account.spec.ts`); it and the existing flows pass
       against the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

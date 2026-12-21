@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createAccount as sendAccount } from '../api/createAccount/createAccount.ts';
+import { deleteAccount as sendDelete } from '../api/deleteAccount/deleteAccount.ts';
 import { listAccounts } from '../api/listAccounts/listAccounts.ts';
 import { updateAccount as sendUpdate } from '../api/updateAccount/updateAccount.ts';
 
@@ -24,6 +25,8 @@ type AccountsState = AccountsRead & {
   createAccount: (draft: AccountDraft) => Promise<void>;
   // The same for the changes to an account.
   updateAccount: (update: AccountUpdate) => Promise<void>;
+  // The same for deleting the account with this id.
+  deleteAccount: (id: string) => Promise<void>;
 };
 
 const LOADING: AccountsRead = { status: 'loading', accounts: [] };
@@ -79,9 +82,21 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
     [],
   );
 
+  const deleteAccount = useCallback(async (id: string): Promise<void> => {
+    await sendDelete(id);
+    await listAccounts().then(
+      (accounts) => {
+        setRead({ status: 'ready', accounts });
+      },
+      () => {
+        setRead(FAILED);
+      },
+    );
+  }, []);
+
   const state = useMemo(
-    () => ({ ...read, createAccount, updateAccount }),
-    [read, createAccount, updateAccount],
+    () => ({ ...read, createAccount, updateAccount, deleteAccount }),
+    [read, createAccount, updateAccount, deleteAccount],
   );
 
   return (

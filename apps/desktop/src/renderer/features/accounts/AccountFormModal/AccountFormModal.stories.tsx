@@ -458,7 +458,7 @@ function reference(canvasElement: HTMLElement, testId: string): Element {
 // selection a control holds, which each Story reads from the control.
 const UNSTABLE_ATTRIBUTES = ['id', 'for', 'value', 'selected'];
 
-function markupOf(element: Element): string {
+function cleanedCopyOf(element: Element): Element {
   const copy = element.cloneNode(true);
   if (!(copy instanceof Element)) {
     throw new Error('no element');
@@ -468,7 +468,11 @@ function markupOf(element: Element): string {
       node.removeAttribute(name);
     }
   }
-  return copy.outerHTML;
+  return copy;
+}
+
+function markupOf(element: Element): string {
+  return cleanedCopyOf(element).outerHTML;
 }
 
 async function expectField(
@@ -478,9 +482,11 @@ async function expectField(
   testId: string,
 ): Promise<void> {
   await expect(
-    markupOf(fieldOf(dialog, label)),
+    cleanedCopyOf(fieldOf(dialog, label)).isEqualNode(
+      cleanedCopyOf(reference(canvasElement, testId)),
+    ),
     `the ${label} field as AccountFormModal.dc.html draws it`,
-  ).toBe(markupOf(reference(canvasElement, testId)));
+  ).toBe(true);
 }
 
 function optionsOf(
@@ -821,13 +827,13 @@ export const CreateDefaults: Story = {
     ).toBeNull();
 
     await expect(
-      theButton(dialog, CANCEL).outerHTML ===
-        reference(canvasElement, 'cancel').outerHTML,
+      theButton(dialog, CANCEL).isEqualNode(reference(canvasElement, 'cancel')),
       'Cancel, secondary',
     ).toBe(true);
     await expect(
-      theButton(dialog, CREATE).outerHTML ===
-        reference(canvasElement, 'create-disabled').outerHTML,
+      theButton(dialog, CREATE).isEqualNode(
+        reference(canvasElement, 'create-disabled'),
+      ),
       'Create account, primary with check, disabled',
     ).toBe(true);
     await expect(theButton(dialog, CREATE)).toBeDisabled();

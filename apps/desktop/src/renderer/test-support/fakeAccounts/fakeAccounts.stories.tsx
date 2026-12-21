@@ -153,6 +153,54 @@ const UPDATED_SAVINGS: Account = {
   settledFrom: null,
 };
 
+// The sample accounts a delete leaves, written out again: the Postbank Giro's
+// neighbours in their places, and the Visa Card settled from it, whose
+// Settlement account a delete of the Postbank Giro clears.
+const SPARKASSE: Account = {
+  id: 'sparkasse',
+  name: 'Sparkasse Giro',
+  type: 'spending',
+  balanceToday: toCents(152_960),
+  goal: toCents(5_000),
+  settledFrom: null,
+};
+
+const RENAULT: Account = {
+  id: 'renault',
+  name: 'Renault Bank Tagesgeld',
+  type: 'savings',
+  balanceToday: toCents(1_188_000),
+  goal: toCents(60_000),
+  settledFrom: null,
+};
+
+const VISA_CARD: Account = {
+  id: 'card',
+  name: 'Visa Card',
+  type: 'card',
+  balanceToday: toCents(-8_640),
+  goal: toCents(15_000),
+  settledFrom: 'postbank',
+};
+
+const DARLEHEN: Account = {
+  id: 'darlehen',
+  name: 'Darlehen',
+  type: 'mortgage',
+  balanceToday: toCents(9_000_000),
+  goal: toCents(95_500),
+  settledFrom: null,
+};
+
+const POSTBANK: Account = {
+  id: 'postbank',
+  name: 'Postbank Giro',
+  type: 'income',
+  balanceToday: toCents(354_612),
+  goal: toCents(5_000),
+  settledFrom: null,
+};
+
 // An invented answer of the app:info Channel.
 const INFO: AppInfo = { version: '4.5.6' };
 
@@ -263,6 +311,54 @@ export const ReplacesAnUpdatedAccount: Story = {
       UPDATED_SAVINGS,
       giro,
       UPDATED_CARD,
+    ]);
+  },
+};
+
+// accounts:delete removes the account its id names, the others keep their
+// places, and the Visa Card settled from it keeps no Settlement account; the
+// next accounts:list answers so.
+export const RemovesADeletedAccount: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS);
+
+    await expect(
+      bridge().invoke('accounts:delete', { id: 'postbank' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      SPARKASSE,
+      RENAULT,
+      { ...VISA_CARD, settledFrom: null },
+      DARLEHEN,
+    ]);
+  },
+};
+
+// A delete of an account no credit card is settled from leaves the Visa
+// Card's Settlement account as it is, and a delete of an id that names no
+// account changes nothing.
+export const KeepsTheOtherAccountsOnADelete: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS);
+
+    await expect(
+      bridge().invoke('accounts:delete', { id: 'sparkasse' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      POSTBANK,
+      RENAULT,
+      VISA_CARD,
+      DARLEHEN,
+    ]);
+
+    await expect(
+      bridge().invoke('accounts:delete', { id: 'a101' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      POSTBANK,
+      RENAULT,
+      VISA_CARD,
+      DARLEHEN,
     ]);
   },
 };

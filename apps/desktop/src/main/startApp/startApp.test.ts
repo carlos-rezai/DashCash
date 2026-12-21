@@ -192,7 +192,118 @@ describe('startApp', () => {
       { channel: 'accounts:list', when: 'after-ready' },
       { channel: 'accounts:create', when: 'after-ready' },
       { channel: 'accounts:update', when: 'after-ready' },
+      { channel: 'accounts:delete', when: 'after-ready' },
     ]);
+  });
+
+  describe('accounts:delete', () => {
+    // An invented Account draft of a giro, with Today as its Anchor day.
+    const GIRO_DRAFT = {
+      name: 'Invented Giro',
+      type: 'income',
+      balanceToday: 354_612,
+      goal: 5_000,
+      settledFrom: null,
+      today: '2026-10-01',
+    } as const;
+
+    // Every row of both accounts tables, read through the app's own
+    // connection.
+    function storedRows(): {
+      accounts: Record<string, unknown>[];
+      corrections: Record<string, unknown>[];
+    } {
+      const [database] = watch.connections();
+      const read = (sql: string) =>
+        database
+          ?.prepare(sql)
+          .all()
+          .map((row) => ({ ...row })) ?? [];
+      return {
+        accounts: read(
+          'SELECT name, type, settled_from FROM accounts ORDER BY rowid',
+        ),
+        corrections: read(
+          'SELECT day, cents FROM balance_corrections ORDER BY id',
+        ),
+      };
+    }
+
+    // Creates the giro, with a Balance correction, and a credit card settled
+    // from it, all through the Channels, and answers both ids.
+    async function createGiroAndCard(
+      fake: ReturnType<typeof start>,
+    ): Promise<{ giro: string; card: string }> {
+      await fake.invoke('accounts:create', GIRO_DRAFT);
+      const [giro] = (await fake.invoke('accounts:list')) as { id: string }[];
+      if (giro === undefined) {
+        throw new Error('accounts:create stored no account');
+      }
+      await fake.invoke('accounts:update', {
+        ...GIRO_DRAFT,
+        id: giro.id,
+        balanceToday: 366_372,
+        today: '2026-10-26',
+      });
+      await fake.invoke('accounts:create', {
+        ...GIRO_DRAFT,
+        name: 'Invented Visa',
+        type: 'card',
+        balanceToday: -8_640,
+        settledFrom: giro.id,
+      });
+      const [, card] = (await fake.invoke('accounts:list')) as {
+        id: string;
+      }[];
+      if (card === undefined) {
+        throw new Error('accounts:create stored no credit card');
+      }
+      return { giro: giro.id, card: card.id };
+    }
+
+    it('deletes the account and its Balance corrections in the Database it opened, and the credit card settled from it keeps none, so that accounts:list answers without it, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const { giro, card } = await createGiroAndCard(fake);
+      expect(storedRows().corrections).toHaveLength(1);
+
+      await expect(
+        fake.invoke('accounts:delete', { id: giro }),
+      ).resolves.toBeUndefined();
+
+      expect(storedRows()).toStrictEqual({
+        accounts: [{ name: 'Invented Visa', type: 'card', settled_from: null }],
+        corrections: [],
+      });
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([
+        {
+          id: card,
+          name: 'Invented Visa',
+          type: 'card',
+          balanceToday: -8_640,
+          goal: 5_000,
+          settledFrom: null,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const { giro } = await createGiroAndCard(fake);
+      await expect(
+        fake.invoke('accounts:delete', { id: 'acc-invented-unknown' }),
+      ).resolves.toBeUndefined();
+      const before = storedRows();
+
+      await expect(
+        fake.invoke('accounts:delete', { id: giro, name: 'Invented Giro' }),
+      ).rejects.toThrow();
+      await expect(fake.invoke('accounts:delete', giro)).rejects.toThrow();
+
+      expect(storedRows()).toStrictEqual(before);
+    });
   });
 
   describe('accounts:update', () => {
@@ -762,8 +873,8 @@ describe('startApp', () => {
 
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
-    // settings:write, accounts:list, accounts:create and accounts:update),
-    // then the window.
+    // settings:write, accounts:list, accounts:create, accounts:update and
+    // accounts:delete), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -777,6 +888,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

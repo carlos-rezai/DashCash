@@ -6,6 +6,7 @@ import type { Cents } from '@dashcash/domain/money/cents/cents';
 import {
   CHANNELS,
   PAGE_IDS,
+  isAccountDelete,
   isAccountDraft,
   isAccountUpdate,
   isChannel,
@@ -112,6 +113,13 @@ const ACCOUNTS_UPDATE_IS_TYPED: Exactly<
   { request: AccountDraft & { id: string }; response: undefined }
 > = true;
 
+// Typecheck fails when the accounts:delete Channel differs from the Contract
+// of 11 (design log Q28): the id of the account alone.
+const ACCOUNTS_DELETE_IS_TYPED: Exactly<
+  ChannelMap['accounts:delete'],
+  { request: { id: string }; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -127,7 +135,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create and accounts:update', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update and accounts:delete', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -135,7 +143,13 @@ describe('CHANNELS', () => {
       'accounts:list',
       'accounts:create',
       'accounts:update',
+      'accounts:delete',
     ]);
+  });
+
+  it('types accounts:delete as the id of the account as request and no response', () => {
+    expect(ACCOUNTS_DELETE_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:delete')).toBe(true);
   });
 
   it('types accounts:update as the Account draft with an id as request and no response', () => {
@@ -729,6 +743,58 @@ describe('isAccountUpdate', () => {
   });
 });
 
+// An accounts:delete request (11 design log Q28): an object with exactly one
+// key, an id that is a string, naming the account to delete.
+const VALID_DELETE = { id: 'a101' };
+
+describe('isAccountDelete', () => {
+  it('accepts a valid delete', () => {
+    expect(isAccountDelete(VALID_DELETE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', id: 'acc-invented-4' },
+    { case: 'an empty id', id: '' },
+  ])('accepts $case', ({ id }) => {
+    expect(isAccountDelete({ id })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an empty object', value: {} },
+    { case: 'an undefined id', value: { id: undefined } },
+    { case: 'a null id', value: { id: null } },
+    { case: 'a numeric id', value: { id: 101 } },
+    { case: 'a String object as id', value: { id: new String('a101') } },
+    { case: 'an array holding an id', value: { id: ['a101'] } },
+    {
+      case: 'an id it only inherits',
+      value: Object.create(VALID_DELETE) as unknown,
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'a name', value: { ...VALID_DELETE, name: 'Invented Giro' } },
+    { case: 'an undefined key', value: { ...VALID_DELETE, today: undefined } },
+    { case: 'every field of an update', value: VALID_UPDATE },
+  ])('refuses an id with $case beside it', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'a101' },
+    { case: 'an array holding a delete', value: [VALID_DELETE] },
+    {
+      case: 'an array carrying the id',
+      value: Object.assign([], VALID_DELETE),
+    },
+  ])('refuses $case, which is no delete', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -796,6 +862,11 @@ describe('the @dashcash/contract package', () => {
   it('exports the guard isAccountUpdate', () => {
     expect(typeof contractByName.isAccountUpdate).toBe('function');
     expect(contractByName.isAccountUpdate).toBe(isAccountUpdate);
+  });
+
+  it('exports the guard isAccountDelete', () => {
+    expect(typeof contractByName.isAccountDelete).toBe('function');
+    expect(contractByName.isAccountDelete).toBe(isAccountDelete);
   });
 
   it('is private and an ES module package', () => {

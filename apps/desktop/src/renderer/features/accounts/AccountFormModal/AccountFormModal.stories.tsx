@@ -20,7 +20,7 @@ import {
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { stripIds } from '../../../test-support/stripIds/stripIds.ts';
-import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
+import { AccountsProvider, useAccounts } from '../useAccounts/useAccounts.tsx';
 import { AccountFormModal } from './AccountFormModal.tsx';
 
 // AccountFormModal.dc.html's preview frame.
@@ -60,6 +60,48 @@ const CANCEL = 'Cancel';
 const CREATE = 'Create account';
 const DELETE = 'Delete';
 const EURO = '€';
+
+// The edit form's copy of AccountFormModal.dc.html: its title, its primary,
+// and the balance hint with Today (26 Oct 2026) as formatDay writes it.
+const EDIT_TITLE = 'Edit account';
+const SAVE_CHANGES = 'Save changes';
+const CORRECTION_HINT =
+  'A change adds a correction dated 26 Oct 2026; older months stay as they are.';
+
+// The edit subtitle, "<label> · <projection rule>" of a type.
+const SPENDING_SUBTITLE =
+  'Spending · Recurring items + typical variable spending';
+const CARD_SUBTITLE = 'Credit card · Resets to 0 on settlement day';
+const MORTGAGE_SUBTITLE = 'Mortgage · Recurring transfers + Sondertilgung';
+const SAVINGS_SUBTITLE = 'Savings · Recurring items only';
+
+// Another Today, for the hint that follows it: 3 Feb 2027, local midnight.
+const OTHER_TODAY = new Date(2027, 1, 3);
+const OTHER_CORRECTION_HINT =
+  'A change adds a correction dated 3 Feb 2027; older months stay as they are.';
+
+// The edited sample accounts' fields as the form shows them, with
+// formatCentsForInput.
+const SPARKASSE_VALUES = {
+  name: 'Sparkasse Giro',
+  type: 'spending',
+  balance: '1.529,60',
+  goal: '50,00',
+};
+const CARD_VALUES = {
+  name: 'Visa Card',
+  type: 'card',
+  balance: '-86,40',
+  goal: '150,00',
+};
+const CARD_LABELS = { balanceLabel: BALANCE_TODAY, goalLabel: GOAL_CAP };
+
+// An id that names no account.
+const UNKNOWN_ID = 'gone';
+
+// The openers the switching Story renders beside the form.
+const EDIT_THE_CARD = 'Edit the card instead';
+const CREATE_INSTEAD = 'Create an account instead';
 
 // The five Account types in ACCOUNT_TYPES order, with their labels and
 // Projection rules, written out from store.js TYPES.
@@ -144,6 +186,18 @@ const NOTHING_TO_SETTLE_FROM: Account[] = [
   sampleAccount('renault'),
   sampleAccount('darlehen'),
 ];
+
+// SETTLING_ACCOUNTS with the credit card's Settlement account replaced.
+function withCardSettledFrom(settledFrom: string | null): Account[] {
+  return SETTLING_ACCOUNTS.map((account) =>
+    account.id === 'card' ? { ...account, settledFrom } : account,
+  );
+}
+
+// The sample accounts with Sparkasse Giro's Goal at 0, no goal.
+const NO_GOAL_ACCOUNTS: Account[] = SAMPLE_ACCOUNTS.map((account) =>
+  account.id === 'sparkasse' ? { ...account, goal: toCents(0) } : account,
+);
 
 // SPEC section 3: the props open, accountId, onClose and onDeleted, and no
 // others; accountId and onDeleted alone are optional. Typecheck fails when a
@@ -255,8 +309,11 @@ function OtherSnackbars() {
 }
 
 // The open form, named by its title.
-async function findDialog(canvasElement: HTMLElement): Promise<HTMLElement> {
-  return within(canvasElement).findByRole('dialog', { name: TITLE });
+async function findDialog(
+  canvasElement: HTMLElement,
+  title: string = TITLE,
+): Promise<HTMLElement> {
+  return within(canvasElement).findByRole('dialog', { name: title });
 }
 
 // The FormField whose label reads the text: the label's frame.
@@ -347,17 +404,24 @@ function optionsOf(
   }));
 }
 
-// The form's values, as the user sees them.
+// The form's values, as the user sees them, the balance and the goal under
+// their labels.
 async function expectValues(
   dialog: HTMLElement,
   values: { name: string; type: string; balance: string; goal: string },
+  labels: { balanceLabel: string; goalLabel: string } = {
+    balanceLabel: BALANCE_TODAY,
+    goalLabel: GOAL_GROW,
+  },
 ): Promise<void> {
   await expect(inputOf(dialog, NAME).value, 'name').toBe(values.name);
   await expect(selectOf(dialog, TYPE).value, 'type').toBe(values.type);
-  await expect(inputOf(dialog, BALANCE_TODAY).value, 'balance').toBe(
+  await expect(inputOf(dialog, labels.balanceLabel).value, 'balance').toBe(
     values.balance,
   );
-  await expect(inputOf(dialog, GOAL_GROW).value, 'goal').toBe(values.goal);
+  await expect(inputOf(dialog, labels.goalLabel).value, 'goal').toBe(
+    values.goal,
+  );
 }
 
 // Waits until the provider has asked for the accounts.
@@ -443,10 +507,30 @@ function References() {
         <Select value="" options={[]} onChange={noop} />
       </FormField>,
     ],
+    [
+      'balance-edit',
+      <FormField label={BALANCE_TODAY} hint={CORRECTION_HINT}>
+        <Input value="" suffix={EURO} align="right" numeric onChange={noop} />
+      </FormField>,
+    ],
+    [
+      'restschuld-edit',
+      <FormField label={RESTSCHULD_TODAY} hint={CORRECTION_HINT}>
+        <Input value="" suffix={EURO} align="right" numeric onChange={noop} />
+      </FormField>,
+    ],
     ['cancel', <Button variant="secondary" label={CANCEL} />],
     [
       'create-disabled',
       <Button variant="primary" icon="check" label={CREATE} disabled />,
+    ],
+    [
+      'save-enabled',
+      <Button variant="primary" icon="check" label={SAVE_CHANGES} />,
+    ],
+    [
+      'save-disabled',
+      <Button variant="primary" icon="check" label={SAVE_CHANGES} disabled />,
     ],
     [
       'create-error',
@@ -467,9 +551,9 @@ function References() {
   );
 }
 
-function renderWithProviders(content: ReactNode) {
+function renderWithProviders(content: ReactNode, today: Date = TODAY) {
   return (
-    <TodayProvider today={TODAY}>
+    <TodayProvider today={today}>
       <SnackbarsProvider>
         <AccountsProvider>
           {content}
@@ -481,8 +565,24 @@ function renderWithProviders(content: ReactNode) {
   );
 }
 
+// Its content once the accounts are read, as AccountList, which owns the
+// modal, renders nothing before.
+function WhenReady({ children }: { children: ReactNode }) {
+  const { status } = useAccounts();
+  return status === 'ready' ? <>{children}</> : null;
+}
+
+// The modal once the accounts are read, with the Story's args.
+function renderWhenReady(args: AccountFormModalProps) {
+  return renderWithProviders(
+    <WhenReady>
+      <AccountFormModal {...args} />
+    </WhenReady>,
+  );
+}
+
 // A form that the opener beside it opens again once Cancel has closed it.
-function Reopening() {
+function Reopening({ accountId }: { accountId?: string }) {
   const [open, setOpen] = useState(true);
   return (
     <>
@@ -496,10 +596,38 @@ function Reopening() {
       </button>
       <AccountFormModal
         open={open}
+        accountId={accountId}
         onClose={() => {
           setOpen(false);
         }}
       />
+    </>
+  );
+}
+
+// An edit form for Sparkasse Giro whose accountId the openers beside it
+// change: to the credit card, then to none.
+function Switching() {
+  const [accountId, setAccountId] = useState('sparkasse');
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setAccountId('card');
+        }}
+      >
+        {EDIT_THE_CARD}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setAccountId('');
+        }}
+      >
+        {CREATE_INSTEAD}
+      </button>
+      <AccountFormModal open accountId={accountId} onClose={noop} />
     </>
   );
 }
@@ -788,25 +916,352 @@ export const EmptyAccountId: Story = {
   },
 };
 
-// A present accountId is not the create form: until the edit form is built,
-// the Modal shows neither the fields nor Cancel nor Create account.
-export const AccountIdPresent: Story = {
+// A positive account: the Modal of width 500 titled "Edit account", its
+// subtitle the label and Projection rule of its type; the form filled with
+// its name, type, Balance today and Goal as formatCentsForInput writes them;
+// the balance hint naming the correction dated Today; Cancel, and Save
+// changes enabled in place of Create account. This replaces ticket 13's
+// AccountIdPresent, which showed no form for a present accountId.
+export const EditPositiveAccount: Story = {
   args: { accountId: 'sparkasse' },
-  play: async ({ canvasElement }) => {
-    const dialog = await findDialog(canvasElement);
-    await waitForTheAccounts();
+  render: renderWhenReady,
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
     await expect(
-      within(dialog).queryByText(NAME, { selector: 'label' }),
-      'no Name field',
+      within(canvasElement).getAllByRole('dialog').length,
+      'one dialog',
+    ).toBe(1);
+    await expect(
+      within(dialog).getByText(SPENDING_SUBTITLE),
+      'the subtitle of the type',
+    ).toBeVisible();
+    await expect(
+      within(dialog).queryByText(SUBTITLE),
+      'no create subtitle',
     ).toBeNull();
+    await expect(boxOf(dialog).width, 'width').toBeCloseTo(WIDTH, 1);
+
+    await expectValues(dialog, SPARKASSE_VALUES);
+    await expectField(canvasElement, dialog, NAME, 'name');
+    await expectField(canvasElement, dialog, TYPE, 'type-spending');
+    await expectField(canvasElement, dialog, BALANCE_TODAY, 'balance-edit');
+    await expectField(canvasElement, dialog, GOAL_GROW, 'goal-grow');
+    await expect(
+      within(dialog).getByText(CORRECTION_HINT),
+      'the correction hint',
+    ).toBeVisible();
+    await expect(
+      within(dialog).queryByText(BALANCE_HINT),
+      'no anchor hint',
+    ).toBeNull();
+    await expect(
+      within(dialog).queryByText(SETTLED_FROM),
+      'no Settled from',
+    ).toBeNull();
+
+    await expect(
+      theButton(dialog, CANCEL).outerHTML ===
+        reference(canvasElement, 'cancel').outerHTML,
+      'Cancel, secondary',
+    ).toBe(true);
+    await expect(
+      theButton(dialog, SAVE_CHANGES).outerHTML ===
+        reference(canvasElement, 'save-enabled').outerHTML,
+      'Save changes, primary with check, enabled',
+    ).toBe(true);
     await expect(
       within(dialog).queryByRole('button', { name: CREATE }),
       'no Create account',
     ).toBeNull();
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// A credit card: its negative balance, its cap goal, and its own Settlement
+// account under Settled from, not the first of the options.
+export const EditCreditCard: Story = {
+  args: { accountId: 'card' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SETTLING_ACCOUNTS);
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
     await expect(
-      within(dialog).queryByRole('button', { name: CANCEL }),
-      'no Cancel',
+      within(dialog).getByText(CARD_SUBTITLE),
+      'the subtitle of a credit card',
+    ).toBeVisible();
+    await expectValues(dialog, CARD_VALUES, CARD_LABELS);
+    await expectField(canvasElement, dialog, TYPE, 'type-card');
+    await expectField(canvasElement, dialog, BALANCE_TODAY, 'balance-edit');
+    await expectField(canvasElement, dialog, GOAL_CAP, 'goal-cap');
+    await expectField(canvasElement, dialog, SETTLED_FROM, 'settled-two');
+    await expect(
+      optionsOf(selectOf(dialog, SETTLED_FROM)),
+      'income and spending accounts in creation order',
+    ).toEqual(SETTLED_OPTIONS);
+    await expect(
+      selectOf(dialog, SETTLED_FROM).value,
+      'its Settlement account',
+    ).toBe('postbank');
+  },
+};
+
+// A credit card whose Settlement account is no longer among the income and
+// spending accounts shows the first of them under Settled from.
+export const EditCreditCardSettlementGone: Story = {
+  args: { accountId: 'card' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(withCardSettledFrom('renault'));
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, CARD_VALUES, CARD_LABELS);
+    await expect(
+      selectOf(dialog, SETTLED_FROM).value,
+      'the first to settle from',
+    ).toBe('sparkasse');
+  },
+};
+
+// A credit card with no Settlement account shows the first income or
+// spending account under Settled from.
+export const EditCreditCardSettlementMissing: Story = {
+  args: { accountId: 'card' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(withCardSettledFrom(null));
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, CARD_VALUES, CARD_LABELS);
+    await expect(
+      selectOf(dialog, SETTLED_FROM).value,
+      'the first to settle from',
+    ).toBe('sparkasse');
+  },
+};
+
+// A Goal of 0 shows as 0,00.
+export const EditNoGoal: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(NO_GOAL_ACCOUNTS);
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, { ...SPARKASSE_VALUES, goal: '0,00' });
+  },
+};
+
+// The subtitle follows the type chosen in the form, and the balance keeps the
+// correction hint under its mortgage label.
+export const EditLiveSubtitle: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(within(dialog).getByText(SPENDING_SUBTITLE)).toBeVisible();
+
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Mortgage');
+    await expect(
+      within(dialog).getByText(MORTGAGE_SUBTITLE),
+      'the mortgage subtitle',
+    ).toBeVisible();
+    await expect(
+      within(dialog).queryByText(SPENDING_SUBTITLE),
+      'the spending subtitle gone',
     ).toBeNull();
+    await expectField(
+      canvasElement,
+      dialog,
+      RESTSCHULD_TODAY,
+      'restschuld-edit',
+    );
+    await expectField(canvasElement, dialog, GOAL_REDUCE, 'goal-reduce');
+
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await expect(
+      within(dialog).getByText(SAVINGS_SUBTITLE),
+      'the savings subtitle',
+    ).toBeVisible();
+    await expect(
+      within(dialog).queryByText(MORTGAGE_SUBTITLE),
+      'the mortgage subtitle gone',
+    ).toBeNull();
+  },
+};
+
+// The correction hint names Today as formatDay writes it, whatever day it is.
+export const EditCorrectionHintFollowsToday: Story = {
+  args: { accountId: 'sparkasse' },
+  render: (args) =>
+    renderWithProviders(
+      <WhenReady>
+        <AccountFormModal {...args} />
+      </WhenReady>,
+      OTHER_TODAY,
+    ),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      within(dialog).getByText(OTHER_CORRECTION_HINT),
+      'the correction dated Today',
+    ).toBeVisible();
+    await expect(
+      within(dialog).queryByText(CORRECTION_HINT),
+      'not 26 Oct 2026',
+    ).toBeNull();
+  },
+};
+
+// Save changes is disabled while the trimmed name is empty or the balance
+// does not parse, as Create account is, and enabled once both are valid.
+export const EditSaveDisabledUntilValid: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    const name = inputOf(dialog, NAME);
+    const balance = inputOf(dialog, BALANCE_TODAY);
+    const save = theButton(dialog, SAVE_CHANGES);
+    await expect(save, 'filled').toBeEnabled();
+
+    await userEvent.clear(name);
+    await expect(save, 'no name').toBeDisabled();
+    await expect(
+      save.outerHTML === reference(canvasElement, 'save-disabled').outerHTML,
+      'Save changes, primary with check, disabled',
+    ).toBe(true);
+
+    await userEvent.type(name, BLANK_NAME);
+    await expect(save, 'a blank name').toBeDisabled();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, TYPED_NAME);
+    await expect(save, 'both valid').toBeEnabled();
+
+    await userEvent.clear(balance);
+    await expect(save, 'an empty balance').toBeDisabled();
+
+    await userEvent.type(balance, UNPARSEABLE_BALANCE);
+    await expect(save, 'an unparseable balance').toBeDisabled();
+    await expect(within(dialog).queryByRole('alert'), 'no alert').toBeNull();
+
+    await userEvent.clear(balance);
+    await userEvent.type(balance, TYPED_BALANCE);
+    await expect(save, 'valid again').toBeEnabled();
+  },
+};
+
+// An accountId that names no account fills the create defaults, as store.js
+// does, in the edit Modal.
+export const EditUnknownAccount: Story = {
+  args: { accountId: UNKNOWN_ID },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, {
+      name: '',
+      type: 'spending',
+      balance: '',
+      goal: '',
+    });
+    await expect(theButton(dialog, SAVE_CHANGES)).toBeDisabled();
+  },
+};
+
+// A change of accountId refills the form: from Sparkasse Giro, edited, to the
+// credit card, then to the create defaults for no accountId.
+export const EditSwitchingAccountRefills: Story = {
+  render: () =>
+    renderWithProviders(
+      <WhenReady>
+        <Switching />
+      </WhenReady>,
+    ),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, SPARKASSE_VALUES);
+    await userEvent.clear(inputOf(dialog, NAME));
+    await userEvent.type(inputOf(dialog, NAME), TYPED_NAME);
+    await userEvent.clear(inputOf(dialog, GOAL_GROW));
+    await userEvent.type(inputOf(dialog, GOAL_GROW), TYPED_GOAL);
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: EDIT_THE_CARD }),
+    );
+    const card = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(card, CARD_VALUES, CARD_LABELS);
+    await expect(
+      selectOf(card, SETTLED_FROM).value,
+      'its Settlement account',
+    ).toBe('postbank');
+    await expect(within(card).getByText(CARD_SUBTITLE)).toBeVisible();
+
+    await userEvent.clear(inputOf(card, NAME));
+    await userEvent.type(inputOf(card, NAME), TYPED_NAME);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: CREATE_INSTEAD }),
+    );
+    const created = await findDialog(canvasElement);
+    await expectValues(created, {
+      name: '',
+      type: 'spending',
+      balance: '',
+      goal: '',
+    });
+    await expect(theButton(created, CREATE)).toBeDisabled();
+  },
+};
+
+// Opening the edit form again refills it with the account's values.
+export const EditReopeningRefills: Story = {
+  render: () =>
+    renderWithProviders(
+      <WhenReady>
+        <Reopening accountId="sparkasse" />
+      </WhenReady>,
+    ),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.clear(inputOf(dialog, NAME));
+    await userEvent.type(inputOf(dialog, NAME), TYPED_NAME);
+    await userEvent.clear(inputOf(dialog, BALANCE_TODAY));
+    await userEvent.type(inputOf(dialog, BALANCE_TODAY), TYPED_BALANCE);
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+
+    await userEvent.click(theButton(dialog, CANCEL));
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'closed',
+    ).toBeNull();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OPEN_THE_FORM }),
+    );
+    const reopened = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(reopened, SPARKASSE_VALUES);
+  },
+};
+
+// Until saving an edit is built, Save changes sends nothing: no
+// accounts:create, no other request.
+export const EditSaveSendsNothing: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, SPARKASSE_VALUES);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+    await pause(SETTLE_MS);
+
+    await expect(draftsSent(), 'no accounts:create').toEqual([]);
+    await expect(channelsAsked(), 'no request but the list').toEqual([
+      'accounts:list',
+    ]);
   },
 };
 

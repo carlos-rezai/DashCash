@@ -619,6 +619,15 @@ export const CreditCard: Story = {
     await expectField(canvasElement, dialog, SETTLED_FROM, 'settled-two');
     await expect(within(dialog).getByText(SETTLED_HINT)).toBeVisible();
 
+    await userEvent.selectOptions(
+      selectOf(dialog, SETTLED_FROM),
+      'Postbank Giro',
+    );
+    await expect(
+      selectOf(dialog, SETTLED_FROM).value,
+      'the account chosen to settle from',
+    ).toBe('postbank');
+
     const balance = boxOf(fieldOf(dialog, BALANCE_TODAY));
     const goal = boxOf(fieldOf(dialog, GOAL_CAP));
     const settled = boxOf(fieldOf(dialog, SETTLED_FROM));
@@ -669,6 +678,28 @@ export const EmptyAccountId: Story = {
     await expect(
       within(dialog).queryByRole('button', { name: DELETE }),
       'no Delete',
+    ).toBeNull();
+  },
+};
+
+// A present accountId is not the create form: until the edit form is built,
+// the Modal shows neither the fields nor Cancel nor Create account.
+export const AccountIdPresent: Story = {
+  args: { accountId: 'sparkasse' },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await expect(
+      within(dialog).queryByText(NAME, { selector: 'label' }),
+      'no Name field',
+    ).toBeNull();
+    await expect(
+      within(dialog).queryByRole('button', { name: CREATE }),
+      'no Create account',
+    ).toBeNull();
+    await expect(
+      within(dialog).queryByRole('button', { name: CANCEL }),
+      'no Cancel',
     ).toBeNull();
   },
 };

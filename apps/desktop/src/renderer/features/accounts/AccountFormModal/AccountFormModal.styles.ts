@@ -15,7 +15,6 @@ export const FullRow = styled.div`
 // The buttons at the right, a little below the grid.
 export const Actions = styled.div`
   display: flex;
-  align-items: center;
   justify-content: flex-end;
   gap: ${({ theme }) => theme.space.space2};
   padding-top: ${({ theme }) => theme.space.space2};

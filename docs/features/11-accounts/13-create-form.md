@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AccountFormModal, create form
 
@@ -86,3 +86,7 @@ Tests).
   the Select shows a colour only with `showSwatch`, which the prototype
   does not pass, so they change nothing visible (design log Q25;
   `CLAUDE.md`, Design).
+- The actions row's `align-items: center` of `AccountFormModal.dc.html` is
+  left out: both buttons are `md`, whose fixed `height` and `min-height` of
+  `size.controlHeight` make them sit where the default `stretch` puts them,
+  so it changes nothing visible (`CLAUDE.md`, Design).

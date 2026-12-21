@@ -7,7 +7,6 @@ import {
   useSnackbars,
 } from '../../hooks/useSnackbars/useSnackbars.tsx';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
 import { AppSnackbars } from './AppSnackbars.tsx';
 
 // The app-wide snackbar stack on screen (design log D6): AppSnackbars renders
@@ -95,6 +94,23 @@ function shownTitles(canvasElement: HTMLElement): (string | null)[] {
     );
 }
 
+// A deep copy of the element without any id and the `url(#…)` references to
+// them: useId makes an id unique to each render, so two renders only compare
+// equal without them.
+function withoutIds(element: Element): Element {
+  const copy = element.cloneNode(true) as Element;
+  for (const node of [copy, ...copy.querySelectorAll('*')]) {
+    node.removeAttribute('id');
+    for (const attribute of [...node.attributes]) {
+      node.setAttribute(
+        attribute.name,
+        attribute.value.replace(/url\(#[^)]*\)/g, ''),
+      );
+    }
+  }
+  return copy;
+}
+
 async function click(canvasElement: HTMLElement, name: string): Promise<void> {
   await userEvent.click(within(canvasElement).getByRole('button', { name }));
 }
@@ -142,8 +158,7 @@ export const NotifyShowsError: Story = {
       within(canvasElement).getByTestId('reference-host').firstElementChild;
     await expect(
       reference !== null &&
-        stripIds(theRegion(canvasElement).outerHTML) ===
-          stripIds(reference.outerHTML),
+        withoutIds(theRegion(canvasElement)).isEqualNode(withoutIds(reference)),
       'the SnackbarHost with the error snackbar, its title and a close button',
     ).toBe(true);
   },

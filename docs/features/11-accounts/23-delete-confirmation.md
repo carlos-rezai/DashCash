@@ -60,9 +60,14 @@ Tests).
 ## Notes
 
 - Left out: three prototype rules that change nothing visible, so no
-  **Story** can fail without them: `font-size: 14px` and
-  `color: var(--color-text)` on the confirmation text (the Modal's content
-  already gives both), and `display: flex` on the icon's wrapper.
+  **Story** can fail without them: `font-size: 14px` on the confirmation
+  text and `color: var(--color-text)` on the danger box (the Modal's content
+  already gives the size and the page the colour), and `display: flex` on
+  the icon's wrapper.
+- For the refactor: pressing *Delete* removes the focused button, so focus
+  falls out of the dialog's content, as in the mouse-only prototype.
+  Keyboard users should land on the confirmation, on its *Delete account*
+  or *Keep account* button.
 - For the human to confirm or amend the ticket's token sentence ("every value
   a **Theme** token, existing ones reused first"): one token was added,
   `space.accountFormAlertGap` (10 px), the gap between the alert icon and the

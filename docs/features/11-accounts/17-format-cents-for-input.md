@@ -25,11 +25,11 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them.
-- [ ] Tests: `1.529,60`; `90.000,00`; `-86,40`; `0,00`; `0,05`; `-0,05`; a
+- [x] A RED commit adds the domain tests and fails on them.
+- [x] Tests: `1.529,60`; `90.000,00`; `-86,40`; `0,00`; `0,05`; `-0,05`; a
       value above a million; each round-trips through `parseEuros`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

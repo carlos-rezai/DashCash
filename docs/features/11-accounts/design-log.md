@@ -862,3 +862,19 @@ Alternatives:
   and reports them. In the same ticket, `listAccounts` rejects on a
   malformed stored row, which leads to D2's error state, and that branch
   has a test; the hand-edited lockfile is proven by a clean `npm ci`.
+- **D6. The snackbar store and its host are split, set by the human**
+  (during the build; ticket 14). Deviation: `hooks/` may not import
+  `components/` (`renderer-shared-not-to-ladder` in
+  `.dependency-cruiser.js`), so the store of D3 and D4 cannot render
+  SnackbarHost itself, as ticket 14 first said; its first build failed
+  `lint:deps` and was discarded. The rule is not widened. The store in
+  `hooks/useSnackbars/` imports nothing from the ladder and exposes the
+  stack as `items`; `App/` mounts `SnackbarsProvider` and renders
+  SnackbarHost from the store in `App/AppSnackbars/`, right after the
+  LoadingOverlay as `DashCash.dc.html` mounts it. Stacking follows the
+  existing `zIndex` tokens: snackbars above any Modal, under the loading
+  overlay and the splash. The store's **Stories** import nothing from
+  `components/`; the host's rendering is tested through `App/`. The RED
+  tests committed for ticket 14 are rewritten to match in their own
+  commit. This amends D3's "mounts it with SnackbarHost in the App" and
+  ticket 14's first What to build.

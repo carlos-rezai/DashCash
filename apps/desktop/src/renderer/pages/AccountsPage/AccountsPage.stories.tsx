@@ -11,7 +11,6 @@ import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../test-support/fakeAccounts/fakeAccounts.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
 import { AccountsPage } from './AccountsPage.tsx';
 
 // AccountsPage.dc.html's title and subtitle, verbatim.
@@ -32,6 +31,24 @@ const TAKES_NO_PROPS: [keyof AccountsPageProps] extends [never] ? true : false =
 
 function noop(): void {
   // The reference list is never clicked.
+}
+
+// A copy of what the element holds, without its ids and the `url(#…)`
+// references to them: useId makes an id unique to each render, so two renders
+// of the same markup differ in them alone. The wrapper is the element's
+// contents' place, so the element's own attributes do not count.
+function withoutIds(element: Element): HTMLElement {
+  const copy = document.createElement('div');
+  for (const child of element.childNodes) {
+    copy.append(child.cloneNode(true));
+  }
+  for (const node of copy.querySelectorAll('*')) {
+    node.removeAttribute('id');
+    for (const attribute of node.attributes) {
+      attribute.value = attribute.value.replace(/url\(#[^)]*\)/g, '');
+    }
+  }
+  return copy;
 }
 
 // The page, and beside it, never shown, the PageLayout it should render: the
@@ -113,7 +130,7 @@ export const Accounts: Story = {
 
     const reference = within(canvasElement).getByTestId('reference-page');
     await expect(
-      stripIds(page.innerHTML) === stripIds(reference.innerHTML),
+      withoutIds(page).isEqualNode(withoutIds(reference)),
       'PageLayout with the title, the subtitle and the AccountList',
     ).toBe(true);
   },

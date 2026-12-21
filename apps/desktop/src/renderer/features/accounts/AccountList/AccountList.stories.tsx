@@ -489,7 +489,7 @@ export const FailedRead: Story = {
     const alert = await within(holder).findByRole('alert');
     await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
     await expect(
-      alert.outerHTML === reference(canvasElement, 'error-reference').outerHTML,
+      alert.isEqualNode(reference(canvasElement, 'error-reference')),
       'the error Snackbar with the title alone, no message, action or close',
     ).toBe(true);
     await expect(
@@ -585,7 +585,7 @@ export const Empty: Story = {
     // The plus: Icon plus 22, muted.
     const plus = theSvg(tile);
     await expect(
-      plus.outerHTML === reference(canvasElement, 'plus-reference').outerHTML,
+      plus.isEqualNode(reference(canvasElement, 'plus-reference')),
       'the plus',
     ).toBe(true);
     const plusBox = plus.getBoundingClientRect();
@@ -667,8 +667,9 @@ export const FiveAccounts: Story = {
     );
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
-        items[index]?.outerHTML ===
-          reference(canvasElement, `card-${account.id}`).outerHTML,
+        items[index]?.isEqualNode(
+          reference(canvasElement, `card-${account.id}`),
+        ),
         `card ${String(index)} is ${account.name}'s AccountCard`,
       ).toBe(true);
     }

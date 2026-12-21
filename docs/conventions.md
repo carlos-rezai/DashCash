@@ -37,6 +37,7 @@ feature PR.
 - A story that checks resting colours renders the element, and everything that contains it, inside a container with pointer-events: none until those colours are read, and checks that the element does not match :hover first. Chromium on Linux can apply :hover without pointer movement, and hovering a label also hovers the control it labels, so a wrapper outside the container can still hover the element.
 - A font check compares the family name without quotes: Chromium quotes only names that contain a space.
 - A story checks the visible result, such as an element's position, size or colour, never a computed CSS keyword the browser may rename: compare a label's edge with its cell's, not `justify-content` with `flex-end` (Chromium 159 reports `flow-end`).
+- To compare rendered DOM with a reference, use `isEqualNode`, never the HTML string: attribute order is the framework's detail, not the result.
 
 ## Branches and pull requests
 

@@ -71,6 +71,7 @@ const NOTIFY_EMPTY_KEY = 'Notify with an empty key';
 const NOTIFY_EMPTY_KEY_AGAIN = 'Notify with an empty key again';
 const DISMISS_FIRST_ID = 'Dismiss the first id';
 const DISMISS_FIRST_KEY = 'Dismiss the first key';
+const DISMISS_EMPTY_KEY = 'Dismiss the empty key';
 const ITEMS = 'Items';
 const IDS = 'Returned ids';
 
@@ -152,6 +153,14 @@ function SnackbarsCaller() {
         }}
       >
         {DISMISS_FIRST_KEY}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          dismissKey(EMPTY_KEY);
+        }}
+      >
+        {DISMISS_EMPTY_KEY}
       </button>
       <ul aria-label={ITEMS}>
         {items.map((item) => (
@@ -300,6 +309,22 @@ export const DismissKeyRemoves: Story = {
 
     await expect(shownItems(canvasElement)).toEqual([
       `snackbar-1 | ${SECOND_KEY} | error | ${SECOND_TITLE}`,
+    ]);
+  },
+};
+
+// An empty key is no key for dismissKey either: dismissKey("") matches
+// nothing, so the item notified with key "" and the other both stay.
+export const DismissEmptyKeyRemovesNothing: Story = {
+  play: async ({ canvasElement }) => {
+    await click(canvasElement, NOTIFY_EMPTY_KEY);
+    await click(canvasElement, NOTIFY_SECOND);
+
+    await click(canvasElement, DISMISS_EMPTY_KEY);
+
+    await expect(shownItems(canvasElement)).toEqual([
+      `snackbar-1 | ${EMPTY_KEY} | error | ${EMPTY_TITLE}`,
+      `snackbar-2 | ${SECOND_KEY} | error | ${SECOND_TITLE}`,
     ]);
   },
 };

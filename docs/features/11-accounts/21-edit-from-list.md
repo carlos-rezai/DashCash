@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Edit an account from the Accounts page
 

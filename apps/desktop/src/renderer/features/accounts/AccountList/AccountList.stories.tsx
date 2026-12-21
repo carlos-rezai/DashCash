@@ -96,6 +96,27 @@ const CREATED_NAME = 'Invented Tagesgeld';
 const CREATED_TYPE = 'savings';
 const CREATED_BALANCE = '1.529,60';
 
+// AccountFormModal.dc.html: the edit form's title, its primary and the Goal's
+// label for a spending account.
+const EDIT_TITLE = 'Edit account';
+const SAVE_CHANGES = 'Save changes';
+const GOAL_LABEL = 'Goal · grow by per month';
+
+// The account edited from its card, not the first one: Sparkasse Giro, as the
+// edit form shows it (formatCentsForInput of its Balance today and Goal).
+const EDITED_ID = 'sparkasse';
+const EDITED_VALUES = {
+  name: 'Sparkasse Giro',
+  type: 'spending',
+  balance: '1.529,60',
+  goal: '50,00',
+};
+// What the user enters instead, invented, and the balance as the card shows
+// it (with a no-break space).
+const NEW_NAME = 'Invented Girokonto';
+const NEW_BALANCE = '2.040,15';
+const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
+
 // SPEC section 3: AccountList's one prop, required, taking the account's id.
 // Typecheck fails when it goes, another is added, or it turns optional.
 type AccountListProps = ComponentProps<typeof AccountList>;
@@ -307,6 +328,64 @@ function countCreates(): number {
   return (bridge?.requests ?? []).filter(
     (request) => request.channel === 'accounts:create',
   ).length;
+}
+
+// The accounts:update requests the Fake bridge recorded.
+function updatesSent(): unknown[] {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === 'accounts:update',
+  );
+}
+
+// Where the edited account's card stands in the grid: its place among the
+// sample accounts.
+function editedIndex(): number {
+  const index = SAMPLE_ACCOUNTS.findIndex(
+    (account) => account.id === EDITED_ID,
+  );
+  if (index < 1) {
+    throw new Error('the edited account is missing or first');
+  }
+  return index;
+}
+
+// The edited account's card, at its place in the grid.
+function editedCard(canvasElement: HTMLElement): HTMLElement {
+  const card = itemsOf(canvasElement)[editedIndex()];
+  if (!(card instanceof HTMLElement)) {
+    throw new Error('no edited card');
+  }
+  return card;
+}
+
+// Presses Edit on the edited account's card and returns the edit form, once
+// it has opened, named by its title.
+async function openEdit(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(
+    within(editedCard(canvasElement)).getByRole('button', { name: EDIT }),
+  );
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: EDIT_TITLE }),
+      "Edit opened the account's edit form",
+    ).not.toBeNull();
+  });
+  return within(canvasElement).getByRole('dialog', { name: EDIT_TITLE });
+}
+
+// Every item of the grid equals its copy taken before, node for node.
+async function expectGridAsBefore(
+  canvasElement: HTMLElement,
+  before: Node[],
+): Promise<void> {
+  const items = itemsOf(canvasElement);
+  await expect(items.length, 'as many items').toBe(before.length);
+  for (const [index, item] of items.entries()) {
+    await expect(
+      item.isEqualNode(before[index] ?? null),
+      `item ${String(index)} as it was`,
+    ).toBe(true);
+  }
 }
 
 function renderWithProviders(content: ReactNode) {
@@ -804,5 +883,142 @@ export const CancellingCreate: Story = {
       itemsOf(canvasElement).map((item) => item.outerHTML),
       'the grid unchanged',
     ).toEqual(before);
+  },
+};
+
+// A card's Edit opens AccountFormModal for that account: "Edit account", one
+// dialog, filled with its name, type, Balance today and Goal, with Save
+// changes; the account is not opened and nothing is written.
+export const OpeningEdit: Story = {
+  play: async ({ args, canvasElement }) => {
+    await findTile(canvasElement);
+    release(canvasElement);
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'no form before Edit is pressed',
+    ).toBeNull();
+
+    const form = await openEdit(canvasElement);
+    await expect(
+      within(canvasElement).getAllByRole('dialog').length,
+      'one dialog',
+    ).toBe(1);
+    await expect(
+      within(form).getByLabelText(NAME_LABEL),
+      "the account's name",
+    ).toHaveValue(EDITED_VALUES.name);
+    await expect(
+      within(form).getByLabelText(TYPE_LABEL),
+      "the account's type",
+    ).toHaveValue(EDITED_VALUES.type);
+    await expect(
+      within(form).getByLabelText(BALANCE_LABEL),
+      "the account's Balance today",
+    ).toHaveValue(EDITED_VALUES.balance);
+    await expect(
+      within(form).getByLabelText(GOAL_LABEL),
+      "the account's Goal",
+    ).toHaveValue(EDITED_VALUES.goal);
+    await expect(
+      within(form).getByRole('button', { name: SAVE_CHANGES }),
+      'Save changes',
+    ).toBeVisible();
+    await expect(
+      within(form).queryByRole('button', { name: CREATE }),
+      'no Create account',
+    ).toBeNull();
+    await expect(
+      args.onOpenAccount,
+      'no account opened',
+    ).not.toHaveBeenCalled();
+    await expect(updatesSent(), 'nothing saved').toEqual([]);
+    await expect(countCreates(), 'nothing created').toBe(0);
+  },
+};
+
+// Save changes closes the modal and the card shows the new name and balance
+// at once, in its place, as AccountCard draws the account; every other card
+// and the tile stay as they were.
+export const SavingAnEdit: Story = {
+  play: async ({ args, canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const form = await openEdit(canvasElement);
+    await userEvent.clear(within(form).getByLabelText(NAME_LABEL));
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), NEW_NAME);
+    await userEvent.clear(within(form).getByLabelText(BALANCE_LABEL));
+    await userEvent.type(
+      within(form).getByLabelText(BALANCE_LABEL),
+      NEW_BALANCE,
+    );
+    await userEvent.click(
+      within(form).getByRole('button', { name: SAVE_CHANGES }),
+    );
+
+    await expectNoForm(canvasElement);
+    await expect(updatesSent(), 'one save').toHaveLength(1);
+    await waitFor(async () => {
+      const texts = textsOf(editedCard(canvasElement));
+      await expect(texts, 'the card shows the new name').toContain(NEW_NAME);
+      await expect(texts, 'the card shows the new balance').toContain(
+        SHOWN_NEW_BALANCE,
+      );
+    });
+    const card = editedCard(canvasElement);
+    await expect(
+      textsOf(card),
+      'the old name is gone from the card',
+    ).not.toContain(EDITED_VALUES.name);
+    await expect(
+      card.isEqualNode(reference(canvasElement, `card-${EDITED_ID}`)),
+      "the edited account's AccountCard",
+    ).toBe(true);
+
+    const items = itemsOf(canvasElement);
+    await expect(items, 'five cards and the tile').toHaveLength(
+      SAMPLE_ACCOUNTS.length + 1,
+    );
+    for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
+      await expect(
+        items[index]?.isEqualNode(
+          reference(canvasElement, `card-${account.id}`),
+        ),
+        `card ${String(index)} is ${account.id}'s AccountCard`,
+      ).toBe(true);
+    }
+    await expect(items.at(-1) === tile, 'the tile still last').toBe(true);
+    await expect(
+      args.onOpenAccount,
+      'no account opened',
+    ).not.toHaveBeenCalled();
+  },
+};
+
+// Cancel closes the edit form with the grid as it was, whatever was typed;
+// nothing is saved and no account is opened.
+export const ClosingEdit: Story = {
+  play: async ({ args, canvasElement }) => {
+    await findTile(canvasElement);
+    release(canvasElement);
+    const before = itemsOf(canvasElement).map((item) => item.cloneNode(true));
+
+    const form = await openEdit(canvasElement);
+    await userEvent.clear(within(form).getByLabelText(NAME_LABEL));
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), NEW_NAME);
+    await userEvent.clear(within(form).getByLabelText(BALANCE_LABEL));
+    await userEvent.type(
+      within(form).getByLabelText(BALANCE_LABEL),
+      NEW_BALANCE,
+    );
+    await userEvent.click(within(form).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+    await waitTwoFrames();
+    await expect(updatesSent(), 'nothing saved').toEqual([]);
+    await expectGridAsBefore(canvasElement, before);
+    await expect(
+      args.onOpenAccount,
+      'no account opened',
+    ).not.toHaveBeenCalled();
   },
 };

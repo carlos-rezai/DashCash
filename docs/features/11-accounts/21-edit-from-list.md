@@ -30,16 +30,16 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the AccountList **Stories** and
+- [x] A RED commit adds the AccountList **Stories** and
       `e2e/edit-account.spec.ts`, and fails on them.
-- [ ] AccountList **Stories**: *Edit* on a card opens "Edit account" filled
+- [x] AccountList **Stories**: *Edit* on a card opens "Edit account" filled
       with that account and reports no `onOpenAccount`; *Save changes*
       updates the card and closes the modal; closing leaves the grid as it
       was.
-- [ ] End-to-end test for editing an account in `e2e/`
+- [x] End-to-end test for editing an account in `e2e/`
       (`e2e/edit-account.spec.ts`); it and the existing flows pass against
       the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

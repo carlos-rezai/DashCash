@@ -32,15 +32,15 @@ tests (`CLAUDE.md`, Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the AccountList **Stories** and
+- [x] A RED commit adds the AccountList **Stories** and
       `e2e/create-account.spec.ts`, and fails on them.
-- [ ] AccountList **Stories**: the tile opens "New account"; *Create
+- [x] AccountList **Stories**: the tile opens "New account"; *Create
       account* adds the card at the end of the grid and closes the modal;
       *Cancel* closes it with the grid unchanged.
-- [ ] End-to-end test for creating an account in `e2e/`
+- [x] End-to-end test for creating an account in `e2e/`
       (`e2e/create-account.spec.ts`); it and the existing flows pass
       against the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

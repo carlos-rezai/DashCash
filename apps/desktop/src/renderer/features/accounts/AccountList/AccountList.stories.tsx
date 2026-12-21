@@ -854,15 +854,15 @@ export const CreatingAnAccount: Story = {
     );
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
-        items[index]?.outerHTML ===
-          reference(canvasElement, `card-${account.id}`).outerHTML,
+        items[index]?.isEqualNode(
+          reference(canvasElement, `card-${account.id}`),
+        ),
         `card ${String(index)} is still ${account.name}'s`,
       ).toBe(true);
     }
     const created = items[SAMPLE_ACCOUNTS.length];
     await expect(
-      created?.outerHTML ===
-        reference(canvasElement, `card-${CREATED_ID}`).outerHTML,
+      created?.isEqualNode(reference(canvasElement, `card-${CREATED_ID}`)),
       'the new card after the others',
     ).toBe(true);
     await expect(
@@ -879,7 +879,7 @@ export const CancellingCreate: Story = {
   play: async ({ canvasElement }) => {
     const tile = await findTile(canvasElement);
     release(canvasElement);
-    const before = itemsOf(canvasElement).map((item) => item.outerHTML);
+    const before = itemsOf(canvasElement).map((item) => item.cloneNode(true));
 
     await userEvent.click(tile);
     const form = await findForm(canvasElement);
@@ -893,10 +893,7 @@ export const CancellingCreate: Story = {
     await expectNoForm(canvasElement);
     await waitTwoFrames();
     await expect(countCreates(), 'nothing created').toBe(0);
-    await expect(
-      itemsOf(canvasElement).map((item) => item.outerHTML),
-      'the grid unchanged',
-    ).toEqual(before);
+    await expectGridAsBefore(canvasElement, before);
   },
 };
 

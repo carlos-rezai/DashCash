@@ -162,6 +162,8 @@ const SHOW_OTHERS = 'Show the other snackbars';
 const UPDATE_ERROR = "Couldn't save the changes";
 const CREATE_ERROR_KEY = 'accounts-create';
 const SHOW_CREATE_ERROR = 'Show a notice and a create error';
+const UPDATE_ERROR_KEY = 'accounts-update';
+const SHOW_SAVE_ERRORS = 'Show a create error and an update error';
 
 // The error a rejected delete shows (D3).
 const DELETE_ERROR = "Couldn't delete the account";
@@ -372,6 +374,24 @@ function NoticeAndCreateError() {
       }}
     >
       {SHOW_CREATE_ERROR}
+    </button>
+  );
+}
+
+// A button that shows a rejected create's error and a rejected save's error,
+// each under its key, as the forms show them. With a delete's error they are
+// three, as many as SnackbarHost shows at once.
+function CreateAndUpdateErrors() {
+  const { notify } = useSnackbars();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        notify({ key: CREATE_ERROR_KEY, tone: 'error', title: CREATE_ERROR });
+        notify({ key: UPDATE_ERROR_KEY, tone: 'error', title: UPDATE_ERROR });
+      }}
+    >
+      {SHOW_SAVE_ERRORS}
     </button>
   );
 }
@@ -2530,14 +2550,15 @@ export const RejectedDelete: Story = {
 };
 
 // A rejected delete, then a successful one: the success removes "Couldn't
-// delete the account", and the other snackbars shown beside it stay: one
-// without a key, and a rejected create's error under its own key (D4).
+// delete the account", and the other snackbars shown beside it stay: a
+// rejected create's error and a rejected save's error, each under its own key
+// (D4).
 export const DeleteAfterRejectedDelete: Story = {
   args: { accountId: 'sparkasse', onDeleted: fn() },
   render: (args) =>
     renderWithProviders(
       <>
-        <NoticeAndCreateError />
+        <CreateAndUpdateErrors />
         <WhenReady>
           <AccountFormModal {...args} />
         </WhenReady>
@@ -2551,13 +2572,13 @@ export const DeleteAfterRejectedDelete: Story = {
   play: async ({ args, canvasElement }) => {
     const dialog = await openTheConfirmation(canvasElement);
     await userEvent.click(
-      within(canvasElement).getByRole('button', { name: SHOW_CREATE_ERROR }),
+      within(canvasElement).getByRole('button', { name: SHOW_SAVE_ERRORS }),
     );
     await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
     await waitFor(async () => {
       await expect(shownTitles(canvasElement)).toEqual([
-        OTHER_TITLE,
         CREATE_ERROR,
+        UPDATE_ERROR,
         DELETE_ERROR,
       ]);
     });
@@ -2576,7 +2597,7 @@ export const DeleteAfterRejectedDelete: Story = {
     await expect(
       shownTitles(canvasElement),
       'the error gone, the others kept',
-    ).toEqual([OTHER_TITLE, CREATE_ERROR]);
+    ).toEqual([CREATE_ERROR, UPDATE_ERROR]);
   },
 };
 

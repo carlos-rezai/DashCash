@@ -770,6 +770,12 @@ describe('isAccountDelete', () => {
       case: 'an id it only inherits',
       value: Object.create(VALID_DELETE) as unknown,
     },
+    {
+      case: 'an id it only inherits beside another own key',
+      value: Object.assign(Object.create(VALID_DELETE) as object, {
+        name: 'Invented Giro',
+      }),
+    },
   ])('refuses $case', ({ value }) => {
     expect(isAccountDelete(value)).toBe(false);
   });

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # AccountFormModal, delete confirmation
 

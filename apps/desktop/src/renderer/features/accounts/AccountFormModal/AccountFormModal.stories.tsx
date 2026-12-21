@@ -11,6 +11,7 @@ import {
 } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
+import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
 import {
@@ -18,6 +19,7 @@ import {
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { stripIds } from '../../../test-support/stripIds/stripIds.ts';
 import { AccountsProvider, useAccounts } from '../useAccounts/useAccounts.tsx';
@@ -167,6 +169,31 @@ const EDITED_BALANCE = '2.000,50';
 const EDITED_BALANCE_CENTS = toCents(200_050);
 const EDITED_GOAL = '75';
 const EDITED_GOAL_CENTS = toCents(7_500);
+
+// The delete confirmation's copy of AccountFormModal.dc.html, and the Modal's
+// close button.
+const DELETE_TITLE = 'Delete account';
+const KEEP_ACCOUNT = 'Keep account';
+const DELETE_ACCOUNT = 'Delete account';
+const CLOSE = 'Close';
+
+function confirmationText(name: string): string {
+  return `Delete ${name}? Its imported history and recurring items are removed. This cannot be undone.`;
+}
+
+// AccountFormModal.dc.html, the danger box: a 1 px solid border in the danger
+// colour over the danger tint, --space-4 inside it, the alert icon 18 px in
+// the danger colour and 10 px left of the text; the text wrapping pretty, the
+// name bold. Its actions follow at the Modal's --space-4, with no padding
+// above them. The prototype's 14 px and text colour on the text are what the
+// Modal's content already gives it, so no story can fail without them.
+const BOX_BORDER = 1;
+const BOX_PADDING = 13.6;
+const BOX_GAP = 10;
+const ALERT_SIZE = 18;
+const BOLD = '700';
+const DANGER = '#ed8c80';
+const DANGER_TINT = 'color-mix(in srgb, #e8877b 14%, transparent)';
 
 // How long a story gives the page to answer before it checks that nothing
 // more happened.
@@ -552,6 +579,13 @@ function References() {
       </FormField>,
     ],
     ['cancel', <Button variant="secondary" label={CANCEL} />],
+    ['delete', <Button variant="danger" icon="trash" label={DELETE} />],
+    ['keep-account', <Button variant="secondary" label={KEEP_ACCOUNT} />],
+    [
+      'delete-account',
+      <Button variant="danger" icon="trash" label={DELETE_ACCOUNT} />,
+    ],
+    ['alert', <Icon glyph="alert" size={ALERT_SIZE} />],
     [
       'create-disabled',
       <Button variant="primary" icon="check" label={CREATE} disabled />,
@@ -1975,5 +2009,380 @@ export const EditSecondPressWhilePending: Story = {
     });
     await expect(args.onClose).not.toHaveBeenCalled();
     await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// The danger box of the confirmation, found by the name in bold: the box, its
+// text, its icon and the bold name.
+function dangerBoxOf(
+  dialog: HTMLElement,
+  name: string,
+): {
+  box: HTMLElement;
+  text: HTMLElement;
+  icon: SVGElement;
+  bold: HTMLElement;
+} {
+  const bold = within(dialog).getByText(name, { selector: 'strong' });
+  const text = bold.parentElement;
+  const box = text?.parentElement ?? null;
+  const icon = box?.querySelector('svg') ?? null;
+  if (text === null || box === null || icon === null) {
+    throw new Error(`no danger box for ${name}`);
+  }
+  return { box, text, icon, bold };
+}
+
+// The confirmation's form is gone: no field, no Cancel, no Save changes, no
+// Delete.
+async function expectNoForm(dialog: HTMLElement): Promise<void> {
+  await expect(within(dialog).queryByRole('textbox'), 'no field').toBeNull();
+  await expect(within(dialog).queryByRole('combobox'), 'no select').toBeNull();
+  for (const name of [CANCEL, SAVE_CHANGES, DELETE]) {
+    await expect(
+      within(dialog).queryByRole('button', { name }),
+      `no ${name}`,
+    ).toBeNull();
+  }
+}
+
+// The edit form's actions as AccountFormModal.dc.html lays them out: the
+// danger Delete with its trash icon at the left; Cancel and Save changes at
+// the right, --space-2 apart; one row, --space-2 below the grid and last in
+// the panel. The create form's actions stay as Layout pins them, with no
+// Delete (CreateDefaults, EmptyAccountId).
+export const EditActions: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    const remove = theButton(dialog, DELETE);
+    await expect(
+      remove.isEqualNode(reference(canvasElement, 'delete')),
+      'Delete, danger with trash',
+    ).toBe(true);
+
+    const panel = boxOf(dialog);
+    const goal = boxOf(fieldOf(dialog, GOAL_GROW));
+    const del = boxOf(remove);
+    const cancel = boxOf(theButton(dialog, CANCEL));
+    const save = boxOf(theButton(dialog, SAVE_CHANGES));
+    await expect(del.left - panel.left, 'Delete at the left').toBeCloseTo(
+      INSET,
+      1,
+    );
+    await expect(panel.right - save.right, 'save at the right').toBeCloseTo(
+      INSET,
+      1,
+    );
+    await expect(save.left - cancel.right, 'actions gap').toBeCloseTo(
+      ACTIONS_GAP,
+      1,
+    );
+    await expect(del.top, 'Delete beside save').toBeCloseTo(save.top, 1);
+    await expect(cancel.top, 'cancel beside save').toBeCloseTo(save.top, 1);
+    await expect(save.top - goal.bottom, 'actions below the grid').toBeCloseTo(
+      CONTENT_GAP + ACTIONS_PADDING_TOP,
+      1,
+    );
+    await expect(panel.bottom - save.bottom, 'actions last').toBeCloseTo(
+      INSET,
+      1,
+    );
+  },
+};
+
+// Delete replaces the form with the confirmation titled "Delete account",
+// the subtitle of the type kept: the danger box "Delete <name>? Its imported
+// history and recurring items are removed. This cannot be undone." with the
+// name as typed, in bold; Keep account (secondary) and Delete account
+// (danger, trash) at the right, --space-2 apart, --space-4 below the box. The
+// resting colours are read with the pointer held off the frame.
+export const DeleteConfirmation: Story = {
+  args: { accountId: 'sparkasse' },
+  render: (args) =>
+    renderWithProviders(
+      <div data-testid="frame">
+        <WhenReady>
+          <AccountFormModal {...args} />
+        </WhenReady>
+      </div>,
+    ),
+  play: async ({ args, canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.clear(inputOf(form, NAME));
+    await userEvent.type(inputOf(form, NAME), TYPED_NAME);
+    await userEvent.click(theButton(form, DELETE));
+
+    const frame = within(canvasElement).getByTestId('frame');
+    frame.style.pointerEvents = 'none';
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+    await expect(
+      within(canvasElement).getAllByRole('dialog').length,
+      'one dialog',
+    ).toBe(1);
+    await expect(
+      within(dialog).getByText(SPENDING_SUBTITLE),
+      'the subtitle of the type',
+    ).toBeVisible();
+    await expectNoForm(dialog);
+
+    const { box, text, icon, bold } = dangerBoxOf(dialog, TYPED_NAME);
+    await expect(box.textContent, 'the warning').toBe(
+      confirmationText(TYPED_NAME),
+    );
+    await expect(getComputedStyle(bold).fontWeight, 'the name bold').toBe(BOLD);
+
+    await waitFor(async () => {
+      await expect(box.matches(':hover'), 'hovered').toBe(false);
+    });
+    const look = getComputedStyle(box);
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      await expect(
+        look.getPropertyValue(`border-${side}-width`),
+        `${side} border width`,
+      ).toBe(`${String(BOX_BORDER)}px`);
+      await expect(
+        look.getPropertyValue(`border-${side}-style`),
+        `${side} border style`,
+      ).toBe('solid');
+      await expect(
+        look.getPropertyValue(`border-${side}-color`),
+        `${side} border colour`,
+      ).toBe(readComputedColour(DANGER));
+    }
+    await expect(look.backgroundColor, 'the danger tint').toBe(
+      readComputedColour(DANGER_TINT),
+    );
+    await expect(getComputedStyle(icon).color, 'icon colour').toBe(
+      readComputedColour(DANGER),
+    );
+    frame.style.pointerEvents = '';
+
+    await expect(
+      icon.isEqualNode(reference(canvasElement, 'alert')),
+      'the alert icon, 18 px',
+    ).toBe(true);
+    await expect(
+      getComputedStyle(text).getPropertyValue('text-wrap-style'),
+      'text wrap',
+    ).toBe('pretty');
+
+    const panel = boxOf(dialog);
+    const outer = boxOf(box);
+    const glyph = boxOf(icon);
+    const words = boxOf(text);
+    const inside = BOX_BORDER + BOX_PADDING;
+    await expect(outer.left - panel.left, 'box left').toBeCloseTo(INSET, 1);
+    await expect(panel.right - outer.right, 'box right').toBeCloseTo(INSET, 1);
+    await expect(glyph.left - outer.left, 'icon left').toBeCloseTo(inside, 1);
+    await expect(glyph.top - outer.top, 'icon top').toBeCloseTo(inside, 1);
+    await expect(glyph.width, 'icon width').toBeCloseTo(ALERT_SIZE, 1);
+    await expect(words.left - glyph.right, 'icon gap').toBeCloseTo(BOX_GAP, 1);
+    await expect(words.top - outer.top, 'text top').toBeCloseTo(inside, 1);
+    await expect(outer.right - words.right, 'text right').toBeCloseTo(
+      inside,
+      1,
+    );
+    await expect(outer.bottom - words.bottom, 'text bottom').toBeCloseTo(
+      inside,
+      1,
+    );
+
+    const keep = theButton(dialog, KEEP_ACCOUNT);
+    const remove = theButton(dialog, DELETE_ACCOUNT);
+    await expect(
+      keep.isEqualNode(reference(canvasElement, 'keep-account')),
+      'Keep account, secondary',
+    ).toBe(true);
+    await expect(
+      remove.isEqualNode(reference(canvasElement, 'delete-account')),
+      'Delete account, danger with trash',
+    ).toBe(true);
+    const keepBox = boxOf(keep);
+    const removeBox = boxOf(remove);
+    await expect(
+      panel.right - removeBox.right,
+      'Delete account at the right',
+    ).toBeCloseTo(INSET, 1);
+    await expect(removeBox.left - keepBox.right, 'actions gap').toBeCloseTo(
+      ACTIONS_GAP,
+      1,
+    );
+    await expect(keepBox.top, 'keep beside delete').toBeCloseTo(
+      removeBox.top,
+      1,
+    );
+    await expect(
+      keepBox.top - outer.bottom,
+      'actions below the box',
+    ).toBeCloseTo(CONTENT_GAP, 1);
+    await expect(panel.bottom - removeBox.bottom, 'actions last').toBeCloseTo(
+      INSET,
+      1,
+    );
+
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(channelsAsked(), 'no request but the list').toEqual([
+      'accounts:list',
+    ]);
+  },
+};
+
+// Keep account brings back the form as it was, edits included: the edited
+// name, type, balance and goal, the subtitle of the edited type, and Delete
+// again. The confirmation names the name as typed and keeps that subtitle.
+export const KeepAccountRestoresTheForm: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ args, canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.selectOptions(selectOf(form, TYPE), 'Savings');
+    await editSparkasse(form);
+    await userEvent.click(theButton(form, DELETE));
+
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+    await expect(
+      within(dialog).getByText(SAVINGS_SUBTITLE),
+      'the subtitle of the edited type',
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByText(TYPED_NAME, { selector: 'strong' }),
+      'the name as typed',
+    ).toBeVisible();
+    await userEvent.click(theButton(dialog, KEEP_ACCOUNT));
+
+    const restored = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: DELETE_TITLE }),
+      'no confirmation',
+    ).toBeNull();
+    await expectValues(restored, {
+      name: SPACED_NAME,
+      type: 'savings',
+      balance: EDITED_BALANCE,
+      goal: EDITED_GOAL,
+    });
+    await expect(
+      within(restored).getByText(SAVINGS_SUBTITLE),
+      'the subtitle of the edited type',
+    ).toBeVisible();
+    await expect(theButton(restored, DELETE)).toBeEnabled();
+    await expect(theButton(restored, SAVE_CHANGES)).toBeEnabled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(channelsAsked(), 'no request but the list').toEqual([
+      'accounts:list',
+    ]);
+  },
+};
+
+// Opening the form again leaves the confirmation: the edit form, filled with
+// the account's values.
+export const ReopeningLeavesTheConfirmation: Story = {
+  render: () =>
+    renderWithProviders(
+      <WhenReady>
+        <Reopening accountId="sparkasse" />
+      </WhenReady>,
+    ),
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.clear(inputOf(form, NAME));
+    await userEvent.type(inputOf(form, NAME), TYPED_NAME);
+    await userEvent.click(theButton(form, DELETE));
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+
+    await userEvent.click(theButton(dialog, CLOSE));
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'closed',
+    ).toBeNull();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OPEN_THE_FORM }),
+    );
+    const reopened = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: DELETE_TITLE }),
+      'no confirmation',
+    ).toBeNull();
+    await expectValues(reopened, SPARKASSE_VALUES);
+    await expect(theButton(reopened, DELETE)).toBeEnabled();
+  },
+};
+
+// A change of accountId leaves the confirmation: from Sparkasse Giro's to the
+// credit card's edit form, and from the credit card's to the create form.
+export const SwitchingLeavesTheConfirmation: Story = {
+  render: () =>
+    renderWithProviders(
+      <WhenReady>
+        <Switching />
+      </WhenReady>,
+    ),
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.click(theButton(form, DELETE));
+    await findDialog(canvasElement, DELETE_TITLE);
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: EDIT_THE_CARD }),
+    );
+    const card = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: DELETE_TITLE }),
+      'no confirmation for the card',
+    ).toBeNull();
+    await expectValues(card, CARD_VALUES, CARD_LABELS);
+
+    await userEvent.click(theButton(card, DELETE));
+    const confirmation = await findDialog(canvasElement, DELETE_TITLE);
+    await expect(
+      within(confirmation).getByText(CARD_VALUES.name, { selector: 'strong' }),
+      'the card named',
+    ).toBeVisible();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: CREATE_INSTEAD }),
+    );
+    const created = await findDialog(canvasElement);
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: DELETE_TITLE }),
+      'no confirmation for a new account',
+    ).toBeNull();
+    await expectValues(created, {
+      name: '',
+      type: 'spending',
+      balance: '',
+      goal: '',
+    });
+    await expect(
+      within(created).queryByRole('button', { name: DELETE }),
+      'no Delete',
+    ).toBeNull();
+  },
+};
+
+// Until the delete itself (ticket 24), Delete account sends nothing: no
+// request but the list, no onDeleted, no onClose; the confirmation stays.
+export const DeleteAccountSendsNothing: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: renderWhenReady,
+  play: async ({ args, canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.click(theButton(form, DELETE));
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await pause(SETTLE_MS);
+    await expect(channelsAsked(), 'no request but the list').toEqual([
+      'accounts:list',
+    ]);
+    await expect(args.onDeleted).not.toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(
+      await findDialog(canvasElement, DELETE_TITLE),
+      'still the confirmation',
+    ).toBe(dialog);
   },
 };

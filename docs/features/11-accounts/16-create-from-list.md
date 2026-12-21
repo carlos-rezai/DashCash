@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Create an account from the Accounts page
 

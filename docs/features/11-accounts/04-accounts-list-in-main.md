@@ -65,30 +65,30 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them.
-- [ ] `isCents`: safe integers in; fractions, unsafe integers, `NaN` and
+- [x] A RED commit adds the unit tests and fails on them.
+- [x] `isCents`: safe integers in; fractions, unsafe integers, `NaN` and
       non-numbers out.
-- [ ] The **Channel** list holds `accounts:list`.
-- [ ] **Migration** tests: a new **Database** has both tables at version 2;
+- [x] The **Channel** list holds `accounts:list`.
+- [x] **Migration** tests: a new **Database** has both tables at version 2;
       a version-1 **Database** migrates with its settings rows kept.
-- [ ] `listAccounts` against in-memory `node:sqlite`: an empty table reads
+- [x] `listAccounts` against in-memory `node:sqlite`: an empty table reads
       `[]`; rows come back in creation order; the **Balance today** adds
       the corrections; `settledFrom` is the stored id or `null`.
-- [ ] `startApp` with the fake Electron registers the `accounts:list`
+- [x] `startApp` with the fake Electron registers the `accounts:list`
       handler on the opened **Database**.
-- [ ] `listAccounts` rejects on a malformed stored row, with a test.
-- [ ] The contract's package manifest names `@dashcash/domain`; `npm run
+- [x] `listAccounts` rejects on a malformed stored row, with a test.
+- [x] The contract's package manifest names `@dashcash/domain`; `npm run
       lint:deps` passes over the whole repository with no rule widened.
-- [ ] Gate tests: `packages/contract` importing the domain by name passes
+- [x] Gate tests: `packages/contract` importing the domain by name passes
       `lint:deps`, and so does `packages/domain` importing itself by name;
       each fails without the resolution in `.dependency-cruiser.js`. (No
       pin of that file existed, and the domain -> contract sample was
       dropped by the human, because it passes either way.)
-- [ ] The hand-edited lockfile holds: a clean `npm ci` succeeds and
+- [x] The hand-edited lockfile holds: a clean `npm ci` succeeds and
       leaves `package-lock.json` unchanged.
-- [ ] `npm run verify:full` is green.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify:full` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Notes
 

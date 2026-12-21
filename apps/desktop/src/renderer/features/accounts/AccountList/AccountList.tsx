@@ -12,10 +12,6 @@ type AccountListProps = {
 
 const PLUS_SIZE = 22;
 
-function noop(): void {
-  // A card's Edit opens nothing yet.
-}
-
 // The stored accounts as cards in creation order, then the New account tile.
 // Nothing while they load; the read error alone when they cannot be read.
 export function AccountList({ onOpenAccount }: AccountListProps) {
@@ -38,7 +34,10 @@ export function AccountList({ onOpenAccount }: AccountListProps) {
             key={account.id}
             accountId={account.id}
             onOpen={onOpenAccount}
-            onEdit={noop}
+            onEdit={(id) => {
+              setAccountId(id);
+              setOpen(true);
+            }}
           />
         ))}
         <NewTile

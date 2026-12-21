@@ -52,38 +52,8 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
     );
   }, []);
 
-  const createAccount = useCallback(
-    async (draft: AccountDraft): Promise<void> => {
-      await sendAccount(draft);
-      await listAccounts().then(
-        (accounts) => {
-          setRead({ status: 'ready', accounts });
-        },
-        () => {
-          setRead(FAILED);
-        },
-      );
-    },
-    [],
-  );
-
-  const updateAccount = useCallback(
-    async (update: AccountUpdate): Promise<void> => {
-      await sendUpdate(update);
-      await listAccounts().then(
-        (accounts) => {
-          setRead({ status: 'ready', accounts });
-        },
-        () => {
-          setRead(FAILED);
-        },
-      );
-    },
-    [],
-  );
-
-  const deleteAccount = useCallback(async (id: string): Promise<void> => {
-    await sendDelete(id);
+  // The re-read after a write: it never rejects, a failed read sets failed.
+  const reread = useCallback(async (): Promise<void> => {
     await listAccounts().then(
       (accounts) => {
         setRead({ status: 'ready', accounts });
@@ -93,6 +63,30 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
       },
     );
   }, []);
+
+  const createAccount = useCallback(
+    async (draft: AccountDraft): Promise<void> => {
+      await sendAccount(draft);
+      await reread();
+    },
+    [reread],
+  );
+
+  const updateAccount = useCallback(
+    async (update: AccountUpdate): Promise<void> => {
+      await sendUpdate(update);
+      await reread();
+    },
+    [reread],
+  );
+
+  const deleteAccount = useCallback(
+    async (id: string): Promise<void> => {
+      await sendDelete(id);
+      await reread();
+    },
+    [reread],
+  );
 
   const state = useMemo(
     () => ({ ...read, createAccount, updateAccount, deleteAccount }),

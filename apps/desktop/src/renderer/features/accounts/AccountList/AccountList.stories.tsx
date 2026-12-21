@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import {
@@ -80,6 +81,20 @@ const TILE_NAME = /^New account/;
 const READ_ERROR = "Couldn't load your accounts";
 const OPEN_DETAILS = 'Open details';
 const EDIT = 'Edit';
+
+// AccountFormModal.dc.html: the create form's title and its two buttons.
+const FORM_TITLE = 'New account';
+const CREATE = 'Create account';
+const CANCEL = 'Cancel';
+const NAME_LABEL = 'Name';
+const TYPE_LABEL = 'Type';
+const BALANCE_LABEL = 'Balance today';
+
+// The account the user creates: invented, with the Fake bridge's first id.
+const CREATED_ID = 'a101';
+const CREATED_NAME = 'Invented Tagesgeld';
+const CREATED_TYPE = 'savings';
+const CREATED_BALANCE = '1.529,60';
 
 // SPEC section 3: AccountList's one prop, required, taking the account's id.
 // Typecheck fails when it goes, another is added, or it turns optional.
@@ -258,24 +273,64 @@ async function expectFocusRing(element: HTMLElement): Promise<void> {
   await expect(style.outlineOffset, 'outline offset').toBe('2px');
 }
 
+// The create form, once the tile has opened it, named by its title.
+async function findForm(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: FORM_TITLE }),
+      'the tile opened the create form',
+    ).not.toBeNull();
+  });
+  return within(canvasElement).getByRole('dialog', { name: FORM_TITLE });
+}
+
+// The modal has closed.
+async function expectNoForm(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'the modal closed',
+    ).toBeNull();
+  });
+}
+
+// The items of the grid, in order.
+function itemsOf(canvasElement: HTMLElement): Element[] {
+  const tile = within(theHolder(canvasElement)).getByRole('button', {
+    name: TILE_NAME,
+  });
+  return [...gridOf(tile).children];
+}
+
+// How many accounts:create requests the Fake bridge recorded.
+function countCreates(): number {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === 'accounts:create',
+  ).length;
+}
+
 function renderWithProviders(content: ReactNode) {
   return (
     <TodayProvider today={TODAY}>
-      <AccountsProvider>
-        {content}
-        {/* What AccountList.dc.html draws, for the comparison; never shown. */}
-        {SAMPLE_ACCOUNTS.map((account) => (
-          <div hidden key={account.id} data-testid={`card-${account.id}`}>
-            <AccountCard accountId={account.id} onOpen={noop} onEdit={noop} />
+      <SnackbarsProvider>
+        <AccountsProvider>
+          {content}
+          {/* What AccountList.dc.html draws, for the comparison; never shown. */}
+          {[...SAMPLE_ACCOUNTS.map((account) => account.id), CREATED_ID].map(
+            (id) => (
+              <div hidden key={id} data-testid={`card-${id}`}>
+                <AccountCard accountId={id} onOpen={noop} onEdit={noop} />
+              </div>
+            ),
+          )}
+          <div hidden data-testid="plus-reference">
+            <Icon glyph="plus" size={PLUS_SIZE} />
           </div>
-        ))}
-        <div hidden data-testid="plus-reference">
-          <Icon glyph="plus" size={PLUS_SIZE} />
-        </div>
-        <div hidden data-testid="error-reference">
-          <Snackbar tone="error" title={READ_ERROR} />
-        </div>
-      </AccountsProvider>
+          <div hidden data-testid="error-reference">
+            <Snackbar tone="error" title={READ_ERROR} />
+          </div>
+        </AccountsProvider>
+      </SnackbarsProvider>
     </TodayProvider>
   );
 }
@@ -648,5 +703,106 @@ export const OpeningACard: Story = {
       args.onOpenAccount,
       'Edit opens no account',
     ).toHaveBeenCalledTimes(2);
+  },
+};
+
+// The tile opens AccountFormModal for a new account: "New account" with an
+// empty name and Create account; no account is opened.
+export const OpeningCreate: Story = {
+  play: async ({ args, canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'no form before the tile is pressed',
+    ).toBeNull();
+
+    await userEvent.click(tile);
+    const form = await findForm(canvasElement);
+    await expect(
+      within(form).getByLabelText(NAME_LABEL),
+      'an empty name',
+    ).toHaveValue('');
+    await expect(
+      within(form).getByRole('button', { name: CREATE }),
+      'the create button',
+    ).toBeVisible();
+    await expect(
+      args.onOpenAccount,
+      'no account opened',
+    ).not.toHaveBeenCalled();
+  },
+};
+
+// Create account adds the new account's card at the end of the grid, before
+// the tile, and closes the modal.
+export const CreatingAnAccount: Story = {
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    await userEvent.click(tile);
+    const form = await findForm(canvasElement);
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), CREATED_NAME);
+    await userEvent.selectOptions(
+      within(form).getByLabelText(TYPE_LABEL),
+      CREATED_TYPE,
+    );
+    await userEvent.type(
+      within(form).getByLabelText(BALANCE_LABEL),
+      CREATED_BALANCE,
+    );
+    await userEvent.click(within(form).getByRole('button', { name: CREATE }));
+
+    await expectNoForm(canvasElement);
+    await expect(countCreates(), 'one create').toBe(1);
+    const items = itemsOf(canvasElement);
+    await expect(items, 'six cards and the tile').toHaveLength(
+      SAMPLE_ACCOUNTS.length + 2,
+    );
+    for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
+      await expect(
+        items[index]?.outerHTML ===
+          reference(canvasElement, `card-${account.id}`).outerHTML,
+        `card ${String(index)} is still ${account.name}'s`,
+      ).toBe(true);
+    }
+    const created = items[SAMPLE_ACCOUNTS.length];
+    await expect(
+      created?.outerHTML ===
+        reference(canvasElement, `card-${CREATED_ID}`).outerHTML,
+      'the new card after the others',
+    ).toBe(true);
+    await expect(
+      created instanceof HTMLElement &&
+        within(created).queryByText(CREATED_NAME) !== null,
+      'the new card shows its name',
+    ).toBe(true);
+    await expect(items.at(-1) === tile, 'the tile still last').toBe(true);
+  },
+};
+
+// Cancel closes the modal with the grid as it was and nothing created.
+export const CancellingCreate: Story = {
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const before = itemsOf(canvasElement).map((item) => item.outerHTML);
+
+    await userEvent.click(tile);
+    const form = await findForm(canvasElement);
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), CREATED_NAME);
+    await userEvent.type(
+      within(form).getByLabelText(BALANCE_LABEL),
+      CREATED_BALANCE,
+    );
+    await userEvent.click(within(form).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+    await waitTwoFrames();
+    await expect(countCreates(), 'nothing created').toBe(0);
+    await expect(
+      itemsOf(canvasElement).map((item) => item.outerHTML),
+      'the grid unchanged',
+    ).toEqual(before);
   },
 };

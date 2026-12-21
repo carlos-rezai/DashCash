@@ -6,6 +6,7 @@ import {
   type GoalKind,
 } from '@dashcash/domain/accounts/accountTypes/accountTypes';
 import { toCents } from '@dashcash/domain/money/cents/cents';
+import { formatCentsForInput } from '@dashcash/domain/money/formatCentsForInput/formatCentsForInput';
 import { parseEuros } from '@dashcash/domain/money/parseEuros/parseEuros';
 import { useRef, useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
@@ -15,6 +16,7 @@ import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { formatDay } from '../../../utils/formatDay/formatDay.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
 import { hasText } from '../../../utils/hasText/hasText.ts';
 import { useAccounts } from '../useAccounts/useAccounts.tsx';
@@ -44,28 +46,39 @@ const DEFAULT_TYPE: AccountType = 'spending';
 // dismisses it.
 const CREATE_ERROR_KEY = 'accounts-create';
 
-type CreateFormProps = { onClose: () => void };
+type AccountFormProps = { accountId?: string; onClose: () => void };
 
-// The form of a new account. It holds its own values, so each opening of the
-// Modal, which mounts it, starts from empty ones.
-function CreateForm({ onClose }: CreateFormProps) {
+// The form of an account, in its Modal. It holds its own values, so each
+// opening, and each change of accountId, which mount it afresh, starts from
+// the account's values, or from empty ones for a new account. An accountId
+// that names no account fills the empty ones, as store.js does.
+function AccountForm({ accountId, onClose }: AccountFormProps) {
   const { accounts, createAccount } = useAccounts();
   const { notify, dismissKey } = useSnackbars();
   const today = useToday();
+  const editing = hasText(accountId);
+  const account = editing
+    ? accounts.find((candidate) => candidate.id === accountId)
+    : undefined;
   // Set while a create is pending, so a second press does nothing.
   const saving = useRef(false);
-  const [name, setName] = useState('');
-  const [type, setType] = useState<AccountType>(DEFAULT_TYPE);
-  const [balance, setBalance] = useState('');
-  const [goal, setGoal] = useState('');
-  const [settledFrom, setSettledFrom] = useState('');
+  const [name, setName] = useState(account?.name ?? '');
+  const [type, setType] = useState<AccountType>(account?.type ?? DEFAULT_TYPE);
+  const [balance, setBalance] = useState(
+    account === undefined ? '' : formatCentsForInput(account.balanceToday),
+  );
+  const [goal, setGoal] = useState(
+    account === undefined ? '' : formatCentsForInput(account.goal),
+  );
+  const [settledFrom, setSettledFrom] = useState(account?.settledFrom ?? '');
 
   const details = ACCOUNT_TYPE_DETAILS[type];
   const settleOptions = accounts
     .filter(
-      (account) => account.type === 'income' || account.type === 'spending',
+      (candidate) =>
+        candidate.type === 'income' || candidate.type === 'spending',
     )
-    .map((account) => ({ value: account.id, label: account.name }));
+    .map((candidate) => ({ value: candidate.id, label: candidate.name }));
   const settledValue = settleOptions.some(
     (option) => option.value === settledFrom,
   )
@@ -104,7 +117,17 @@ function CreateForm({ onClose }: CreateFormProps) {
   }
 
   return (
-    <>
+    <Modal
+      open
+      title={editing ? 'Edit account' : 'New account'}
+      subtitle={
+        editing
+          ? `${details.label} · ${details.projectionRule}`
+          : 'History is calculated backwards from the balance you enter.'
+      }
+      width={500}
+      onClose={onClose}
+    >
       <Grid>
         <FullRow>
           <FormField label="Name">
@@ -128,7 +151,11 @@ function CreateForm({ onClose }: CreateFormProps) {
         </FormField>
         <FormField
           label={type === 'mortgage' ? 'Restschuld today' : 'Balance today'}
-          hint="The anchor for history and projection."
+          hint={
+            editing
+              ? `A change adds a correction dated ${formatDay(today)}; older months stay as they are.`
+              : 'The anchor for history and projection.'
+          }
         >
           <Input
             value={balance}
@@ -172,33 +199,31 @@ function CreateForm({ onClose }: CreateFormProps) {
         <Button
           variant="primary"
           icon="check"
-          label="Create account"
+          label={editing ? 'Save changes' : 'Create account'}
           disabled={invalid}
-          onClick={save}
+          onClick={editing ? undefined : save}
         />
       </Actions>
-    </>
+    </Modal>
   );
 }
 
-// The Modal that creates an account: Name, Type, Balance today, the Goal and,
-// for a credit card, Settled from. An empty accountId is no accountId.
+// The Modal that creates or edits an account: Name, Type, Balance today, the
+// Goal and, for a credit card, Settled from. An empty accountId is no
+// accountId.
 export function AccountFormModal({
   open,
   accountId,
   onClose,
 }: AccountFormModalProps) {
-  // Editing follows in its own ticket: only the create form is built.
-  const creating = !hasText(accountId);
+  if (!open) {
+    return null;
+  }
   return (
-    <Modal
-      open={open}
-      title="New account"
-      subtitle="History is calculated backwards from the balance you enter."
-      width={500}
+    <AccountForm
+      key={hasText(accountId) ? accountId : ''}
+      accountId={accountId}
       onClose={onClose}
-    >
-      {creating ? <CreateForm onClose={onClose} /> : null}
-    </Modal>
+    />
   );
 }

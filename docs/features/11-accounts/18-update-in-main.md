@@ -41,21 +41,21 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change,
+- [x] A RED commit adds the unit tests and the helper's **Story** change,
       and fails on them.
-- [ ] Guard tests: a valid update passes; a missing or non-string id and
+- [x] Guard tests: a valid update passes; a missing or non-string id and
       each draft failure fail. The **Channel** list holds
       `accounts:update`.
-- [ ] `updateAccount`: the fields stored; a changed balance adds one
+- [x] `updateAccount`: the fields stored; a changed balance adds one
       correction with its day and `listAccounts` shows the entered balance;
       an unchanged balance adds none; the **Anchor** and **Anchor day**
       stay; an unknown id changes nothing; a refused request writes
       nothing.
-- [ ] `startApp` with the fake Electron registers the `accounts:update`
+- [x] `startApp` with the fake Electron registers the `accounts:update`
       handler.
-- [ ] The helper's **Story** shows an update answered by the next
+- [x] The helper's **Story** shows an update answered by the next
       `accounts:list`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

@@ -1,7 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { isAccountUpdate } from '@dashcash/contract';
 import { computeBalanceCorrection } from '@dashcash/domain/accounts/balanceToday/balanceToday';
-import { isCents } from '@dashcash/domain/money/cents/cents';
 import { listAccounts } from '../listAccounts/listAccounts.ts';
 
 // Changes the account the id names: throws, writing nothing, unless the
@@ -36,7 +35,7 @@ export function updateAccount(db: DatabaseSync, request: unknown): void {
         current.balanceToday,
         request.balanceToday,
       );
-      if (isCents(correction) && correction !== 0) {
+      if (correction !== 0) {
         db.prepare(
           'INSERT INTO balance_corrections (account_id, day, cents) VALUES (?, ?, ?)',
         ).run(request.id, request.today, correction);

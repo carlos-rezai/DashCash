@@ -163,6 +163,9 @@ const UPDATE_ERROR = "Couldn't save the changes";
 const CREATE_ERROR_KEY = 'accounts-create';
 const SHOW_CREATE_ERROR = 'Show a notice and a create error';
 
+// The error a rejected delete shows (D3).
+const DELETE_ERROR = "Couldn't delete the account";
+
 // Invented edits of Sparkasse Giro's balance and goal, and their parsed
 // values.
 const EDITED_BALANCE = '2.000,50';
@@ -313,7 +316,13 @@ function theRegion(canvasElement: HTMLElement): HTMLElement {
 // The titles of the snackbars the region shows, from the top; null for a
 // snackbar with none of the known titles.
 function shownTitles(canvasElement: HTMLElement): (string | null)[] {
-  const known = [CREATE_ERROR, UPDATE_ERROR, OTHER_TITLE, OTHER_KEYED_TITLE];
+  const known = [
+    CREATE_ERROR,
+    UPDATE_ERROR,
+    DELETE_ERROR,
+    OTHER_TITLE,
+    OTHER_KEYED_TITLE,
+  ];
   return [
     ...theRegion(canvasElement).querySelectorAll<HTMLElement>(
       '[role="alert"], [role="status"]',
@@ -609,6 +618,13 @@ function References() {
       'update-error',
       <SnackbarHost
         items={[{ id: 'update-error', tone: 'error', title: UPDATE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
+    [
+      'delete-error',
+      <SnackbarHost
+        items={[{ id: 'delete-error', tone: 'error', title: DELETE_ERROR }]}
         onDismiss={noop}
       />,
     ],
@@ -2364,26 +2380,231 @@ export const SwitchingLeavesTheConfirmation: Story = {
   },
 };
 
-// Until the delete itself (ticket 24), Delete account sends nothing: no
-// request but the list, no onDeleted, no onClose; the confirmation stays.
-export const DeleteAccountSendsNothing: Story = {
+// The requests the Fake bridge received on accounts:delete, in order.
+function deletesSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter((request) => request.channel === 'accounts:delete')
+    .map((request) => request.request);
+}
+
+// Waits until the Fake bridge has received this many deletes.
+async function waitForDeletes(count: number): Promise<void> {
+  await waitFor(async () => {
+    await expect(deletesSent(), 'the deletes sent').toHaveLength(count);
+  });
+}
+
+// The modal's callbacks in the order it called them, as DeleteAccount records
+// them.
+let callbacks: string[] = [];
+
+// Presses Delete on the edit form and returns the confirmation.
+async function openTheConfirmation(
+  canvasElement: HTMLElement,
+): Promise<HTMLElement> {
+  const form = await findDialog(canvasElement, EDIT_TITLE);
+  await userEvent.click(theButton(form, DELETE));
+  return findDialog(canvasElement, DELETE_TITLE);
+}
+
+// Delete account sends one accounts:delete with the account's id, then calls
+// onDeleted, then onClose. No other write is sent and no snackbar shows. This
+// replaces ticket 23's DeleteAccountSendsNothing, which pinned that Delete
+// account sent nothing until this ticket.
+export const DeleteAccount: Story = {
   args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: (args) => {
+    const { onDeleted, onClose } = args;
+    return renderWhenReady({
+      ...args,
+      onDeleted: () => {
+        callbacks.push('onDeleted');
+        onDeleted?.();
+      },
+      onClose: () => {
+        callbacks.push('onClose');
+        onClose();
+      },
+    });
+  },
+  beforeEach: () => {
+    callbacks = [];
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await openTheConfirmation(canvasElement);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(deletesSent(), 'one delete with the id').toEqual([
+      { id: 'sparkasse' },
+    ]);
+    await expect(args.onDeleted).toHaveBeenCalledTimes(1);
+    await expect(callbacks, 'onDeleted, then onClose').toEqual([
+      'onDeleted',
+      'onClose',
+    ]);
+    await expect(updatesSent(), 'no accounts:update').toEqual([]);
+    await expect(draftsSent(), 'no accounts:create').toEqual([]);
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// Without onDeleted, Delete account deletes and calls onClose alone.
+export const DeleteAccountWithoutOnDeleted: Story = {
+  args: { accountId: 'sparkasse' },
   render: renderWhenReady,
   play: async ({ args, canvasElement }) => {
-    const form = await findDialog(canvasElement, EDIT_TITLE);
-    await userEvent.click(theButton(form, DELETE));
-    const dialog = await findDialog(canvasElement, DELETE_TITLE);
-
+    const dialog = await openTheConfirmation(canvasElement);
     await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
-    await pause(SETTLE_MS);
-    await expect(channelsAsked(), 'no request but the list').toEqual([
-      'accounts:list',
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(deletesSent(), 'one delete with the id').toEqual([
+      { id: 'sparkasse' },
     ]);
+  },
+};
+
+// A rejected delete keeps the confirmation as it was and shows the error
+// snackbar in the Notifications region: tone error, "Couldn't delete the
+// account", no message, no action, the close button only. It stays until
+// dismissed; a second rejection replaces it. Neither onDeleted nor onClose is
+// called.
+export const RejectedDelete: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:delete'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await openTheConfirmation(canvasElement);
+    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    const before = dialog.cloneNode(true);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([DELETE_ERROR]);
+    });
+    await expect(
+      theRegion(canvasElement).isEqualNode(
+        reference(canvasElement, 'delete-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(deletesSent(), 'one delete').toHaveLength(1);
     await expect(args.onDeleted).not.toHaveBeenCalled();
     await expect(args.onClose).not.toHaveBeenCalled();
     await expect(
       await findDialog(canvasElement, DELETE_TITLE),
       'still the confirmation',
     ).toBe(dialog);
+    await expect(dialog.isEqualNode(before), 'the confirmation as it was').toBe(
+      true,
+    );
+    await expect(theButton(dialog, DELETE_ACCOUNT)).toBeEnabled();
+
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'still shown').toEqual([
+      DELETE_ERROR,
+    ]);
+
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await waitForDeletes(2);
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
+      DELETE_ERROR,
+    ]);
+
+    await userEvent.click(
+      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+    );
+    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(args.onDeleted).not.toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// A rejected delete, then a successful one: the success removes "Couldn't
+// delete the account", and the other snackbars shown beside it stay: one
+// without a key, and a rejected create's error under its own key (D4).
+export const DeleteAfterRejectedDelete: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: (args) =>
+    renderWithProviders(
+      <>
+        <NoticeAndCreateError />
+        <WhenReady>
+          <AccountFormModal {...args} />
+        </WhenReady>
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:delete'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await openTheConfirmation(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_CREATE_ERROR }),
+    );
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([
+        OTHER_TITLE,
+        CREATE_ERROR,
+        DELETE_ERROR,
+      ]);
+    });
+
+    // The next delete succeeds.
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(deletesSent(), 'one successful delete').toEqual([
+      { id: 'sparkasse' },
+    ]);
+    await expect(args.onDeleted).toHaveBeenCalledTimes(1);
+    await expect(
+      shownTitles(canvasElement),
+      'the error gone, the others kept',
+    ).toEqual([OTHER_TITLE, CREATE_ERROR]);
+  },
+};
+
+// While the delete is pending, a second press of Delete account sends no
+// second request, and nothing on screen changes.
+export const DeleteSecondPressWhilePending: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:delete'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await openTheConfirmation(canvasElement);
+    const before = dialog.cloneNode(true);
+
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await waitForDeletes(1);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await pause(SETTLE_MS);
+
+    await expect(deletesSent(), 'no second request').toHaveLength(1);
+    await expect(dialog.isEqualNode(before), 'nothing on screen changed').toBe(
+      true,
+    );
+    await expect(args.onDeleted).not.toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
   },
 };

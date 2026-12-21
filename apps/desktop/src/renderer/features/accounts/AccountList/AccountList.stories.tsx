@@ -117,6 +117,12 @@ const NEW_NAME = 'Invented Girokonto';
 const NEW_BALANCE = '2.040,15';
 const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
 
+// AccountFormModal.dc.html: the edit form's Delete, the confirmation's title
+// and its danger button.
+const DELETE = 'Delete';
+const DELETE_TITLE = 'Delete account';
+const DELETE_ACCOUNT = 'Delete account';
+
 // SPEC section 3: AccountList's one prop, required, taking the account's id.
 // Typecheck fails when it goes, another is added, or it turns optional.
 type AccountListProps = ComponentProps<typeof AccountList>;
@@ -334,6 +340,13 @@ function countCreates(): number {
 function updatesSent(): unknown[] {
   return (bridge?.requests ?? []).filter(
     (request) => request.channel === 'accounts:update',
+  );
+}
+
+// The accounts:delete requests the Fake bridge recorded.
+function deletesSent(): unknown[] {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === 'accounts:delete',
   );
 }
 
@@ -979,6 +992,53 @@ export const SavingAnEdit: Story = {
       SAMPLE_ACCOUNTS.length + 1,
     );
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
+      await expect(
+        items[index]?.isEqualNode(
+          reference(canvasElement, `card-${account.id}`),
+        ),
+        `card ${String(index)} is ${account.id}'s AccountCard`,
+      ).toBe(true);
+    }
+    await expect(items.at(-1) === tile, 'the tile still last').toBe(true);
+    await expect(
+      args.onOpenAccount,
+      'no account opened',
+    ).not.toHaveBeenCalled();
+  },
+};
+
+// Deleting through the modal, Delete then Delete account, closes it and
+// removes the account's card from the grid; every other card, as AccountCard
+// draws its account, and the tile stay in their order. No account is opened.
+export const DeletingAnAccount: Story = {
+  play: async ({ args, canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const form = await openEdit(canvasElement);
+    await userEvent.click(within(form).getByRole('button', { name: DELETE }));
+    await waitFor(async () => {
+      await expect(
+        within(canvasElement).queryByRole('dialog', { name: DELETE_TITLE }),
+        'Delete opened the confirmation',
+      ).not.toBeNull();
+    });
+    const confirmation = within(canvasElement).getByRole('dialog', {
+      name: DELETE_TITLE,
+    });
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: DELETE_ACCOUNT }),
+    );
+
+    await expectNoForm(canvasElement);
+    await expect(deletesSent(), 'one delete').toHaveLength(1);
+    const kept = SAMPLE_ACCOUNTS.filter((account) => account.id !== EDITED_ID);
+    await waitFor(async () => {
+      await expect(itemsOf(canvasElement), 'the card gone').toHaveLength(
+        kept.length + 1,
+      );
+    });
+    const items = itemsOf(canvasElement);
+    for (const [index, account] of kept.entries()) {
       await expect(
         items[index]?.isEqualNode(
           reference(canvasElement, `card-${account.id}`),

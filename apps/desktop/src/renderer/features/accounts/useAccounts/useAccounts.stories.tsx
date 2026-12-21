@@ -15,7 +15,8 @@ import { AccountsProvider, useAccounts } from './useAccounts.tsx';
 // The provider reads accounts:list once at mount: loading until that read
 // settles, then ready with the list, or failed when it rejects. A small
 // writer beside the consumer calls createAccount and shows its outcome; a
-// small updater does the same with updateAccount.
+// small updater does the same with updateAccount, a small deleter with
+// deleteAccount.
 
 // Invented accounts, in an order no sort would give.
 const ACCOUNTS: Account[] = [
@@ -196,9 +197,61 @@ async function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
   await userEvent.click(canvas.getByRole('button', { name: UPDATE_BUTTON }));
 }
 
+// The invented giro a101, which the deleter deletes.
+const DELETED_ID = 'a101';
+
+// EXPECTED_NAMES without a101, the others in their order.
+const NAMES_AFTER_DELETE = ['Invented Savings', 'Invented Card'];
+
+const DELETE_BUTTON = 'Delete the account';
+
+// A small deleter: a button that deletes DELETED_ID through the provider, and
+// the outcome of that write's promise.
+function AccountsDeleter() {
+  const { deleteAccount } = useAccounts();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          deleteAccount(DELETED_ID).then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {DELETE_BUTTON}
+      </button>
+      <p>{`Write: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithDeleter() {
+  return (
+    <AccountsProvider>
+      <AccountsReader />
+      <AccountsDeleter />
+    </AccountsProvider>
+  );
+}
+
+// Waits until the first read has made the provider ready, then deletes.
+async function deleteOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: DELETE_BUTTON }));
+}
+
 // A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
-// later one, the re-read after a write, answers as given; accounts:create and
-// accounts:update succeed.
+// later one, the re-read after a write, answers as given; accounts:create,
+// accounts:update and accounts:delete succeed.
 function installWithReRead(
   reRead: () => Account[] | Promise<Account[]>,
 ): FakeBridge {
@@ -212,6 +265,7 @@ function installWithReRead(
     },
     'accounts:create': () => undefined,
     'accounts:update': () => undefined,
+    'accounts:delete': () => undefined,
   });
 }
 
@@ -465,6 +519,93 @@ export const RejectedUpdateRejects: Story = {
     await expect(bridge.requests, 'the write sent').toContainEqual({
       channel: 'accounts:update',
       request: UPDATE,
+    });
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// deleteAccount sends the id on accounts:delete, then re-reads accounts:list;
+// it resolves with the provider ready and the deleted account gone, the
+// others in their order.
+export const DeleteReReads: Story = {
+  render: renderWithDeleter,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'accounts:list', request: undefined },
+      { channel: 'accounts:delete', request: { id: DELETED_ID } },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(NAMES_AFTER_DELETE);
+  },
+};
+
+// deleteAccount resolves only once the re-read has settled: while the re-read
+// is pending, so is the write.
+export const DeleteWaitsForTheReRead: Story = {
+  render: renderWithDeleter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => new Promise<never>(() => undefined));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: pending')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['accounts:list', 'accounts:delete', 'accounts:list']);
+    await expect(canvas.getByText('Write: pending')).toBeVisible();
+  },
+};
+
+// A re-read that rejects after a successful accounts:delete sets the provider
+// failed, with no accounts, as a failed first read does; deleteAccount still
+// resolves.
+export const FailedReReadAfterDeleteSetsFailed: Story = {
+  render: renderWithDeleter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the write, then the re-read',
+    ).toEqual(['accounts:list', 'accounts:delete', 'accounts:list']);
+  },
+};
+
+// A rejected accounts:delete makes deleteAccount reject; the provider stays
+// ready with the accounts it had.
+export const RejectedDeleteRejects: Story = {
+  render: renderWithDeleter,
+  beforeEach: () => {
+    bridge = installFakeAccounts(ACCOUNTS, { failing: ['accounts:delete'] });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(bridge.requests, 'the write sent').toContainEqual({
+      channel: 'accounts:delete',
+      request: { id: DELETED_ID },
     });
     await expect(canvas.getByText('Status: ready')).toBeVisible();
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);

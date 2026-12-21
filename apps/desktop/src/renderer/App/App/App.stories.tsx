@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
+import { SnackbarHost } from '../../components/SnackbarHost/SnackbarHost.tsx';
 import { AccountsProvider } from '../../features/accounts/index.ts';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
@@ -97,7 +98,7 @@ const ROUTE_IS_A_PAGE_AND_AN_ACCOUNT: Exactly<
 > = true;
 
 function noop(): void {
-  // A reference Sidebar is never clicked.
+  // A reference Sidebar or SnackbarHost is never clicked.
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
@@ -565,6 +566,43 @@ export const VersionUnderTheLogo: Story = {
       appInfoRequests(),
       'one read of app:info, with no request value',
     ).toEqual([{ channel: 'app:info', request: undefined }]);
+  },
+};
+
+// SnackbarHost's accessible name.
+const NOTIFICATIONS = 'Notifications';
+
+// The shell renders the app-wide snackbar stack once (ticket 14): exactly one
+// region named "Notifications", the SnackbarHost with no items, and no
+// snackbar in it.
+export const NotificationsRegion: Story = {
+  render: () => (
+    <>
+      {renderApp('dashboard', VERSION)}
+      <div hidden data-testid="reference-notifications">
+        <SnackbarHost items={[]} onDismiss={noop} />
+      </div>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await expectShows(canvasElement, 'dashboard', VERSION);
+
+    const regions = within(theApp(canvasElement)).queryAllByRole('region', {
+      name: NOTIFICATIONS,
+    });
+    await expect(regions.length, 'one Notifications region').toBe(1);
+    const [region] = regions;
+    const reference = within(canvasElement).getByTestId(
+      'reference-notifications',
+    ).firstElementChild;
+    await expect(
+      region !== undefined &&
+        reference !== null &&
+        sameMarkup(region, reference),
+      'the SnackbarHost with no items',
+    ).toBe(true);
+    await expect(region?.textContent, 'no snackbar').toBe('');
   },
 };
 

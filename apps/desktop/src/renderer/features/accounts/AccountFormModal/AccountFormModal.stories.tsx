@@ -1132,7 +1132,7 @@ export const EditSaveDisabledUntilValid: Story = {
     await userEvent.clear(name);
     await expect(save, 'no name').toBeDisabled();
     await expect(
-      save.outerHTML === reference(canvasElement, 'save-disabled').outerHTML,
+      save.isEqualNode(reference(canvasElement, 'save-disabled')),
       'Save changes, primary with check, disabled',
     ).toBe(true);
 

@@ -57,19 +57,19 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: the create defaults (title, subtitle, placeholder,
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: the create defaults (title, subtitle, placeholder,
       Spending, the hints); a mortgage's labels ("Restschuld today", "Goal
       · reduce by per month"); a credit card's "Settled from" with its
       first option, its cap goal label and hint; a credit card with no
       account to settle from (an empty Select).
-- [ ] **Stories**: *Create account* disabled for a blank name and for an
+- [x] **Stories**: *Create account* disabled for a blank name and for an
       unparseable balance, enabled once both are valid; *Cancel* calling
       `onClose` and recording no request; reopening resetting the form.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

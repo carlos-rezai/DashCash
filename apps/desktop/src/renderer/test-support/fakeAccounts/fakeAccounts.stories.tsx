@@ -110,6 +110,49 @@ const CREATED_CARD: Account = {
   settledFrom: 'story-a',
 };
 
+// Invented accounts:update requests: the credit card renamed, with a new
+// balance, Goal and Settlement account, and the savings account turned into a
+// spending account.
+const CARD_UPDATE: AccountDraft & { id: string } = {
+  id: 'story-c',
+  name: 'Invented Visa Gold',
+  type: 'card',
+  balanceToday: toCents(-12_345),
+  goal: toCents(7_500),
+  settledFrom: 'story-b',
+  today: '2026-10-26',
+};
+
+const SAVINGS_UPDATE: AccountDraft & { id: string } = {
+  id: 'story-b',
+  name: 'Invented Spending',
+  type: 'spending',
+  balanceToday: toCents(98_760),
+  goal: toCents(0),
+  settledFrom: null,
+  today: '2026-10-27',
+};
+
+// The Accounts the updates make: the same ids in the same places, the fields
+// replaced, the balance as entered, and no Today.
+const UPDATED_CARD: Account = {
+  id: 'story-c',
+  name: 'Invented Visa Gold',
+  type: 'card',
+  balanceToday: toCents(-12_345),
+  goal: toCents(7_500),
+  settledFrom: 'story-b',
+};
+
+const UPDATED_SAVINGS: Account = {
+  id: 'story-b',
+  name: 'Invented Spending',
+  type: 'spending',
+  balanceToday: toCents(98_760),
+  goal: toCents(0),
+  settledFrom: null,
+};
+
 // An invented answer of the app:info Channel.
 const INFO: AppInfo = { version: '4.5.6' };
 
@@ -193,6 +236,33 @@ export const AppendsACreatedAccount: Story = {
       ...EXPECTED_ACCOUNTS,
       CREATED_SAVINGS,
       CREATED_CARD,
+    ]);
+  },
+};
+
+// accounts:update replaces the fields of the account its id names, in its
+// place, and the next accounts:list answers with it.
+export const ReplacesAnUpdatedAccount: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+    const [savings, giro] = EXPECTED_ACCOUNTS;
+
+    await expect(
+      bridge().invoke('accounts:update', CARD_UPDATE),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      savings,
+      giro,
+      UPDATED_CARD,
+    ]);
+
+    await expect(
+      bridge().invoke('accounts:update', SAVINGS_UPDATE),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      UPDATED_SAVINGS,
+      giro,
+      UPDATED_CARD,
     ]);
   },
 };

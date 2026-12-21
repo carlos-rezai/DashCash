@@ -21,6 +21,7 @@ const OTHER_HANDLERS = {
   'settings:write': () => undefined,
   'accounts:list': () => [],
   'accounts:create': () => undefined,
+  'accounts:update': () => undefined,
 };
 const DEV_URL = 'http://localhost:5173';
 

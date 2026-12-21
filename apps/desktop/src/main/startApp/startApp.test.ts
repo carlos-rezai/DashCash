@@ -191,7 +191,120 @@ describe('startApp', () => {
       { channel: 'settings:write', when: 'after-ready' },
       { channel: 'accounts:list', when: 'after-ready' },
       { channel: 'accounts:create', when: 'after-ready' },
+      { channel: 'accounts:update', when: 'after-ready' },
     ]);
+  });
+
+  describe('accounts:update', () => {
+    // An invented Account draft of a giro, with Today as its Anchor day.
+    const GIRO_DRAFT = {
+      name: 'Invented Giro',
+      type: 'income',
+      balanceToday: 354_612,
+      goal: 5_000,
+      settledFrom: null,
+      today: '2026-10-01',
+    } as const;
+
+    // Every row of both accounts tables, read through the app's own
+    // connection.
+    function storedRows(): {
+      accounts: Record<string, unknown>[];
+      corrections: Record<string, unknown>[];
+    } {
+      const [database] = watch.connections();
+      const read = (sql: string) =>
+        database
+          ?.prepare(sql)
+          .all()
+          .map((row) => ({ ...row })) ?? [];
+      return {
+        accounts: read(
+          'SELECT name, type, anchor_cents, anchor_day, goal_cents, settled_from FROM accounts ORDER BY rowid',
+        ),
+        corrections: read(
+          'SELECT day, cents FROM balance_corrections ORDER BY id',
+        ),
+      };
+    }
+
+    // Creates the giro through accounts:create and answers its id.
+    async function createGiro(fake: ReturnType<typeof start>): Promise<string> {
+      await fake.invoke('accounts:create', GIRO_DRAFT);
+      const accounts = (await fake.invoke('accounts:list')) as { id: string }[];
+      const [account] = accounts;
+      if (account === undefined) {
+        throw new Error('accounts:create stored no account');
+      }
+      return account.id;
+    }
+
+    it('changes the account in the Database it opened, with a Balance correction dated Today, so that accounts:list answers with the balance entered, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const id = await createGiro(fake);
+
+      await expect(
+        fake.invoke('accounts:update', {
+          ...GIRO_DRAFT,
+          id,
+          name: 'Invented Giro renamed',
+          balanceToday: 366_372,
+          goal: 7_500,
+          today: '2026-10-26',
+        }),
+      ).resolves.toBeUndefined();
+
+      expect(storedRows()).toStrictEqual({
+        accounts: [
+          {
+            name: 'Invented Giro renamed',
+            type: 'income',
+            anchor_cents: 354_612,
+            anchor_day: '2026-10-01',
+            goal_cents: 7_500,
+            settled_from: null,
+          },
+        ],
+        corrections: [{ day: '2026-10-26', cents: 11_760 }],
+      });
+      await expect(fake.invoke('accounts:list')).resolves.toStrictEqual([
+        {
+          id,
+          name: 'Invented Giro renamed',
+          type: 'income',
+          balanceToday: 366_372,
+          goal: 7_500,
+          settledFrom: null,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const id = await createGiro(fake);
+      await expect(
+        fake.invoke('accounts:update', { ...GIRO_DRAFT, id, goal: 7_500 }),
+      ).resolves.toBeUndefined();
+      const before = storedRows();
+
+      await expect(
+        fake.invoke('accounts:update', { ...GIRO_DRAFT, id, name: '' }),
+      ).rejects.toThrow();
+      await expect(
+        fake.invoke('accounts:update', {
+          ...GIRO_DRAFT,
+          id,
+          balanceToday: 366_372,
+          type: 'card',
+          settledFrom: 'acc-invented-unknown',
+        }),
+      ).rejects.toThrow();
+
+      expect(storedRows()).toStrictEqual(before);
+    });
   });
 
   describe('accounts:create', () => {
@@ -649,7 +762,8 @@ describe('startApp', () => {
 
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
-    // settings:write, accounts:list and accounts:create), then the window.
+    // settings:write, accounts:list, accounts:create and accounts:update),
+    // then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -663,6 +777,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

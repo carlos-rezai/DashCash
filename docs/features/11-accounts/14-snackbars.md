@@ -69,22 +69,22 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `useSnackbars` unit test and the **Stories**
+- [x] A RED commit adds the `useSnackbars` unit test and the **Stories**
       (store, AppSnackbars, App), and fails on them.
-- [ ] `useSnackbars()` outside a provider throws an error naming
+- [x] `useSnackbars()` outside a provider throws an error naming
       `SnackbarsProvider`.
-- [ ] Store **Stories** (no import from `components/` or above): `notify`
+- [x] Store **Stories** (no import from `components/` or above): `notify`
       adds an item; a second `notify` with the same `key` replaces it, with
       another key stacks it; `dismiss` removes it; `dismissKey` removes the
       item with that key and leaves the others; the returned ids are
       `snackbar-1`, `snackbar-2`; the **Accessibility check** passes.
-- [ ] AppSnackbars **Stories**: `notify` shows an error snackbar with its
+- [x] AppSnackbars **Stories**: `notify` shows an error snackbar with its
       title in the Notifications region; its close button removes it; the
       **Accessibility check** passes.
-- [ ] App **Story**: the App renders the Notifications region, empty;
+- [x] App **Story**: the App renders the Notifications region, empty;
       every existing App **Story** still passes.
-- [ ] `npm run lint:deps` passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run lint:deps` passes.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

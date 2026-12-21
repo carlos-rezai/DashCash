@@ -41,20 +41,20 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/updateAccount` unit test and the
+- [x] A RED commit adds the `api/updateAccount` unit test and the
       **Stories** (modal, provider), and fails on them.
-- [ ] `updateAccount` returns the **Bridge**'s promise for
+- [x] `updateAccount` returns the **Bridge**'s promise for
       `accounts:update` with the update it is given.
-- [ ] Modal **Stories**: save recording one `accounts:update` with the
+- [x] Modal **Stories**: save recording one `accounts:update` with the
       exact request (the id, `today` `2026-10-26`) and calling `onClose`; a
       rejected save keeping the form and showing the error snackbar
       "Couldn't save the changes"; a rejected save, then a successful
       one, removing "Couldn't save the changes" while another snackbar
       shown beside it stays (D4); a second press while pending
       recording no second request.
-- [ ] Provider **Story**: `updateAccount` re-reads the list; a rejected
+- [x] Provider **Story**: `updateAccount` re-reads the list; a rejected
       write rejects.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

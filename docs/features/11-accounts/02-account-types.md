@@ -41,14 +41,14 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them.
-- [ ] Tests: the order of `ACCOUNT_TYPES`; each type's label, **Goal kind**
+- [x] A RED commit adds the domain tests and fails on them.
+- [x] Tests: the order of `ACCOUNT_TYPES`; each type's label, **Goal kind**
       and **Projection rule** exactly; `isAccountType` for each type and
       for other strings, `undefined` and non-strings.
-- [ ] `docs/conventions.md`'s Folder structure lists `accounts/` among the
+- [x] `docs/conventions.md`'s Folder structure lists `accounts/` among the
       domain folders.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

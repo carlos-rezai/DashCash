@@ -5,13 +5,17 @@ import {
   type AccountType,
   type GoalKind,
 } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import { toCents } from '@dashcash/domain/money/cents/cents';
 import { parseEuros } from '@dashcash/domain/money/parseEuros/parseEuros';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
+import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
+import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
 import { hasText } from '../../../utils/hasText/hasText.ts';
 import { useAccounts } from '../useAccounts/useAccounts.tsx';
 import { Actions, FullRow, Grid } from './AccountFormModal.styles.ts';
@@ -36,12 +40,20 @@ const TYPE_OPTIONS = ACCOUNT_TYPES.map((type) => ({
 
 const DEFAULT_TYPE: AccountType = 'spending';
 
+// The snackbar key of the error a rejected create shows; a successful create
+// dismisses it.
+const CREATE_ERROR_KEY = 'accounts-create';
+
 type CreateFormProps = { onClose: () => void };
 
 // The form of a new account. It holds its own values, so each opening of the
 // Modal, which mounts it, starts from empty ones.
 function CreateForm({ onClose }: CreateFormProps) {
-  const { accounts } = useAccounts();
+  const { accounts, createAccount } = useAccounts();
+  const { notify, dismissKey } = useSnackbars();
+  const today = useToday();
+  // Set while a create is pending, so a second press does nothing.
+  const saving = useRef(false);
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>(DEFAULT_TYPE);
   const [balance, setBalance] = useState('');
@@ -59,7 +71,37 @@ function CreateForm({ onClose }: CreateFormProps) {
   )
     ? settledFrom
     : (settleOptions[0]?.value ?? '');
-  const invalid = name.trim() === '' || parseEuros(balance) === null;
+  const balanceToday = parseEuros(balance);
+  const invalid = name.trim() === '' || balanceToday === null;
+
+  function save() {
+    if (saving.current || balanceToday === null || name.trim() === '') {
+      return;
+    }
+    saving.current = true;
+    createAccount({
+      name: name.trim(),
+      type,
+      balanceToday,
+      goal: parseEuros(goal) ?? toCents(0),
+      settledFrom: type === 'card' ? settledValue || null : null,
+      today: formatIsoDay(today),
+    }).then(
+      () => {
+        saving.current = false;
+        dismissKey(CREATE_ERROR_KEY);
+        onClose();
+      },
+      () => {
+        saving.current = false;
+        notify({
+          key: CREATE_ERROR_KEY,
+          tone: 'error',
+          title: "Couldn't create the account",
+        });
+      },
+    );
+  }
 
   return (
     <>
@@ -132,6 +174,7 @@ function CreateForm({ onClose }: CreateFormProps) {
           icon="check"
           label="Create account"
           disabled={invalid}
+          onClick={save}
         />
       </Actions>
     </>
@@ -139,8 +182,7 @@ function CreateForm({ onClose }: CreateFormProps) {
 }
 
 // The Modal that creates an account: Name, Type, Balance today, the Goal and,
-// for a credit card, Settled from. An empty accountId is no accountId. Saving
-// follows in its own ticket.
+// for a credit card, Settled from. An empty accountId is no accountId.
 export function AccountFormModal({
   open,
   accountId,

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # AccountFormModal, create save
 
@@ -49,14 +49,14 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests (`formatIsoDay`,
+- [x] A RED commit adds the unit tests (`formatIsoDay`,
       `api/createAccount`) and the **Stories** (modal, provider), and fails
       on them.
-- [ ] `formatIsoDay`: zero padding; a local midnight east of Greenwich
+- [x] `formatIsoDay`: zero padding; a local midnight east of Greenwich
       stays the same day.
-- [ ] `createAccount` returns the **Bridge**'s promise for
+- [x] `createAccount` returns the **Bridge**'s promise for
       `accounts:create` with the draft it is given.
-- [ ] Modal **Stories**: save recording one `accounts:create` with the
+- [x] Modal **Stories**: save recording one `accounts:create` with the
       exact draft (`today` `2026-10-26`) and calling `onClose`; an
       unparseable goal saved as 0; a credit card saved with its
       `settledFrom`, another type with `null`; a rejected save keeping the
@@ -66,9 +66,9 @@ Tests).
       removing "Couldn't create the account" while another snackbar
       shown beside it stays (D4); a second press while pending recording no second
       request.
-- [ ] Provider **Story**: `createAccount` re-reads the list; a rejected
+- [x] Provider **Story**: `createAccount` re-reads the list; a rejected
       write rejects; a failed re-read sets `failed` and still resolves.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

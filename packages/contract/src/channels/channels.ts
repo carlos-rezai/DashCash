@@ -32,12 +32,17 @@ export type AccountDraft = {
   today: string;
 };
 
+// An account the page asks to change: an Account draft with the id of the
+// account.
+export type AccountUpdate = AccountDraft & { id: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
   'settings:write': { request: UserSettings; response: undefined };
   'accounts:list': { request: undefined; response: Account[] };
   'accounts:create': { request: AccountDraft; response: undefined };
+  'accounts:update': { request: AccountUpdate; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -49,6 +54,7 @@ const CHANNEL_SET = {
   'settings:write': true,
   'accounts:list': true,
   'accounts:create': true,
+  'accounts:update': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -169,6 +175,15 @@ export function isAccountDraft(value: unknown): value is AccountDraft {
     (settledFrom === null ||
       (type === 'card' && typeof settledFrom === 'string')) &&
     isIsoDay(today)
+  );
+}
+
+// An accounts:update request: an Account draft that also has an id (a string).
+export function isAccountUpdate(value: unknown): value is AccountUpdate {
+  return (
+    isAccountDraft(value) &&
+    'id' in value &&
+    typeof (value as { id: unknown }).id === 'string'
   );
 }
 

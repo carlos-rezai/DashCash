@@ -65,7 +65,9 @@ const FIRST_CREATED_ID = 101;
 // Installs the Fake bridge with an in-memory copy of the accounts that
 // answers accounts:list with a copy, in order, and accounts:create by
 // appending the account (its Balance today as given, no Today) with the ids
-// a101, a102 and so on, which the next accounts:list returns.
+// a101, a102 and so on, which the next accounts:list returns, and accounts:update
+// by replacing the fields of the account its id names, in its place, with the
+// Balance today as entered.
 export function installFakeAccounts(
   accounts: Account[],
   options: FakeAccountsOptions = {},
@@ -85,6 +87,20 @@ export function installFakeAccounts(
         settledFrom: request.settledFrom,
       });
       nextId += 1;
+      return undefined;
+    },
+    'accounts:update': (request) => {
+      const index = store.findIndex((account) => account.id === request.id);
+      if (index !== -1) {
+        store[index] = {
+          id: request.id,
+          name: request.name,
+          type: request.type,
+          balanceToday: request.balanceToday,
+          goal: request.goal,
+          settledFrom: request.settledFrom,
+        };
+      }
       return undefined;
     },
   };

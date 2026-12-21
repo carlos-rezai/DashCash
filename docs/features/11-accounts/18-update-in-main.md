@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Update in main
 

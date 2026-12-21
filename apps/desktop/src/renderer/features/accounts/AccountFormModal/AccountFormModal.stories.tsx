@@ -21,7 +21,6 @@ import {
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
-import { stripIds } from '../../../test-support/stripIds/stripIds.ts';
 import { AccountsProvider, useAccounts } from '../useAccounts/useAccounts.tsx';
 import { AccountFormModal } from './AccountFormModal.tsx';
 
@@ -469,10 +468,6 @@ function cleanedCopyOf(element: Element): Element {
     }
   }
   return copy;
-}
-
-function markupOf(element: Element): string {
-  return cleanedCopyOf(element).outerHTML;
 }
 
 async function expectField(
@@ -1679,8 +1674,9 @@ export const RejectedSave: Story = {
       await expect(shownTitles(canvasElement)).toEqual([CREATE_ERROR]);
     });
     await expect(
-      stripIds(theRegion(canvasElement).outerHTML) ===
-        stripIds(reference(canvasElement, 'create-error').outerHTML),
+      theRegion(canvasElement).isEqualNode(
+        reference(canvasElement, 'create-error'),
+      ),
       'the error snackbar, its title and a close button only',
     ).toBe(true);
     await expect(draftsSent(), 'one create').toHaveLength(1);
@@ -1776,7 +1772,7 @@ export const SecondPressWhilePending: Story = {
       goal: TYPED_GOAL,
       goalLabel: GOAL_GROW,
     });
-    const before = markupOf(dialog);
+    const before = cleanedCopyOf(dialog);
 
     await userEvent.click(theButton(dialog, CREATE));
     await waitForDrafts(1);
@@ -1784,7 +1780,10 @@ export const SecondPressWhilePending: Story = {
     await pause(SETTLE_MS);
 
     await expect(draftsSent(), 'no second request').toHaveLength(1);
-    await expect(markupOf(dialog), 'nothing on screen changed').toBe(before);
+    await expect(
+      cleanedCopyOf(dialog).isEqualNode(before),
+      'nothing on screen changed',
+    ).toBe(true);
     await expectValues(dialog, {
       name: TYPED_NAME,
       type: 'spending',

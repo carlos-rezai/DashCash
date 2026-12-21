@@ -1,4 +1,4 @@
-import type { Account, AccountDraft } from '@dashcash/contract';
+import type { Account, AccountDraft, AccountUpdate } from '@dashcash/contract';
 import {
   createContext,
   useCallback,
@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createAccount as sendAccount } from '../api/createAccount/createAccount.ts';
 import { listAccounts } from '../api/listAccounts/listAccounts.ts';
+import { updateAccount as sendUpdate } from '../api/updateAccount/updateAccount.ts';
 
 type AccountsRead = {
   status: 'loading' | 'ready' | 'failed';
@@ -21,6 +22,8 @@ type AccountsState = AccountsRead & {
   // settled and rejects only when the write rejects; a failed re-read sets
   // the status to failed.
   createAccount: (draft: AccountDraft) => Promise<void>;
+  // The same for the changes to an account.
+  updateAccount: (update: AccountUpdate) => Promise<void>;
 };
 
 const LOADING: AccountsRead = { status: 'loading', accounts: [] };
@@ -61,9 +64,24 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
     [],
   );
 
+  const updateAccount = useCallback(
+    async (update: AccountUpdate): Promise<void> => {
+      await sendUpdate(update);
+      await listAccounts().then(
+        (accounts) => {
+          setRead({ status: 'ready', accounts });
+        },
+        () => {
+          setRead(FAILED);
+        },
+      );
+    },
+    [],
+  );
+
   const state = useMemo(
-    () => ({ ...read, createAccount }),
-    [read, createAccount],
+    () => ({ ...read, createAccount, updateAccount }),
+    [read, createAccount, updateAccount],
   );
 
   return (

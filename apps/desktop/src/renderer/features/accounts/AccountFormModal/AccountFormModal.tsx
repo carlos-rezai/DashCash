@@ -42,9 +42,12 @@ const TYPE_OPTIONS = ACCOUNT_TYPES.map((type) => ({
 
 const DEFAULT_TYPE: AccountType = 'spending';
 
-// The snackbar key of the error a rejected create shows; a successful create
-// dismisses it.
+// The snackbar key and title of the error a rejected save shows; a successful
+// save dismisses it.
 const CREATE_ERROR_KEY = 'accounts-create';
+const CREATE_ERROR_TITLE = "Couldn't create the account";
+const UPDATE_ERROR_KEY = 'accounts-update';
+const UPDATE_ERROR_TITLE = "Couldn't save the changes";
 
 type AccountFormProps = { accountId?: string; onClose: () => void };
 
@@ -53,14 +56,14 @@ type AccountFormProps = { accountId?: string; onClose: () => void };
 // the account's values, or from empty ones for a new account. An accountId
 // that names no account fills the empty ones, as store.js does.
 function AccountForm({ accountId, onClose }: AccountFormProps) {
-  const { accounts, createAccount } = useAccounts();
+  const { accounts, createAccount, updateAccount } = useAccounts();
   const { notify, dismissKey } = useSnackbars();
   const today = useToday();
   const editing = hasText(accountId);
   const account = editing
     ? accounts.find((candidate) => candidate.id === accountId)
     : undefined;
-  // Set while a create is pending, so a second press does nothing.
+  // Set while a save is pending, so a second press does nothing.
   const saving = useRef(false);
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? DEFAULT_TYPE);
@@ -92,25 +95,30 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
       return;
     }
     saving.current = true;
-    createAccount({
+    const draft = {
       name: name.trim(),
       type,
       balanceToday,
       goal: parseEuros(goal) ?? toCents(0),
       settledFrom: type === 'card' ? settledValue || null : null,
       today: formatIsoDay(today),
-    }).then(
+    };
+    const errorKey = editing ? UPDATE_ERROR_KEY : CREATE_ERROR_KEY;
+    const write = editing
+      ? updateAccount({ ...draft, id: accountId })
+      : createAccount(draft);
+    write.then(
       () => {
         saving.current = false;
-        dismissKey(CREATE_ERROR_KEY);
+        dismissKey(errorKey);
         onClose();
       },
       () => {
         saving.current = false;
         notify({
-          key: CREATE_ERROR_KEY,
+          key: errorKey,
           tone: 'error',
-          title: "Couldn't create the account",
+          title: editing ? UPDATE_ERROR_TITLE : CREATE_ERROR_TITLE,
         });
       },
     );
@@ -201,7 +209,7 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
           icon="check"
           label={editing ? 'Save changes' : 'Create account'}
           disabled={invalid}
-          onClick={editing ? undefined : save}
+          onClick={save}
         />
       </Actions>
     </Modal>

@@ -483,7 +483,7 @@ async function expectCard(
 
   // Edit: the secondary sm Button with the pencil.
   await expect(
-    edit.outerHTML === reference(canvasElement, 'edit-reference').outerHTML,
+    edit.isEqualNode(reference(canvasElement, 'edit-reference')),
     'the Edit button',
   ).toBe(true);
   await expect(edit.matches(':hover'), 'edit hovered').toBe(false);
@@ -511,7 +511,7 @@ async function expectCard(
   await expect(content.right, 'no padding right').toBeCloseTo(openBox.right, 1);
   const arrow = theSvg(open);
   await expect(
-    arrow.outerHTML === reference(canvasElement, 'arrow-reference').outerHTML,
+    arrow.isEqualNode(reference(canvasElement, 'arrow-reference')),
     'the arrow',
   ).toBe(true);
   await expect(getComputedStyle(arrow).color, 'arrow colour').toBe(

@@ -38,15 +38,15 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: *Delete* only on edit, on the left of the actions; the
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: *Delete* only on edit, on the left of the actions; the
       confirmation with its title, the danger box and the typed name in
       bold; *Keep account* restoring the form with its edits; reopening
       showing the form, not the confirmation.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify:full` is green (the confirmation is reachable in the
+- [x] `npm run verify:full` is green (the confirmation is reachable in the
       app through a card's *Edit*).
 
 ## Blocked by
@@ -56,3 +56,17 @@ Tests).
 ## User stories addressed
 
 - User stories 57, 58, 59, 65, 67
+
+## Notes
+
+- Left out: three prototype rules that change nothing visible, so no
+  **Story** can fail without them: `font-size: 14px` and
+  `color: var(--color-text)` on the confirmation text (the Modal's content
+  already gives both), and `display: flex` on the icon's wrapper.
+- For the human to confirm or amend the ticket's token sentence ("every value
+  a **Theme** token, existing ones reused first"): one token was added,
+  `space.accountFormAlertGap` (10 px), the gap between the alert icon and the
+  warning. `space3` is 10.2 px, so the story's 10 px fails with it, and the
+  twelve other `space` tokens holding 10 px belong to other components;
+  borrowing one breaks the theme's per-component naming (as in
+  `10-account-list.md`).

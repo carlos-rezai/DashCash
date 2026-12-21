@@ -377,6 +377,9 @@ export const theme = {
     loadingOverlayGap: '14px',
     loadingOverlayPaddingY: '28px',
     loadingOverlayPaddingX: '32px',
+    // AccountFormModal.dc.html: the gap between the delete confirmation's
+    // alert icon and its warning
+    accountFormAlertGap: '10px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element

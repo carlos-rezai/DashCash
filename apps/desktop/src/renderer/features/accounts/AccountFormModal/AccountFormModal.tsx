@@ -14,13 +14,23 @@ import { Modal } from '../../../components/Modal/Modal.tsx';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
+import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
 import { formatDay } from '../../../utils/formatDay/formatDay.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
 import { hasText } from '../../../utils/hasText/hasText.ts';
 import { useAccounts } from '../useAccounts/useAccounts.tsx';
-import { Actions, FullRow, Grid } from './AccountFormModal.styles.ts';
+import {
+  Actions,
+  AlertIcon,
+  ConfirmActions,
+  DangerBox,
+  FullRow,
+  Grid,
+  Spacer,
+  Warning,
+} from './AccountFormModal.styles.ts';
 
 type AccountFormModalProps = {
   open: boolean;
@@ -41,6 +51,9 @@ const TYPE_OPTIONS = ACCOUNT_TYPES.map((type) => ({
 }));
 
 const DEFAULT_TYPE: AccountType = 'spending';
+
+// The size of the alert icon in the delete confirmation.
+const ALERT_SIZE = 18;
 
 // The snackbar key and title of the error a rejected save shows; a successful
 // save dismisses it.
@@ -74,6 +87,9 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
     account === undefined ? '' : formatCentsForInput(account.goal),
   );
   const [settledFrom, setSettledFrom] = useState(account?.settledFrom ?? '');
+  // Set once Delete asks for its confirmation, which replaces the form; the
+  // values above stay, so Keep account brings the form back as it was.
+  const [confirming, setConfirming] = useState(false);
 
   const details = ACCOUNT_TYPE_DETAILS[type];
   const settleOptions = accounts
@@ -124,15 +140,47 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
     );
   }
 
+  const subtitle = editing
+    ? `${details.label} · ${details.projectionRule}`
+    : 'History is calculated backwards from the balance you enter.';
+
+  if (confirming) {
+    return (
+      <Modal
+        open
+        title="Delete account"
+        subtitle={subtitle}
+        width={500}
+        onClose={onClose}
+      >
+        <DangerBox>
+          <AlertIcon>
+            <Icon glyph="alert" size={ALERT_SIZE} />
+          </AlertIcon>
+          <Warning>
+            Delete <strong>{name}</strong>? Its imported history and recurring
+            items are removed. This cannot be undone.
+          </Warning>
+        </DangerBox>
+        <ConfirmActions>
+          <Button
+            variant="secondary"
+            label="Keep account"
+            onClick={() => {
+              setConfirming(false);
+            }}
+          />
+          <Button variant="danger" icon="trash" label="Delete account" />
+        </ConfirmActions>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open
       title={editing ? 'Edit account' : 'New account'}
-      subtitle={
-        editing
-          ? `${details.label} · ${details.projectionRule}`
-          : 'History is calculated backwards from the balance you enter.'
-      }
+      subtitle={subtitle}
       width={500}
       onClose={onClose}
     >
@@ -203,6 +251,19 @@ function AccountForm({ accountId, onClose }: AccountFormProps) {
         ) : null}
       </Grid>
       <Actions>
+        {editing ? (
+          <>
+            <Button
+              variant="danger"
+              icon="trash"
+              label="Delete"
+              onClick={() => {
+                setConfirming(true);
+              }}
+            />
+            <Spacer />
+          </>
+        ) : null}
         <Button variant="secondary" label="Cancel" onClick={onClose} />
         <Button
           variant="primary"

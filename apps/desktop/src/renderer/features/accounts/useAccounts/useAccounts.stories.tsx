@@ -197,8 +197,8 @@ async function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
 }
 
 // A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
-// later one, the re-read after a write, answers as given; accounts:create
-// succeeds.
+// later one, the re-read after a write, answers as given; accounts:create and
+// accounts:update succeed.
 function installWithReRead(
   reRead: () => Account[] | Promise<Account[]>,
 ): FakeBridge {
@@ -211,6 +211,7 @@ function installWithReRead(
         : reRead();
     },
     'accounts:create': () => undefined,
+    'accounts:update': () => undefined,
   });
 }
 
@@ -400,6 +401,52 @@ export const UpdateReReads: Story = {
     ]);
     await expect(canvas.getByText('Status: ready')).toBeVisible();
     await expect(listedNames(canvasElement)).toEqual(UPDATED_NAMES);
+  },
+};
+
+// updateAccount resolves only once the re-read has settled: while the re-read
+// is pending, so is the write.
+export const UpdateWaitsForTheReRead: Story = {
+  render: renderWithUpdater,
+  beforeEach: () => {
+    bridge = installWithReRead(() => new Promise<never>(() => undefined));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await updateOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: pending')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['accounts:list', 'accounts:update', 'accounts:list']);
+    await expect(canvas.getByText('Write: pending')).toBeVisible();
+  },
+};
+
+// A re-read that rejects after a successful accounts:update sets the provider
+// failed, with no accounts, as a failed first read does; updateAccount still
+// resolves.
+export const FailedReReadAfterUpdateSetsFailed: Story = {
+  render: renderWithUpdater,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await updateOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the write, then the re-read',
+    ).toEqual(['accounts:list', 'accounts:update', 'accounts:list']);
   },
 };
 

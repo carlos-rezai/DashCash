@@ -2169,6 +2169,7 @@ export const DeleteConfirmation: Story = {
     ).toBe('pretty');
 
     const panel = boxOf(dialog);
+    await expect(panel.width, 'width').toBeCloseTo(WIDTH, 1);
     const outer = boxOf(box);
     const glyph = boxOf(icon);
     const words = boxOf(text);

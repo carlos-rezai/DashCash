@@ -36,6 +36,9 @@ export type AccountDraft = {
 // account.
 export type AccountUpdate = AccountDraft & { id: string };
 
+// An account the page asks to delete: the id of the account alone.
+export type AccountDelete = { id: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -43,6 +46,7 @@ export type ChannelMap = {
   'accounts:list': { request: undefined; response: Account[] };
   'accounts:create': { request: AccountDraft; response: undefined };
   'accounts:update': { request: AccountUpdate; response: undefined };
+  'accounts:delete': { request: AccountDelete; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -55,6 +59,7 @@ const CHANNEL_SET = {
   'accounts:list': true,
   'accounts:create': true,
   'accounts:update': true,
+  'accounts:delete': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -183,6 +188,20 @@ export function isAccountUpdate(value: unknown): value is AccountUpdate {
   return (
     isAccountDraft(value) &&
     'id' in value &&
+    typeof (value as { id: unknown }).id === 'string'
+  );
+}
+
+// An accounts:delete request: an object with exactly one own key, an id that
+// is a string.
+export function isAccountDelete(value: unknown): value is AccountDelete {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 1 &&
+    keys[0] === 'id' &&
     typeof (value as { id: unknown }).id === 'string'
   );
 }

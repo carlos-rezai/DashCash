@@ -37,18 +37,18 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change,
+- [x] A RED commit adds the unit tests and the helper's **Story** change,
       and fails on them.
-- [ ] Guard tests: `{ id }` passes; a missing or non-string id and extra
+- [x] Guard tests: `{ id }` passes; a missing or non-string id and extra
       keys fail. The **Channel** list holds `accounts:delete`.
-- [ ] `deleteAccount`: the account and its corrections gone; a card settled
+- [x] `deleteAccount`: the account and its corrections gone; a card settled
       from it reads `settledFrom: null`; an unknown id changes nothing; a
       refused request writes nothing.
-- [ ] `startApp` with the fake Electron registers the `accounts:delete`
+- [x] `startApp` with the fake Electron registers the `accounts:delete`
       handler, and the handler map names all seven **Channels**.
-- [ ] The helper's **Story** shows a delete removing the account and
+- [x] The helper's **Story** shows a delete removing the account and
       clearing the Visa Card's `settledFrom`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

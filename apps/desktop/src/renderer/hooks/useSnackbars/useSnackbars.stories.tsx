@@ -58,11 +58,17 @@ const SECOND_KEY = 'second';
 const FIRST_TITLE = 'Couldn’t save Invented Giro';
 const FIRST_AGAIN_TITLE = 'Couldn’t save Invented Giro again';
 const SECOND_TITLE = 'Couldn’t delete Invented Card';
+// An empty key is no key, as in store.js: two of these stack.
+const EMPTY_KEY = '';
+const EMPTY_TITLE = 'Couldn’t load Invented Savings';
+const EMPTY_AGAIN_TITLE = 'Couldn’t load Invented Savings again';
 
 // The consumer's buttons, the list of items and the list of returned ids.
 const NOTIFY_FIRST = 'Notify first';
 const NOTIFY_FIRST_AGAIN = 'Notify first again';
 const NOTIFY_SECOND = 'Notify second';
+const NOTIFY_EMPTY_KEY = 'Notify with an empty key';
+const NOTIFY_EMPTY_KEY_AGAIN = 'Notify with an empty key again';
 const DISMISS_FIRST_ID = 'Dismiss the first id';
 const DISMISS_FIRST_KEY = 'Dismiss the first key';
 const ITEMS = 'Items';
@@ -114,6 +120,22 @@ function SnackbarsCaller() {
         }}
       >
         {NOTIFY_SECOND}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          notifyError(EMPTY_KEY, EMPTY_TITLE);
+        }}
+      >
+        {NOTIFY_EMPTY_KEY}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          notifyError(EMPTY_KEY, EMPTY_AGAIN_TITLE);
+        }}
+      >
+        {NOTIFY_EMPTY_KEY_AGAIN}
       </button>
       <button
         type="button"
@@ -236,6 +258,20 @@ export const OtherKeyStacks: Story = {
     await expect(shownItems(canvasElement)).toEqual([
       `snackbar-1 | ${FIRST_KEY} | error | ${FIRST_TITLE}`,
       `snackbar-2 | ${SECOND_KEY} | error | ${SECOND_TITLE}`,
+    ]);
+  },
+};
+
+// An empty key is no key (store.js filters with `t.key && ...`): two notifies
+// with key "" stack and replace nothing.
+export const EmptyKeyStacks: Story = {
+  play: async ({ canvasElement }) => {
+    await click(canvasElement, NOTIFY_EMPTY_KEY);
+    await click(canvasElement, NOTIFY_EMPTY_KEY_AGAIN);
+
+    await expect(shownItems(canvasElement)).toEqual([
+      `snackbar-1 | ${EMPTY_KEY} | error | ${EMPTY_TITLE}`,
+      `snackbar-2 | ${EMPTY_KEY} | error | ${EMPTY_AGAIN_TITLE}`,
     ]);
   },
 };

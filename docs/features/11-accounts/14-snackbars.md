@@ -86,6 +86,14 @@ Tests).
 - [x] `npm run lint:deps` passes.
 - [x] `npm run verify` is green.
 
+## Notes
+
+- The store's `SnackbarItem` leaves out `icon` and `actionIcon`, which
+  SnackbarHost's `items` have: both are typed `IconName` from `primitives/`,
+  and `hooks/` may not import `primitives/` (D6). No ticket of this feature
+  needs them. A later ticket that shows an icon snackbar must decide how
+  the store carries icon names.
+
 ## Blocked by
 
 None — can start immediately.

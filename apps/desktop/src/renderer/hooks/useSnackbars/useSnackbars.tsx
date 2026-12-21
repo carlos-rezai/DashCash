@@ -49,7 +49,8 @@ export function SnackbarsProvider({ children }: { children: ReactNode }) {
     const id = `snackbar-${String(counter.current)}`;
     setItems((shown) => [
       ...shown.filter(
-        (other) => item.key === undefined || other.key !== item.key,
+        // An empty key is no key, as in store.js: it replaces nothing.
+        (other) => !item.key || other.key !== item.key,
       ),
       { ...item, id },
     ]);
@@ -61,7 +62,8 @@ export function SnackbarsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const dismissKey = useCallback((key: string) => {
-    setItems((shown) => shown.filter((item) => item.key !== key));
+    // An empty key is no key: it matches nothing.
+    setItems((shown) => shown.filter((item) => !key || item.key !== key));
   }, []);
 
   const store = useMemo(

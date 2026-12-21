@@ -41,18 +41,18 @@ Tests).
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them.
-- [ ] **Stories**: the filled form for a positive account (`1.529,60`), a
+- [x] A RED commit adds the **Stories** and fails on them.
+- [x] **Stories**: the filled form for a positive account (`1.529,60`), a
       credit card (`-86,40`, its **Settlement account**) and a goal of 0
       (`0,00`); the live subtitle after a type change; the correction hint
       with **Today**; *Save changes* as the primary label.
-- [ ] **Stories**: an unknown `accountId` showing the create defaults;
+- [x] **Stories**: an unknown `accountId` showing the create defaults;
       switching `accountId` refilling the form; pressing *Save changes*
       recording no `accounts:create`.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

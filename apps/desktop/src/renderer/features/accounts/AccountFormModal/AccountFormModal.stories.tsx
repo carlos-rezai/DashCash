@@ -1070,13 +1070,13 @@ export const EditPositiveAccount: Story = {
     ).toBeNull();
 
     await expect(
-      theButton(dialog, CANCEL).outerHTML ===
-        reference(canvasElement, 'cancel').outerHTML,
+      theButton(dialog, CANCEL).isEqualNode(reference(canvasElement, 'cancel')),
       'Cancel, secondary',
     ).toBe(true);
     await expect(
-      theButton(dialog, SAVE_CHANGES).outerHTML ===
-        reference(canvasElement, 'save-enabled').outerHTML,
+      theButton(dialog, SAVE_CHANGES).isEqualNode(
+        reference(canvasElement, 'save-enabled'),
+      ),
       'Save changes, primary with check, enabled',
     ).toBe(true);
     await expect(

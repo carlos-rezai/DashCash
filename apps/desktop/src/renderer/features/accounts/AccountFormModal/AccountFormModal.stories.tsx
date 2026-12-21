@@ -1,8 +1,14 @@
-import type { Account } from '@dashcash/contract';
+import type { Account, AccountDraft } from '@dashcash/contract';
+import { toCents } from '@dashcash/domain/money/cents/cents';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
+import {
+  SnackbarsProvider,
+  useSnackbars,
+} from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
@@ -13,6 +19,7 @@ import {
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { stripIds } from '../../../test-support/stripIds/stripIds.ts';
 import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
 import { AccountFormModal } from './AccountFormModal.tsx';
 
@@ -76,6 +83,39 @@ const BLANK_NAME = '   ';
 
 // The opener the reopening Story renders beside the form.
 const OPEN_THE_FORM = 'Open the form';
+
+// Today as the draft carries it.
+const TODAY_ISO = '2026-10-26';
+
+// More invented entries: a name with spaces around it, the parsed balance and
+// goal of TYPED_BALANCE and TYPED_GOAL, a credit card's, and a goal that does
+// not parse.
+const SPACED_NAME = '  Invented Giro  ';
+const TYPED_BALANCE_CENTS = toCents(152_960);
+const TYPED_GOAL_CENTS = toCents(5_000);
+const CARD_NAME = 'Invented Card';
+const CARD_BALANCE = '-86,40';
+const CARD_BALANCE_CENTS = toCents(-8_640);
+const CARD_GOAL = '150';
+const CARD_GOAL_CENTS = toCents(15_000);
+const UNPARSEABLE_GOAL = 'abc';
+
+// The Notifications region SnackbarHost renders, each Snackbar's close button,
+// and the error a rejected create shows there.
+const REGION = 'Notifications';
+const DISMISS = 'Dismiss';
+const CREATE_ERROR = "Couldn't create the account";
+
+// Two other invented snackbars, shown beside the error: one without a key, one
+// under a key of its own.
+const OTHER_TITLE = 'Invented notice';
+const OTHER_KEYED_TITLE = 'Invented warning';
+const OTHER_KEY = 'invented-other';
+const SHOW_OTHERS = 'Show the other snackbars';
+
+// How long a story gives the page to answer before it checks that nothing
+// more happened.
+const SETTLE_MS = 50;
 
 function sampleAccount(id: string): Account {
   const account = SAMPLE_ACCOUNTS.find((sample) => sample.id === id);
@@ -156,6 +196,62 @@ let bridge: FakeBridge | undefined;
 
 function channelsAsked(): string[] {
   return (bridge?.requests ?? []).map((request) => request.channel);
+}
+
+// The drafts the Fake bridge received on accounts:create, in order.
+function draftsSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter((request) => request.channel === 'accounts:create')
+    .map((request) => request.request);
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// The Notifications region, and only one.
+function theRegion(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByRole('region', { name: REGION });
+}
+
+// The titles of the snackbars the region shows, from the top; null for a
+// snackbar with none of the known titles.
+function shownTitles(canvasElement: HTMLElement): (string | null)[] {
+  const known = [CREATE_ERROR, OTHER_TITLE, OTHER_KEYED_TITLE];
+  return [
+    ...theRegion(canvasElement).querySelectorAll<HTMLElement>(
+      '[role="alert"], [role="status"]',
+    ),
+  ].map(
+    (snackbar) =>
+      known.find((title) => within(snackbar).queryByText(title) !== null) ??
+      null,
+  );
+}
+
+// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
+// store's items, its close buttons dismissing from the store.
+function Notifications() {
+  const { items, dismiss } = useSnackbars();
+  return <SnackbarHost items={items} onDismiss={dismiss} />;
+}
+
+// A button that shows the two other snackbars.
+function OtherSnackbars() {
+  const { notify } = useSnackbars();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        notify({ tone: 'info', title: OTHER_TITLE });
+        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
+      }}
+    >
+      {SHOW_OTHERS}
+    </button>
+  );
 }
 
 // The open form, named by its title.
@@ -352,6 +448,13 @@ function References() {
       'create-disabled',
       <Button variant="primary" icon="check" label={CREATE} disabled />,
     ],
+    [
+      'create-error',
+      <SnackbarHost
+        items={[{ id: 'create-error', tone: 'error', title: CREATE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
   ];
   return (
     <>
@@ -367,10 +470,13 @@ function References() {
 function renderWithProviders(content: ReactNode) {
   return (
     <TodayProvider today={TODAY}>
-      <AccountsProvider>
-        {content}
-        <References />
-      </AccountsProvider>
+      <SnackbarsProvider>
+        <AccountsProvider>
+          {content}
+          <References />
+        </AccountsProvider>
+        <Notifications />
+      </SnackbarsProvider>
     </TodayProvider>
   );
 }
@@ -792,5 +898,348 @@ export const ReopeningResets: Story = {
       goal: '',
     });
     await expect(theButton(reopened, CREATE)).toBeDisabled();
+  },
+};
+
+// Types the name, the balance and, under its label, the goal.
+async function enter(
+  dialog: HTMLElement,
+  entries: { name: string; balance: string; goal: string; goalLabel: string },
+): Promise<void> {
+  await userEvent.type(inputOf(dialog, NAME), entries.name);
+  await userEvent.type(inputOf(dialog, BALANCE_TODAY), entries.balance);
+  await userEvent.type(inputOf(dialog, entries.goalLabel), entries.goal);
+}
+
+// Enters a valid spending account and presses Create account.
+async function enterAndCreate(dialog: HTMLElement): Promise<void> {
+  await enter(dialog, {
+    name: TYPED_NAME,
+    balance: TYPED_BALANCE,
+    goal: TYPED_GOAL,
+    goalLabel: GOAL_GROW,
+  });
+  await userEvent.click(theButton(dialog, CREATE));
+}
+
+// Waits until the Fake bridge has received this many creates.
+async function waitForDrafts(count: number): Promise<void> {
+  await waitFor(async () => {
+    await expect(draftsSent(), 'the creates sent').toHaveLength(count);
+  });
+}
+
+// Create account sends one accounts:create with the draft: the trimmed name,
+// the type, the parsed balance and goal, no Settlement account for a type
+// other than a credit card, and Today as YYYY-MM-DD; then it calls onClose.
+// No snackbar shows.
+export const Save: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enter(dialog, {
+      name: SPACED_NAME,
+      balance: TYPED_BALANCE,
+      goal: TYPED_GOAL,
+      goalLabel: GOAL_GROW,
+    });
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    const draft: AccountDraft = {
+      name: TYPED_NAME,
+      type: 'spending',
+      balanceToday: TYPED_BALANCE_CENTS,
+      goal: TYPED_GOAL_CENTS,
+      settledFrom: null,
+      today: TODAY_ISO,
+    };
+    await expect(draftsSent(), 'one create with the draft').toEqual([draft]);
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// A goal that does not parse is saved as 0.
+export const SaveUnparseableGoal: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enter(dialog, {
+      name: TYPED_NAME,
+      balance: TYPED_BALANCE,
+      goal: UNPARSEABLE_GOAL,
+      goalLabel: GOAL_GROW,
+    });
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    const draft: AccountDraft = {
+      name: TYPED_NAME,
+      type: 'spending',
+      balanceToday: TYPED_BALANCE_CENTS,
+      goal: toCents(0),
+      settledFrom: null,
+      today: TODAY_ISO,
+    };
+    await expect(draftsSent(), 'the goal saved as 0').toEqual([draft]);
+  },
+};
+
+// The credit card a user enters in the stories that save one.
+async function enterCard(dialog: HTMLElement): Promise<void> {
+  await userEvent.selectOptions(selectOf(dialog, TYPE), 'Credit card');
+  await enter(dialog, {
+    name: CARD_NAME,
+    balance: CARD_BALANCE,
+    goal: CARD_GOAL,
+    goalLabel: GOAL_CAP,
+  });
+}
+
+function cardDraft(settledFrom: string | null): AccountDraft {
+  return {
+    name: CARD_NAME,
+    type: 'card',
+    balanceToday: CARD_BALANCE_CENTS,
+    goal: CARD_GOAL_CENTS,
+    settledFrom,
+    today: TODAY_ISO,
+  };
+}
+
+// A credit card is saved with the account chosen under Settled from.
+export const SaveCreditCard: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SETTLING_ACCOUNTS);
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enterCard(dialog);
+    await userEvent.selectOptions(
+      selectOf(dialog, SETTLED_FROM),
+      'Postbank Giro',
+    );
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'the chosen account').toEqual([
+      cardDraft('postbank'),
+    ]);
+  },
+};
+
+// A credit card saved without choosing is saved with the account Settled from
+// shows: the first income or spending account.
+export const SaveCreditCardDefault: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SETTLING_ACCOUNTS);
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enterCard(dialog);
+    await waitFor(async () => {
+      await expect(selectOf(dialog, SETTLED_FROM).value).toBe('sparkasse');
+    });
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'the account shown').toEqual([
+      cardDraft('sparkasse'),
+    ]);
+  },
+};
+
+// A credit card with no income or spending account to settle from is saved
+// with none.
+export const SaveCreditCardNothingToSettleFrom: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(NOTHING_TO_SETTLE_FROM);
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enterCard(dialog);
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'no Settlement account').toEqual([
+      cardDraft(null),
+    ]);
+  },
+};
+
+// An account of another type is saved without a Settlement account, even
+// after one was chosen while the type was a credit card.
+export const SaveOtherTypeAfterCard: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SETTLING_ACCOUNTS);
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enterCard(dialog);
+    await userEvent.selectOptions(
+      selectOf(dialog, SETTLED_FROM),
+      'Postbank Giro',
+    );
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'savings, with no Settlement account').toEqual([
+      { ...cardDraft(null), type: 'savings' },
+    ]);
+  },
+};
+
+// A rejected create keeps the modal open with the form as entered and shows
+// the error snackbar in the Notifications region: tone error, "Couldn't
+// create the account", no message, no action, the close button only. It
+// stays until dismissed; a second rejection replaces it.
+export const RejectedSave: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await enterAndCreate(dialog);
+
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([CREATE_ERROR]);
+    });
+    await expect(
+      stripIds(theRegion(canvasElement).outerHTML) ===
+        stripIds(reference(canvasElement, 'create-error').outerHTML),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(draftsSent(), 'one create').toHaveLength(1);
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(await findDialog(canvasElement), 'still open').toBe(dialog);
+    await expectValues(dialog, {
+      name: TYPED_NAME,
+      type: 'savings',
+      balance: TYPED_BALANCE,
+      goal: TYPED_GOAL,
+    });
+    await expect(theButton(dialog, CREATE)).toBeEnabled();
+
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'still shown').toEqual([
+      CREATE_ERROR,
+    ]);
+
+    await userEvent.click(theButton(dialog, CREATE));
+    await waitForDrafts(2);
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
+      CREATE_ERROR,
+    ]);
+
+    await userEvent.click(
+      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+    );
+    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// A rejected create, then a successful one: the success removes "Couldn't
+// create the account", and the other snackbars shown beside it stay.
+export const SaveAfterRejectedSave: Story = {
+  render: (args) =>
+    renderWithProviders(
+      <>
+        <OtherSnackbars />
+        <AccountFormModal {...args} />
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await enterAndCreate(dialog);
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([
+        OTHER_TITLE,
+        OTHER_KEYED_TITLE,
+        CREATE_ERROR,
+      ]);
+    });
+
+    // The next create succeeds.
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
+    await userEvent.click(theButton(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'one successful create').toHaveLength(1);
+    await expect(
+      shownTitles(canvasElement),
+      'the error gone, the others kept',
+    ).toEqual([OTHER_TITLE, OTHER_KEYED_TITLE]);
+  },
+};
+
+// While the create is pending, a second press of Create account sends no
+// second request, and nothing on screen changes.
+export const SecondPressWhilePending: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await waitForTheAccounts();
+    await enter(dialog, {
+      name: TYPED_NAME,
+      balance: TYPED_BALANCE,
+      goal: TYPED_GOAL,
+      goalLabel: GOAL_GROW,
+    });
+    const before = markupOf(dialog);
+
+    await userEvent.click(theButton(dialog, CREATE));
+    await waitForDrafts(1);
+    await userEvent.click(theButton(dialog, CREATE));
+    await pause(SETTLE_MS);
+
+    await expect(draftsSent(), 'no second request').toHaveLength(1);
+    await expect(markupOf(dialog), 'nothing on screen changed').toBe(before);
+    await expectValues(dialog, {
+      name: TYPED_NAME,
+      type: 'spending',
+      balance: TYPED_BALANCE,
+      goal: TYPED_GOAL,
+    });
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
   },
 };

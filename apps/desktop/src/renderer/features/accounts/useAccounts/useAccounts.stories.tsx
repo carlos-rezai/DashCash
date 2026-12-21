@@ -1,15 +1,20 @@
-import type { Account } from '@dashcash/contract';
+import type { Account, AccountDraft } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { installFakeAccounts } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
-import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import {
+  installFakeBridge,
+  type FakeBridge,
+} from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { AccountsProvider, useAccounts } from './useAccounts.tsx';
 
 // The proof of the accounts provider: a small consumer inside the provider
 // shows the status and the accounts' names, over the fake accounts helper.
 // The provider reads accounts:list once at mount: loading until that read
-// settles, then ready with the list, or failed when it rejects.
+// settles, then ready with the list, or failed when it rejects. A small
+// writer beside the consumer calls createAccount and shows its outcome.
 
 // Invented accounts, in an order no sort would give.
 const ACCOUNTS: Account[] = [
@@ -78,6 +83,80 @@ function listedNames(canvasElement: HTMLElement): (string | null)[] {
   return within(list)
     .queryAllByRole('listitem')
     .map((item) => item.textContent);
+}
+
+// An invented spending account the writer creates, at Today 26 Oct 2026.
+const DRAFT: AccountDraft = {
+  name: 'Invented Spending',
+  type: 'spending',
+  balanceToday: toCents(152_960),
+  goal: toCents(5_000),
+  settledFrom: null,
+  today: '2026-10-26',
+};
+
+const CREATE = 'Create the account';
+
+// A small writer: a button that creates DRAFT through the provider, and the
+// outcome of that write's promise.
+function AccountsWriter() {
+  const { createAccount } = useAccounts();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          createAccount(DRAFT).then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {CREATE}
+      </button>
+      <p>{`Write: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithWriter() {
+  return (
+    <AccountsProvider>
+      <AccountsReader />
+      <AccountsWriter />
+    </AccountsProvider>
+  );
+}
+
+// A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
+// later one, the re-read after a write, answers as given; accounts:create
+// succeeds.
+function installWithReRead(
+  reRead: () => Account[] | Promise<Account[]>,
+): FakeBridge {
+  let reads = 0;
+  return installFakeBridge({
+    'accounts:list': () => {
+      reads += 1;
+      return reads === 1
+        ? ACCOUNTS.map((account) => ({ ...account }))
+        : reRead();
+    },
+    'accounts:create': () => undefined,
+  });
+}
+
+// Waits until the first read has made the provider ready, then creates.
+async function createOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: CREATE }));
 }
 
 const meta = {
@@ -149,5 +228,95 @@ export const OneReadAtMount: Story = {
     await expect(bridge.requests).toEqual([
       { channel: 'accounts:list', request: undefined },
     ]);
+  },
+};
+
+// createAccount sends the draft on accounts:create, then re-reads
+// accounts:list; it resolves with the provider ready and the created account
+// listed last.
+export const CreateReReads: Story = {
+  render: renderWithWriter,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'accounts:list', request: undefined },
+      { channel: 'accounts:create', request: DRAFT },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([
+      ...EXPECTED_NAMES,
+      DRAFT.name,
+    ]);
+  },
+};
+
+// createAccount resolves only once the re-read has settled: while the re-read
+// is pending, so is the write.
+export const CreateWaitsForTheReRead: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => new Promise<never>(() => undefined));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: pending')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['accounts:list', 'accounts:create', 'accounts:list']);
+    await expect(canvas.getByText('Write: pending')).toBeVisible();
+  },
+};
+
+// A rejected accounts:create makes createAccount reject; the provider stays
+// ready with the accounts it had.
+export const RejectedCreateRejects: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installFakeAccounts(ACCOUNTS, { failing: ['accounts:create'] });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(bridge.requests, 'the write sent').toContainEqual({
+      channel: 'accounts:create',
+      request: DRAFT,
+    });
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// A re-read that rejects after a successful accounts:create sets the provider
+// failed, with no accounts, as a failed first read does; createAccount still
+// resolves.
+export const FailedReReadSetsFailed: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the write, then the re-read',
+    ).toEqual(['accounts:list', 'accounts:create', 'accounts:list']);
   },
 };

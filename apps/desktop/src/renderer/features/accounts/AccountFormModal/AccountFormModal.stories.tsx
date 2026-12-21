@@ -1,4 +1,4 @@
-import type { Account, AccountDraft } from '@dashcash/contract';
+import type { Account, AccountDraft, AccountUpdate } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -155,6 +155,19 @@ const OTHER_KEYED_TITLE = 'Invented warning';
 const OTHER_KEY = 'invented-other';
 const SHOW_OTHERS = 'Show the other snackbars';
 
+// The error a rejected save of an edit shows, and the opener that shows the
+// notice and a rejected create's error, under its own key, beside it.
+const UPDATE_ERROR = "Couldn't save the changes";
+const CREATE_ERROR_KEY = 'accounts-create';
+const SHOW_CREATE_ERROR = 'Show a notice and a create error';
+
+// Invented edits of Sparkasse Giro's balance and goal, and their parsed
+// values.
+const EDITED_BALANCE = '2.000,50';
+const EDITED_BALANCE_CENTS = toCents(200_050);
+const EDITED_GOAL = '75';
+const EDITED_GOAL_CENTS = toCents(7_500);
+
 // How long a story gives the page to answer before it checks that nothing
 // more happened.
 const SETTLE_MS = 50;
@@ -273,7 +286,7 @@ function theRegion(canvasElement: HTMLElement): HTMLElement {
 // The titles of the snackbars the region shows, from the top; null for a
 // snackbar with none of the known titles.
 function shownTitles(canvasElement: HTMLElement): (string | null)[] {
-  const known = [CREATE_ERROR, OTHER_TITLE, OTHER_KEYED_TITLE];
+  const known = [CREATE_ERROR, UPDATE_ERROR, OTHER_TITLE, OTHER_KEYED_TITLE];
   return [
     ...theRegion(canvasElement).querySelectorAll<HTMLElement>(
       '[role="alert"], [role="status"]',
@@ -304,6 +317,25 @@ function OtherSnackbars() {
       }}
     >
       {SHOW_OTHERS}
+    </button>
+  );
+}
+
+// A button that shows two other snackbars beside a save's error: one without
+// a key, and a rejected create's error under its key, as the create form
+// shows it. With the save's error they are three, as many as SnackbarHost
+// shows at once.
+function NoticeAndCreateError() {
+  const { notify } = useSnackbars();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        notify({ tone: 'info', title: OTHER_TITLE });
+        notify({ key: CREATE_ERROR_KEY, tone: 'error', title: CREATE_ERROR });
+      }}
+    >
+      {SHOW_CREATE_ERROR}
     </button>
   );
 }
@@ -536,6 +568,13 @@ function References() {
       'create-error',
       <SnackbarHost
         items={[{ id: 'create-error', tone: 'error', title: CREATE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
+    [
+      'update-error',
+      <SnackbarHost
+        items={[{ id: 'update-error', tone: 'error', title: UPDATE_ERROR }]}
         onDismiss={noop}
       />,
     ],
@@ -1247,24 +1286,6 @@ export const EditReopeningRefills: Story = {
   },
 };
 
-// Until saving an edit is built, Save changes sends nothing: no
-// accounts:create, no other request.
-export const EditSaveSendsNothing: Story = {
-  args: { accountId: 'sparkasse' },
-  render: renderWhenReady,
-  play: async ({ canvasElement }) => {
-    const dialog = await findDialog(canvasElement, EDIT_TITLE);
-    await expectValues(dialog, SPARKASSE_VALUES);
-    await userEvent.click(theButton(dialog, SAVE_CHANGES));
-    await pause(SETTLE_MS);
-
-    await expect(draftsSent(), 'no accounts:create').toEqual([]);
-    await expect(channelsAsked(), 'no request but the list').toEqual([
-      'accounts:list',
-    ]);
-  },
-};
-
 // Create account stays disabled while the trimmed name is empty or the
 // balance does not parse, and is enabled once both are valid; no error text
 // appears.
@@ -1693,6 +1714,264 @@ export const SecondPressWhilePending: Story = {
       type: 'spending',
       balance: TYPED_BALANCE,
       goal: TYPED_GOAL,
+    });
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// The updates the Fake bridge received on accounts:update, in order.
+function updatesSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter((request) => request.channel === 'accounts:update')
+    .map((request) => request.request);
+}
+
+// Waits until the Fake bridge has received this many updates.
+async function waitForUpdates(count: number): Promise<void> {
+  await waitFor(async () => {
+    await expect(updatesSent(), 'the updates sent').toHaveLength(count);
+  });
+}
+
+// Replaces Sparkasse Giro's name, with spaces around it, its balance and its
+// goal.
+async function editSparkasse(dialog: HTMLElement): Promise<void> {
+  await userEvent.clear(inputOf(dialog, NAME));
+  await userEvent.type(inputOf(dialog, NAME), SPACED_NAME);
+  await userEvent.clear(inputOf(dialog, BALANCE_TODAY));
+  await userEvent.type(inputOf(dialog, BALANCE_TODAY), EDITED_BALANCE);
+  await userEvent.clear(inputOf(dialog, GOAL_GROW));
+  await userEvent.type(inputOf(dialog, GOAL_GROW), EDITED_GOAL);
+}
+
+// The update editSparkasse makes: Sparkasse Giro's id, the trimmed name, the
+// parsed balance and goal, no Settlement account, and Today as YYYY-MM-DD.
+const SPARKASSE_UPDATE: AccountUpdate = {
+  id: 'sparkasse',
+  name: TYPED_NAME,
+  type: 'spending',
+  balanceToday: EDITED_BALANCE_CENTS,
+  goal: EDITED_GOAL_CENTS,
+  settledFrom: null,
+  today: TODAY_ISO,
+};
+
+// Save changes sends one accounts:update with the update: the account's id,
+// the trimmed name, the type, the parsed balance and goal, no Settlement
+// account for a type other than a credit card, and Today as YYYY-MM-DD; then
+// it calls onClose. No accounts:create is sent and no snackbar shows. This
+// replaces ticket 19's EditSaveSendsNothing, which pinned that Save changes
+// sent nothing until this ticket.
+export const EditSave: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await editSparkasse(dialog);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(updatesSent(), 'one update with the edits').toEqual([
+      SPARKASSE_UPDATE,
+    ]);
+    await expect(draftsSent(), 'no accounts:create').toEqual([]);
+    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// A goal left empty is saved as 0.
+export const EditSaveEmptyGoal: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await editSparkasse(dialog);
+    await userEvent.clear(inputOf(dialog, GOAL_GROW));
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(updatesSent(), 'the goal saved as 0').toEqual([
+      { ...SPARKASSE_UPDATE, goal: toCents(0) },
+    ]);
+  },
+};
+
+// A credit card saved unchanged is saved with its values as the form shows
+// them and its own Settlement account.
+export const EditSaveCreditCard: Story = {
+  args: { accountId: 'card' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SETTLING_ACCOUNTS);
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expectValues(dialog, CARD_VALUES, CARD_LABELS);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    const update: AccountUpdate = {
+      id: 'card',
+      name: CARD_VALUES.name,
+      type: 'card',
+      balanceToday: CARD_BALANCE_CENTS,
+      goal: CARD_GOAL_CENTS,
+      settledFrom: 'postbank',
+      today: TODAY_ISO,
+    };
+    await expect(updatesSent(), 'its own Settlement account').toEqual([update]);
+  },
+};
+
+// A rejected save keeps the modal open with the form as entered and shows the
+// error snackbar in the Notifications region: tone error, "Couldn't save the
+// changes", no message, no action, the close button only. It stays until
+// dismissed; a second rejection replaces it.
+export const EditRejectedSave: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await editSparkasse(dialog);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([UPDATE_ERROR]);
+    });
+    await expect(
+      theRegion(canvasElement).isEqualNode(
+        reference(canvasElement, 'update-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(updatesSent(), 'one update').toHaveLength(1);
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await expect(
+      await findDialog(canvasElement, EDIT_TITLE),
+      'still open',
+    ).toBe(dialog);
+    await expectValues(dialog, {
+      name: SPACED_NAME,
+      type: 'savings',
+      balance: EDITED_BALANCE,
+      goal: EDITED_GOAL,
+    });
+    await expect(theButton(dialog, SAVE_CHANGES)).toBeEnabled();
+
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'still shown').toEqual([
+      UPDATE_ERROR,
+    ]);
+
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+    await waitForUpdates(2);
+    await pause(SETTLE_MS);
+    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
+      UPDATE_ERROR,
+    ]);
+
+    await userEvent.click(
+      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+    );
+    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// A rejected save, then a successful one: the success removes "Couldn't save
+// the changes", and the other snackbars shown beside it stay: one without a
+// key, and a rejected create's error under its own key.
+export const EditSaveAfterRejectedSave: Story = {
+  args: { accountId: 'sparkasse' },
+  render: (args) =>
+    renderWithProviders(
+      <>
+        <NoticeAndCreateError />
+        <WhenReady>
+          <AccountFormModal {...args} />
+        </WhenReady>
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      failing: ['accounts:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_CREATE_ERROR }),
+    );
+    await editSparkasse(dialog);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+    await waitFor(async () => {
+      await expect(shownTitles(canvasElement)).toEqual([
+        OTHER_TITLE,
+        CREATE_ERROR,
+        UPDATE_ERROR,
+      ]);
+    });
+
+    // The next save succeeds.
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+
+    await waitFor(async () => {
+      await expect(args.onClose).toHaveBeenCalledTimes(1);
+    });
+    await expect(updatesSent(), 'one successful update').toEqual([
+      SPARKASSE_UPDATE,
+    ]);
+    await expect(
+      shownTitles(canvasElement),
+      'the error gone, the others kept',
+    ).toEqual([OTHER_TITLE, CREATE_ERROR]);
+  },
+};
+
+// While the save is pending, a second press of Save changes sends no second
+// request, and nothing on screen changes.
+export const EditSecondPressWhilePending: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, EDIT_TITLE);
+    await editSparkasse(dialog);
+    const before = dialog.cloneNode(true);
+
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+    await waitForUpdates(1);
+    await userEvent.click(theButton(dialog, SAVE_CHANGES));
+    await pause(SETTLE_MS);
+
+    await expect(updatesSent(), 'no second request').toHaveLength(1);
+    await expect(dialog.isEqualNode(before), 'nothing on screen changed').toBe(
+      true,
+    );
+    await expectValues(dialog, {
+      name: SPACED_NAME,
+      type: 'spending',
+      balance: EDITED_BALANCE,
+      goal: EDITED_GOAL,
     });
     await expect(args.onClose).not.toHaveBeenCalled();
     await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);

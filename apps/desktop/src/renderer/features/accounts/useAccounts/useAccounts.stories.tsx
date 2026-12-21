@@ -1,4 +1,4 @@
-import type { Account, AccountDraft } from '@dashcash/contract';
+import type { Account, AccountDraft, AccountUpdate } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -14,7 +14,8 @@ import { AccountsProvider, useAccounts } from './useAccounts.tsx';
 // shows the status and the accounts' names, over the fake accounts helper.
 // The provider reads accounts:list once at mount: loading until that read
 // settles, then ready with the list, or failed when it rejects. A small
-// writer beside the consumer calls createAccount and shows its outcome.
+// writer beside the consumer calls createAccount and shows its outcome; a
+// small updater does the same with updateAccount.
 
 // Invented accounts, in an order no sort would give.
 const ACCOUNTS: Account[] = [
@@ -132,6 +133,67 @@ function renderWithWriter() {
       <AccountsWriter />
     </AccountsProvider>
   );
+}
+
+// An invented update of the credit card a102, at Today 26 Oct 2026: renamed,
+// with a new balance and goal.
+const UPDATE: AccountUpdate = {
+  id: 'a102',
+  name: 'Invented Visa',
+  type: 'card',
+  balanceToday: toCents(-1_500),
+  goal: toCents(7_500),
+  settledFrom: 'a101',
+  today: '2026-10-26',
+};
+
+// EXPECTED_NAMES with a102 renamed as UPDATE renames it, in its place.
+const UPDATED_NAMES = ['Invented Savings', 'Invented Giro', 'Invented Visa'];
+
+const UPDATE_BUTTON = 'Update the account';
+
+// A small updater: a button that sends UPDATE through the provider, and the
+// outcome of that write's promise.
+function AccountsUpdater() {
+  const { updateAccount } = useAccounts();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          updateAccount(UPDATE).then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {UPDATE_BUTTON}
+      </button>
+      <p>{`Write: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithUpdater() {
+  return (
+    <AccountsProvider>
+      <AccountsReader />
+      <AccountsUpdater />
+    </AccountsProvider>
+  );
+}
+
+// Waits until the first read has made the provider ready, then updates.
+async function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: UPDATE_BUTTON }));
 }
 
 // A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
@@ -318,5 +380,46 @@ export const FailedReReadSetsFailed: Story = {
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
     ).toEqual(['accounts:list', 'accounts:create', 'accounts:list']);
+  },
+};
+
+// updateAccount sends the update on accounts:update, then re-reads
+// accounts:list; it resolves with the provider ready and the updated account
+// listed in its place.
+export const UpdateReReads: Story = {
+  render: renderWithUpdater,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await updateOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'accounts:list', request: undefined },
+      { channel: 'accounts:update', request: UPDATE },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(UPDATED_NAMES);
+  },
+};
+
+// A rejected accounts:update makes updateAccount reject; the provider stays
+// ready with the accounts it had.
+export const RejectedUpdateRejects: Story = {
+  render: renderWithUpdater,
+  beforeEach: () => {
+    bridge = installFakeAccounts(ACCOUNTS, { failing: ['accounts:update'] });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await updateOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(bridge.requests, 'the write sent').toContainEqual({
+      channel: 'accounts:update',
+      request: UPDATE,
+    });
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
   },
 };

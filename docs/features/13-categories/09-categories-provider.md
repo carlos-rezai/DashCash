@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Categories provider
 
@@ -53,15 +53,15 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/` unit test, the `useCategories` unit test
+- [x] A RED commit adds the `api/` unit test, the `useCategories` unit test
       and the provider's **Story**, and fails on them; the RED checks pass.
-- [ ] `listCategories` sends one request on `categories:list` and returns the
+- [x] `listCategories` sends one request on `categories:list` and returns the
       **Bridge**'s promise itself.
-- [ ] `useCategories()` outside a provider throws an error naming
+- [x] `useCategories()` outside a provider throws an error naming
       `CategoriesProvider`.
-- [ ] **Stories**: `loading` while `categories:list` is pending; `ready` with
+- [x] **Stories**: `loading` while `categories:list` is pending; `ready` with
       the categories in order; `failed` when it rejects; one read at mount.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

@@ -150,6 +150,30 @@ describe('migrateDatabase', () => {
     expect(tables(db)).toStrictEqual(['accounts']);
   });
 
+  it('throws the original error when SQLite has already rolled a migration back, and leaves the previous version and tables', () => {
+    const db = openDb();
+    const rolledBack = migration(
+      2,
+      'create goals, then roll back',
+      `CREATE TABLE goals (id INTEGER PRIMARY KEY, title TEXT NOT NULL);
+       CREATE TRIGGER invented_rollback BEFORE INSERT ON goals
+       BEGIN SELECT RAISE(ROLLBACK, 'invented migration rollback'); END;
+       INSERT INTO goals (title) VALUES ('invented');`,
+    );
+
+    expect(() => {
+      migrateDatabase(db, [CREATE_ACCOUNTS, rolledBack, CREATE_STREAKS]);
+    }).toThrow('invented migration rollback');
+
+    expect(log).toStrictEqual([
+      'create accounts',
+      'create goals, then roll back',
+    ]);
+    expect(schemaVersion(db)).toBe(1);
+    expect(tables(db)).toStrictEqual(['accounts']);
+    expect(db.isTransaction).toBe(false);
+  });
+
   it.each([
     { case: 'a gap', versions: [1, 3], n: 2 },
     { case: 'a list not starting at 1', versions: [2, 3], n: 2 },

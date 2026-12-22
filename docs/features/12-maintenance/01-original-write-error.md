@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The original error of a failed write reaches the caller
 

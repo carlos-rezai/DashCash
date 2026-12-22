@@ -247,4 +247,19 @@ describe('updateAccount', () => {
     }).toThrow();
     expect(readAccountRows(db)).toStrictEqual(before);
   });
+
+  it('throws the original error when SQLite has already rolled back, and leaves the stored data unchanged', () => {
+    storeAccount(db, 'acc-invented-a', 'Invented A');
+    const before = readAccountRows(db);
+    db.exec(`
+      CREATE TRIGGER invented_rollback BEFORE INSERT ON balance_corrections
+      BEGIN SELECT RAISE(ROLLBACK, 'invented correction rollback'); END;
+    `);
+
+    expect(() => {
+      updateAccount(db, { ...GIRO_UPDATE, balanceToday: 164_720 });
+    }).toThrow('invented correction rollback');
+    expect(readAccountRows(db)).toStrictEqual(before);
+    expect(db.isTransaction).toBe(false);
+  });
 });

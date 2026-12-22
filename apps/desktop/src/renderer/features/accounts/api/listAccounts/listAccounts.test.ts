@@ -1,6 +1,7 @@
 import type { Account } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubBridge } from '../../../../test-support/stubBridge/stubBridge.ts';
 import { listAccounts } from './listAccounts.ts';
 
 // listAccounts asks the Bridge for the accounts:list Channel, with no request,
@@ -27,20 +28,6 @@ const ACCOUNTS: Account[] = [
     settledFrom: null,
   },
 ];
-
-type Call = { channel: string; request: unknown };
-
-// Puts a Bridge on window whose invoke records each call and answers with the
-// given promise.
-function stubBridge(answer: Promise<Account[]>): Call[] {
-  const calls: Call[] = [];
-  const invoke = (channel: string, request: unknown): Promise<Account[]> => {
-    calls.push({ channel, request });
-    return answer;
-  };
-  vi.stubGlobal('window', { dashcash: { invoke } });
-  return calls;
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();

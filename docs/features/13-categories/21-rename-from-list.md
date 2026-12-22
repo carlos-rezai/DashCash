@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rename a category from the Categories page
 
@@ -42,16 +42,16 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the CategoryList **Stories** and
+- [x] A RED commit adds the CategoryList **Stories** and
       `e2e/rename-category.spec.ts`, and fails on them; the RED checks pass.
-- [ ] CategoryList **Stories**: *Rename* on a row opens "Rename category"
+- [x] CategoryList **Stories**: *Rename* on a row opens "Rename category"
       filled with that category; *Save* updates the row in place and closes
       the form; Cash renamed keeps its "Built-in" tag; after Groceries is
       recoloured, *New category* preselects colour 1; *New category* after
       *Rename* opens the empty create form.
-- [ ] End-to-end test for renaming a category in `e2e/`
+- [x] End-to-end test for renaming a category in `e2e/`
       (`e2e/rename-category.spec.ts`) against the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

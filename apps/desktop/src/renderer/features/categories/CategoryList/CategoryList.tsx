@@ -27,7 +27,9 @@ import {
 export function CategoryList() {
   const { status, categories } = useCategories();
   const { color } = useTheme();
-  const [creating, setCreating] = useState(false);
+  // The open form: the id of the category it renames, '' for a new one, or null
+  // while it is closed.
+  const [formFor, setFormFor] = useState<string | null>(null);
   if (status === 'loading') {
     return null;
   }
@@ -52,7 +54,7 @@ export function CategoryList() {
             icon="plus"
             label="New category"
             onClick={() => {
-              setCreating(true);
+              setFormFor('');
             }}
           />
         </Bar>
@@ -96,6 +98,9 @@ export function CategoryList() {
                       size="sm"
                       icon="pencil"
                       title="Rename"
+                      onClick={() => {
+                        setFormFor(category.id);
+                      }}
                     />
                     <Button
                       variant="ghost"
@@ -116,9 +121,10 @@ export function CategoryList() {
         </Table>
       </Card>
       <CategoryFormModal
-        open={creating}
+        open={formFor !== null}
+        categoryId={formFor ?? ''}
         onClose={() => {
-          setCreating(false);
+          setFormFor(null);
         }}
       />
     </>

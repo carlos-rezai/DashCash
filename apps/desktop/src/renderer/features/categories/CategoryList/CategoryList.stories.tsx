@@ -1,0 +1,774 @@
+import type { ComponentProps } from 'react';
+import type { Category } from '@dashcash/contract';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import styled from 'styled-components';
+import { expect, waitFor, within } from 'storybook/test';
+import { Card } from '../../../components/Card/Card.tsx';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
+import { Tag } from '../../../primitives/Tag/Tag.tsx';
+import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import {
+  installFakeCategories,
+  SAMPLE_CATEGORIES,
+} from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
+import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { CategoriesProvider } from '../useCategories/useCategories.tsx';
+import { CategoryList } from './CategoryList.tsx';
+
+// The colours a reader sees, written out from styles.css, dashcash-dark.css
+// and CategoryList.dc.html, apart from the Theme. The mixes stay color-mix()
+// strings, so each colour is compared through what Chromium computes for it.
+// --color-text: a name and a transaction count
+const INK = '#e9f1fa';
+// --sb-text-muted: the line above the table and a rule count
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
+// --color-divider: the line under the header cells
+const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
+// styles.css, .table td: the line under a cell
+const CELL_LINE = 'color-mix(in srgb, #e9f1fa 8%, transparent)';
+// styles.css, .table tbody tr:hover: a row under the pointer
+const ROW_HOVER = 'color-mix(in srgb, #e9f1fa 4%, transparent)';
+const TRANSPARENT = 'transparent';
+
+// CategoryList.dc.html: --space-3 (10.2 px at 0.85x density) between the line
+// and the button, and between the Card's parts; the 13 px line; the 10 px
+// swatch, 10 px before the name; the tags 4 px apart; the 72 px actions column
+// with its buttons 2 px apart.
+const SPACE_3 = 10.2;
+const LINE_SIZE = '13px';
+const SWATCH_SIZE = 10;
+const SWATCH_GAP = 10;
+const TAG_GAP = 4;
+const ACTIONS_WIDTH = 72;
+const ACTIONS_GAP = 2;
+// styles.css, .table: 14 px, its header cells 11 px, both padded --space-2. A
+// row is as high as its 28 px buttons, that padding and the 1 px line.
+const TABLE_SIZE = '14px';
+const HEAD_SIZE = '11px';
+const CELL_PADDING = 6.8;
+const ROW_HEIGHT = 42.6;
+// The Card's 1 px border and its padding lg, --space-6.
+const CARD_INSET = 21.4;
+
+// Wide enough that every column has room beside its text, and tall enough for
+// the 17 samples.
+const WIDE = { width: 1160, height: 1000 };
+// Too narrow for the line on one row beside the button.
+const NARROW = { width: 520, height: 1000 };
+
+const KICKER = 'Categories';
+const TITLE = '17 categories';
+const LINE = 'Renaming updates everywhere. Deleting merges into a replacement.';
+const NEW_CATEGORY = 'New category';
+const HEADERS = ['Name', 'Kind', 'Transactions', 'Rules'];
+const BUILT_IN = 'Built-in';
+const RENAME = 'Rename';
+const DELETE_AND_MERGE = 'Delete and merge';
+const CANNOT_BE_DELETED = 'Built-in category, cannot be deleted';
+const READ_ERROR = "Couldn't load your categories";
+const KIND_LABELS = ['Variable', 'Fixed', 'Income'];
+
+// The 17 samples as the table shows them, written out from store.js and
+// --sb-cat-1 to --sb-cat-17: name, swatch, kind, transactions, rules.
+const SHOWN_SAMPLES: [string, string, string, string, string][] = [
+  ['Groceries', '#f08f87', 'Variable', '214', '2'],
+  ['Dining out', '#5cc697', 'Variable', '61', '1'],
+  ['Shopping', '#ba9cef', 'Variable', '88', '1'],
+  ['Leisure', '#d8a44e', 'Variable', '47', '0'],
+  ['Pets', '#36c1dd', 'Variable', '39', '1'],
+  ['Transport', '#e88db5', 'Variable', '72', '2'],
+  ['Hobbies', '#95bd6a', 'Variable', '18', '1'],
+  ['Health', '#8dabfa', 'Variable', '26', '0'],
+  ['Gifts', '#ed946c', 'Variable', '14', '0'],
+  ['Cash', '#39c6b4', 'Variable', '21', '1'],
+  ['Rent', '#d094dd', 'Fixed', '34', '0'],
+  ['Utilities', '#c3ae4c', 'Fixed', '34', '1'],
+  ['Phone & internet', '#57baef', 'Fixed', '34', '1'],
+  ['Insurance', '#ef8d99', 'Fixed', '34', '1'],
+  ['Subscriptions', '#72c385', 'Fixed', '61', '1'],
+  ['Salary', '#aaa1f6', 'Income', '34', '0'],
+  ['Wohngeld', '#e29d56', 'Income', '22', '0'],
+];
+const CASH = 'Cash';
+
+// A fresh Database's one category.
+const ONLY_CASH: Category[] = [
+  {
+    id: 'cash',
+    name: CASH,
+    colour: 10,
+    kind: 'variable',
+    builtIn: true,
+    transactionCount: 0,
+    ruleCount: 0,
+  },
+];
+
+// Invented categories with counts over 999, in an order no sort would give.
+const LARGE_COUNTS: Category[] = [
+  {
+    id: 'c103',
+    name: 'Invented Books',
+    colour: 21,
+    kind: 'variable',
+    builtIn: false,
+    transactionCount: 1234,
+    ruleCount: 2345,
+  },
+  {
+    id: 'c101',
+    name: 'Invented Wages',
+    colour: 5,
+    kind: 'income',
+    builtIn: false,
+    transactionCount: 1111,
+    ruleCount: 1111,
+  },
+  {
+    id: 'c102',
+    name: 'Invented Coins',
+    colour: 33,
+    kind: 'fixed',
+    builtIn: false,
+    transactionCount: 8888,
+    ruleCount: 8888,
+  },
+];
+
+// The list takes no props. Typecheck fails when one is added.
+type CategoryListProps = ComponentProps<typeof CategoryList>;
+const TAKES_NO_PROPS: [keyof CategoryListProps] extends [never] ? true : false =
+  true;
+
+// The Fake bridge of the running story.
+let bridge: FakeBridge | undefined;
+
+// The list's place in the canvas, as wide as the canvas. It holds the list out
+// of the pointer's reach while its resting colours are read: Chromium on Linux
+// can apply :hover without pointer movement.
+const RestingHolder = styled.div`
+  width: 100%;
+  pointer-events: none;
+`;
+
+function theHolder(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByTestId('holder');
+}
+
+// The table, once the provider has read the categories.
+async function findTable(canvasElement: HTMLElement): Promise<HTMLElement> {
+  return within(theHolder(canvasElement)).findByRole('table');
+}
+
+// The table's header cells, the unnamed one included.
+function headCellsOf(table: HTMLElement): HTMLElement[] {
+  const [headRow] = within(table).getAllByRole('row');
+  return [...(headRow?.children ?? [])].filter(
+    (cell) => cell instanceof HTMLElement,
+  );
+}
+
+type Row = {
+  row: HTMLElement;
+  name: HTMLElement;
+  kind: HTMLElement;
+  transactions: HTMLElement;
+  rules: HTMLElement;
+  actions: HTMLElement;
+};
+
+// The table's body rows in order, each with its five cells.
+function rowsOf(table: HTMLElement): Row[] {
+  const [, ...rows] = within(table).getAllByRole('row');
+  return rows.map((row) => {
+    const [name, kind, transactions, rules, actions, ...more] =
+      within(row).getAllByRole('cell');
+    if (
+      name === undefined ||
+      kind === undefined ||
+      transactions === undefined ||
+      rules === undefined ||
+      actions === undefined ||
+      more.length > 0
+    ) {
+      throw new Error('a row without exactly five cells');
+    }
+    return { row, name, kind, transactions, rules, actions };
+  });
+}
+
+function firstRowOf(table: HTMLElement): Row {
+  const [row] = rowsOf(table);
+  if (row === undefined) {
+    throw new Error('no row');
+  }
+  return row;
+}
+
+// The row of the category with this name.
+function rowNamed(table: HTMLElement, name: string): Row {
+  const row = rowsOf(table).find((each) => each.name.textContent === name);
+  if (row === undefined) {
+    throw new Error(`no row ${name}`);
+  }
+  return row;
+}
+
+function swatchOf(cell: HTMLElement): HTMLElement {
+  const swatch = cell.querySelector('[aria-hidden="true"]');
+  if (!(swatch instanceof HTMLElement)) {
+    throw new Error('no swatch');
+  }
+  return swatch;
+}
+
+function box(element: Element): DOMRect {
+  return element.getBoundingClientRect();
+}
+
+function middleY(rect: DOMRect): number {
+  return (rect.top + rect.bottom) / 2;
+}
+
+// Where an element's text stands, apart from the element's own box.
+function textBox(element: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect();
+}
+
+// The colour of the element that holds this text, held at rest.
+async function expectRestingColour(
+  cell: HTMLElement,
+  text: string,
+  colour: string,
+): Promise<void> {
+  const element = within(cell).getByText(text);
+  await expect(element.matches(':hover'), `${text} hovered`).toBe(false);
+  await expect(getComputedStyle(element).color, `${text} colour`).toBe(
+    readComputedColour(colour),
+  );
+}
+
+// The cell's text ends at its right padding, with room on its left.
+async function expectTextAtRight(cell: HTMLElement): Promise<void> {
+  const name = cell.textContent;
+  const text = textBox(cell);
+  await expect(
+    text.left - box(cell).left,
+    `${name}: room beside the text`,
+  ).toBeGreaterThan(CELL_PADDING + 10);
+  await expect(text.right, `${name} at the right`).toBeCloseTo(
+    box(cell).right - CELL_PADDING,
+    1,
+  );
+}
+
+// Two animation frames: a render React scheduled at the time has painted.
+async function waitTwoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+  }
+}
+
+// The list inside its provider, and beside it, never shown, the parts
+// CategoryList.dc.html draws it from, for the comparison.
+function renderList() {
+  return (
+    <>
+      <RestingHolder data-testid="holder">
+        <CategoriesProvider>
+          <CategoryList />
+        </CategoriesProvider>
+      </RestingHolder>
+      <div hidden data-testid="card-reference">
+        <Card kicker={KICKER} title={TITLE} padding="lg">
+          {null}
+        </Card>
+      </div>
+      <div hidden data-testid="new-reference">
+        <Button
+          variant="secondary"
+          size="sm"
+          icon="plus"
+          label={NEW_CATEGORY}
+        />
+      </div>
+      {KIND_LABELS.map((label) => (
+        <div hidden key={label} data-testid={`tag-${label}`}>
+          <Tag label={label} tone="neutral" />
+        </div>
+      ))}
+      <div hidden data-testid="built-in-reference">
+        <Tag label={BUILT_IN} tone="outline" />
+      </div>
+      <div hidden data-testid="rename-reference">
+        <Button variant="ghost" size="sm" icon="pencil" title={RENAME} />
+      </div>
+      <div hidden data-testid="merge-reference">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="merge"
+          title={DELETE_AND_MERGE}
+        />
+      </div>
+      <div hidden data-testid="no-merge-reference">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="merge"
+          title={CANNOT_BE_DELETED}
+          disabled
+        />
+      </div>
+      <div hidden data-testid="error-reference">
+        <Snackbar tone="error" title={READ_ERROR} />
+      </div>
+    </>
+  );
+}
+
+const meta = {
+  title: 'Features/CategoryList',
+  component: CategoryList,
+  parameters: { layout: 'fullscreen' },
+  render: renderList,
+  beforeEach: async () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES);
+    await setViewport(WIDE.width, WIDE.height);
+  },
+} satisfies Meta<typeof CategoryList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// While the read is pending the list renders nothing: no card, no error.
+export const Loading: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      pending: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expect(TAKES_NO_PROPS).toBe(true);
+
+    await waitFor(async () => {
+      await expect(
+        (bridge?.requests ?? []).map((request) => request.channel),
+        'the categories asked for',
+      ).toContain('categories:list');
+    });
+    await waitTwoFrames();
+    const holder = theHolder(canvasElement);
+    await expect(holder.childElementCount, 'no element').toBe(0);
+    await expect(holder.textContent, 'no text').toBe('');
+  },
+};
+
+// A failed read shows the inline error Snackbar with its title alone, and no
+// card: no title, no table and no button.
+export const FailedRead: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const holder = theHolder(canvasElement);
+    const alert = await within(holder).findByRole('alert');
+    await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
+    await expect(
+      alert.isEqualNode(findReference(canvasElement, 'error-reference')),
+      'the error Snackbar with the title alone, no message, action or close',
+    ).toBe(true);
+    await expect(readTexts(holder), 'the title and nothing else').toEqual([
+      READ_ERROR,
+    ]);
+
+    // Instead of the card: the Snackbar is the list's one element, in the page
+    // flow at the list's corner, as wide as the list.
+    await expect([...holder.children], 'the Snackbar alone').toEqual([alert]);
+    await expect(box(alert).top, 'in the flow, top').toBeCloseTo(
+      box(holder).top,
+      1,
+    );
+    await expect(box(alert).left, 'in the flow, left').toBeCloseTo(
+      box(holder).left,
+      1,
+    );
+    await expect(box(alert).width, 'as wide as the list').toBeCloseTo(
+      box(holder).width,
+      1,
+    );
+  },
+};
+
+// The 17 samples in order under "17 categories": each with its name, its 10 px
+// swatch in its Category colour, its kind as a neutral Tag and its two counts.
+export const SeventeenCategories: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+    ).toBeVisible();
+
+    const headCells = headCellsOf(table);
+    await expect(
+      headCells,
+      'four named columns and an unnamed one',
+    ).toHaveLength(HEADERS.length + 1);
+    await expect(
+      headCells.map((cell) => cell.textContent),
+      'the column headers',
+    ).toEqual([...HEADERS, '']);
+
+    const rows = rowsOf(table);
+    await expect(
+      rows.map((row) => row.name.textContent),
+      'the names in order',
+    ).toEqual(SHOWN_SAMPLES.map(([name]) => name));
+    for (const [index, sample] of SHOWN_SAMPLES.entries()) {
+      const [name, colour, kind, transactions, rules] = sample;
+      const row = rows[index];
+      if (row === undefined) {
+        throw new Error(`no row ${name}`);
+      }
+      const swatch = swatchOf(row.name);
+      await expect(
+        getComputedStyle(swatch).backgroundColor,
+        `${name}: swatch colour`,
+      ).toBe(readComputedColour(colour));
+      await expect(box(swatch).width, `${name}: swatch width`).toBeCloseTo(
+        SWATCH_SIZE,
+        1,
+      );
+      await expect(box(swatch).height, `${name}: swatch height`).toBeCloseTo(
+        SWATCH_SIZE,
+        1,
+      );
+      const kindTag = within(row.kind).getByText(kind).parentElement;
+      await expect(
+        kindTag?.isEqualNode(findReference(canvasElement, `tag-${kind}`)),
+        `${name}: a neutral Tag ${kind}`,
+      ).toBe(true);
+      await expect(row.transactions.textContent, `${name}: transactions`).toBe(
+        transactions,
+      );
+      await expect(row.rules.textContent, `${name}: rules`).toBe(rules);
+    }
+  },
+};
+
+// The Card with padding lg, its kicker and its title; in it the muted 13 px
+// line at the left and the secondary sm button at the right, then the table,
+// --space-3 between them.
+export const CardAndButton: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    const holder = theHolder(canvasElement);
+    const card = holder.firstElementChild;
+    const reference = findReference(canvasElement, 'card-reference');
+    if (card === null) {
+      throw new Error('no card');
+    }
+    await expect(
+      card.cloneNode(false).isEqualNode(reference.cloneNode(false)),
+      'a Card with padding lg',
+    ).toBe(true);
+    await expect(
+      card.firstElementChild?.isEqualNode(reference.firstElementChild),
+      "the Card's kicker and title",
+    ).toBe(true);
+
+    const line = within(holder).getByText(LINE);
+    await expect(getComputedStyle(line).fontSize, 'line size').toBe(LINE_SIZE);
+    await expectRestingColour(holder, LINE, TEXT_MUTED);
+
+    const button = within(holder).getByRole('button', { name: NEW_CATEGORY });
+    await expect(
+      button.isEqualNode(findReference(canvasElement, 'new-reference')),
+      'the secondary sm Button with the plus',
+    ).toBe(true);
+
+    await expect(textBox(line).left, 'the line at the left').toBeCloseTo(
+      box(card).left + CARD_INSET,
+      1,
+    );
+    await expect(box(button).right, 'the button at the right').toBeCloseTo(
+      box(card).right - CARD_INSET,
+      1,
+    );
+    await expect(
+      box(table).top - box(button).bottom,
+      'the button to the table',
+    ).toBeCloseTo(SPACE_3, 1);
+  },
+};
+
+// With no room for the line on one row it wraps, still --space-3 from the
+// button, which stays centred beside it.
+export const NarrowCard: Story = {
+  beforeEach: async () => {
+    await setViewport(NARROW.width, NARROW.height);
+  },
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    const holder = theHolder(canvasElement);
+    const line = within(holder).getByText(LINE);
+    const button = within(holder).getByRole('button', { name: NEW_CATEGORY });
+    await expect(
+      box(line).height,
+      'the line wraps past the button',
+    ).toBeGreaterThan(box(button).height);
+    await expect(
+      box(button).left - box(line).right,
+      'the line to the button',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(middleY(box(button)), 'centred on the line').toBeCloseTo(
+      middleY(box(line)),
+      1,
+    );
+  },
+};
+
+// The table has the base styles: 14 px cells over the 8 % line, 11 px header
+// cells in upper case over the divider, and a row tinted under the pointer.
+export const TableStyles: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(getComputedStyle(table).fontSize, 'text size').toBe(
+      TABLE_SIZE,
+    );
+    for (const cell of headCellsOf(table)) {
+      const name = cell.textContent;
+      const style = getComputedStyle(cell);
+      await expect(style.fontSize, `header ${name} size`).toBe(HEAD_SIZE);
+      // innerText is the text as it is shown, its case included.
+      await expect(cell.innerText, `header ${name} in upper case`).toBe(
+        name.toUpperCase(),
+      );
+      await expect(style.borderBottomColor, `header ${name} divider`).toBe(
+        readComputedColour(DIVIDER),
+      );
+    }
+
+    const { row, name, transactions, rules, ...others } = firstRowOf(table);
+    for (const cell of [
+      name,
+      others.kind,
+      transactions,
+      rules,
+      others.actions,
+    ]) {
+      await expect(
+        getComputedStyle(cell).borderBottomColor,
+        `${cell.textContent}: the line below`,
+      ).toBe(readComputedColour(CELL_LINE));
+    }
+    await expect(box(row).height, 'row height').toBeCloseTo(ROW_HEIGHT, 0);
+
+    await expectRestingColour(name, name.textContent, INK);
+    await expectRestingColour(transactions, transactions.textContent, INK);
+    await expectRestingColour(rules, rules.textContent, TEXT_MUTED);
+
+    await expect(row.matches(':hover'), 'row hovered').toBe(false);
+    await expect(getComputedStyle(row).backgroundColor, 'no tint at rest').toBe(
+      readComputedColour(TRANSPARENT),
+    );
+    await expect(
+      readHoveredStyle(row, (style) => style.backgroundColor),
+      'the tint under the pointer',
+    ).toBe(readComputedColour(ROW_HOVER));
+  },
+};
+
+// Where each column's content stands: the swatch at the left with the name 10
+// px after it, centred on each other; the kind at the left; both counts and
+// their headers at the right; and the two buttons 2 px apart at the right of a
+// column of 72 px.
+export const Columns: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    const [, , transactionsHead, rulesHead, actionsHead] = headCellsOf(table);
+    if (
+      transactionsHead === undefined ||
+      rulesHead === undefined ||
+      actionsHead === undefined
+    ) {
+      throw new Error('fewer than five columns');
+    }
+    await expectTextAtRight(transactionsHead);
+    await expectTextAtRight(rulesHead);
+    await expect(box(actionsHead).width, 'the actions column').toBeCloseTo(
+      ACTIONS_WIDTH,
+      1,
+    );
+
+    for (const row of rowsOf(table)) {
+      const name = row.name.textContent;
+      const swatchBox = box(swatchOf(row.name));
+      const nameBox = textBox(within(row.name).getByText(name));
+      await expect(swatchBox.left, `${name}: swatch at the left`).toBeCloseTo(
+        box(row.name).left + CELL_PADDING,
+        1,
+      );
+      await expect(
+        nameBox.left - swatchBox.right,
+        `${name}: swatch to name`,
+      ).toBeCloseTo(SWATCH_GAP, 1);
+      await expect(
+        Math.abs(middleY(swatchBox) - middleY(nameBox)),
+        `${name}: swatch centred on the name`,
+      ).toBeLessThan(1);
+
+      const [kindText] = readTexts(row.kind);
+      const kindTag = within(row.kind).getByText(kindText ?? '').parentElement;
+      await expect(
+        kindTag?.getBoundingClientRect().left,
+        `${name}: kind at the left`,
+      ).toBeCloseTo(box(row.kind).left + CELL_PADDING, 1);
+
+      await expectTextAtRight(row.transactions);
+      await expectTextAtRight(row.rules);
+
+      const [rename, merge] = within(row.actions).getAllByRole('button');
+      if (rename === undefined || merge === undefined) {
+        throw new Error(`${name}: fewer than two buttons`);
+      }
+      await expect(
+        box(merge).right,
+        `${name}: buttons at the right`,
+      ).toBeCloseTo(box(row.actions).right - CELL_PADDING, 1);
+      await expect(
+        box(merge).left - box(rename).right,
+        `${name}: between the buttons`,
+      ).toBeCloseTo(ACTIONS_GAP, 1);
+    }
+  },
+};
+
+// Cash, the Built-in category, carries the outline Tag "Built-in" 4 px after
+// its kind, and its second button is disabled and says why. Every other row
+// has its kind alone and both buttons enabled.
+export const BuiltInCategory: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    for (const row of rowsOf(table)) {
+      const name = row.name.textContent;
+      const isCash = name === CASH;
+      await expect(readTexts(row.kind), `${name}: tags`).toHaveLength(
+        isCash ? 2 : 1,
+      );
+
+      const buttons = within(row.actions).getAllByRole('button');
+      await expect(buttons, `${name}: two buttons`).toHaveLength(2);
+      const [rename, merge] = buttons;
+      await expect(rename, `${name}: Rename`).toHaveAccessibleName(RENAME);
+      await expect(rename, `${name}: Rename`).toBeEnabled();
+      await expect(
+        rename?.isEqualNode(findReference(canvasElement, 'rename-reference')),
+        `${name}: a ghost sm pencil Button`,
+      ).toBe(true);
+      await expect(
+        merge?.isEqualNode(
+          findReference(
+            canvasElement,
+            isCash ? 'no-merge-reference' : 'merge-reference',
+          ),
+        ),
+        `${name}: a ghost sm merge Button`,
+      ).toBe(true);
+      if (isCash) {
+        await expect(merge, name).toBeDisabled();
+        await expect(merge, name).toHaveAttribute('title', CANNOT_BE_DELETED);
+      } else {
+        await expect(merge, name).toBeEnabled();
+        await expect(merge, name).toHaveAttribute('title', DELETE_AND_MERGE);
+      }
+    }
+
+    const { kind } = rowNamed(table, CASH);
+    const kindTag = within(kind).getByText('Variable').parentElement;
+    const builtInTag = within(kind).getByText(BUILT_IN).parentElement;
+    if (kindTag === null || builtInTag === null) {
+      throw new Error('no tag');
+    }
+    await expect(
+      builtInTag.isEqualNode(
+        findReference(canvasElement, 'built-in-reference'),
+      ),
+      'an outline Tag',
+    ).toBe(true);
+    await expect(
+      box(builtInTag).left - box(kindTag).right,
+      'kind to Built-in',
+    ).toBeCloseTo(TAG_GAP, 1);
+  },
+};
+
+// Counts over 999 read "1.234", in figures of one width, so 1.111 is as wide
+// as 8.888; the categories stay in the order of the list.
+export const LargeCounts: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(LARGE_COUNTS);
+  },
+  play: async ({ canvasElement }) => {
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(
+      rows.map((row) => [
+        row.name.textContent,
+        row.transactions.textContent,
+        row.rules.textContent,
+      ]),
+      'names and counts in order',
+    ).toEqual([
+      ['Invented Books', '1.234', '2.345'],
+      ['Invented Wages', '1.111', '1.111'],
+      ['Invented Coins', '8.888', '8.888'],
+    ]);
+
+    const [, ones, eights] = rows;
+    if (ones === undefined || eights === undefined) {
+      throw new Error('fewer than three rows');
+    }
+    for (const column of ['transactions', 'rules'] as const) {
+      await expect(
+        textBox(ones[column]).width,
+        `${column}: tabular figures`,
+      ).toBeCloseTo(textBox(eights[column]).width, 1);
+    }
+  },
+};
+
+// A fresh app: Cash alone under "1 category", with 0 and 0, and every text the
+// list shows.
+export const OnlyCash: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(ONLY_CASH);
+  },
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(rowsOf(table), 'one row').toHaveLength(1);
+    await expect(readTexts(theHolder(canvasElement)), 'every text').toEqual([
+      KICKER,
+      '1 category',
+      LINE,
+      NEW_CATEGORY,
+      ...HEADERS,
+      CASH,
+      'Variable',
+      BUILT_IN,
+      '0',
+      '0',
+    ]);
+  },
+};

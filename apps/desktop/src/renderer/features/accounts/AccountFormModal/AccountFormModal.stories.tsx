@@ -2629,3 +2629,33 @@ export const DeleteSecondPressWhilePending: Story = {
     await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
   },
 };
+
+// While a save is pending, Delete account sends no accounts:delete: save and
+// delete share one lock. The confirmation stays open, and neither onDeleted
+// nor onClose is called.
+export const DeleteWhileSavePending: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.click(theButton(form, SAVE_CHANGES));
+    await waitForUpdates(1);
+
+    const dialog = await openTheConfirmation(canvasElement);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await pause(SETTLE_MS);
+
+    await expect(deletesSent(), 'no accounts:delete').toEqual([]);
+    await expect(
+      await findDialog(canvasElement, DELETE_TITLE),
+      'still the confirmation',
+    ).toBe(dialog);
+    await expect(args.onDeleted).not.toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};

@@ -38,6 +38,7 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Dependency audit, all severities | `npm audit` + exceptions file with expiry | CI, daily | 02 |
 | Secrets | GitHub push protection, gitleaks | push, CI | 02 |
 | Reproducible installs | pinned Node, committed lockfile, `npm ci` | CI | 01 |
+| Install scripts only from approved packages | npm `allowScripts`, strict | CI | 12 |
 | Supply chain | Actions pinned by commit SHA, Renovate | CI | 02 |
 | No data files in git | script: no `*.db`, `*.sqlite`, `*.csv` outside `fixtures/` | CI | 01 |
 | Every commit follows the commit convention | commitlint | CI | 01 |

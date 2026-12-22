@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # npm's install-script allowlist
 
@@ -41,16 +41,28 @@ esbuild, stop and report it.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the gate test, and it fails.
-- [ ] `npm install-scripts ls` lists nothing.
-- [ ] With `node_modules` deleted, `npm ci` with no flags succeeds, prints no
+- [x] A RED commit adds the gate test, and it fails.
+- [x] `npm install-scripts ls` lists nothing.
+- [x] With `node_modules` deleted, `npm ci` with no flags succeeds, prints no
       install-script warning and leaves `package-lock.json` unchanged.
-- [ ] With esbuild's approval temporarily removed, a clean `npm ci` fails and
+- [x] With esbuild's approval temporarily removed, a clean `npm ci` fails and
       names esbuild; restored afterwards. The Notes record the output.
-- [ ] The README row and the quality-gates line are there.
-- [ ] `npm run verify` is green.
+- [x] The README row and the quality-gates line are there.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 - Blocked by `03-unresolvable-imports.md` (the quality-gates line names its
   rule)
+
+## Notes
+
+The clean installs ran in a fresh local clone outside the repository, with this
+ticket's `package.json` and `.npmrc`, because a running dev app was using the
+repository's own `node_modules`. Node 24.23.0, npm 11.21.3, Windows.
+
+| `package.json` | `.npmrc` | `npm ci` |
+| --- | --- | --- |
+| esbuild approved | strict | exit 0, no install-script warning, `package-lock.json` unchanged; `npm install-scripts ls` prints "No packages with unreviewed install scripts." |
+| no `allowScripts` | strict | exit 1, `ESTRICTALLOWSCRIPTS`: "1 package(s) have install scripts not covered by allowScripts: esbuild@0.28.2"; nothing installed |
+| no `allowScripts` | not strict | exit 0 with the warning "1 package has install scripts not yet covered by allowScripts: esbuild@0.28.2", as before this ticket |

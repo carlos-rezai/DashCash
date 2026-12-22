@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Category kinds
 
@@ -49,15 +49,15 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks
+- [x] A RED commit adds the domain tests and fails on them; the RED checks
       pass.
-- [ ] Tests: the order of `CATEGORY_KINDS`; each label exactly;
+- [x] Tests: the order of `CATEGORY_KINDS`; each label exactly;
       `isCategoryKind` for each kind and for other strings (a label, a name
       on `Object.prototype`), `undefined` and non-strings.
-- [ ] `docs/conventions.md`'s Folder structure lists `categories/` among the
+- [x] `docs/conventions.md`'s Folder structure lists `categories/` among the
       domain folders.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

@@ -1,4 +1,8 @@
-import type { Category, CategoryDraft } from '@dashcash/contract';
+import type {
+  Category,
+  CategoryDraft,
+  CategoryUpdate,
+} from '@dashcash/contract';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -103,14 +107,16 @@ const TYPED_NAME = 'Invented Books';
 const BLANK_NAME = '   ';
 const SPACED_NAME = '  Invented Books ';
 
-// The Notifications region SnackbarHost renders, and the error a rejected
-// create shows there, with its key.
+// The Notifications region SnackbarHost renders, and the errors a rejected
+// create and a rejected update show there, with their keys.
 const REGION = 'Notifications';
 const CREATE_ERROR = "Couldn't create the category";
 const CREATE_ERROR_KEY = 'categories-create';
+const UPDATE_ERROR = "Couldn't save the changes";
+const UPDATE_ERROR_KEY = 'categories-update';
 
 // Three other invented snackbars: one without a key, one under a key of its
-// own, and an earlier error under the create's key, and the button that shows
+// own, and an earlier error under the write's key, and the button that shows
 // them.
 const OTHER_TITLE = 'Invented notice';
 const OTHER_KEYED_TITLE = 'Invented warning';
@@ -145,11 +151,19 @@ function channelsAsked(): string[] {
   return (bridge?.requests ?? []).map((request) => request.channel);
 }
 
-// The drafts the Fake bridge received on categories:create, in order.
-function draftsSent(): unknown[] {
+// What the Fake bridge received on the Channel, in order.
+function sentOn(channel: string): unknown[] {
   return (bridge?.requests ?? [])
-    .filter((request) => request.channel === 'categories:create')
+    .filter((request) => request.channel === channel)
     .map((request) => request.request);
+}
+
+function draftsSent(): unknown[] {
+  return sentOn('categories:create');
+}
+
+function updatesSent(): unknown[] {
+  return sentOn('categories:update');
 }
 
 function pause(ms: number): Promise<void> {
@@ -165,8 +179,9 @@ function Notifications() {
   return <SnackbarHost items={items} onDismiss={dismiss} />;
 }
 
-// A button that shows the three other snackbars.
-function OtherSnackbars() {
+// A button that shows the three other snackbars, the earlier error under the
+// given key.
+function OtherSnackbars({ earlierKey }: { earlierKey: string }) {
   const { notify } = useSnackbars();
   return (
     <button
@@ -174,7 +189,7 @@ function OtherSnackbars() {
       onClick={() => {
         notify({ tone: 'info', title: OTHER_TITLE });
         notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
-        notify({ key: CREATE_ERROR_KEY, tone: 'error', title: EARLIER_TITLE });
+        notify({ key: earlierKey, tone: 'error', title: EARLIER_TITLE });
       }}
     >
       {SHOW_OTHERS}
@@ -251,6 +266,13 @@ function References() {
       'create-error',
       <SnackbarHost
         items={[{ id: 'create-error', tone: 'error', title: CREATE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
+    [
+      'update-error',
+      <SnackbarHost
+        items={[{ id: 'update-error', tone: 'error', title: UPDATE_ERROR }]}
         onDismiss={noop}
       />,
     ],
@@ -456,15 +478,27 @@ const RENT_VALUES: RenameValues = {
   colours: [COLOUR_11_SELECTED],
 };
 
+// What editRent enters, as the form shows it.
+const EDITED_VALUES: RenameValues = {
+  name: TYPED_NAME,
+  colours: [COLOUR_27_SELECTED],
+};
+
+// What editRent enters, as the Channel gets it: no kind.
+const EDITED_UPDATE: CategoryUpdate = {
+  id: RENT,
+  name: TYPED_NAME,
+  colour: 27,
+};
+
 // Enters another name and another colour in the rename form.
 async function editRent(dialog: HTMLElement): Promise<void> {
   await userEvent.clear(nameInputOf(dialog));
   await userEvent.type(nameInputOf(dialog), TYPED_NAME);
   await userEvent.click(buttonOf(dialog, COLOUR_27));
-  await expect(readRenameValues(dialog), 'the values entered').toEqual({
-    name: TYPED_NAME,
-    colours: [COLOUR_27_SELECTED],
-  });
+  await expect(readRenameValues(dialog), 'the values entered').toEqual(
+    EDITED_VALUES,
+  );
 }
 
 // One call of onClose, and no request but the list.
@@ -852,7 +886,7 @@ export const SaveAfterRejectedSave: Story = {
   render: (args) =>
     renderInProvider(
       <>
-        <OtherSnackbars />
+        <OtherSnackbars earlierKey={CREATE_ERROR_KEY} />
         <CategoryFormModal {...args} />
       </>,
     ),
@@ -1087,18 +1121,147 @@ export const SwitchingCategoryStartsAfresh: Story = {
   },
 };
 
-// Until 20-rename-save.md, a press on Save sends nothing, and never a create.
-export const RenameSaveSendsNothing: Story = {
+// Save sends one categories:update with the category's id, the trimmed name and
+// the picked colour, without a kind, and never a create; then it calls onClose
+// once. No snackbar shows.
+export const RenameSave: Story = {
   args: { categoryId: RENT },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await userEvent.clear(nameInputOf(dialog));
+    await userEvent.type(nameInputOf(dialog), SPACED_NAME);
+    await userEvent.click(buttonOf(dialog, COLOUR_27));
+    await userEvent.click(buttonOf(dialog, SAVE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    // Strict, so a kind sent as undefined fails too.
+    await expect(updatesSent(), 'one update').toStrictEqual([EDITED_UPDATE]);
+    await expect(draftsSent(), 'no create').toEqual([]);
+    await expect(channelsAsked(), 'the update between two reads').toEqual([
+      'categories:list',
+      'categories:update',
+      'categories:list',
+    ]);
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
+  },
+};
+
+// A rejected update keeps the form open as entered and shows the error
+// snackbar in the Notifications region: tone error, "Couldn't save the
+// changes" and the close button only.
+export const RejectedRenameSave: Story = {
+  args: { categoryId: RENT },
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
     const dialog = await findDialog(canvasElement, RENAME_TITLE);
     await editRent(dialog);
     await userEvent.click(buttonOf(dialog, SAVE));
+
+    await waitForSnackbars(canvasElement, [UPDATE_ERROR]);
+    await expect(
+      theRegion(canvasElement).isEqualNode(
+        findReference(canvasElement, 'update-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(updatesSent(), 'one update').toEqual([EDITED_UPDATE]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(
+      await findDialog(canvasElement, RENAME_TITLE),
+      'the same form',
+    ).toBe(dialog);
+    await expect(readRenameValues(dialog), 'as entered').toEqual(EDITED_VALUES);
+    await expect(buttonOf(dialog, SAVE)).toBeEnabled();
+  },
+};
+
+// A rejected update, then a successful one: the error takes the place of an
+// earlier one under its key, the success removes it, and the other snackbars
+// shown beside it stay.
+export const RenameSaveAfterRejectedSave: Story = {
+  args: { categoryId: RENT },
+  render: (args) =>
+    renderInProvider(
+      <>
+        <OtherSnackbars earlierKey={UPDATE_ERROR_KEY} />
+        <CategoryFormModal {...args} />
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    await editRent(dialog);
+    await userEvent.click(buttonOf(dialog, SAVE));
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      UPDATE_ERROR,
+    ]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    // The next update succeeds.
+    bridge = installFakeCategories(SAMPLE_CATEGORIES);
+    await userEvent.click(buttonOf(dialog, SAVE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await expect(updatesSent(), 'one successful update').toEqual([
+      EDITED_UPDATE,
+    ]);
+    await waitForSnackbars(canvasElement, [OTHER_TITLE, OTHER_KEYED_TITLE]);
+  },
+};
+
+// While the update is pending, a second press of Save sends no second request,
+// and nothing on screen changes.
+export const RenameSecondPressWhilePending: Story = {
+  args: { categoryId: RENT },
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      pending: ['categories:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await editRent(dialog);
+    const before = dialog.cloneNode(true);
+
+    await userEvent.click(buttonOf(dialog, SAVE));
+    await waitFor(async () => {
+      await expect(updatesSent(), 'the update sent').toEqual([EDITED_UPDATE]);
+    });
+    await userEvent.click(buttonOf(dialog, SAVE));
     await pause(SETTLE_MS);
 
-    await expect(draftsSent(), 'no create').toEqual([]);
-    await expect(channelsAsked(), 'no request but the list').toEqual([
-      'categories:list',
-    ]);
+    await expect(updatesSent(), 'no second request').toEqual([EDITED_UPDATE]);
+    await expect(dialog.isEqualNode(before), 'nothing on screen changed').toBe(
+      true,
+    );
+    await expect(readRenameValues(dialog)).toEqual(EDITED_VALUES);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
   },
 };

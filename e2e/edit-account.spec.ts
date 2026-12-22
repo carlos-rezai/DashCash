@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
 import { createAccount } from './test-support/createAccount/createAccount.ts';
+import { findGridItems } from './test-support/findGridItems/findGridItems.ts';
 import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -11,7 +12,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // changes; the modal closes and the card shows both at once. The app reads the
 // real clock; the test asserts no date.
 
-const TILE_NAME = /^New account/;
 const EDIT_TITLE = 'Edit account';
 const NAME_LABEL = 'Name';
 const BALANCE_LABEL = 'Balance today';
@@ -30,9 +30,7 @@ const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
 
 // The grid's one card, before the New account tile, once both are there.
 async function theOneCard(window: Page): Promise<Locator> {
-  const tile = window.getByRole('button', { name: TILE_NAME });
-  await expect(tile, 'the New account tile').toBeVisible();
-  const items = tile.locator('xpath=..').locator('xpath=./*');
+  const items = await findGridItems(window);
   await expect(items, 'the card and the tile').toHaveCount(2);
   return items.first();
 }

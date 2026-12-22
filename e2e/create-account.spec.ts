@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
 import { createAccount } from './test-support/createAccount/createAccount.ts';
+import { findGridItems } from './test-support/findGridItems/findGridItems.ts';
 import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -12,8 +13,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // the same Data folder the card is still there. The app reads the real clock;
 // the test asserts no date.
 
-const TILE_NAME = /^New account/;
-
 // The invented account the user creates.
 const NAME = 'Invented Tagesgeld';
 const TYPE = 'Savings';
@@ -23,9 +22,7 @@ const SHOWN_BALANCE = '1.529,60\u00a0€';
 // The grid shows the one created card, then the tile: the card with the name
 // and the balance.
 async function expectTheCard(window: Page): Promise<void> {
-  const tile = window.getByRole('button', { name: TILE_NAME });
-  await expect(tile, 'the New account tile').toBeVisible();
-  const items = tile.locator('xpath=..').locator('xpath=./*');
+  const items = await findGridItems(window);
   await expect(items, 'the card and the tile').toHaveCount(2);
   const card = items.first();
   await expect(

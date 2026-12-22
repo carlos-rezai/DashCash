@@ -483,3 +483,25 @@ Until 16, 19 and 22 land, the button each wires does nothing.
   each hold alone but not for Cash with an unknown replacement; the screen can
   send neither, and refusing is the safe answer. Overturn by looking for the
   two categories first.
+
+### Assumptions from prd-to-plan
+
+- **P1. The phases keep the ticket cut; the vertical slices are their
+  groups.** **Assumption:** `plan.md` has one phase per step of the
+  Implementation Plan (22 phases): the shared helpers and base styles first
+  (1–4), then four vertical slices, each ending in a phase the running app
+  proves: stored categories on the Categories page (5–11), creating (12–16),
+  renaming (17–19) and deleting as a merge (20–22). The domain, helper and
+  main phases are each verifiable alone by their own tests. Reason: the
+  human's scope (Background) wants one component per ticket and the shared
+  code first, which a phase through every layer would break; 11's plan cut
+  its phases the same way (its P1). Overturn by merging each domain and main
+  phase into the component phase that first uses it.
+- **P2. The fake categories hold a full palette too.** **Assumption:**
+  `test-support/fakeCategories/` also exports `ALL_COLOURS_TAKEN`, 40
+  invented categories with one **Category colour** each: the 17 samples and
+  23 more with higher transaction counts, so Gifts (14 transactions, colour 9)
+  has the fewest. Reason: Q31 names only the 17, but the **Stories** of
+  ColourPicker and of CategoryFormModal both need all 40 colours taken
+  (Q23, Q24), and the human wants shared helpers before the components.
+  Overturn by building the 40 inside each story file.

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { createAccount as sendAccount } from '../api/createAccount/createAccount.ts';
+import { createAccount as sendCreate } from '../api/createAccount/createAccount.ts';
 import { deleteAccount as sendDelete } from '../api/deleteAccount/deleteAccount.ts';
 import { listAccounts } from '../api/listAccounts/listAccounts.ts';
 import { updateAccount as sendUpdate } from '../api/updateAccount/updateAccount.ts';
@@ -66,7 +66,7 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
 
   const createAccount = useCallback(
     async (draft: AccountDraft): Promise<void> => {
-      await sendAccount(draft);
+      await sendCreate(draft);
       await reread();
     },
     [reread],

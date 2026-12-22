@@ -97,7 +97,7 @@ run**.
 - [x] 11 share the text reader in the stories
 - [x] 12 share the stubbed bridge in the api tests
 - [x] 13 share the account rows in the db tests
-- [ ] 14 even the api import names in use accounts
+- [x] 14 even the api import names in use accounts
 - [ ] 15 read the accounts in one place
 - [ ] 16 pin that a pending save blocks the delete
 - [ ] 17 write the invalid rule once in the form

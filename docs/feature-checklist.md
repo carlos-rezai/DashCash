@@ -18,7 +18,7 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 10 | storybook-11 | Renovate's Storybook 11.0.2 (storybook, react-vite, addon-a11y, addon-mcp, addon-vitest, eslint-plugin-storybook), a targeted lockfile update; the glob audit exceptions removed and its Fixed version checked, the minimatch exceptions narrowed to the paths left; `skipLibCheck` dropped from the two Storybook projects if 11 fixes 06 D8's misplaced `@ts-expect-error`; the reviewer's Storybook MCP tool names checked | refactored |
 | 11 | accounts | Five account types, anchor, AccountList, AccountCard, AccountFormModal, delete; the `Cents` lint rule | refactored |
 | 12 | maintenance | The original error of a failed write reaches the caller, through one shared `runInTransaction`; exact heading checks in the Import and Dashboard end-to-end tests; `lint:deps` fails on an import it cannot resolve; npm's install-script allowlist, strict; `engines.node` a range within the Node major; stories compare rendered DOM with `isEqualNode` | done |
-| 13 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | planned |
+| 13 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | in-progress |
 | 14 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
 | 15 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
 | 16 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |

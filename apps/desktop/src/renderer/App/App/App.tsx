@@ -6,6 +6,7 @@ import { readSettings } from '../../api/readSettings/readSettings.ts';
 import { writeSettings } from '../../api/writeSettings/writeSettings.ts';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { AccountsProvider } from '../../features/accounts/index.ts';
+import { CategoriesProvider } from '../../features/categories/index.ts';
 import { SnackbarsProvider } from '../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
@@ -102,22 +103,24 @@ export function App({ today }: { today: Date }) {
         {settingsSettled ? (
           <TodayProvider today={today}>
             <AccountsProvider>
-              <AppShell
-                active={route.page}
-                version={version}
-                uncategorised={0}
-                onNavigate={(page, accountId) => {
-                  const next: Route = { page, accountId: accountId ?? '' };
-                  setRoute(next);
-                  storeSettings({ route: next });
-                }}
-                sidebarCompact={sidebarCompact}
-                onSidebarCompactChange={(compact) => {
-                  storeSettings({ sidebarCompact: compact });
-                }}
-              >
-                {PAGES[route.page]}
-              </AppShell>
+              <CategoriesProvider>
+                <AppShell
+                  active={route.page}
+                  version={version}
+                  uncategorised={0}
+                  onNavigate={(page, accountId) => {
+                    const next: Route = { page, accountId: accountId ?? '' };
+                    setRoute(next);
+                    storeSettings({ route: next });
+                  }}
+                  sidebarCompact={sidebarCompact}
+                  onSidebarCompactChange={(compact) => {
+                    storeSettings({ sidebarCompact: compact });
+                  }}
+                >
+                  {PAGES[route.page]}
+                </AppShell>
+              </CategoriesProvider>
             </AccountsProvider>
           </TodayProvider>
         ) : null}

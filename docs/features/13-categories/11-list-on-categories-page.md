@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryList on the Categories page
 
@@ -51,14 +51,14 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the **Stories** (CategoriesPage, App) and fails on
+- [x] A RED commit changes the **Stories** (CategoriesPage, App) and fails on
       them; the RED checks pass.
-- [ ] CategoriesPage **Story**: the title, the subtitle, then the list below
+- [x] CategoriesPage **Story**: the title, the subtitle, then the list below
       it; still no props.
-- [ ] App **Stories**: the Categories link shows the page with the list;
+- [x] App **Stories**: the Categories link shows the page with the list;
       `categories:list` is read once at mount, not again on navigation;
       every existing App **Story** still passes.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

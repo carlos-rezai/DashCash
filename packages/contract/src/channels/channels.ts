@@ -1,13 +1,19 @@
 // The Contract: every Channel the page may send on, with its request and
 // response. It imports only from the domain, for its types and for the guards
-// isAccountType and isCents.
+// isAccountType, isCategoryColour, isCategoryKind and isCents.
 
 import {
   isAccountType,
   type AccountType,
 } from '@dashcash/domain/accounts/accountTypes/accountTypes';
-import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
-import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
+import {
+  isCategoryColour,
+  type CategoryColour,
+} from '@dashcash/domain/categories/categoryColours/categoryColours';
+import {
+  isCategoryKind,
+  type CategoryKind,
+} from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
 
 export type AppInfo = { version: string };
@@ -52,6 +58,13 @@ export type Category = {
   ruleCount: number;
 };
 
+// A Category the page asks to create: what the page chooses of a Category.
+export type CategoryDraft = {
+  name: string;
+  colour: CategoryColour;
+  kind: CategoryKind;
+};
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -61,6 +74,7 @@ export type ChannelMap = {
   'accounts:update': { request: AccountUpdate; response: undefined };
   'accounts:delete': { request: AccountDelete; response: undefined };
   'categories:list': { request: undefined; response: Category[] };
+  'categories:create': { request: CategoryDraft; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -75,6 +89,7 @@ const CHANNEL_SET = {
   'accounts:update': true,
   'accounts:delete': true,
   'categories:list': true,
+  'categories:create': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -218,6 +233,22 @@ export function isAccountDelete(value: unknown): value is AccountDelete {
     keys.length === 1 &&
     keys[0] === 'id' &&
     typeof (value as { id: unknown }).id === 'string'
+  );
+}
+
+// A categories:create request: a name that is not empty and equals its trim,
+// one of the 40 Category colours and one of the three Category kinds.
+export function isCategoryDraft(value: unknown): value is CategoryDraft {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { name, colour, kind } = value as Record<string, unknown>;
+  return (
+    typeof name === 'string' &&
+    name !== '' &&
+    name === name.trim() &&
+    isCategoryColour(colour) &&
+    isCategoryKind(kind)
   );
 }
 

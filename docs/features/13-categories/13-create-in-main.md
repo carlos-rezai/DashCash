@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Create in main
 
@@ -56,19 +56,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change, and
+- [x] A RED commit adds the unit tests and the helper's **Story** change, and
       fails on them; the RED checks pass.
-- [ ] Guard tests: a valid draft passes; an empty or untrimmed name, a colour
+- [x] Guard tests: a valid draft passes; an empty or untrimmed name, a colour
       outside 1 to 40, an unknown kind, a missing field and a non-object each
       fail. The **Channel** list holds `categories:create`.
-- [ ] `createCategory` against in-memory `node:sqlite`: the row stored,
+- [x] `createCategory` against in-memory `node:sqlite`: the row stored,
       `listCategories` returning it last with `builtIn` false; a taken name
       and a taken colour accepted; two creates with different ids; a refused
       request writing nothing.
-- [ ] `startApp` answers `categories:create` on the opened **Database**.
-- [ ] The helper's **Story** shows `c101`, then `c102`, in the next
+- [x] `startApp` answers `categories:create` on the opened **Database**.
+- [x] The helper's **Story** shows `c101`, then `c102`, in the next
       `categories:list`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

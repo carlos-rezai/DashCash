@@ -70,16 +70,35 @@ export const ALL_COLOURS_TAKEN: Category[] = [
   ),
 ];
 
+// store.js's first id for a created category; each next one counts up.
+const FIRST_CREATED_ID = 101;
+
 // Installs the Fake bridge with an in-memory copy of the categories that
-// answers categories:list with a copy, in order.
+// answers categories:list with a copy, in order, and categories:create by
+// appending the category (not built in, both counts 0) with the ids c101, c102
+// and so on, which the next categories:list returns.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
 ): FakeBridge {
   const store = categories.map((category) => ({ ...category }));
+  let nextId = FIRST_CREATED_ID;
   const handlers: FakeBridgeHandlers = {
     ...options.handlers,
     'categories:list': () => store.map((category) => ({ ...category })),
+    'categories:create': (request) => {
+      store.push({
+        id: `c${String(nextId)}`,
+        name: request.name,
+        colour: request.colour,
+        kind: request.kind,
+        builtIn: false,
+        transactionCount: 0,
+        ruleCount: 0,
+      });
+      nextId += 1;
+      return undefined;
+    },
   };
   return installFakeBridge(handlers, options);
 }

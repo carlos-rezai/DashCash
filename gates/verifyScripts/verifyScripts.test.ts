@@ -128,7 +128,9 @@ describe('verify scripts', () => {
     expect(scripts['verify:full']).not.toMatch(/test:mutation|stryker/);
   });
 
-  it('pins the same Node version in .nvmrc and engines.node', () => {
-    expect(readRootFile('.nvmrc').trim()).toBe(packageJson.engines.node);
+  // Whether .nvmrc is inside that range is checked in nodeRange/.
+  it('holds one exact Node version in .nvmrc and a range up to a major in engines.node', () => {
+    expect(readRootFile('.nvmrc').trim()).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(packageJson.engines.node).toMatch(/^>=\d+\.\d+\.\d+ <\d+$/);
   });
 });

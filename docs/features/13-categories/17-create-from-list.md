@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Create a category from the Categories page
 
@@ -48,16 +48,16 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the CategoryList **Stories** and
+- [x] A RED commit adds the CategoryList **Stories** and
       `e2e/create-category.spec.ts` with its two helpers, and fails on them;
       the RED checks pass.
-- [ ] CategoryList **Stories**: *New category* opens the form; *Create* adds
+- [x] CategoryList **Stories**: *New category* opens the form; *Create* adds
       the row at the end with 0 transactions and 0 rules, counts it in the
       title and closes the form; *Cancel* leaves the table unchanged.
-- [ ] End-to-end test for creating a category in `e2e/`
+- [x] End-to-end test for creating a category in `e2e/`
       (`e2e/create-category.spec.ts`), the relaunch included, against the
       **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

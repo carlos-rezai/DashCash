@@ -1,4 +1,5 @@
 import { CATEGORY_KIND_LABELS } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
+import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
@@ -8,6 +9,7 @@ import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import { BodyRow, Cell, HeadCell, Table } from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
+import { CategoryFormModal } from '../CategoryFormModal/CategoryFormModal.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
 import {
   Actions,
@@ -25,6 +27,7 @@ import {
 export function CategoryList() {
   const { status, categories } = useCategories();
   const { color } = useTheme();
+  const [creating, setCreating] = useState(false);
   if (status === 'loading') {
     return null;
   }
@@ -33,80 +36,91 @@ export function CategoryList() {
   }
 
   return (
-    <Card
-      kicker="Categories"
-      title={describeCount(categories.length, 'category', 'categories')}
-      padding="lg"
-    >
-      <Bar>
-        <Line>
-          Renaming updates everywhere. Deleting merges into a replacement.
-        </Line>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="plus"
-          label="New category"
-        />
-      </Bar>
-      <Table>
-        <thead>
-          <tr>
-            <HeadCell>Name</HeadCell>
-            <HeadCell>Kind</HeadCell>
-            <HeadCell $align="right">Transactions</HeadCell>
-            <HeadCell $align="right">Rules</HeadCell>
-            {/* A td: an empty cell heads nothing, so it needs no name. */}
-            <ActionsHeadCell as="td" />
-          </tr>
-        </thead>
-        <tbody>
-          {categories.map((category) => (
-            <BodyRow key={category.id}>
-              <Cell>
-                <Name>
-                  <Swatch color={color.category[category.colour]} />
-                  <span>{category.name}</span>
-                </Name>
-              </Cell>
-              <Cell>
-                <Tags>
-                  <Tag
-                    label={CATEGORY_KIND_LABELS[category.kind]}
-                    tone="neutral"
-                  />
-                  {category.builtIn ? (
-                    <Tag label="Built-in" tone="outline" />
-                  ) : null}
-                </Tags>
-              </Cell>
-              <CountCell>{formatCount(category.transactionCount)}</CountCell>
-              <RuleCountCell>{formatCount(category.ruleCount)}</RuleCountCell>
-              <Cell>
-                <Actions>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="pencil"
-                    title="Rename"
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="merge"
-                    title={
-                      category.builtIn
-                        ? 'Built-in category, cannot be deleted'
-                        : 'Delete and merge'
-                    }
-                    disabled={category.builtIn}
-                  />
-                </Actions>
-              </Cell>
-            </BodyRow>
-          ))}
-        </tbody>
-      </Table>
-    </Card>
+    <>
+      <Card
+        kicker="Categories"
+        title={describeCount(categories.length, 'category', 'categories')}
+        padding="lg"
+      >
+        <Bar>
+          <Line>
+            Renaming updates everywhere. Deleting merges into a replacement.
+          </Line>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="plus"
+            label="New category"
+            onClick={() => {
+              setCreating(true);
+            }}
+          />
+        </Bar>
+        <Table>
+          <thead>
+            <tr>
+              <HeadCell>Name</HeadCell>
+              <HeadCell>Kind</HeadCell>
+              <HeadCell $align="right">Transactions</HeadCell>
+              <HeadCell $align="right">Rules</HeadCell>
+              {/* A td: an empty cell heads nothing, so it needs no name. */}
+              <ActionsHeadCell as="td" />
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((category) => (
+              <BodyRow key={category.id}>
+                <Cell>
+                  <Name>
+                    <Swatch color={color.category[category.colour]} />
+                    <span>{category.name}</span>
+                  </Name>
+                </Cell>
+                <Cell>
+                  <Tags>
+                    <Tag
+                      label={CATEGORY_KIND_LABELS[category.kind]}
+                      tone="neutral"
+                    />
+                    {category.builtIn ? (
+                      <Tag label="Built-in" tone="outline" />
+                    ) : null}
+                  </Tags>
+                </Cell>
+                <CountCell>{formatCount(category.transactionCount)}</CountCell>
+                <RuleCountCell>{formatCount(category.ruleCount)}</RuleCountCell>
+                <Cell>
+                  <Actions>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="pencil"
+                      title="Rename"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="merge"
+                      title={
+                        category.builtIn
+                          ? 'Built-in category, cannot be deleted'
+                          : 'Delete and merge'
+                      }
+                      disabled={category.builtIn}
+                    />
+                  </Actions>
+                </Cell>
+              </BodyRow>
+            ))}
+          </tbody>
+        </Table>
+      </Card>
+      <CategoryFormModal
+        open={creating}
+        onClose={() => {
+          setCreating(false);
+        }}
+      />
+    </>
   );
 }

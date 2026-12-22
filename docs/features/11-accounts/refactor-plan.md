@@ -105,7 +105,7 @@ run**.
 - [x] 19 settle account writes in one place
 - [x] 20 fix the tile comment in the list styles
 - [x] 21 move focus with the delete confirmation
-- [ ] 22 check the exact accounts heading in e2e tests
+- [x] 22 check the exact accounts heading in e2e tests
 
 ### What each step does
 
@@ -432,3 +432,7 @@ For the human. None of these is a step.
   and subtitle, and on its own it would only pass them through. `noop`,
   `pause` and `theSvg` in the stories files are a few lines each, as 08 left
   such helpers.
+- **Other heading checks, from step 22.** The Import heading checks of "Reopen
+  on the last page" and the Dashboard heading checks of "Start the app" still
+  pass on a heading that only contains the word; `exact: true` would make them
+  as strict as `openAccounts`.

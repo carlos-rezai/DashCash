@@ -13,7 +13,7 @@ export async function openAccounts(window: Page): Promise<void> {
     .getByRole('button', { name: ACCOUNTS, exact: true })
     .click();
   await expect(
-    window.getByRole('heading', { level: 1, name: ACCOUNTS }),
+    window.getByRole('heading', { level: 1, name: ACCOUNTS, exact: true }),
     'the Accounts Page',
   ).toBeVisible();
 }

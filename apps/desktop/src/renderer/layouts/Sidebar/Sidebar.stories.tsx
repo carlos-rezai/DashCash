@@ -9,7 +9,7 @@ import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
 import { computeEaseProgress } from '../../test-support/computeEaseProgress/computeEaseProgress.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
+import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
 import { Sidebar } from './Sidebar.tsx';
 
@@ -356,7 +356,7 @@ async function expectLogo(
   await expect(
     logo !== null &&
       reference !== null &&
-      stripIds(logo.outerHTML) === stripIds(reference.outerHTML),
+      cloneWithoutIds(logo).isEqualNode(cloneWithoutIds(reference)),
     compact ? 'the mark' : 'the full Logo',
   ).toBe(true);
   const nav = box(theNav(canvasElement));
@@ -438,7 +438,7 @@ async function expectLinks(
   ];
   for (const [index, link] of links.entries()) {
     await expect(
-      takeElementAt(buttons, index).outerHTML === references[index]?.outerHTML,
+      takeElementAt(buttons, index).isEqualNode(references[index] ?? null),
       `the ${link.label} NavItem`,
     ).toBe(true);
   }
@@ -574,7 +574,7 @@ async function expectToggle(
     'reference-toggle-icon',
   ).firstElementChild;
   await expect(
-    theIcon(toggle).outerHTML === reference?.outerHTML,
+    theIcon(toggle).isEqualNode(reference),
     compact ? 'chevronRight' : 'chevronLeft',
   ).toBe(true);
   const frame = box(toggle);

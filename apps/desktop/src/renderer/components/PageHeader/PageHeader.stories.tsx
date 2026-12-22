@@ -256,8 +256,7 @@ async function expectBack(
   const icon = back.querySelector('svg');
   await expect(
     icon !== null &&
-      icon.outerHTML ===
-        theReference(canvasElement, 'reference-icon')?.outerHTML,
+      icon.isEqualNode(theReference(canvasElement, 'reference-icon')),
     'the arrow',
   ).toBe(true);
   if (icon === null) {
@@ -296,7 +295,7 @@ async function expectTag(
   const tag = title.nextElementSibling;
   await expect(
     tag !== null &&
-      tag.outerHTML === theReference(canvasElement, 'reference-tag')?.outerHTML,
+      tag.isEqualNode(theReference(canvasElement, 'reference-tag')),
     'the tag',
   ).toBe(true);
   if (tag === null) {

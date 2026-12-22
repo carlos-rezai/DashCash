@@ -28,7 +28,7 @@ import { AccountList } from './AccountList.tsx';
 // strings, so each colour is compared through what Chromium computes for it.
 // --color-neutral-400: the tile's dashed border at rest
 const NEUTRAL_400 = '#5b6a7a';
-// --color-accent: the tile's border under the pointer, the focus ring
+// --color-accent: the tile's border under the pointer
 const ACCENT = '#749dc4';
 // --color-text: the tile's text and icon under the pointer
 const INK = '#e9f1fa';

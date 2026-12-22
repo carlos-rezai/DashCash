@@ -128,9 +128,7 @@ async function expectHeader(canvasElement: HTMLElement): Promise<Element> {
   const reference =
     within(canvasElement).getByTestId('reference-header').firstElementChild;
   await expect(
-    header !== null &&
-      reference !== null &&
-      header.outerHTML === reference.outerHTML,
+    header !== null && reference !== null && header.isEqualNode(reference),
     'the PageHeader',
   ).toBe(true);
   if (header === null) {

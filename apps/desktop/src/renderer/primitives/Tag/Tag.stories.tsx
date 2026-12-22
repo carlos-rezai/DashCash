@@ -1,6 +1,8 @@
 import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { copyContents } from '../../test-support/copyContents/copyContents.ts';
+import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { Icon } from '../Icon/Icon.tsx';
 import { Tag, type TagTone } from './Tag.tsx';
@@ -175,10 +177,11 @@ async function expectIcon(
   await expect(box.width, 'icon width').toBeCloseTo(ICON_SIZE, 1);
   await expect(box.height, 'icon height').toBeCloseTo(ICON_SIZE, 1);
 
-  const reference = within(canvasElement)
-    .getByTestId('reference')
-    .querySelector('svg');
-  await expect(svg.innerHTML, 'glyph').toBe(reference?.innerHTML);
+  const reference = findReference(canvasElement, 'reference');
+  await expect(
+    copyContents(svg).isEqualNode(copyContents(reference)),
+    'glyph',
+  ).toBe(true);
 
   await expect(
     label.getBoundingClientRect().left - box.right,

@@ -256,12 +256,12 @@ function References({ args }: { args: SnackbarProps }) {
   );
 }
 
-function theReference(canvasElement: HTMLElement, id: string): string {
+function theReference(canvasElement: HTMLElement, id: string): Element {
   const part = within(canvasElement).getByTestId(id).firstElementChild;
   if (part === null) {
     throw new Error(`no reference ${id}`);
   }
-  return part.outerHTML;
+  return part;
 }
 
 function theFrame(canvasElement: HTMLElement): HTMLElement {
@@ -371,7 +371,7 @@ async function expectIcon(
     throw new Error('no icon');
   }
   await expect(
-    icon.outerHTML === theReference(canvasElement, `icon-${glyph}`),
+    icon.isEqualNode(theReference(canvasElement, `icon-${glyph}`)),
     `the ${glyph} icon at 18 px`,
   ).toBe(true);
   await expect(getComputedStyle(icon).color, 'icon colour').toBe(
@@ -452,7 +452,7 @@ async function expectClose(
 ): Promise<void> {
   const close = theButton(snackbar, CLOSE);
   await expect(
-    close.outerHTML === theReference(canvasElement, 'close'),
+    close.isEqualNode(theReference(canvasElement, 'close')),
     'the close button',
   ).toBe(true);
   const outer = box(snackbar);
@@ -479,7 +479,7 @@ async function expectActions(
 ): Promise<void> {
   const primary = theButton(snackbar, action);
   await expect(
-    primary.outerHTML === theReference(canvasElement, 'action'),
+    primary.isEqualNode(theReference(canvasElement, 'action')),
     'the primary action',
   ).toBe(true);
   const text = within(snackbar).getByText(above);
@@ -495,7 +495,7 @@ async function expectActions(
   if (secondary !== undefined) {
     const second = theButton(snackbar, secondary);
     await expect(
-      second.outerHTML === theReference(canvasElement, 'secondary'),
+      second.isEqualNode(theReference(canvasElement, 'secondary')),
       'the secondary action',
     ).toBe(true);
     await expect(
@@ -749,7 +749,7 @@ export const Loading: Story = {
 
     const loader = within(snackbar).getByRole('status', { name: 'Loading' });
     await expect(
-      loader.outerHTML === theReference(canvasElement, 'loader'),
+      loader.isEqualNode(theReference(canvasElement, 'loader')),
       'the 18 px Loader, at once, in the current colour',
     ).toBe(true);
     await expect(getComputedStyle(loader).color, 'loader colour').toBe(
@@ -879,7 +879,7 @@ export const SecondaryOnly: Story = {
     const later = theButton(snackbar, LATER);
     const message = within(snackbar).getByText(WARNING_MESSAGE);
     await expect(
-      later.outerHTML === theReference(canvasElement, 'secondary'),
+      later.isEqualNode(theReference(canvasElement, 'secondary')),
       'the secondary action',
     ).toBe(true);
     await expect(

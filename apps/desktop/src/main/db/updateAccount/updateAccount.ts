@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isAccountUpdate } from '@dashcash/contract';
 import { computeBalanceCorrection } from '@dashcash/domain/accounts/balanceToday/balanceToday';
 import { listAccounts } from '../listAccounts/listAccounts.ts';
+import { runInTransaction } from '../runInTransaction/runInTransaction.ts';
 
 // Changes the account the id names: throws, writing nothing, unless the
 // request passes isAccountUpdate. In one transaction it stores the name, type,
@@ -14,8 +15,7 @@ export function updateAccount(db: DatabaseSync, request: unknown): void {
   if (!isAccountUpdate(request)) {
     throw new Error('Refused accounts:update: not an Account update');
   }
-  db.exec('BEGIN');
-  try {
+  runInTransaction(db, () => {
     const current = listAccounts(db).find(
       (account) => account.id === request.id,
     );
@@ -41,9 +41,5 @@ export function updateAccount(db: DatabaseSync, request: unknown): void {
         ).run(request.id, request.today, correction);
       }
     }
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+  });
 }

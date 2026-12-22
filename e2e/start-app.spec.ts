@@ -157,7 +157,7 @@ test('Start the app', async ({ app, window }) => {
   // Sidebar styled by the Theme, its computed background the sunken ground
   // (--sb-ground-sunken, #16222f).
   await expect(
-    window.getByRole('heading', { level: 1, name: 'Dashboard' }),
+    window.getByRole('heading', { level: 1, name: 'Dashboard', exact: true }),
   ).toBeVisible();
   await expect(window.getByRole('navigation', { name: 'Main' })).toHaveCSS(
     'background-color',
@@ -175,7 +175,7 @@ test('Start the app', async ({ app, window }) => {
   await expect(body).toHaveCSS('color', 'rgb(233, 241, 250)');
   await expect(body).toHaveCSS('margin', '0px');
   const heading = await window
-    .getByRole('heading', { level: 1, name: 'Dashboard' })
+    .getByRole('heading', { level: 1, name: 'Dashboard', exact: true })
     .evaluate((element) => {
       const style = getComputedStyle(element);
       return {

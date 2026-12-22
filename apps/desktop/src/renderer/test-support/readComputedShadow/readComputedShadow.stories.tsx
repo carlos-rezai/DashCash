@@ -48,12 +48,12 @@ export const NotAShadow: Story = {
 
 export const LeavesNoProbe: Story = {
   play: async () => {
-    const before = document.body.innerHTML;
+    const before = document.body.cloneNode(true);
 
     readComputedShadow(SHADOW_LG);
-    await expect(document.body.innerHTML).toBe(before);
+    await expect(document.body.isEqualNode(before)).toBe(true);
 
     await expect(() => readComputedShadow('not a shadow')).toThrow();
-    await expect(document.body.innerHTML).toBe(before);
+    await expect(document.body.isEqualNode(before)).toBe(true);
   },
 };

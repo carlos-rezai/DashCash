@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Migration } from '../migrations/migrations.ts';
+import { runInTransaction } from '../runInTransaction/runInTransaction.ts';
 
 function readSchemaVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get();
@@ -34,14 +35,9 @@ export function migrateDatabase(
   }
 
   for (const migration of migrations.slice(stored)) {
-    db.exec('BEGIN');
-    try {
+    runInTransaction(db, () => {
       migration.up(db);
       db.exec(`PRAGMA user_version = ${String(migration.version)}`);
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 }

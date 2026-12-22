@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { expect, fn, mocked, userEvent, within } from 'storybook/test';
 import type { IconName } from '../../primitives/Icon/Icon.tsx';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
+import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
 import * as components from '../index.ts';
 import type { SnackbarItem } from '../index.ts';
@@ -228,14 +228,14 @@ function References({ items }: { items: SnackbarItem[] }) {
   );
 }
 
-function theReference(canvasElement: HTMLElement, id: string): string {
+function theReference(canvasElement: HTMLElement, id: string): Element {
   const part = within(canvasElement).getByTestId(
     `reference-${id}`,
   ).firstElementChild;
   if (part === null) {
     throw new Error(`no reference for ${id}`);
   }
-  return part.outerHTML;
+  return part;
 }
 
 // The host: the element labelled "Notifications".
@@ -306,8 +306,9 @@ async function expectShown(
   for (const item of items) {
     const snackbar = theSnackbar(host, item.title);
     await expect(
-      stripIds(snackbar.outerHTML) ===
-        stripIds(theReference(canvasElement, item.id)),
+      cloneWithoutIds(snackbar).isEqualNode(
+        cloneWithoutIds(theReference(canvasElement, item.id)),
+      ),
       `${item.id}: the Snackbar with its close button`,
     ).toBe(true);
     await expect(box(snackbar).width, `${item.id} width`).toBeCloseTo(

@@ -230,6 +230,25 @@ describe('writeUserSettings', () => {
     },
   );
 
+  it('throws the original error when SQLite has already rolled back, and leaves the table unchanged', () => {
+    store(STORED);
+    // Fires once both User settings are written, whichever order they are
+    // written in: neither change may stay.
+    db.exec(`
+      CREATE TRIGGER invented_rollback AFTER UPDATE ON settings
+      WHEN (SELECT count(*) FROM settings
+            WHERE (key = 'route' AND value = '${JSON.stringify(IMPORT_ROUTE)}')
+               OR (key = 'sidebarCompact' AND value = 'true')) = 2
+      BEGIN SELECT RAISE(ROLLBACK, 'invented settings rollback'); END;
+    `);
+
+    expect(() => {
+      writeUserSettings(db, { route: IMPORT_ROUTE, sidebarCompact: true });
+    }).toThrow('invented settings rollback');
+    expect(storedRows()).toStrictEqual(STORED_ROWS);
+    expect(db.isTransaction).toBe(false);
+  });
+
   it.each([
     { case: 'a route', request: { route: ACCOUNT_ROUTE } },
     { case: 'sidebarCompact true', request: { sidebarCompact: true } },

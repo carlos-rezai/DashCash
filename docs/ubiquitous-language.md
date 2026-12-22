@@ -41,6 +41,7 @@
 | **Audit exception** (new) | An entry in the audit exceptions file in `quality/` that accepts one advisory, with a reason, the date it was added and an expiry date at most 90 days later. | Ignore, waiver, suppression |
 | **Expiry date** (updated) | The last day an **Audit exception** or a **Quarantine entry** is valid; from the day after, the **Audit** or the **Quarantine check** fails. | Deadline, TTL |
 | **License allowlist** (new) | The SPDX licence ids in `quality/` that every package in the lockfile must carry. | Whitelist, licence policy |
+| **Install-script allowlist** (new) | `allowScripts` in the root `package.json`: the packages, by name, whose install scripts npm may run; with `strict-allow-scripts` in `.npmrc`, `npm ci` fails on any other package that has one. | Script whitelist, trusted dependencies |
 | **Secret scan** (new) | gitleaks in CI over the pushed commits, the pull request's commits or, in the daily run, the whole history. | Leak check, credential scan |
 | **Push protection** (new) | GitHub's repository setting that refuses a push containing a known secret pattern. | Secret blocking |
 | **Pinned action** (new) | A workflow `uses:` that names a full commit SHA, with its release as a trailing comment. | Locked action, tagged action |
@@ -246,7 +247,7 @@
 - (new) A credit card has at most one **Settlement account**, which is an income or spending **Account**; deleting that **Account** leaves the card without one.
 - (new) Deleting an **Account** deletes its **Balance corrections** and, once they exist, its transactions and recurring items.
 - (new) The **Balance today** is computed in the domain from the **Anchor** and the **Balance corrections**; editing it adds one **Balance correction**, none when the balance is unchanged.
-- (new) Until the projection feature (19), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
+- (new) Until the projection feature (20), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
 - (new) **Euro input** becomes **Cents** only through the domain; the **`Cents` lint rule** reports every other way in, a cast or a plain `number`.
 
 ## Example dialogue
@@ -307,29 +308,29 @@
 ## Flagged ambiguities
 
 - "feature" means both a checklist **Feature** and the renderer's `features/` **Layer**. Use **Feature** for the checklist row; say "feature module" or the folder path `features/<name>/` for the layer.
-- "step" means both a **Refactor step** and a step of the import wizard (14). Always qualify it: **Refactor step** or "wizard step".
+- "step" means both a **Refactor step** and a step of the import wizard (15). Always qualify it: **Refactor step** or "wizard step".
 - "layer" means both a renderer **Layer** and a test layer (domain, story, end-to-end) in `docs/conventions.md`. Use **Layer** for the renderer; say "test layer" for the other.
 - "status" means both **Ticket status** (`open`, `in-progress`, `done`) and **Feature status** (`planned`, `in-progress`, `done`, `refactored`). Name which one.
 - "issue" appears in skill names (`prd-to-issues`, `issue-loop`) but the files are **Tickets**; GitHub issues are not used. Say **Ticket**.
 - "check" is used for a **Gate**, a CI job and a GitHub status. A **Gate** is the rule; the **Required check** is the CI job the **Ruleset** waits for.
 - "hook" (new) means a git hook (the **Commit-msg hook**) and a Claude Code hook (the **Claude folder guard**, the dangerous-git hook). Name which one; neither is a **Gate**, because CI decides.
 - "exception" (new) means an **Audit exception** and a thrown error. Say **Audit exception** for the file entry.
-- "allowlist" (new) is only the **License allowlist**; accepted advisories are **Audit exceptions**, not an allowlist.
+- "allowlist" (updated) means the **License allowlist** or the **Install-script allowlist**. Name which; accepted advisories are **Audit exceptions**, not an allowlist.
 - "threshold" (updated) means the **Break threshold**, the **Coverage threshold** and Stryker's `high` and `low` thresholds, which only colour the **Mutation report**. Say **Break threshold** for the one that fails a **Mutation run**, **Coverage threshold** for the one that fails **Verify** on **Changed lines**.
 - "coverage" (updated) means test coverage of lines and Stryker's per-test coverage of **Mutants**. The gate judges only **Changed-lines coverage**, never the coverage of the whole code. A **Mutation score** is not coverage; a **Mutant** no test reaches is a **Surviving mutant**.
 - "nightly" and "daily" (new) name the same schedule: the **Mutation run** is a job of the **Daily run**, not a workflow of its own.
 - "mutation" (new) is the technique; one edit is a **Mutant**. Avoid "a mutation" for a single edit.
 - "workflow" (new) means a GitHub Actions file and the planning-and-build workflow of `docs/conventions.md`. Say "CI workflow" for the file, or name it: the push workflow, the pull-request workflow, the **Daily run**.
 - "app" (new) means the product, Electron's `app` object, the renderer's `App/` **Layer**, the `app:` area of **Channels** and the **App protocol**. Say "the app" for the product only, and name the others.
-- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 26), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
+- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 27), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
 - "contract", "bridge" and "API" (new) are three things: the **Contract** is the types package, the **Bridge** is the runtime object in the page, and the renderer's `api/` folder holds the calls a feature makes through the **Bridge**. Avoid "API" alone.
 - "version" (new) means the **App version**, the **Schema version** and a dependency's version. Name which.
-- "build" (new) means the **App build**, the issue-loop's build step and the installer (24). Say **App build** for `npm run build`, "installer" for 24.
+- "build" (new) means the **App build**, the issue-loop's build step and the installer (25). Say **App build** for `npm run build`, "installer" for 25.
 - "quarantine" and "exception" (new): a **Quarantine entry** takes a **Flaky test** out of the run; an **Audit exception** accepts an **Advisory**. Both expire, in different files, with different limits (30 and 90 days).
 - "harness" (new): the checklist's "Playwright harness" is the Playwright config, the **App fixture** and `npm run test:e2e` together; the **App fixture** is only the per-test part.
 - "flow" (new): a **User flow** is what one **End-to-end test** covers; a behaviour inside one component or module is never one, and gets a story or a Vitest test.
-- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, on 2026-12-08 dependency-maintenance as 07, on 2026-12-18 security-maintenance as 09, and on 2026-12-19 storybook-11 as 10; each time the planned features moved up by one (now accounts 11 to data-settings 26). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06, their 06 as 08 and their 07 to 22 as 11 to 26; 05 and 06's 07 as 08 and their 08 to 23 as 11 to 26; 07 and 08's 09 to 24 as 11 to 26; and 09's 10 to 25 as 11 to 26.
-- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (24). Name which one.
+- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, on 2026-12-08 dependency-maintenance as 07, on 2026-12-18 security-maintenance as 09, on 2026-12-19 storybook-11 as 10, and on 2026-12-22 maintenance as 12; each time the planned features moved up by one (now accounts is 11, and categories to data-settings are 13 to 27). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06, their 06 as 08, their 07 as 11 and their 08 to 22 as 13 to 27; 05 and 06's 07 as 08, their 08 as 11 and their 09 to 23 as 13 to 27; 07 and 08's 09 as 11 and their 10 to 24 as 13 to 27; 09's 10 as 11 and its 11 to 25 as 13 to 27; and 10 and 11's 12 to 26 as 13 to 27.
+- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (25). Name which one.
 - "hold" and "disabled" (new) both name a **Hold rule**, whatever Renovate option it uses (`enabled: false` or `allowedVersions`). Say **Hold rule**.
 - "hook" (updated): the dangerous-git hook is now the **Dangerous-git hook**.
 - "debug port" (new) is only the **Debug port** of `npm run dev`; the port Playwright opens to drive the **App build** is Playwright's own and not part of the app.
@@ -344,7 +345,7 @@
 - "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
 - "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.
 - "fix" (new) means a **Fixed version** of a package and a `fix:` commit. Say **Fixed version** for the version.
-- "settings" (new) means **User settings**, the Settings **Page** (23, 26) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
+- "settings" (new) means **User settings**, the Settings **Page** (24, 27) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
 - "page" (new) means a **Page** of the pages **Layer**, the **Renderer**'s web page in the window, and Playwright's `page`. Say **Page** for the screen only, **Renderer** for the window's content.
 - "shell" (new) means the **App shell**, the desktop-shell feature 04 (the **Main process**, **Preload** and window) and a command shell. Say **App shell** for the AppShell **Layout**.
 - "route" (new) is only the **Route** of the app; it stays an alias to avoid for a **Channel** and a **Dependency path**.
@@ -353,11 +354,11 @@
 - "toast" (new): store.js keeps its snackbars in `toasts`. Say snackbar, and **Snackbar host** for the stack.
 - "today" (new) is **Today**: the day the app reads at start, or the design's fixed 26 Oct 2026 in **Stories** and tests. In the domain it is always a parameter.
 - "MCP" (new) means the **Storybook MCP** and the **DevTools MCP**. Name which.
-- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (24). Name which.
+- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (25). Name which.
 - "anchor" (new): store.js's `anchor` is the balance today; in DashCash the **Anchor** is only the balance entered at creation, and the **Balance today** adds the **Balance corrections**. Say **Balance today** for what the card shows.
 - "card" (new) means the credit-card **Account type** (`card`, shown "Credit card"), the Card **Component** and the AccountCard **Feature component**. Say "credit card" for the type, Card or AccountCard for the React components.
 - "type" and "kind" (new): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), and later a category's kind (variable, fixed, income) and a transaction's kind (expense, income, transfer). Always name which.
 - "linked" (new): store.js calls the **Settlement account** `linked`; the form labels it "Settled from". Say **Settlement account**.
-- "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (19, 21). Say **Goal** for the amount, "Goal card" for the card.
-- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (14). Name which; a mortgage's balance is its **Restschuld**.
+- "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (20, 22). Say **Goal** for the amount, "Goal card" for the card.
+- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (15). Name which; a mortgage's balance is its **Restschuld**.
 - "history" (new) is **Imported history**, never the git history of the repository or a browser history.

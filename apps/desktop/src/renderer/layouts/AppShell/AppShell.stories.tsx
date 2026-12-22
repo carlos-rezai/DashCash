@@ -8,7 +8,7 @@ import { readComputedColour } from '../../test-support/readComputedColour/readCo
 import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
+import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { Sidebar } from '../Sidebar/Sidebar.tsx';
 import { AppShell } from './AppShell.tsx';
 
@@ -374,8 +374,9 @@ async function expectSidebarProps(
   ).firstElementChild;
   await expect(
     reference !== null &&
-      stripIds(theNav(canvasElement).outerHTML) ===
-        stripIds(reference.outerHTML),
+      cloneWithoutIds(theNav(canvasElement)).isEqualNode(
+        cloneWithoutIds(reference),
+      ),
     'the Sidebar for these props',
   ).toBe(true);
 }

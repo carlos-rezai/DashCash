@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { PageLayout } from '../../layouts/PageLayout/PageLayout.tsx';
+import { copyContents } from '../../test-support/copyContents/copyContents.ts';
 import { ImportPage } from './ImportPage.tsx';
 
 // ImportPage.dc.html's title and subtitle, verbatim.
@@ -56,7 +57,7 @@ export const Import: Story = {
 
     const reference = within(canvasElement).getByTestId('reference-page');
     await expect(
-      page.innerHTML === reference.innerHTML,
+      copyContents(page).isEqualNode(copyContents(reference)),
       'PageLayout with the title and the subtitle, and nothing else',
     ).toBe(true);
   },

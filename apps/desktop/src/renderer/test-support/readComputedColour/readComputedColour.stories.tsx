@@ -50,12 +50,12 @@ export const NotAColour: Story = {
 
 export const LeavesNoProbe: Story = {
   play: async () => {
-    const before = document.body.innerHTML;
+    const before = document.body.cloneNode(true);
 
     readComputedColour(HEX);
-    await expect(document.body.innerHTML).toBe(before);
+    await expect(document.body.isEqualNode(before)).toBe(true);
 
     await expect(() => readComputedColour('not a colour')).toThrow();
-    await expect(document.body.innerHTML).toBe(before);
+    await expect(document.body.isEqualNode(before)).toBe(true);
   },
 };

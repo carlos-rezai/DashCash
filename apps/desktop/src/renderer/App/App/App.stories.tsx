@@ -23,7 +23,7 @@ import type {
   FakeBridgeHandlers,
 } from '../../test-support/fakeBridge/fakeBridge.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
+import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { App } from './App.tsx';
 
 // Today in Stories: 26 Oct 2026 at local midnight.
@@ -199,12 +199,22 @@ function theLink(canvasElement: HTMLElement, page: PageId): HTMLElement {
 // their attributes: React adds an attribute that changes after mount, such as
 // a link's aria-current, after the others.
 function sameMarkup(actual: Element, expected: Element): boolean {
-  const parse = (element: Element): DocumentFragment => {
-    const template = document.createElement('template');
-    template.innerHTML = stripIds(element.outerHTML);
-    return template.content;
-  };
-  return parse(actual).isEqualNode(parse(expected));
+  return cloneWithoutIds(actual).isEqualNode(cloneWithoutIds(expected));
+}
+
+// The reference's child nodes are among the column's, equal and in order, next
+// to each other. A reference without child nodes holds no Page, so it fails.
+function holdsInRow(column: Element, reference: Element): boolean {
+  const wanted = [...reference.childNodes];
+  const shown = [...column.childNodes];
+  return (
+    wanted.length > 0 &&
+    shown.some((_, start) =>
+      wanted.every((node, offset) =>
+        node.isEqualNode(shown[start + offset] ?? null),
+      ),
+    )
+  );
 }
 
 function querySplash(canvasElement: HTMLElement): HTMLElement | null {
@@ -259,8 +269,10 @@ async function expectShows(
     'one Page heading',
   ).toEqual([title]);
   const reference = within(canvasElement).getByTestId('reference-page');
+  // The Page sits in the one content column AppShell puts in the main column.
+  const column = main.firstElementChild;
   await expect(
-    main.innerHTML.includes(reference.innerHTML),
+    column !== null && holdsInRow(column, reference),
     `the ${title} Page in the main column`,
   ).toBe(true);
 

@@ -38,6 +38,7 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Dependency audit, all severities | `npm audit` + exceptions file with expiry | CI, daily | 02 |
 | Secrets | GitHub push protection, gitleaks | push, CI | 02 |
 | Reproducible installs | pinned Node, committed lockfile, `npm ci` | CI | 01 |
+| Install scripts only from approved packages | npm `allowScripts`, strict | CI | 12 |
 | Supply chain | Actions pinned by commit SHA, Renovate | CI | 02 |
 | No data files in git | script: no `*.db`, `*.sqlite`, `*.csv` outside `fixtures/` | CI | 01 |
 | Every commit follows the commit convention | commitlint | CI | 01 |
@@ -46,9 +47,9 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Every component has a story | script | CI | 06 |
 | Coverage on changed lines | Vitest coverage | CI | 06 |
 | End-to-end tests | Playwright driving the Electron app | CI | 04 |
-| Visual regression | Playwright screenshots of Storybook | CI | 24 |
-| Release from CI only | tag → build once → draft release → publish | CI | 24 |
-| SBOM per release | `npm sbom` | release | 24 |
+| Visual regression | Playwright screenshots of Storybook | CI | 25 |
+| Release from CI only | tag → build once → draft release → publish | CI | 25 |
+| SBOM per release | `npm sbom` | release | 25 |
 | Flaky tests quarantined with expiry | quarantine file + expiry check | CI, daily | 04 |
 | License allowlist | script: lockfile licences against `quality/license-allowlist.json` | CI | 02 |
 | Mutation testing | StrykerJS on `packages/domain`, `scripts/` and `gates/` | pull request and nightly, ratchet | 03 |
@@ -86,7 +87,7 @@ Folder structure, file naming and commit rules are in [docs/conventions.md](docs
 
 ## Getting started
 
-Requirements: Node (version in `.nvmrc`), npm.
+Requirements: Node (the range in `package.json`; CI uses the exact version in `.nvmrc`), npm.
 
 ```bash
 npm ci               # installs the Electron binary and Chromium for the Story tests, through the postinstall script

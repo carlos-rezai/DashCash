@@ -2,6 +2,8 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { copyContents } from '../../test-support/copyContents/copyContents.ts';
+import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { Icon } from '../Icon/Icon.tsx';
@@ -308,10 +310,11 @@ export const Empty: Story = {
 
     // One chevron, the reference glyph, inside the select on its right and
     // centred on its height.
-    const reference = within(canvasElement)
-      .getByTestId('reference')
-      .querySelector('svg');
-    await expect(svg.innerHTML, 'glyph').toBe(reference?.innerHTML);
+    const reference = findReference(canvasElement, 'reference');
+    await expect(
+      copyContents(svg).isEqualNode(copyContents(reference)),
+      'glyph',
+    ).toBe(true);
     const chevron = svg.getBoundingClientRect();
     const box = select.getBoundingClientRect();
     await expect(chevron.left, 'chevron after text').toBeGreaterThanOrEqual(

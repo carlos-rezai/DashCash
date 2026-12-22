@@ -2,6 +2,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -15,9 +16,10 @@ import extractDepcruiseOptions from 'dependency-cruiser/config-utl/extract-depcr
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runNpmScript } from '../../scripts/test-support/runNpmScript/runNpmScript.ts';
 
-// The dependency-cruiser config: the workspace boundaries, test-support/, and
-// the renderer's Layer rules (the Layer ladder, the feature module's single
-// entry point, and the shared folders beside the ladder). Every case is a
+// The dependency-cruiser config: the workspace boundaries, test-support/, the
+// renderer's Layer rules (the Layer ladder, the feature module's single entry
+// point, and the shared folders beside the ladder), and imports that do not
+// resolve, which no other rule can judge. Every case is a
 // small copy of the repository's folders in a temporary folder, cruised from
 // its own root with the real config.
 
@@ -630,6 +632,77 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
       const result = runScript('lint:deps', root);
 
       expect(result.status, result.output).toBe(0);
+    });
+
+    // An import that does not resolve is an error of its own: no other rule can
+    // judge it. No other rule covers these importers' imports, so a failure
+    // comes from this one.
+    describe('an import it cannot resolve', () => {
+      const RULE = 'not-to-unresolvable';
+      const MISSING_FILE =
+        'apps/desktop/src/main/ipc/missingHandler/missingHandler.ts';
+      const IMPORTERS = [
+        { importer: 'a Shipping code file', from: MAIN },
+        { importer: 'a test', from: MAIN.replace(/\.ts$/, '.test.ts') },
+      ];
+
+      it.each(IMPORTERS)(
+        'fails on a tree where $importer imports a file that does not exist',
+        ({ from }) => {
+          writeGateTree({ [from]: importOf(from, MISSING_FILE) });
+
+          const result = runScript('lint:deps', root);
+
+          expect(result.status, result.output).not.toBe(0);
+          expect(result.output).toContain(RULE);
+        },
+      );
+
+      it.each(IMPORTERS)(
+        'fails on a tree where $importer imports a package that is not installed',
+        ({ from }) => {
+          writeGateTree({ [from]: importOf(from, 'not-installed') });
+
+          const result = runScript('lint:deps', root);
+
+          expect(result.status, result.output).not.toBe(0);
+          expect(result.output).toContain(RULE);
+        },
+      );
+
+      it('fails once conditionNames is removed from the config', () => {
+        // Like vitest, the package has an entry point only under a condition.
+        const conditional = 'conditional';
+        writeGateTree({
+          [`node_modules/${conditional}/package.json`]: JSON.stringify({
+            name: conditional,
+            version: '1.0.0',
+            exports: { '.': { import: './index.js' } },
+          }),
+          [`node_modules/${conditional}/index.js`]: LEAF,
+          [MAIN]: importOf(MAIN, conditional),
+        });
+        const realConfig = readFileSync(CONFIG, 'utf8');
+        const withoutConditionNames = realConfig.replace(
+          /^ *conditionNames: \[[^\]]*\],\r?\n/m,
+          '',
+        );
+        expect(
+          withoutConditionNames,
+          'no conditionNames to remove from the config',
+        ).not.toBe(realConfig);
+
+        const withRealConfig = runScript('lint:deps', root);
+        writeFileSync(
+          join(root, '.dependency-cruiser.js'),
+          withoutConditionNames,
+        );
+        const result = runScript('lint:deps', root);
+
+        expect(withRealConfig.status, withRealConfig.output).toBe(0);
+        expect(result.status, result.output).not.toBe(0);
+        expect(result.output).toContain(RULE);
+      });
     });
 
     // The workspaces the way npm links them: node_modules/@dashcash/<name> is

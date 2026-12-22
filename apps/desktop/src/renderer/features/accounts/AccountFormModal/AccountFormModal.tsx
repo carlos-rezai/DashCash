@@ -55,8 +55,8 @@ const DEFAULT_TYPE: AccountType = 'spending';
 // The size of the alert icon in the delete confirmation.
 const ALERT_SIZE = 18;
 
-// The snackbar key and title of the error a rejected save shows; a successful
-// save dismisses it.
+// Each pair is the snackbar key and title of the error a rejected create, save
+// or delete shows; the same action's success dismisses it.
 const CREATE_ERROR_KEY = 'accounts-create';
 const CREATE_ERROR_TITLE = "Couldn't create the account";
 const UPDATE_ERROR_KEY = 'accounts-update';
@@ -83,7 +83,8 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const account = editing
     ? accounts.find((candidate) => candidate.id === accountId)
     : undefined;
-  // Set while a save is pending, so a second press does nothing.
+  // Set while a save or a delete is pending, so neither is sent twice nor beside
+  // the other.
   const saving = useRef(false);
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? DEFAULT_TYPE);
@@ -312,8 +313,8 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   );
 }
 
-// The Modal that creates or edits an account: Name, Type, Balance today, the
-// Goal and, for a credit card, Settled from. An empty accountId is no
+// The Modal that creates, edits or deletes an account: Name, Type, Balance
+// today, the Goal and, for a credit card, Settled from. An empty accountId is no
 // accountId.
 export function AccountFormModal({
   open,

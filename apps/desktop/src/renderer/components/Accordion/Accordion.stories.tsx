@@ -192,12 +192,12 @@ function release(canvasElement: HTMLElement): void {
   theFrame(canvasElement).removeAttribute('data-resting');
 }
 
-function theReference(canvasElement: HTMLElement, id: string): string {
+function theReference(canvasElement: HTMLElement, id: string): Element {
   const part = within(canvasElement).getByTestId(id).firstElementChild;
   if (part === null) {
     throw new Error(`no reference ${id}`);
   }
-  return part.outerHTML;
+  return part;
 }
 
 // The header: the button that holds the title.
@@ -327,7 +327,7 @@ async function expectChevron(
 ): Promise<void> {
   const { svg, turner } = theChevron(header);
   await expect(
-    svg.outerHTML === theReference(canvasElement, 'reference-chevron'),
+    svg.isEqualNode(theReference(canvasElement, 'reference-chevron')),
     'the 16 px chevronRight',
   ).toBe(true);
   await expect(getComputedStyle(svg).color, 'chevron colour').toBe(
@@ -388,7 +388,7 @@ async function expectTag(
 ): Promise<void> {
   const frame = partHolding(header, within(header).getByText(tag));
   await expect(
-    frame.outerHTML === theReference(canvasElement, 'reference-tag'),
+    frame.isEqualNode(theReference(canvasElement, 'reference-tag')),
     'the Tag',
   ).toBe(true);
   await expect(
@@ -463,7 +463,7 @@ export const Closed: Story = {
     ).toBeCloseTo(BORDER, 1);
     const emptyTag = theReference(canvasElement, 'reference-tag');
     await expect(
-      [...header.children].some((part) => part.outerHTML === emptyTag),
+      [...header.children].some((part) => part.isEqualNode(emptyTag)),
       'no tag',
     ).toBe(false);
     await expect(args.onToggle).not.toHaveBeenCalled();
@@ -535,7 +535,7 @@ export const EmptyTagAndMeta: Story = {
     await expect(header.textContent, 'text').toBe(TITLE);
     const emptyTag = theReference(canvasElement, 'reference-tag');
     await expect(
-      [...header.children].some((part) => part.outerHTML === emptyTag),
+      [...header.children].some((part) => part.isEqualNode(emptyTag)),
       'no tag',
     ).toBe(false);
   },

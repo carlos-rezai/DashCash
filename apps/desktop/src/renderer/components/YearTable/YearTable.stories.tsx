@@ -631,12 +631,12 @@ function theTable(element: HTMLElement): HTMLTableElement {
   return table;
 }
 
-function theReference(canvasElement: HTMLElement, id: string): string {
+function theReference(canvasElement: HTMLElement, id: string): Element {
   const part = within(canvasElement).getByTestId(id).firstElementChild;
   if (part === null) {
     throw new Error(`no reference ${id}`);
   }
-  return part.outerHTML;
+  return part;
 }
 
 function hasReference(canvasElement: HTMLElement, id: string): boolean {
@@ -704,13 +704,20 @@ function middle(rect: DOMRect): number {
   return rect.top + rect.height / 2;
 }
 
-// The element inside the given one whose markup is the reference's.
+// The element inside the given one that equals the reference.
 function partMatching(
   element: Element,
-  reference: string,
+  reference: Element,
 ): Element | undefined {
-  return [...element.querySelectorAll('*')].find(
-    (part) => part.outerHTML === reference,
+  return [...element.querySelectorAll('*')].find((part) =>
+    part.isEqualNode(reference),
+  );
+}
+
+// Whether the element holds the reference's copy and nothing beside it.
+function holdsOnly(element: Element, reference: Element): boolean {
+  return (
+    element.childNodes.length === 1 && reference.isEqualNode(element.firstChild)
   );
 }
 
@@ -918,7 +925,7 @@ async function expectYearRow(
 
   const { svg, turner } = theChevron(row);
   await expect(
-    svg.outerHTML === theReference(canvasElement, 'reference-chevron'),
+    svg.isEqualNode(theReference(canvasElement, 'reference-chevron')),
     'the 16 px chevronRight',
   ).toBe(true);
   await expect(getComputedStyle(svg).color, 'chevron colour').toBe(
@@ -1010,7 +1017,7 @@ async function expectCells(
     const id = referenceId(...idParts, 'cell', index);
     if (data.type === 'amount') {
       await expect(
-        element.innerHTML === theReference(canvasElement, id),
+        holdsOnly(element, theReference(canvasElement, id)),
         `${name} shows its Amount`,
       ).toBe(true);
     } else if (data.type === 'icon') {
@@ -1020,7 +1027,7 @@ async function expectCells(
       }
       await expect(element.children.length, `${name} one holder`).toBe(1);
       await expect(
-        holder.innerHTML === theReference(canvasElement, id),
+        holdsOnly(holder, theReference(canvasElement, id)),
         `${name} shows its Icon`,
       ).toBe(true);
       const holderStyle = getComputedStyle(holder);

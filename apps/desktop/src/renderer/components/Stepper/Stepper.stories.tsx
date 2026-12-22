@@ -383,10 +383,7 @@ async function expectStep(
     );
     const reference =
       within(canvasElement).getByTestId('reference').firstElementChild;
-    await expect(
-      icon?.outerHTML === reference?.outerHTML,
-      `${at}: the check`,
-    ).toBe(true);
+    await expect(icon?.isEqualNode(reference), `${at}: the check`).toBe(true);
     await expect(
       icon === null ? undefined : getComputedStyle(icon).color,
       `${at}: check colour`,

@@ -229,10 +229,7 @@ async function expectBox(canvasElement: HTMLElement): Promise<void> {
   // The Icon primitive with the item's glyph at 18 px.
   const reference =
     within(canvasElement).getByTestId('reference').firstElementChild;
-  await expect(
-    theIcon(item).outerHTML === reference?.outerHTML,
-    'the icon',
-  ).toBe(true);
+  await expect(theIcon(item).isEqualNode(reference), 'the icon').toBe(true);
 }
 
 // Expanded: the icon 12 px inside the border, the label 10 px after it and

@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # Primitive, component and test-support stories compare with isEqualNode
 
@@ -44,16 +44,75 @@ changes.
 
 ## Acceptance criteria
 
-- [ ] No comparison of `outerHTML` or `innerHTML` is left in the **Stories**
+- [x] No comparison of `outerHTML` or `innerHTML` is left in the **Stories**
       of the three folders but the two exceptions above and `stripIds`' own.
-- [ ] `copyContents` has a **Story** that fails when it drops a node, or
+- [x] `copyContents` has a **Story** that fails when it drops a node, or
       strips an attribute.
-- [ ] The Notes record, per changed check, the temporary break and its
+- [x] The Notes record, per changed check, the temporary break and its
       result.
-- [ ] The reviewer has repeated at least one temporary break, and restored it
+- [x] The reviewer has repeated at least one temporary break, and restored it
       with `git status --porcelain` empty.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+The same session wrote the comparisons, `copyContents` and its Story. The
+reviewer made breaks of their own in YearTable, SnackbarHost, LoadingOverlay,
+Modal, NavItem, Stepper, Accordion, `readComputedColour`, `readComputedShadow`
+and `copyContents`; each failed at its check and was restored.
+
+- Input, Select and Tag find the reference glyph with `findReference`, which
+  throws when there is none.
+- YearTable's Amount and Icon cells compared a cell's contents with one whole
+  reference element, not with its contents. The local `holdsOnly` keeps that:
+  one child node, equal to the reference. `copyContents` on both sides would
+  have dropped the reference element itself from the comparison.
+
+`copyContents`' Story, seen failing before the helper existed (import not
+resolved), then with each of these breaks in the helper:
+
+| Break in `copyContents` | Result |
+| --- | --- |
+| the first child node is left out | `EveryNodeAsItIs` failed, `every node` |
+| `data-kind` is removed from the copy | `EveryNodeAsItIs` failed, `node 1` |
+| the nodes are moved, not copied | `OriginalKeepsItsContents` failed |
+
+Per changed check, one temporary break, each restored afterwards. "Reference"
+is the hidden element the Story renders for the comparison.
+
+| Check | Temporary break | Result: the Stories that failed, at that check |
+| --- | --- | --- |
+| Input `glyph` | reference Icon `x` | `LeftIcon` |
+| Select `glyph` | reference Icon `chevronLeft` | `Empty` |
+| Tag `glyph` | reference Icon `x` | `WithIcon`, `PaidOff` |
+| Accordion chevron | reference Icon `chevronLeft` | `Closed`, `Open` |
+| Accordion `the Tag` | reference Tag `accent` | `WithMetaAndTag` |
+| Accordion `no tag`, closed | reference a copy of the title | `Closed` |
+| Accordion `no tag`, empty tag | reference a copy of the title | `EmptyTagAndMeta` |
+| LoadingOverlay Loader | reference Loaders 1 px larger | all nine, 48 and 72 px |
+| Modal close button | reference Button `secondary` | `Default` |
+| NavItem icon | reference Icon `x` | seven, `the icon` |
+| PageHeader arrow | reference Icon `arrowRight` | `WithBackTagAndActions`, `DefaultBackLabel`, `EmptyBackLabel` |
+| PageHeader tag | reference Tag `neutral` by default | `DefaultTagTone` |
+| Snackbar icon | reference Icons `x` | the four tones, `DefaultIcons` |
+| Snackbar close button | reference icon `check` | the four tones, `LongFileName` |
+| Snackbar primary action | reference label with a dot added | the four tones, `WithoutMessage` |
+| Snackbar secondary action | reference label with a dot added | `InfoTone`, `WarningTone` |
+| Snackbar `SecondaryOnly` | the same break | `SecondaryOnly` |
+| Snackbar Loader | reference Loader 1 px larger | `Loading` |
+| SnackbarHost Snackbar | reference title with a dot added | seven, `the Snackbar with its close button` |
+| Stepper check | reference Icon `x` | `MiddleStep`, `LastStep`, `Narrow` |
+| YearTable dot | reference Swatch 1 px larger | `EqualColumns`, `NarrowWithSeveralAccounts` |
+| YearTable chevron | reference Icon `chevronLeft` | `ClosedByDefault`, `OpenByDefault`, `PayoffMonth`, `CellKinds` |
+| YearTable year tag | reference label with a dot added | `ClosedByDefault`, `OpenByDefault`, `PayoffMonth` |
+| YearTable month tag | reference label with a dot added | `PayoffMonth` |
+| YearTable Amount cell | reference Amount tone `neutral` | five, `shows its Amount` |
+| YearTable Icon cell | reference Icon `x` | `OpenByDefault`, `TodayMonth`, `CellKinds` |
+| `readComputedColour`, after a colour | the probe is not removed | `LeavesNoProbe` |
+| `readComputedColour`, after a throw | the probe is left before the throw | `LeavesNoProbe` |
+| `readComputedShadow`, after a shadow | the probe is not removed | `LeavesNoProbe` |
+| `readComputedShadow`, after a throw | the probe is left before the throw | `LeavesNoProbe` |

@@ -391,7 +391,7 @@ export const Default: Story = {
     const reference =
       within(canvasElement).getByTestId('reference').firstElementChild;
     await expect(
-      theButton(dialog, CLOSE).outerHTML === reference?.outerHTML,
+      theButton(dialog, CLOSE).isEqualNode(reference),
       'the close button',
     ).toBe(true);
 

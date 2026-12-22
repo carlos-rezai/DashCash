@@ -6,7 +6,7 @@ import { Loader } from '../../primitives/Loader/Loader.tsx';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readComputedShadow } from '../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
-import { stripIds } from '../../test-support/stripIds/stripIds.ts';
+import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { takeElementAt } from '../../test-support/takeElementAt/takeElementAt.ts';
 import * as components from '../index.ts';
 import { LoadingOverlay } from './LoadingOverlay.tsx';
@@ -152,14 +152,14 @@ function References() {
   );
 }
 
-function theReference(canvasElement: HTMLElement, size: number): string {
+function theReference(canvasElement: HTMLElement, size: number): Element {
   const part = within(canvasElement).getByTestId(
     `loader-${String(size)}`,
   ).firstElementChild;
   if (part === null) {
     throw new Error(`no reference Loader of ${String(size)} px`);
   }
-  return part.outerHTML;
+  return part;
 }
 
 function theFrame(canvasElement: HTMLElement): HTMLElement {
@@ -215,7 +215,9 @@ async function expectLoader(
   await expect(loaders.length, 'one Loader').toBe(1);
   const loader = theLoader(status);
   await expect(
-    stripIds(loader.outerHTML) === stripIds(theReference(canvasElement, size)),
+    cloneWithoutIds(loader).isEqualNode(
+      cloneWithoutIds(theReference(canvasElement, size)),
+    ),
     `the ${String(size)} px draw Loader, at once`,
   ).toBe(true);
   return loader;

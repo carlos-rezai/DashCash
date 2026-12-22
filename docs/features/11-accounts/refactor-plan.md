@@ -64,7 +64,8 @@ Small moves, one at a time:
 4. In AccountFormModal, pin the one lock that save and delete share, then
    write the `invalid` rule once, correct the comments and settle every write
    in one place.
-5. Move the focus to *Keep account* when *Delete* asks for confirmation.
+5. Move the focus to *Keep account* when *Delete* asks for confirmation, and
+   back to *Delete* when *Keep account* is pressed.
 
 Steps 01 to 20 preserve behaviour: what the user sees and does stays as the
 **Stories** and the **End-to-end tests** pin it, and no existing assertion
@@ -101,7 +102,7 @@ run**.
 - [ ] 18 fix the stale comments in the account form
 - [ ] 19 settle account writes in one place
 - [ ] 20 fix the tile comment in the list styles
-- [ ] 21 focus keep account when delete asks
+- [ ] 21 move focus with the delete confirmation
 
 ### What each step does
 
@@ -263,26 +264,45 @@ true. All save, rejection, retry and pending **Stories** stay green unchanged.
 **20 fix the tile comment in the list styles.** Only the comment above the
 tile in AccountList's styles: the dashed tile creates an account.
 
-**21 focus keep account when delete asks.** The one step that changes
-behaviour. In AccountFormModal, when the confirmation replaces the form, move
-the focus to its *Keep account* button: an effect that runs when the
-confirmation opens finds the first button in the confirmation's actions row
-through a ref on that row, as FormField finds its control. The Button gets no
-new prop, and the Modal does not change.
+**21 move focus with the delete confirmation.** The one step that changes
+behaviour, in both directions. In AccountFormModal:
+
+- **In.** When the confirmation replaces the form, move the focus to its
+  *Keep account* button: an effect that runs when the confirmation opens finds
+  the first button in the confirmation's actions row through a ref on that
+  row, as FormField finds its control.
+- **Back.** When *Keep account* brings the form back, move the focus to its
+  *Delete* button, the first button in the form's actions row, found the same
+  way. Only a press of *Keep account* does this: opening the Modal, to create
+  or to edit, leaves the focus as it is today, also when React runs an effect
+  twice at mount, so do not tell the two apart by skipping the first run.
+
+The Button gets no new prop, and the Modal does not change.
 
 **Assumption:** *Keep account* takes the focus, not *Delete account*. The
 delete cannot be undone, so the key a user presses next should do the harmless
-thing: a held or doubled Enter on *Delete* then returns to the form, where on
-*Delete account* it would delete at once. *Delete account* is one Tab further.
+thing: a doubled Enter on *Delete* then returns to the form, and a held one
+only goes back and forth between the two, where on *Delete account* it would
+delete at once. *Delete account* is one Tab further.
 
 Add no styling: a keyboard user sees the existing focus ring, a mouse user
 sees nothing new, because Chromium does not match `:focus-visible` when the
 script moves the focus after a mouse press (checked with real mouse and key
-presses). Add a **Story**: from the edit form, reach *Delete* with
-`userEvent.tab()`, press Enter, and expect the focus on *Keep account* with the
-ring (step 09's check); then one more Tab and expect the focus on *Delete
-account*. Proof: temporarily remove the effect; the **Story** fails at the
-first focus check. Every other **Story** stays green unchanged.
+presses). Add two **Stories**, each driving the focus with `userEvent.tab()`
+and the keyboard:
+
+- **In.** From the edit form, reach *Delete*, press Enter, and expect the
+  focus on *Keep account* with the ring (step 09's check); then one more Tab
+  and expect the focus on *Delete account*. Proof: temporarily remove the move
+  in; the **Story** fails at the first focus check.
+- **Back.** From the edit form, expect first that opening it did not focus
+  *Delete*; then reach *Delete*, press Enter, press Enter on *Keep account*,
+  and expect the form back with the focus on *Delete* and the ring. Proof:
+  temporarily remove the move back; the **Story** fails at the last focus
+  check. Then temporarily move the focus to *Delete* on every opening; it
+  fails at the first.
+
+Every other **Story** stays green unchanged.
 
 ## Decision Document
 
@@ -293,9 +313,10 @@ first focus check. Every other **Story** stays green unchanged.
   in "Reopen on the last page". No gate file and nothing under `.claude/`
   changes (`CLAUDE.md`, "Ask first").
 - **The exception.** Step 21 alone changes behaviour: after *Delete*, the
-  focus is on *Keep account* instead of nowhere. What the mouse user sees does
-  not change. The prototype handles the mouse only and says nothing about it;
-  the human asked for it by name.
+  focus is on *Keep account* instead of nowhere, and after *Keep account* it
+  is on *Delete* again. What the mouse user sees does not change. The
+  prototype handles the mouse only and says nothing about it; the human asked
+  for both directions by name.
 - **Shared helpers live in the nearest `test-support/`,** one module
   each, its functions named verb first. In the renderer each helper that reads the page is proved
   by its own **Story**, as 06 and 08 decided, and the stubbed **Bridge** by a
@@ -335,8 +356,8 @@ first focus check. Every other **Story** stays green unchanged.
   the lock shared by save and delete, is closed by step 16 before step 19
   relies on it.
 - New tests: the **Stories** of the shared story helpers (06, 09, 10, 11), the
-  unit test of the stubbed **Bridge** (12), the pin (16) and the focus
-  **Story** (21).
+  unit test of the stubbed **Bridge** (12), the pin (16) and the two focus
+  **Stories** (21).
 - Prior art: `stripIds` and its **Story** (06); `readComputedShadow` (09 to
   11); `watchConnections` in `main/db/` (13); `DeleteSecondPressWhilePending`
   (16); the keyboard **Stories** of AccountCard and AccountList, which drive
@@ -359,9 +380,6 @@ first focus check. Every other **Story** stays green unchanged.
   nothing that differs from the prototype beyond the human's
   deviations D1 to D4, the rules left out in the tickets' Notes and the
   accessibility assumption (Q16), so there is no design bug to list.
-- **The focus on the way back.** *Keep account* removes itself too, so its
-  press drops the focus again. The human named only the way in (Further
-  Notes).
 - **The Modal's focus.** It neither takes the focus when it opens, keeps it
   inside, nor returns it when it closes. That is the design-system's Modal and
   a new behaviour, not a refactor.
@@ -373,10 +391,6 @@ first focus check. Every other **Story** stays green unchanged.
 
 For the human. None of these is a step.
 
-- **The focus after *Keep account*.** After step 21 a keyboard user lands on
-  *Keep account*, and pressing it brings the form back with the focus nowhere.
-  Returning it to *Delete* would be the matching change; it needs your word,
-  since it is new behaviour.
 - **One transaction helper for `main/db/`.** `updateAccount`,
   `writeUserSettings` and `migrateDatabase` write the same begin, commit and
   roll back. A ticket for the `ROLLBACK` bug could fix all three in one shared

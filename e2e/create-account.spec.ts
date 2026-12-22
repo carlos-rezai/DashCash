@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { createAccount } from './test-support/createAccount/createAccount.ts';
 import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -12,11 +13,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // the test asserts no date.
 
 const TILE_NAME = /^New account/;
-const FORM_TITLE = 'New account';
-const NAME_LABEL = 'Name';
-const TYPE_LABEL = 'Type';
-const BALANCE_LABEL = 'Balance today';
-const CREATE = 'Create account';
 
 // The invented account the user creates.
 const NAME = 'Invented Tagesgeld';
@@ -46,17 +42,7 @@ test('Create an account', async ({ window, relaunch }) => {
   await waitOutSplash(window);
   await openAccounts(window);
 
-  await window.getByRole('button', { name: TILE_NAME }).click();
-  const form = window.getByRole('dialog', { name: FORM_TITLE });
-  await expect(form, 'the tile opens the create form').toBeVisible();
-  await form.getByLabel(NAME_LABEL, { exact: true }).fill(NAME);
-  await form.getByLabel(TYPE_LABEL, { exact: true }).selectOption({
-    label: TYPE,
-  });
-  await form.getByLabel(BALANCE_LABEL, { exact: true }).fill(BALANCE);
-  await form.getByRole('button', { name: CREATE }).click();
-
-  await expect(form, 'the modal closed').toBeHidden();
+  await createAccount(window, { name: NAME, type: TYPE, balance: BALANCE });
   await expectTheCard(window);
 
   // The App build launched again on the same Data folder keeps the account.

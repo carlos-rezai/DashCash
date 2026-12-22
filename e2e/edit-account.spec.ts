@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { createAccount } from './test-support/createAccount/createAccount.ts';
 import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -11,12 +12,9 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // real clock; the test asserts no date.
 
 const TILE_NAME = /^New account/;
-const CREATE_TITLE = 'New account';
 const EDIT_TITLE = 'Edit account';
 const NAME_LABEL = 'Name';
-const TYPE_LABEL = 'Type';
 const BALANCE_LABEL = 'Balance today';
-const CREATE = 'Create account';
 const EDIT = 'Edit';
 const SAVE_CHANGES = 'Save changes';
 
@@ -39,24 +37,10 @@ async function theOneCard(window: Page): Promise<Locator> {
   return items.first();
 }
 
-// Creates the invented account through the New account tile.
-async function createTheAccount(window: Page): Promise<void> {
-  await window.getByRole('button', { name: TILE_NAME }).click();
-  const form = window.getByRole('dialog', { name: CREATE_TITLE });
-  await expect(form, 'the tile opens the create form').toBeVisible();
-  await form.getByLabel(NAME_LABEL, { exact: true }).fill(NAME);
-  await form.getByLabel(TYPE_LABEL, { exact: true }).selectOption({
-    label: TYPE,
-  });
-  await form.getByLabel(BALANCE_LABEL, { exact: true }).fill(BALANCE);
-  await form.getByRole('button', { name: CREATE }).click();
-  await expect(form, 'the create form closed').toBeHidden();
-}
-
 test('Edit an account', async ({ window }) => {
   await waitOutSplash(window);
   await openAccounts(window);
-  await createTheAccount(window);
+  await createAccount(window, { name: NAME, type: TYPE, balance: BALANCE });
 
   const card = await theOneCard(window);
   await expect(

@@ -87,7 +87,7 @@ run**.
 - [x] 01 reword the projection line in the glossary
 - [x] 02 share wait out splash in the e2e tests
 - [x] 03 share open accounts in the e2e tests
-- [ ] 04 share create account in the e2e tests
+- [x] 04 share create account in the e2e tests
 - [ ] 05 share the grid items lookup in e2e tests
 - [ ] 06 add clone without ids to test support
 - [ ] 07 use clone without ids in snackbar stories

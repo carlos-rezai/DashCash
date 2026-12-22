@@ -13,6 +13,42 @@ const storybookRecommended = /** @type {import('eslint').Linter.Config[]} */ (
   /** @type {unknown} */ (storybook.configs['flat/recommended'])
 );
 
+const dateNow = {
+  selector:
+    "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+  message: 'Date.now() is not allowed in the domain: today is a parameter.',
+};
+
+const newDate = {
+  selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+  message:
+    'new Date() without an argument is not allowed in the domain: today is a parameter.',
+};
+
+// Money names: cents, a name ending in Cents, or one starting with amount,
+// anchor, balance, budget, goal, payment or spent followed by nothing or an
+// upper-case letter.
+const MONEY_NAME =
+  '/^(cents|.*Cents|(amount|anchor|balance|budget|goal|payment|spent)([A-Z].*)?)$/';
+
+const castToCents = {
+  selector:
+    "TSAsExpression[typeAnnotation.typeName.name='Cents'], TSTypeAssertion[typeAnnotation.typeName.name='Cents']",
+  message:
+    'Money becomes Cents only through toCents() from the domain, never a cast.',
+};
+
+// A parameter or variable (an identifier with a type annotation), a property
+// signature and a class property.
+const moneyNameWithNumber = {
+  selector: [
+    `Identifier[name=${MONEY_NAME}] > TSTypeAnnotation > TSNumberKeyword`,
+    `TSPropertySignature[key.name=${MONEY_NAME}] > TSTypeAnnotation > TSNumberKeyword`,
+    `PropertyDefinition[key.name=${MONEY_NAME}] > TSTypeAnnotation > TSNumberKeyword`,
+  ].join(', '),
+  message: 'Money is Cents, never a plain number: use the Cents type.',
+};
+
 export default defineConfig(
   globalIgnores([
     'docs/',
@@ -60,22 +96,28 @@ export default defineConfig(
     },
   },
   {
+    files: ['apps/**/*.{ts,tsx}', 'packages/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', castToCents, moneyNameWithNumber],
+    },
+  },
+  {
     files: ['packages/domain/**'],
     rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector:
-            "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-          message:
-            'Date.now() is not allowed in the domain: today is a parameter.',
-        },
-        {
-          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
-          message:
-            'new Date() without an argument is not allowed in the domain: today is a parameter.',
-        },
+        dateNow,
+        newDate,
+        castToCents,
+        moneyNameWithNumber,
       ],
+    },
+  },
+  {
+    // The one place a number becomes Cents.
+    files: ['packages/domain/src/money/cents/cents.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', dateNow, newDate, moneyNameWithNumber],
     },
   },
   prettier,

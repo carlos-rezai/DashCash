@@ -245,6 +245,8 @@ export const theme = {
     yearTableYear: '19px',
     // LoadingOverlay.dc.html: the splash's wordmark
     splashWordmark: '28px',
+    // AccountList.dc.html: the New account tile's heading
+    accountListTileHeading: '18px',
   },
   space: {
     // SPEC section 2: --space-1, -2, -3, -4, -6 and -8 (0.85x density), the
@@ -360,6 +362,14 @@ export const theme = {
     yearTableMonthGap: '8px',
     yearTableMonthInset: '40px',
     yearTableDotGap: '6px',
+    // AccountCard.dc.html: the gap between the balance label and its Amount;
+    // between Open details' text and its arrow; and between the fact rows
+    accountCardLabelGap: '2px',
+    accountCardLinkGap: '4px',
+    accountCardRowGap: '4px',
+    // AccountList.dc.html: the gap between the New account tile's plus,
+    // heading and line
+    accountListTileGap: '10px',
     // LoadingOverlay.dc.html: the gap between the splash's Loader, wordmark and
     // title; the gap between the overlay panel's parts; the panel's padding
     // above and below, and at the sides
@@ -367,6 +377,9 @@ export const theme = {
     loadingOverlayGap: '14px',
     loadingOverlayPaddingY: '28px',
     loadingOverlayPaddingX: '32px',
+    // AccountFormModal.dc.html: the gap between the delete confirmation's
+    // alert icon and its warning
+    accountFormAlertGap: '10px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -438,6 +451,10 @@ export const theme = {
     yearTableColumnMin: '130px',
     // SnackbarHost.dc.html: the width of the host
     snackbarHostWidth: '400px',
+    // AccountList.dc.html: the least width of a column of the grid, and the
+    // least height of the New account tile
+    accountListColumnMin: '300px',
+    accountListTileMinHeight: '330px',
     // LoadingOverlay.dc.html: the least width of the overlay's panel
     loadingOverlayMinWidth: '280px',
   },

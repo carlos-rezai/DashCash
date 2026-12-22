@@ -130,6 +130,13 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // The domain's exports map ("./*": "./src/*.ts") is read, so
+    // `@dashcash/domain/<path>` resolves to packages/domain/src/<path> and the
+    // rules see real paths, not the raw specifier.
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+    },
     exclude: { path: ['(^|/)\\.gitkeep$', '^apps/desktop/out/'] },
     tsPreCompilationDeps: true,
   },

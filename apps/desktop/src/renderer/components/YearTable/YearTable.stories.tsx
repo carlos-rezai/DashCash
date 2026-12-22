@@ -2,7 +2,7 @@ import { Fragment, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { toCents } from '@dashcash/domain/money/cents/cents';
+import { toCents, type Cents } from '@dashcash/domain/money/cents/cents';
 import { Amount } from '../../primitives/Amount/Amount.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
 import { Swatch } from '../../primitives/Swatch/Swatch.tsx';
@@ -203,10 +203,10 @@ const CELL_TYPES: [
 
 // Invented cells, as a caller builds them.
 function amount(
-  cents: number,
+  cents: Cents,
   options: Omit<CellOf<'amount'>, 'type' | 'cents'> = {},
 ): Cell {
-  return { type: 'amount', cents: toCents(cents), ...options };
+  return { type: 'amount', cents, ...options };
 }
 
 function text(value: string): Cell {
@@ -251,7 +251,7 @@ function detailYear(
   key: number,
   tag: string,
   tagTone: TagTone,
-  startBalance: number,
+  startBalance: Cents,
   stage: (month: number) => 'past' | 'today' | 'future',
 ): Year {
   let balance = startBalance;
@@ -260,7 +260,7 @@ function detailYear(
     const kind = stage(month);
     const change =
       key === TODAY_YEAR && label === MISSED_MONTH ? MISSED_CHANGE : MONTHLY;
-    balance += change;
+    balance = toCents(balance + change);
     const future = kind === 'future';
     const tone = future ? 'muted' : 'auto';
     let goal: Cell = EMPTY;
@@ -283,7 +283,7 @@ function detailYear(
       ...(kind === 'today' ? { highlight: 'today' as const } : {}),
       cells: [
         amount(balance, { tone }),
-        amount(change, { sign: 'always', size: 'sm', tone }),
+        amount(toCents(change), { sign: 'always', size: 'sm', tone }),
         goal,
       ],
     };
@@ -295,7 +295,7 @@ function detailYear(
     tagTone,
     cells: [
       amount(balance),
-      amount(balance - startBalance, { sign: 'always', size: 'sm' }),
+      amount(toCents(balance - startBalance), { sign: 'always', size: 'sm' }),
       met > 0 ? text(`${String(met)} of 12 met`) : EMPTY,
     ],
     rows,
@@ -304,12 +304,12 @@ function detailYear(
 
 const TODAY_INDEX = MONTH_LABELS.indexOf(TODAY_MONTH);
 const DETAIL_YEARS: Year[] = [
-  detailYear(2025, 'Actual', 'neutral', START_BALANCE, () => 'past'),
+  detailYear(2025, 'Actual', 'neutral', toCents(START_BALANCE), () => 'past'),
   detailYear(
     TODAY_YEAR,
     'Actual · projected',
     'outline',
-    START_BALANCE + 12 * MONTHLY,
+    toCents(START_BALANCE + 12 * MONTHLY),
     (month) =>
       month < TODAY_INDEX ? 'past' : month === TODAY_INDEX ? 'today' : 'future',
   ),
@@ -317,7 +317,7 @@ const DETAIL_YEARS: Year[] = [
     2027,
     'Projected',
     'outline',
-    START_BALANCE + 24 * MONTHLY + MISSED_CHANGE - MONTHLY,
+    toCents(START_BALANCE + 24 * MONTHLY + MISSED_CHANGE - MONTHLY),
     () => 'future',
   ),
 ];
@@ -336,8 +336,12 @@ const PAYOFF_YEARS: Year[] = [
     tag: 'Projected',
     tagTone: 'outline',
     cells: [
-      amount(1250000, { tone: 'negative' }),
-      amount(-1146000, { sign: 'always', size: 'sm', tone: 'neutral' }),
+      amount(toCents(1250000), { tone: 'negative' }),
+      amount(toCents(-1146000), {
+        sign: 'always',
+        size: 'sm',
+        tone: 'neutral',
+      }),
     ],
     rows: [],
   },
@@ -348,8 +352,12 @@ const PAYOFF_YEARS: Year[] = [
     tagTone: 'milestone',
     tagIcon: 'flag',
     cells: [
-      amount(0, { tone: 'neutral' }),
-      amount(-1250000, { sign: 'always', size: 'sm', tone: 'neutral' }),
+      amount(toCents(0), { tone: 'neutral' }),
+      amount(toCents(-1250000), {
+        sign: 'always',
+        size: 'sm',
+        tone: 'neutral',
+      }),
     ],
     rows: MONTH_LABELS.map((label, month): Row => {
       const left = Math.max(0, 1250000 - (month + 1) * 125000);
@@ -366,10 +374,14 @@ const PAYOFF_YEARS: Year[] = [
             }
           : {}),
         cells: [
-          amount(left, { tone: left === 0 ? 'neutral' : 'negative' }),
+          amount(toCents(left), { tone: left === 0 ? 'neutral' : 'negative' }),
           left === 0 && !payoff
             ? EMPTY
-            : amount(-125000, { sign: 'always', size: 'sm', tone: 'neutral' }),
+            : amount(toCents(-125000), {
+                sign: 'always',
+                size: 'sm',
+                tone: 'neutral',
+              }),
         ],
       };
     }),
@@ -392,7 +404,7 @@ const KIND_YEARS: Year[] = [
     key: 'kinds',
     label: '2026',
     cells: [
-      amount(123456),
+      amount(toCents(123456)),
       { type: 'icon', glyph: 'check', color: MET, title: ICON_TITLE },
       text(KIND_TEXT),
       EMPTY,
@@ -401,7 +413,7 @@ const KIND_YEARS: Year[] = [
       {
         label: 'Jan',
         cells: [
-          amount(-8640, { tone: 'neutral', sign: 'none', size: 'sm' }),
+          amount(toCents(-8640), { tone: 'neutral', sign: 'none', size: 'sm' }),
           { type: 'icon', glyph: 'x' },
           text('Note'),
           EMPTY,
@@ -427,12 +439,12 @@ const BALANCE_YEARS: Year[] = [2025, 2026, 2027].map((key, index): Year => ({
   tag: ['Actual', 'Actual · projected', 'Projected'][index],
   tagTone: index === 0 ? 'neutral' : 'outline',
   cells: ACCOUNT_COLUMNS.map((_, column) =>
-    amount(100000 * (column + 1) + 5000 * index),
+    amount(toCents(100000 * (column + 1) + 5000 * index)),
   ),
   rows: MONTH_LABELS.map((label, month) => ({
     label,
     cells: ACCOUNT_COLUMNS.map((_, column) =>
-      amount(100000 * (column + 1) + 400 * month),
+      amount(toCents(100000 * (column + 1) + 400 * month)),
     ),
   })),
 }));
@@ -444,12 +456,15 @@ const SCROLL_YEARS: Year[] = [2026, 2027, 2028, 2029, 2030].map(
     label: String(key),
     tag: 'Projected',
     tagTone: 'outline',
-    cells: [amount(1000000 + key), amount(180000, { sign: 'always' })],
+    cells: [
+      amount(toCents(1000000 + key)),
+      amount(toCents(180000), { sign: 'always' }),
+    ],
     rows: MONTH_LABELS.slice(6).map((label, month) => ({
       label,
       cells: [
-        amount(900000 + month * 15000),
-        amount(15000, { sign: 'always' }),
+        amount(toCents(900000 + month * 15000)),
+        amount(toCents(15000), { sign: 'always' }),
       ],
     })),
   }),
@@ -1318,12 +1333,18 @@ export const EmptyTags: Story = {
         key: 'untagged',
         label: '2026',
         tag: '',
-        cells: [amount(1000000), amount(180000, { sign: 'always' })],
+        cells: [
+          amount(toCents(1000000)),
+          amount(toCents(180000), { sign: 'always' }),
+        ],
         rows: [
           {
             label: 'Jul',
             tag: '',
-            cells: [amount(900000), amount(15000, { sign: 'always' })],
+            cells: [
+              amount(toCents(900000)),
+              amount(toCents(15000), { sign: 'always' }),
+            ],
           },
         ],
       },

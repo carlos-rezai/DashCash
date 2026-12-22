@@ -1,15 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
+import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { Cents } from '@dashcash/domain/money/cents/cents';
 import {
   CHANNELS,
   PAGE_IDS,
+  isAccountDelete,
+  isAccountDraft,
+  isAccountUpdate,
   isChannel,
+  isIsoDay,
   isPageId,
   isRoute,
   isUserSettingKey,
   isUserSettings,
   USER_SETTING_GUARDS,
+  type Account,
+  type AccountDraft,
   type ChannelMap,
   type PageId,
   type Route,
@@ -61,6 +69,57 @@ const SETTINGS_WRITE_IS_TYPED: Exactly<
   { request: UserSettings; response: undefined }
 > = true;
 
+// Typecheck fails when Account or the accounts:list Channel differ from the
+// Contract of 11 (design log Q28, A6): the type and the money come from the
+// domain.
+const ACCOUNT_IS_TYPED: Exactly<
+  Account,
+  {
+    id: string;
+    name: string;
+    type: AccountType;
+    balanceToday: Cents;
+    goal: Cents;
+    settledFrom: string | null;
+  }
+> = true;
+const ACCOUNTS_LIST_IS_TYPED: Exactly<
+  ChannelMap['accounts:list'],
+  { request: undefined; response: Account[] }
+> = true;
+
+// Typecheck fails when AccountDraft or the accounts:create Channel differ from
+// the Contract of 11 (design log Q28): an Account without its id, with Today.
+const ACCOUNT_DRAFT_IS_TYPED: Exactly<
+  AccountDraft,
+  {
+    name: string;
+    type: AccountType;
+    balanceToday: Cents;
+    goal: Cents;
+    settledFrom: string | null;
+    today: string;
+  }
+> = true;
+const ACCOUNTS_CREATE_IS_TYPED: Exactly<
+  ChannelMap['accounts:create'],
+  { request: AccountDraft; response: undefined }
+> = true;
+
+// Typecheck fails when the accounts:update Channel differs from the Contract
+// of 11 (design log Q28): an Account draft with the id of the account.
+const ACCOUNTS_UPDATE_IS_TYPED: Exactly<
+  ChannelMap['accounts:update'],
+  { request: AccountDraft & { id: string }; response: undefined }
+> = true;
+
+// Typecheck fails when the accounts:delete Channel differs from the Contract
+// of 11 (design log Q28): the id of the account alone.
+const ACCOUNTS_DELETE_IS_TYPED: Exactly<
+  ChannelMap['accounts:delete'],
+  { request: { id: string }; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -76,8 +135,38 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read and settings:write', () => {
-    expect(CHANNELS).toEqual(['app:info', 'settings:read', 'settings:write']);
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update and accounts:delete', () => {
+    expect(CHANNELS).toEqual([
+      'app:info',
+      'settings:read',
+      'settings:write',
+      'accounts:list',
+      'accounts:create',
+      'accounts:update',
+      'accounts:delete',
+    ]);
+  });
+
+  it('types accounts:delete as the id of the account as request and no response', () => {
+    expect(ACCOUNTS_DELETE_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:delete')).toBe(true);
+  });
+
+  it('types accounts:update as the Account draft with an id as request and no response', () => {
+    expect(ACCOUNTS_UPDATE_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:update')).toBe(true);
+  });
+
+  it('types accounts:create as the Account draft as request and no response', () => {
+    expect(ACCOUNT_DRAFT_IS_TYPED).toBe(true);
+    expect(ACCOUNTS_CREATE_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:create')).toBe(true);
+  });
+
+  it('types accounts:list as no request and the Accounts as response', () => {
+    expect(ACCOUNT_IS_TYPED).toBe(true);
+    expect(ACCOUNTS_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('accounts:list')).toBe(true);
   });
 
   it('types settings:read as no request and the User settings as response', () => {
@@ -412,6 +501,306 @@ describe('isUserSettingKey', () => {
   });
 });
 
+// A day as `YYYY-MM-DD` (11 design log Q28): exactly that shape, for a day
+// the calendar has.
+describe('isIsoDay', () => {
+  it.each([
+    '2026-10-26',
+    '2026-01-01',
+    '2026-12-31',
+    '2026-04-30',
+    '2024-02-29',
+    '2000-02-29',
+  ])('accepts the calendar day %s', (value) => {
+    expect(isIsoDay(value)).toBe(true);
+  });
+
+  it.each([
+    { case: 'the 30th of February', value: '2026-02-30' },
+    { case: 'the 29th of February in a common year', value: '2026-02-29' },
+    { case: 'the 29th of February in 1900', value: '1900-02-29' },
+    { case: 'the 31st of April', value: '2026-04-31' },
+    { case: 'a 13th month', value: '2026-13-01' },
+    { case: 'month 00', value: '2026-00-10' },
+    { case: 'day 00', value: '2026-10-00' },
+    { case: 'day 32', value: '2026-01-32' },
+    { case: 'month and day without padding', value: '2026-1-5' },
+    { case: 'a day without padding', value: '2026-10-5' },
+    { case: 'a two-digit year', value: '26-10-26' },
+    { case: 'slashes', value: '2026/10/26' },
+    { case: 'a time after the day', value: '2026-10-26T00:00' },
+    { case: 'a leading space', value: ' 2026-10-26' },
+    { case: 'a trailing space', value: '2026-10-26 ' },
+    { case: 'a trailing newline', value: '2026-10-26\n' },
+    { case: 'the empty string', value: '' },
+  ])('refuses $case ($value)', ({ value }) => {
+    expect(isIsoDay(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a Date', value: new Date(2026, 9, 26) },
+    { case: 'a String object', value: new String('2026-10-26') },
+    { case: 'an array holding a day', value: ['2026-10-26'] },
+  ])('refuses $case, which is no string', ({ value }) => {
+    expect(isIsoDay(value)).toBe(false);
+  });
+});
+
+// An accounts:create request (11 design log Q28, A5): a trimmed name that is
+// not empty, one of the five Account types, a Balance today and a Goal that
+// are safe integers, a Settlement account only on a credit card, and Today as
+// a calendar day.
+const VALID_DRAFT = {
+  name: 'Invented Giro',
+  type: 'income',
+  balanceToday: 152_960,
+  goal: 5_000,
+  settledFrom: null,
+  today: '2026-10-26',
+};
+
+// Each change that makes a valid draft fail isAccountDraft (11 design log
+// Q28, A5).
+const DRAFT_FAILURES: { case: string; change: Record<string, unknown> }[] = [
+  { case: 'an empty name', change: { name: '' } },
+  { case: 'a name of spaces only', change: { name: '   ' } },
+  { case: 'a name with a leading space', change: { name: ' Invented Giro' } },
+  {
+    case: 'a name with a trailing space',
+    change: { name: 'Invented Giro ' },
+  },
+  { case: 'a name with a trailing tab', change: { name: 'Invented Giro\t' } },
+  { case: 'a name that is no string', change: { name: 42 } },
+  { case: 'a null name', change: { name: null } },
+  { case: 'an unknown type', change: { type: 'checking' } },
+  { case: 'a type in other case', change: { type: 'Card' } },
+  { case: 'an empty type', change: { type: '' } },
+  { case: 'a type that is no string', change: { type: 1 } },
+  { case: 'a fractional balance', change: { balanceToday: 1.5 } },
+  { case: 'a balance of NaN', change: { balanceToday: Number.NaN } },
+  {
+    case: 'an infinite balance',
+    change: { balanceToday: Number.POSITIVE_INFINITY },
+  },
+  {
+    case: 'a balance beyond the safe integers',
+    change: { balanceToday: 2 ** 53 },
+  },
+  { case: 'a balance as a string', change: { balanceToday: '152960' } },
+  { case: 'a null balance', change: { balanceToday: null } },
+  { case: 'a fractional goal', change: { goal: 0.5 } },
+  { case: 'a goal of NaN', change: { goal: Number.NaN } },
+  { case: 'a goal beyond the safe integers', change: { goal: -(2 ** 53) } },
+  { case: 'a goal as a string', change: { goal: '5000' } },
+  {
+    case: 'a Settlement account on an income account',
+    change: { settledFrom: 'a101' },
+  },
+  {
+    case: 'a Settlement account on a spending account',
+    change: { type: 'spending', settledFrom: 'a101' },
+  },
+  {
+    case: 'a Settlement account on a savings account',
+    change: { type: 'savings', settledFrom: 'a101' },
+  },
+  {
+    case: 'a Settlement account on a mortgage',
+    change: { type: 'mortgage', settledFrom: 'a101' },
+  },
+  {
+    case: 'an empty Settlement account on an income account',
+    change: { settledFrom: '' },
+  },
+  {
+    case: 'a numeric Settlement account on a credit card',
+    change: { type: 'card', settledFrom: 7 },
+  },
+  {
+    case: 'an undefined Settlement account on a credit card',
+    change: { type: 'card', settledFrom: undefined },
+  },
+  {
+    case: 'an undefined Settlement account on an income account',
+    change: { settledFrom: undefined },
+  },
+  { case: 'a today of 30 February', change: { today: '2026-02-30' } },
+  { case: 'a today without padding', change: { today: '2026-1-5' } },
+  { case: 'an empty today', change: { today: '' } },
+  {
+    case: 'a today that is a Date',
+    change: { today: new Date(2026, 9, 26) },
+  },
+  { case: 'an undefined today', change: { today: undefined } },
+];
+
+describe('isAccountDraft', () => {
+  it('accepts a valid draft', () => {
+    expect(isAccountDraft(VALID_DRAFT)).toBe(true);
+  });
+
+  it.each(['income', 'spending', 'savings', 'card', 'mortgage'])(
+    'accepts a draft of the Account type %s with no Settlement account',
+    (type) => {
+      expect(isAccountDraft({ ...VALID_DRAFT, type })).toBe(true);
+    },
+  );
+
+  it.each([
+    { case: 'a credit card with a Settlement account', settledFrom: 'a101' },
+    { case: 'a Settlement account of any text', settledFrom: 'acc-invented' },
+  ])('accepts $case', ({ settledFrom }) => {
+    expect(isAccountDraft({ ...VALID_DRAFT, type: 'card', settledFrom })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    { case: 'a negative balance', change: { balanceToday: -8_640 } },
+    { case: 'a balance of 0', change: { balanceToday: 0 } },
+    { case: 'a goal of 0', change: { goal: 0 } },
+    { case: 'a negative goal', change: { goal: -100 } },
+    {
+      case: 'the largest safe balance',
+      change: { balanceToday: Number.MAX_SAFE_INTEGER },
+    },
+    { case: 'a name with inner spaces', change: { name: 'Invented  Giro' } },
+  ])('accepts $case', ({ change }) => {
+    expect(isAccountDraft({ ...VALID_DRAFT, ...change })).toBe(true);
+  });
+
+  it.each(DRAFT_FAILURES)('refuses $case', ({ change }) => {
+    expect(isAccountDraft({ ...VALID_DRAFT, ...change })).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'Invented Giro' },
+    { case: 'an empty object', value: {} },
+    { case: 'an array holding a draft', value: [VALID_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_DRAFT),
+    },
+  ])('refuses $case, which is no draft', ({ value }) => {
+    expect(isAccountDraft(value)).toBe(false);
+  });
+});
+
+// An accounts:update request (11 design log Q28): an Account draft with an id
+// that is a string, naming the account it changes.
+const VALID_UPDATE = { ...VALID_DRAFT, id: 'a101' };
+
+describe('isAccountUpdate', () => {
+  it('accepts a valid update', () => {
+    expect(isAccountUpdate(VALID_UPDATE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', id: 'acc-invented-4' },
+    { case: 'an empty id', id: '' },
+  ])('accepts $case', ({ id }) => {
+    expect(isAccountUpdate({ ...VALID_UPDATE, id })).toBe(true);
+  });
+
+  it('accepts a credit card with a Settlement account', () => {
+    expect(
+      isAccountUpdate({ ...VALID_UPDATE, type: 'card', settledFrom: 'a102' }),
+    ).toBe(true);
+  });
+
+  it('refuses a valid draft without an id', () => {
+    expect(isAccountUpdate(VALID_DRAFT)).toBe(false);
+  });
+
+  it.each([
+    { case: 'an undefined id', id: undefined },
+    { case: 'a null id', id: null },
+    { case: 'a numeric id', id: 101 },
+    { case: 'a String object as id', id: new String('a101') },
+    { case: 'an array holding an id', id: ['a101'] },
+  ])('refuses $case', ({ id }) => {
+    expect(isAccountUpdate({ ...VALID_UPDATE, id })).toBe(false);
+  });
+
+  it.each(DRAFT_FAILURES)('refuses an update with $case', ({ change }) => {
+    expect(isAccountUpdate({ ...VALID_UPDATE, ...change })).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'a101' },
+    { case: 'an empty object', value: {} },
+    { case: 'an object holding only an id', value: { id: 'a101' } },
+    { case: 'an array holding an update', value: [VALID_UPDATE] },
+    {
+      case: 'an array carrying the update fields',
+      value: Object.assign([], VALID_UPDATE),
+    },
+  ])('refuses $case, which is no update', ({ value }) => {
+    expect(isAccountUpdate(value)).toBe(false);
+  });
+});
+
+// An accounts:delete request (11 design log Q28): an object with exactly one
+// key, an id that is a string, naming the account to delete.
+const VALID_DELETE = { id: 'a101' };
+
+describe('isAccountDelete', () => {
+  it('accepts a valid delete', () => {
+    expect(isAccountDelete(VALID_DELETE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', id: 'acc-invented-4' },
+    { case: 'an empty id', id: '' },
+  ])('accepts $case', ({ id }) => {
+    expect(isAccountDelete({ id })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an empty object', value: {} },
+    { case: 'an undefined id', value: { id: undefined } },
+    { case: 'a null id', value: { id: null } },
+    { case: 'a numeric id', value: { id: 101 } },
+    { case: 'a String object as id', value: { id: new String('a101') } },
+    { case: 'an array holding an id', value: { id: ['a101'] } },
+    {
+      case: 'an id it only inherits',
+      value: Object.create(VALID_DELETE) as unknown,
+    },
+    {
+      case: 'an id it only inherits beside another own key',
+      value: Object.assign(Object.create(VALID_DELETE) as object, {
+        name: 'Invented Giro',
+      }),
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'a name', value: { ...VALID_DELETE, name: 'Invented Giro' } },
+    { case: 'an undefined key', value: { ...VALID_DELETE, today: undefined } },
+    { case: 'every field of an update', value: VALID_UPDATE },
+  ])('refuses an id with $case beside it', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'a101' },
+    { case: 'an array holding a delete', value: [VALID_DELETE] },
+    {
+      case: 'an array carrying the id',
+      value: Object.assign([], VALID_DELETE),
+    },
+  ])('refuses $case, which is no delete', ({ value }) => {
+    expect(isAccountDelete(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -420,7 +809,8 @@ describe('isChannel', () => {
   it.each([
     '',
     'app:quit',
-    'accounts:list',
+    'account:list',
+    'accounts:list ',
     'APP:INFO',
     'app:info ',
     ' app:info',
@@ -468,6 +858,23 @@ describe('the @dashcash/contract package', () => {
     expect(contractByName.isUserSettings).toBe(isUserSettings);
   });
 
+  it('exports the guards isIsoDay and isAccountDraft', () => {
+    expect(typeof contractByName.isIsoDay).toBe('function');
+    expect(contractByName.isIsoDay).toBe(isIsoDay);
+    expect(typeof contractByName.isAccountDraft).toBe('function');
+    expect(contractByName.isAccountDraft).toBe(isAccountDraft);
+  });
+
+  it('exports the guard isAccountUpdate', () => {
+    expect(typeof contractByName.isAccountUpdate).toBe('function');
+    expect(contractByName.isAccountUpdate).toBe(isAccountUpdate);
+  });
+
+  it('exports the guard isAccountDelete', () => {
+    expect(typeof contractByName.isAccountDelete).toBe('function');
+    expect(contractByName.isAccountDelete).toBe(isAccountDelete);
+  });
+
   it('is private and an ES module package', () => {
     const manifest: unknown = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
@@ -478,5 +885,13 @@ describe('the @dashcash/contract package', () => {
       private: true,
       type: 'module',
     });
+  });
+
+  it('names @dashcash/domain as its only dependency (design log A6)', () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as Record<string, unknown>;
+
+    expect(manifest['dependencies']).toEqual({ '@dashcash/domain': '0.0.0' });
   });
 });

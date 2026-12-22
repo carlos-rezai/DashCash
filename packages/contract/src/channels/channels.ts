@@ -1,12 +1,52 @@
 // The Contract: every Channel the page may send on, with its request and
-// response. It imports nothing.
+// response. It imports only from the domain, for its types and for the guards
+// isAccountType and isCents.
+
+import {
+  isAccountType,
+  type AccountType,
+} from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
 
 export type AppInfo = { version: string };
+
+// An account as the page reads it: its Balance today, its Goal and its
+// Settlement account's id, null when it has none.
+export type Account = {
+  id: string;
+  name: string;
+  type: AccountType;
+  balanceToday: Cents;
+  goal: Cents;
+  settledFrom: string | null;
+};
+
+// An account the page asks to create: an Account without its id, with Today
+// as the day its Balance today is anchored.
+export type AccountDraft = {
+  name: string;
+  type: AccountType;
+  balanceToday: Cents;
+  goal: Cents;
+  settledFrom: string | null;
+  today: string;
+};
+
+// An account the page asks to change: an Account draft with the id of the
+// account.
+export type AccountUpdate = AccountDraft & { id: string };
+
+// An account the page asks to delete: the id of the account alone.
+export type AccountDelete = { id: string };
 
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
   'settings:write': { request: UserSettings; response: undefined };
+  'accounts:list': { request: undefined; response: Account[] };
+  'accounts:create': { request: AccountDraft; response: undefined };
+  'accounts:update': { request: AccountUpdate; response: undefined };
+  'accounts:delete': { request: AccountDelete; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -16,6 +56,10 @@ const CHANNEL_SET = {
   'app:info': true,
   'settings:read': true,
   'settings:write': true,
+  'accounts:list': true,
+  'accounts:create': true,
+  'accounts:update': true,
+  'accounts:delete': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -102,6 +146,63 @@ export function isUserSettings(value: unknown): value is UserSettings {
       const setting = settings[key];
       return setting === undefined || USER_SETTING_GUARDS[key](setting);
     },
+  );
+}
+
+// A day as `YYYY-MM-DD`: exactly that shape, for a day the calendar has.
+export function isIsoDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
+// An accounts:create request: a name that is not empty and equals its trim, one
+// of the five Account types, a Balance today and a Goal that are safe integers,
+// a Settlement account (a string) only on a credit card and otherwise null, and
+// Today as a calendar day.
+export function isAccountDraft(value: unknown): value is AccountDraft {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const draft = value as Record<string, unknown>;
+  const { name, type, balanceToday, goal, settledFrom, today } = draft;
+  return (
+    typeof name === 'string' &&
+    name !== '' &&
+    name === name.trim() &&
+    isAccountType(type) &&
+    isCents(balanceToday) &&
+    isCents(goal) &&
+    (settledFrom === null ||
+      (type === 'card' && typeof settledFrom === 'string')) &&
+    isIsoDay(today)
+  );
+}
+
+// An accounts:update request: an Account draft that also has an id (a string).
+export function isAccountUpdate(value: unknown): value is AccountUpdate {
+  return (
+    isAccountDraft(value) &&
+    'id' in value &&
+    typeof (value as { id: unknown }).id === 'string'
+  );
+}
+
+// An accounts:delete request: an object with exactly one own key, an id that
+// is a string.
+export function isAccountDelete(value: unknown): value is AccountDelete {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 1 &&
+    keys[0] === 'id' &&
+    typeof (value as { id: unknown }).id === 'string'
   );
 }
 

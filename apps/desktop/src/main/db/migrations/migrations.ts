@@ -9,7 +9,8 @@ export type Migration = {
 };
 
 // The ordered list. Version 1: one row per User setting, keyed by the
-// UserSettings field name, its value JSON; values are checked in code.
+// UserSettings field name, its value JSON; values are checked in code. Version
+// 3 also stores the Built-in category, with literal values.
 export const MIGRATIONS: Migration[] = [
   {
     version: 1,
@@ -40,6 +41,22 @@ export const MIGRATIONS: Migration[] = [
           day TEXT NOT NULL,
           cents INTEGER NOT NULL
         );
+      `);
+    },
+  },
+  {
+    version: 3,
+    name: 'create the categories table',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE categories (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          colour INTEGER NOT NULL,
+          kind TEXT NOT NULL,
+          built_in INTEGER NOT NULL
+        );
+        INSERT INTO categories VALUES ('cash', 'Cash', 10, 'variable', 1);
       `);
     },
   },

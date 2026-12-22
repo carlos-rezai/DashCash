@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Categories list in main
 
@@ -73,19 +73,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks
+- [x] A RED commit adds the unit tests and fails on them; the RED checks
       pass.
-- [ ] The **Channel** list holds `categories:list`.
-- [ ] **Migration** tests: the list of versions and names; a new **Database**
+- [x] The **Channel** list holds `categories:list`.
+- [x] **Migration** tests: the list of versions and names; a new **Database**
       at version 3 has the table above with Cash alone (`cash`, "Cash", 10,
       `variable`, 1); a version-2 **Database** migrates with its accounts,
       corrections and settings rows kept.
-- [ ] `listCategories` against in-memory `node:sqlite`: Cash first, then the
+- [x] `listCategories` against in-memory `node:sqlite`: Cash first, then the
       others in creation order; `builtIn` true for Cash alone; both counts
       0; a colour of 0, 41 or 1.5 and an unknown kind each throw.
-- [ ] `startApp` with the fake Electron answers `categories:list` from the
+- [x] `startApp` with the fake Electron answers `categories:list` from the
       opened **Database**.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

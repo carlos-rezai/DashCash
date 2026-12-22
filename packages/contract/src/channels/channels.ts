@@ -6,6 +6,8 @@ import {
   isAccountType,
   type AccountType,
 } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
+import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
 
 export type AppInfo = { version: string };
@@ -39,6 +41,17 @@ export type AccountUpdate = AccountDraft & { id: string };
 // An account the page asks to delete: the id of the account alone.
 export type AccountDelete = { id: string };
 
+// A Category as the page reads it, with how many Transactions and Rules use it.
+export type Category = {
+  id: string;
+  name: string;
+  colour: CategoryColour;
+  kind: CategoryKind;
+  builtIn: boolean;
+  transactionCount: number;
+  ruleCount: number;
+};
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -47,6 +60,7 @@ export type ChannelMap = {
   'accounts:create': { request: AccountDraft; response: undefined };
   'accounts:update': { request: AccountUpdate; response: undefined };
   'accounts:delete': { request: AccountDelete; response: undefined };
+  'categories:list': { request: undefined; response: Category[] };
 };
 
 export type Channel = keyof ChannelMap;
@@ -60,6 +74,7 @@ const CHANNEL_SET = {
   'accounts:create': true,
   'accounts:update': true,
   'accounts:delete': true,
+  'categories:list': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

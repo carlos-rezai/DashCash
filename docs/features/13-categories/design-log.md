@@ -465,3 +465,21 @@ Until 16, 19 and 22 land, the button each wires does nothing.
   categories provider repeats the shape of the accounts provider.
 - Out of scope: rules, transactions, the import, uncategorised, compare, a
   starter set of categories, changing a category's kind.
+
+### Assumptions from write-a-prd
+
+- **A1. A count in a sentence is grouped like one in the table.**
+  **Assumption:** `describeCount` writes its number through `formatCount`, so
+  the merge text reads "Its 1.234 transactions …" where the prototype's text
+  would read "Its 1234 transactions …". Reason: Q21 names both utils but not
+  whether one uses the other; the prototype's own table groups the same count
+  as "1.234", and no count in the sample data reaches 1.000, so nothing the
+  prototype shows changes. Overturn by writing the plain number in
+  `describeCount`.
+- **A2. The refusal to merge Cash away comes before the unknown id.**
+  **Assumption:** `mergeCategory` throws for the **Built-in category**
+  whatever the replacement, even one that names no category; only then does an
+  unknown id on either side change nothing and succeed. Reason: Q16 and Q17
+  each hold alone but not for Cash with an unknown replacement; the screen can
+  send neither, and refusing is the safe answer. Overturn by looking for the
+  two categories first.

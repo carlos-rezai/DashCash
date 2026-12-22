@@ -1,0 +1,584 @@
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
+import { FormField } from '../../../components/FormField/FormField.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
+import { Input } from '../../../primitives/Input/Input.tsx';
+import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
+import { cloneWithoutIds } from '../../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
+import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import {
+  ALL_COLOURS_TAKEN,
+  installFakeCategories,
+  SAMPLE_CATEGORIES,
+} from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
+import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
+import { ColourPicker } from '../ColourPicker/ColourPicker.tsx';
+import {
+  CategoriesProvider,
+  useCategories,
+} from '../useCategories/useCategories.tsx';
+import { CategoryFormModal } from './CategoryFormModal.tsx';
+
+// CategoryList.dc.html's preview frame.
+const PREVIEW = { width: 560, height: 800 };
+
+// The first Modal of CategoryList.dc.html, at the Modal's default width: 460
+// px with a 1 px outline and --space-6 inside it (20.4 px at 0.85x density),
+// --space-4 between its rows, and --space-2 between its two actions.
+const WIDTH = 460;
+const INSET = 1 + 20.4;
+const ROW_GAP = 13.6;
+const ACTIONS_GAP = 6.8;
+// Segmented.dc.html at its default size, inside a 1 px border.
+const SEGMENTED_HEIGHT = 28;
+const SEGMENTED_BORDER = 1;
+// How far inside the window's corner the backdrop is clicked.
+const CORNER = 4;
+
+// The copy of CategoryList.dc.html, verbatim.
+const TITLE = 'New category';
+const NAME = 'Name';
+const COLOUR = 'Colour';
+const KIND = 'Kind';
+const CROSSED_OUT_HINT =
+  'Crossed-out colours are taken; deleting a category frees its colour.';
+const SHARING_WITH_GIFTS = 'All 40 colours are in use. Sharing with Gifts.';
+const SHARING_WITH_INSURANCE =
+  'All 40 colours are in use. Sharing with Insurance.';
+const CANCEL = 'Cancel';
+const CREATE = 'Create';
+const CLOSE = 'Close';
+
+// The three kinds in their order, written out from the prototype.
+const KIND_OPTIONS = [
+  { value: 'variable', label: 'Variable' },
+  { value: 'fixed', label: 'Fixed' },
+  { value: 'income', label: 'Income' },
+];
+const KIND_LABELS = ['Variable', 'Fixed', 'Income'];
+
+// ColourPicker's names: the first Free colour beside the samples, preselected,
+// and another free one.
+const COLOUR_18_SELECTED = 'Colour 18 (selected)';
+const COLOUR_18 = 'Colour 18';
+const COLOUR_27_SELECTED = 'Colour 27 (selected)';
+const COLOUR_27 = 'Colour 27';
+
+// Invented entries a user types.
+const TYPED_NAME = 'Invented Books';
+const BLANK_NAME = '   ';
+
+// The opener the reopening Story renders beside the form.
+const OPEN_THE_FORM = 'Open the form';
+
+// Holds what the modal renders, once the categories are ready.
+const HOLDER = 'holder';
+
+type CategoryFormModalProps = ComponentProps<typeof CategoryFormModal>;
+
+function noop(): void {
+  // A reference control is never changed.
+}
+
+// The Fake bridge of the running story.
+let bridge: FakeBridge | undefined;
+
+function channelsAsked(): string[] {
+  return (bridge?.requests ?? []).map((request) => request.channel);
+}
+
+// What CategoryList.dc.html draws the form from, for the comparison; never
+// shown.
+function References() {
+  const references: [string, ReactNode][] = [
+    [
+      'name',
+      <FormField label={NAME}>
+        <Input value="" onChange={noop} />
+      </FormField>,
+    ],
+    [
+      'colour',
+      <FormField label={COLOUR} hint={CROSSED_OUT_HINT}>
+        <ColourPicker
+          value={18}
+          categories={SAMPLE_CATEGORIES}
+          onChange={noop}
+        />
+      </FormField>,
+    ],
+    [
+      'colour-all-taken',
+      <FormField label={COLOUR} hint={SHARING_WITH_GIFTS}>
+        <ColourPicker
+          value={9}
+          categories={ALL_COLOURS_TAKEN}
+          onChange={noop}
+        />
+      </FormField>,
+    ],
+    [
+      'kinds',
+      <Segmented value="variable" options={KIND_OPTIONS} onChange={noop} />,
+    ],
+    ['cancel', <Button variant="secondary" label={CANCEL} />],
+    [
+      'create-disabled',
+      <Button variant="primary" icon="check" label={CREATE} disabled />,
+    ],
+    [
+      'create-enabled',
+      <Button variant="primary" icon="check" label={CREATE} />,
+    ],
+  ];
+  return (
+    <>
+      {references.map(([testId, element]) => (
+        <div hidden key={testId} data-testid={testId}>
+          {element}
+        </div>
+      ))}
+    </>
+  );
+}
+
+// Its content once the categories are read, as CategoryList, which will own
+// the modal, renders nothing before.
+function WhenReady({ children }: { children: ReactNode }) {
+  const { status } = useCategories();
+  return status === 'ready' ? <div data-testid={HOLDER}>{children}</div> : null;
+}
+
+function renderInProvider(content: ReactNode) {
+  return (
+    <CategoriesProvider>
+      <WhenReady>{content}</WhenReady>
+      <References />
+    </CategoriesProvider>
+  );
+}
+
+// A form that the opener beside it opens again once Cancel has closed it.
+function Reopening() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {OPEN_THE_FORM}
+      </button>
+      <CategoryFormModal
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
+// The open form, named by its title.
+async function findDialog(canvasElement: HTMLElement): Promise<HTMLElement> {
+  return within(canvasElement).findByRole('dialog', { name: TITLE });
+}
+
+// The FormField whose label reads the text: the label's frame.
+function fieldOf(dialog: HTMLElement, label: string): HTMLElement {
+  const frame = within(dialog).getByText(label, {
+    selector: 'label',
+  }).parentElement;
+  if (frame === null) {
+    throw new Error(`no field ${label}`);
+  }
+  return frame;
+}
+
+function nameInputOf(dialog: HTMLElement): HTMLInputElement {
+  return within(dialog).getByLabelText<HTMLInputElement>(NAME);
+}
+
+function buttonOf(dialog: HTMLElement, name: string): HTMLButtonElement {
+  return within(dialog).getByRole<HTMLButtonElement>('button', { name });
+}
+
+function groupOf(dialog: HTMLElement): HTMLElement {
+  return within(fieldOf(dialog, KIND)).getByRole('radiogroup');
+}
+
+function radiosOf(dialog: HTMLElement): HTMLElement[] {
+  return within(groupOf(dialog)).getAllByRole('radio');
+}
+
+// A field without the ids that link its label with its control, which differ
+// between two renders of the same field.
+function withoutLinks(field: Element): Element {
+  const copy = cloneWithoutIds(field);
+  for (const label of copy.querySelectorAll('label')) {
+    label.removeAttribute('for');
+  }
+  return copy;
+}
+
+async function expectField(
+  canvasElement: HTMLElement,
+  dialog: HTMLElement,
+  label: string,
+  testId: string,
+): Promise<void> {
+  await expect(
+    withoutLinks(fieldOf(dialog, label)).isEqualNode(
+      withoutLinks(findReference(canvasElement, testId)),
+    ),
+    `the ${label} field as CategoryList.dc.html draws it`,
+  ).toBe(true);
+}
+
+async function expectButton(
+  canvasElement: HTMLElement,
+  dialog: HTMLElement,
+  name: string,
+  testId: string,
+): Promise<void> {
+  await expect(
+    buttonOf(dialog, name).isEqualNode(findReference(canvasElement, testId)),
+    `${testId} as CategoryList.dc.html draws it`,
+  ).toBe(true);
+}
+
+type Values = { name: string; colours: string[]; kinds: string[] };
+
+// The form's values as the user sees them: the name, the names of the pressed
+// colours and the labels of the checked kinds.
+function readValues(dialog: HTMLElement): Values {
+  return {
+    name: nameInputOf(dialog).value,
+    colours: within(fieldOf(dialog, COLOUR))
+      .getAllByRole<HTMLButtonElement>('button')
+      .filter((button) => button.getAttribute('aria-pressed') === 'true')
+      .map((button) => button.title),
+    kinds: radiosOf(dialog)
+      .filter((radio) => radio.getAttribute('aria-checked') === 'true')
+      .map((radio) => radio.textContent),
+  };
+}
+
+const DEFAULTS: Values = {
+  name: '',
+  colours: [COLOUR_18_SELECTED],
+  kinds: ['Variable'],
+};
+
+// Enters a name, another colour and another kind.
+async function fillIn(dialog: HTMLElement): Promise<void> {
+  await userEvent.type(nameInputOf(dialog), TYPED_NAME);
+  await userEvent.click(buttonOf(dialog, COLOUR_27));
+  await userEvent.click(takeElementAt(radiosOf(dialog), 2));
+  await expect(readValues(dialog), 'the values entered').toEqual({
+    name: TYPED_NAME,
+    colours: [COLOUR_27_SELECTED],
+    kinds: ['Income'],
+  });
+}
+
+// One call of onClose, and no request but the list.
+async function expectClosedOnce(
+  onClose: CategoryFormModalProps['onClose'],
+): Promise<void> {
+  await expect(onClose, 'onClose').toHaveBeenCalledTimes(1);
+  await expect(channelsAsked(), 'no request but the list').toEqual([
+    'categories:list',
+  ]);
+}
+
+function boxOf(element: Element): DOMRect {
+  return element.getBoundingClientRect();
+}
+
+const meta = {
+  title: 'Features/CategoryFormModal',
+  component: CategoryFormModal,
+  parameters: { layout: 'fullscreen' },
+  render: (args) => renderInProvider(<CategoryFormModal {...args} />),
+  args: { open: true, onClose: fn() },
+  beforeEach: async () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES);
+    await setViewport(PREVIEW.width, PREVIEW.height);
+  },
+} satisfies Meta<typeof CategoryFormModal>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// Closed, it renders nothing.
+export const Closed: Story = {
+  args: { open: false },
+  play: async ({ canvasElement }) => {
+    const holder = await within(canvasElement).findByTestId(HOLDER);
+    await expect(holder.childNodes.length, 'nothing').toBe(0);
+  },
+};
+
+// A new category: the Modal titled "New category" without a subtitle; Name
+// empty without a placeholder; Colour over the samples with the first Free
+// colour, 18, and the crossed-out hint; Kind with its three labels in order,
+// Variable checked; Cancel, and Create disabled.
+export const Defaults: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await expect(readTexts(dialog), 'every text, in order').toEqual([
+      TITLE,
+      NAME,
+      COLOUR,
+      CROSSED_OUT_HINT,
+      KIND,
+      ...KIND_LABELS,
+      CANCEL,
+      CREATE,
+    ]);
+    await expect(readValues(dialog)).toEqual(DEFAULTS);
+    await expect(nameInputOf(dialog).placeholder, 'no placeholder').toBe('');
+
+    await expectField(canvasElement, dialog, NAME, 'name');
+    await expectField(canvasElement, dialog, COLOUR, 'colour');
+    const drawnKinds = findReference(canvasElement, 'kinds').children;
+    for (const [index, radio] of radiosOf(dialog).entries()) {
+      await expect(
+        radio.isEqualNode(takeElementAt([...drawnKinds], index)),
+        `${radio.textContent} as Segmented.dc.html draws it`,
+      ).toBe(true);
+    }
+    await expectButton(canvasElement, dialog, CANCEL, 'cancel');
+    await expectButton(canvasElement, dialog, CREATE, 'create-disabled');
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// The panel at the Modal's default width, its rows --space-4 apart: the three
+// fields over the full width, then the actions, --space-2 apart at the right.
+// The Kind control is as wide as its options, not as its field.
+export const Layout: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    const panel = boxOf(dialog);
+    await expect(panel.width, 'width').toBeCloseTo(WIDTH, 1);
+
+    const name = boxOf(fieldOf(dialog, NAME));
+    const colour = boxOf(fieldOf(dialog, COLOUR));
+    const kind = boxOf(fieldOf(dialog, KIND));
+    for (const [label, field] of [
+      [NAME, name],
+      [COLOUR, colour],
+      [KIND, kind],
+    ] as const) {
+      await expect(field.left - panel.left, `${label}: left`).toBeCloseTo(
+        INSET,
+        1,
+      );
+      await expect(panel.right - field.right, `${label}: right`).toBeCloseTo(
+        INSET,
+        1,
+      );
+    }
+    await expect(colour.top - name.bottom, 'name to colour').toBeCloseTo(
+      ROW_GAP,
+      1,
+    );
+    await expect(kind.top - colour.bottom, 'colour to kind').toBeCloseTo(
+      ROW_GAP,
+      1,
+    );
+
+    const group = boxOf(groupOf(dialog));
+    const lastKind = boxOf(takeElementAt(radiosOf(dialog), 2));
+    await expect(group.height, 'the default size').toBeCloseTo(
+      SEGMENTED_HEIGHT,
+      1,
+    );
+    await expect(group.left, 'the kinds at the left').toBeCloseTo(kind.left, 1);
+    await expect(
+      group.right - lastKind.right,
+      'only the border after the last kind',
+    ).toBeCloseTo(SEGMENTED_BORDER, 1);
+
+    const cancel = boxOf(buttonOf(dialog, CANCEL));
+    const create = boxOf(buttonOf(dialog, CREATE));
+    await expect(create.top - kind.bottom, 'kind to actions').toBeCloseTo(
+      ROW_GAP,
+      1,
+    );
+    await expect(cancel.top, 'cancel beside create').toBeCloseTo(create.top, 1);
+    await expect(create.left - cancel.right, 'actions gap').toBeCloseTo(
+      ACTIONS_GAP,
+      1,
+    );
+    await expect(panel.right - create.right, 'create at the right').toBeCloseTo(
+      INSET,
+      1,
+    );
+    await expect(panel.bottom - create.bottom, 'actions last').toBeCloseTo(
+      INSET,
+      1,
+    );
+  },
+};
+
+// Each kind can be picked, and only the picked one is checked.
+export const PickingEachKind: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    for (const [index, label] of [
+      [1, 'Fixed'],
+      [2, 'Income'],
+      [0, 'Variable'],
+    ] as const) {
+      await userEvent.click(takeElementAt(radiosOf(dialog), index));
+      await expect(readValues(dialog), label).toEqual({
+        ...DEFAULTS,
+        kinds: [label],
+      });
+    }
+  },
+};
+
+// Another free colour picked takes the place of the preselected one, which is
+// free again; the hint stays.
+export const PickingAnotherColour: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await userEvent.click(buttonOf(dialog, COLOUR_27));
+    await expect(readValues(dialog)).toEqual({
+      ...DEFAULTS,
+      colours: [COLOUR_27_SELECTED],
+    });
+    await expect(buttonOf(dialog, COLOUR_18), 'free again').toBeEnabled();
+    await expect(
+      within(fieldOf(dialog, COLOUR)).getByText(CROSSED_OUT_HINT),
+    ).toBeVisible();
+  },
+};
+
+// With all 40 colours taken, the colour of the category with the fewest
+// transactions, Gifts, is preselected; the hint names the owner of the value,
+// and follows the pick.
+export const AllColoursTaken: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(ALL_COLOURS_TAKEN);
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await expect(readValues(dialog)).toEqual({
+      ...DEFAULTS,
+      colours: ['Used by Gifts'],
+    });
+    await expectField(canvasElement, dialog, COLOUR, 'colour-all-taken');
+    const field = within(fieldOf(dialog, COLOUR));
+    await expect(field.getByText(SHARING_WITH_GIFTS)).toBeVisible();
+
+    await userEvent.click(buttonOf(dialog, 'Used by Insurance'));
+    await expect(readValues(dialog)).toEqual({
+      ...DEFAULTS,
+      colours: ['Used by Insurance'],
+    });
+    await expect(field.getByText(SHARING_WITH_INSURANCE)).toBeVisible();
+    await expect(field.queryByText(SHARING_WITH_GIFTS), 'one hint').toBeNull();
+  },
+};
+
+// Create is disabled while the name is empty or only spaces, and enabled for a
+// name.
+export const CreateNeedsAName: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    const name = nameInputOf(dialog);
+    const create = buttonOf(dialog, CREATE);
+    await expect(create, 'no name').toBeDisabled();
+
+    await userEvent.type(name, BLANK_NAME);
+    await expect(name.value, 'the spaces typed').toBe(BLANK_NAME);
+    await expect(create, 'only spaces').toBeDisabled();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, TYPED_NAME);
+    await expect(create, 'a name').toBeEnabled();
+    await expectButton(canvasElement, dialog, CREATE, 'create-enabled');
+
+    await userEvent.clear(name);
+    await expect(create, 'no name again').toBeDisabled();
+  },
+};
+
+// Cancel calls onClose and creates nothing.
+export const Cancel: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// The Modal's close button calls onClose and creates nothing.
+export const CloseButton: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    await userEvent.click(buttonOf(dialog, CLOSE));
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// Esc calls onClose and creates nothing.
+export const Escape: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    await userEvent.keyboard('{Escape}');
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// A click on the backdrop, outside the panel, calls onClose and creates
+// nothing.
+export const BackdropClick: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    const backdrop = document.elementFromPoint(CORNER, CORNER);
+    if (backdrop === null) {
+      throw new Error('nothing under the pointer');
+    }
+    await expect(backdrop.contains(dialog), 'behind the panel').toBe(true);
+    await userEvent.click(backdrop);
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// A second opening starts afresh: no name, the first Free colour, Variable.
+export const ReopeningStartsAfresh: Story = {
+  render: () => renderInProvider(<Reopening />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'closed',
+    ).toBeNull();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OPEN_THE_FORM }),
+    );
+    const reopened = await findDialog(canvasElement);
+    await expect(readValues(reopened)).toEqual(DEFAULTS);
+    await expect(buttonOf(reopened, CREATE)).toBeDisabled();
+  },
+};

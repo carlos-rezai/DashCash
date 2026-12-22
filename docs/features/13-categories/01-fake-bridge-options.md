@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Fake bridge options
 
@@ -48,15 +48,15 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] `fakeBridge` **Stories**: a pending **Channel** that does not settle
+- [x] `fakeBridge` **Stories**: a pending **Channel** that does not settle
       although it has a handler; a failing one that rejects although it has
       a handler; both recorded in the requests; the other **Channels**
       answered as before.
-- [ ] `fakeAccounts` holds no pending or failing logic of its own, and every
+- [x] `fakeAccounts` holds no pending or failing logic of its own, and every
       accounts and App **Story** passes unchanged.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

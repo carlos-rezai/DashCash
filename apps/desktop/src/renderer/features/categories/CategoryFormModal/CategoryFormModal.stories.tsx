@@ -1,7 +1,13 @@
+import type { CategoryDraft } from '@dashcash/contract';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
+import {
+  SnackbarsProvider,
+  useSnackbars,
+} from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -71,6 +77,26 @@ const COLOUR_27 = 'Colour 27';
 // Invented entries a user types.
 const TYPED_NAME = 'Invented Books';
 const BLANK_NAME = '   ';
+const SPACED_NAME = '  Invented Books ';
+
+// The Notifications region SnackbarHost renders, and the error a rejected
+// create shows there, with its key.
+const REGION = 'Notifications';
+const CREATE_ERROR = "Couldn't create the category";
+const CREATE_ERROR_KEY = 'categories-create';
+
+// Three other invented snackbars: one without a key, one under a key of its
+// own, and an earlier error under the create's key, and the button that shows
+// them.
+const OTHER_TITLE = 'Invented notice';
+const OTHER_KEYED_TITLE = 'Invented warning';
+const OTHER_KEY = 'invented-other';
+const EARLIER_TITLE = 'Invented earlier error';
+const SHOW_OTHERS = 'Show the other snackbars';
+
+// How long a story gives the page to answer before it checks that nothing
+// more happened.
+const SETTLE_MS = 50;
 
 // The opener the reopening Story renders beside the form.
 const OPEN_THE_FORM = 'Open the form';
@@ -89,6 +115,43 @@ let bridge: FakeBridge | undefined;
 
 function channelsAsked(): string[] {
   return (bridge?.requests ?? []).map((request) => request.channel);
+}
+
+// The drafts the Fake bridge received on categories:create, in order.
+function draftsSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter((request) => request.channel === 'categories:create')
+    .map((request) => request.request);
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
+// store's items, its close buttons dismissing from the store.
+function Notifications() {
+  const { items, dismiss } = useSnackbars();
+  return <SnackbarHost items={items} onDismiss={dismiss} />;
+}
+
+// A button that shows the three other snackbars.
+function OtherSnackbars() {
+  const { notify } = useSnackbars();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        notify({ tone: 'info', title: OTHER_TITLE });
+        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
+        notify({ key: CREATE_ERROR_KEY, tone: 'error', title: EARLIER_TITLE });
+      }}
+    >
+      {SHOW_OTHERS}
+    </button>
+  );
 }
 
 // What CategoryList.dc.html draws the form from, for the comparison; never
@@ -134,6 +197,13 @@ function References() {
       'create-enabled',
       <Button variant="primary" icon="check" label={CREATE} />,
     ],
+    [
+      'create-error',
+      <SnackbarHost
+        items={[{ id: 'create-error', tone: 'error', title: CREATE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
   ];
   return (
     <>
@@ -155,10 +225,13 @@ function WhenReady({ children }: { children: ReactNode }) {
 
 function renderInProvider(content: ReactNode) {
   return (
-    <CategoriesProvider>
-      <WhenReady>{content}</WhenReady>
-      <References />
-    </CategoriesProvider>
+    <SnackbarsProvider>
+      <CategoriesProvider>
+        <WhenReady>{content}</WhenReady>
+        <References />
+      </CategoriesProvider>
+      <Notifications />
+    </SnackbarsProvider>
   );
 }
 
@@ -297,6 +370,37 @@ async function expectClosedOnce(
     'categories:list',
   ]);
 }
+
+// The Notifications region, and only one.
+function theRegion(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByRole('region', { name: REGION });
+}
+
+// Waits until the region shows these texts, from the top.
+async function waitForSnackbars(
+  canvasElement: HTMLElement,
+  texts: string[],
+): Promise<void> {
+  await waitFor(async () => {
+    await expect(readTexts(theRegion(canvasElement)), 'the snackbars').toEqual(
+      texts,
+    );
+  });
+}
+
+// What fillIn enters, as the Channel gets it.
+const FILLED_DRAFT: CategoryDraft = {
+  name: TYPED_NAME,
+  colour: 27,
+  kind: 'income',
+};
+
+// What fillIn enters, as the form shows it.
+const FILLED_VALUES: Values = {
+  name: TYPED_NAME,
+  colours: [COLOUR_27_SELECTED],
+  kinds: ['Income'],
+};
 
 function boxOf(element: Element): DOMRect {
   return element.getBoundingClientRect();
@@ -580,5 +684,136 @@ export const ReopeningStartsAfresh: Story = {
     const reopened = await findDialog(canvasElement);
     await expect(readValues(reopened)).toEqual(DEFAULTS);
     await expect(buttonOf(reopened, CREATE)).toBeDisabled();
+  },
+};
+
+// Create sends one categories:create with the draft: the trimmed name, the
+// picked colour and the picked kind; then it calls onClose once. No snackbar
+// shows.
+export const Save: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await userEvent.type(nameInputOf(dialog), SPACED_NAME);
+    await userEvent.click(buttonOf(dialog, COLOUR_27));
+    await userEvent.click(takeElementAt(radiosOf(dialog), 2));
+    await userEvent.click(buttonOf(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'one create with the draft').toEqual([
+      FILLED_DRAFT,
+    ]);
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
+  },
+};
+
+// A rejected create keeps the form open as entered and shows the error
+// snackbar in the Notifications region: tone error, "Couldn't create the
+// category" and the close button only.
+export const RejectedSave: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    await userEvent.click(buttonOf(dialog, CREATE));
+
+    await waitForSnackbars(canvasElement, [CREATE_ERROR]);
+    await expect(
+      theRegion(canvasElement).isEqualNode(
+        findReference(canvasElement, 'create-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(draftsSent(), 'one create').toEqual([FILLED_DRAFT]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(await findDialog(canvasElement), 'the same form').toBe(dialog);
+    await expect(readValues(dialog), 'as entered').toEqual(FILLED_VALUES);
+    await expect(buttonOf(dialog, CREATE)).toBeEnabled();
+  },
+};
+
+// A rejected create, then a successful one: the error takes the place of an
+// earlier one under its key, the success removes it, and the other snackbars
+// shown beside it stay.
+export const SaveAfterRejectedSave: Story = {
+  render: (args) =>
+    renderInProvider(
+      <>
+        <OtherSnackbars />
+        <CategoryFormModal {...args} />
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    await fillIn(dialog);
+    await userEvent.click(buttonOf(dialog, CREATE));
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      CREATE_ERROR,
+    ]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    // The next create succeeds.
+    bridge = installFakeCategories(SAMPLE_CATEGORIES);
+    await userEvent.click(buttonOf(dialog, CREATE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await expect(draftsSent(), 'one successful create').toEqual([FILLED_DRAFT]);
+    await waitForSnackbars(canvasElement, [OTHER_TITLE, OTHER_KEYED_TITLE]);
+  },
+};
+
+// While the create is pending, a second press of Create sends no second
+// request, and nothing on screen changes.
+export const SecondPressWhilePending: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      pending: ['categories:create'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await fillIn(dialog);
+    const before = dialog.cloneNode(true);
+
+    await userEvent.click(buttonOf(dialog, CREATE));
+    await waitFor(async () => {
+      await expect(draftsSent(), 'the create sent').toEqual([FILLED_DRAFT]);
+    });
+    await userEvent.click(buttonOf(dialog, CREATE));
+    await pause(SETTLE_MS);
+
+    await expect(draftsSent(), 'no second request').toEqual([FILLED_DRAFT]);
+    await expect(dialog.isEqualNode(before), 'nothing on screen changed').toBe(
+      true,
+    );
+    await expect(readValues(dialog)).toEqual(FILLED_VALUES);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
   },
 };

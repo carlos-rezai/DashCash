@@ -1,14 +1,19 @@
-import type { Category } from '@dashcash/contract';
+import type { Category, CategoryDraft } from '@dashcash/contract';
+import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
-import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { expect, userEvent, within } from 'storybook/test';
+import {
+  installFakeBridge,
+  type FakeBridge,
+} from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { installFakeCategories } from '../../../test-support/fakeCategories/fakeCategories.ts';
 import { CategoriesProvider, useCategories } from './useCategories.tsx';
 
 // The proof of the categories provider: a small consumer inside the provider
 // shows the status and the categories' names, over the fake categories
 // helper. The provider reads categories:list once at mount: loading until
-// that read settles, then ready with the list, or failed when it rejects.
+// that read settles, then ready with the list, or failed when it rejects. A
+// small writer beside the consumer calls createCategory and shows its outcome.
 
 // Invented categories, in an order no sort would give.
 const CATEGORIES: Category[] = [
@@ -80,6 +85,77 @@ function listedNames(canvasElement: HTMLElement): (string | null)[] {
   return within(list)
     .queryAllByRole('listitem')
     .map((item) => item.textContent);
+}
+
+// An invented category the writer creates.
+const DRAFT: CategoryDraft = {
+  name: 'Invented Plants',
+  colour: 12,
+  kind: 'fixed',
+};
+
+const CREATE = 'Create the category';
+
+// A small writer: a button that creates DRAFT through the provider, and the
+// outcome of that write's promise.
+function CategoriesWriter() {
+  const { createCategory } = useCategories();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          createCategory(DRAFT).then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {CREATE}
+      </button>
+      <p>{`Write: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithWriter() {
+  return (
+    <CategoriesProvider>
+      <CategoriesReader />
+      <CategoriesWriter />
+    </CategoriesProvider>
+  );
+}
+
+// A Fake bridge whose first categories:list answers CATEGORIES and whose every
+// later one, the re-read after a write, answers as given; categories:create
+// succeeds.
+function installWithReRead(
+  reRead: () => Category[] | Promise<Category[]>,
+): FakeBridge {
+  let reads = 0;
+  return installFakeBridge({
+    'categories:list': () => {
+      reads += 1;
+      return reads === 1
+        ? CATEGORIES.map((category) => ({ ...category }))
+        : reRead();
+    },
+    'categories:create': () => undefined,
+  });
+}
+
+// Waits until the first read has made the provider ready, then creates.
+async function createOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: CREATE }));
 }
 
 const meta = {
@@ -155,5 +231,97 @@ export const OneReadAtMount: Story = {
     await expect(bridge.requests).toEqual([
       { channel: 'categories:list', request: undefined },
     ]);
+  },
+};
+
+// createCategory sends the draft on categories:create, then re-reads
+// categories:list; it resolves with the provider ready and the created
+// category listed last.
+export const CreateReReads: Story = {
+  render: renderWithWriter,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'categories:list', request: undefined },
+      { channel: 'categories:create', request: DRAFT },
+      { channel: 'categories:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([
+      ...EXPECTED_NAMES,
+      DRAFT.name,
+    ]);
+  },
+};
+
+// createCategory resolves only once the re-read has settled: while the re-read
+// is pending, so is the write.
+export const CreateWaitsForTheReRead: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => new Promise<never>(() => undefined));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: pending')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['categories:list', 'categories:create', 'categories:list']);
+    await expect(canvas.getByText('Write: pending')).toBeVisible();
+  },
+};
+
+// A rejected categories:create makes createCategory reject; the provider stays
+// ready with the categories it had.
+export const RejectedCreateRejects: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      failing: ['categories:create'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(bridge.requests, 'the write sent').toContainEqual({
+      channel: 'categories:create',
+      request: DRAFT,
+    });
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// A re-read that rejects after a successful categories:create sets the
+// provider failed, with no categories, as a failed first read does;
+// createCategory still resolves.
+export const FailedReReadSetsFailed: Story = {
+  render: renderWithWriter,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await createOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the write, then the re-read',
+    ).toEqual(['categories:list', 'categories:create', 'categories:list']);
   },
 };

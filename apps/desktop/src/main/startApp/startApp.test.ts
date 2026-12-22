@@ -18,6 +18,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { storeCategory } from '../db/test-support/categoryRows/categoryRows.ts';
 import {
   watchConnections,
   type ConnectionWatch,
@@ -193,7 +194,54 @@ describe('startApp', () => {
       { channel: 'accounts:create', when: 'after-ready' },
       { channel: 'accounts:update', when: 'after-ready' },
       { channel: 'accounts:delete', when: 'after-ready' },
+      { channel: 'categories:list', when: 'after-ready' },
     ]);
+  });
+
+  describe('categories:list', () => {
+    it('answers with the Categories of the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const cash = {
+        id: 'cash',
+        name: 'Cash',
+        colour: 10,
+        kind: 'variable',
+        builtIn: true,
+        transactionCount: 0,
+        ruleCount: 0,
+      };
+
+      await expect(fake.invoke('categories:list')).resolves.toStrictEqual([
+        cash,
+      ]);
+
+      const [database] = watch.connections();
+      if (database === undefined) {
+        throw new Error('startApp opened no Database');
+      }
+      storeCategory(
+        database,
+        'cat-invented-rent',
+        'Invented Rent',
+        23,
+        'fixed',
+      );
+
+      await expect(fake.invoke('categories:list')).resolves.toStrictEqual([
+        cash,
+        {
+          id: 'cat-invented-rent',
+          name: 'Invented Rent',
+          colour: 23,
+          kind: 'fixed',
+          builtIn: false,
+          transactionCount: 0,
+          ruleCount: 0,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
   });
 
   describe('accounts:delete', () => {
@@ -873,8 +921,8 @@ describe('startApp', () => {
 
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
-    // settings:write, accounts:list, accounts:create, accounts:update and
-    // accounts:delete), then the window.
+    // settings:write, accounts:list, accounts:create, accounts:update,
+    // accounts:delete and categories:list), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -888,6 +936,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
 import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
+import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import type { Cents } from '@dashcash/domain/money/cents/cents';
 import {
   CHANNELS,
@@ -18,6 +20,7 @@ import {
   USER_SETTING_GUARDS,
   type Account,
   type AccountDraft,
+  type Category,
   type ChannelMap,
   type PageId,
   type Route,
@@ -120,6 +123,26 @@ const ACCOUNTS_DELETE_IS_TYPED: Exactly<
   { request: { id: string }; response: undefined }
 > = true;
 
+// Typecheck fails when Category or the categories:list Channel differ from the
+// Contract of 13 (design log Q14): the colour and the kind come from the
+// domain.
+const CATEGORY_IS_TYPED: Exactly<
+  Category,
+  {
+    id: string;
+    name: string;
+    colour: CategoryColour;
+    kind: CategoryKind;
+    builtIn: boolean;
+    transactionCount: number;
+    ruleCount: number;
+  }
+> = true;
+const CATEGORIES_LIST_IS_TYPED: Exactly<
+  ChannelMap['categories:list'],
+  { request: undefined; response: Category[] }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -135,7 +158,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update and accounts:delete', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete and categories:list', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -144,7 +167,14 @@ describe('CHANNELS', () => {
       'accounts:create',
       'accounts:update',
       'accounts:delete',
+      'categories:list',
     ]);
+  });
+
+  it('types categories:list as no request and the Categories as response', () => {
+    expect(CATEGORY_IS_TYPED).toBe(true);
+    expect(CATEGORIES_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('categories:list')).toBe(true);
   });
 
   it('types accounts:delete as the id of the account as request and no response', () => {

@@ -89,7 +89,7 @@ run**.
 - [x] 03 share open accounts in the e2e tests
 - [x] 04 share create account in the e2e tests
 - [x] 05 share the grid items lookup in e2e tests
-- [ ] 06 add clone without ids to test support
+- [x] 06 add clone without ids to test support
 - [ ] 07 use clone without ids in snackbar stories
 - [ ] 08 use clone without ids in the page stories
 - [ ] 09 share the focus ring check in the stories

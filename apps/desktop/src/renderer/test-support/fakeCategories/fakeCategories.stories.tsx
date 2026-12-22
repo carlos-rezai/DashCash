@@ -255,6 +255,81 @@ export const LeavesThePassedCategoriesUnchanged: Story = {
   },
 };
 
+// categories:update replaces the name and the colour of the category in its
+// place, the Built-in category included, and the next categories:list answers
+// with them; everything else stays.
+export const UpdatesACategoryInItsPlace: Story = {
+  play: async () => {
+    const [books, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories());
+
+    await expect(
+      bridge().invoke('categories:update', {
+        id: 'story-c',
+        name: 'Invented Pay',
+        colour: 38,
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      books,
+      { ...wages, name: 'Invented Pay', colour: 38 },
+      coins,
+    ]);
+
+    await expect(
+      bridge().invoke('categories:update', {
+        id: 'story-a',
+        name: 'Invented Notes',
+        colour: 12,
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      books,
+      { ...wages, name: 'Invented Pay', colour: 38 },
+      { ...coins, name: 'Invented Notes', colour: 12 },
+    ]);
+  },
+};
+
+export const IgnoresAnUpdateOfAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories());
+
+    await expect(
+      bridge().invoke('categories:update', {
+        id: 'story-unknown',
+        name: 'Invented Pay',
+        colour: 38,
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// An update through one install leaves the categories passed in unchanged.
+export const LeavesThePassedCategoriesUnchangedByAnUpdate: Story = {
+  play: async () => {
+    const passed = inventedCategories();
+    installFakeCategories(passed);
+
+    await expect(
+      bridge().invoke('categories:update', {
+        id: 'story-b',
+        name: 'Invented Comics',
+        colour: 34,
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(passed).toEqual(inventedCategories());
+  },
+};
+
 export const KeepsAPendingCategoriesList: Story = {
   play: async () => {
     installFakeCategories(inventedCategories(), {

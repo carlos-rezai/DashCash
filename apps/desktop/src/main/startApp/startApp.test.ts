@@ -80,6 +80,15 @@ function openStates(): boolean[] {
   return watch.connections().map((db) => db.isOpen);
 }
 
+// The stored categories but Cash, read through the app's own connection.
+function storedCategories(): Record<string, unknown>[] {
+  const [database] = watch.connections();
+  if (database === undefined) {
+    throw new Error('startApp opened no Database');
+  }
+  return readCategoryRows(database).filter(({ id }) => id !== 'cash');
+}
+
 // A path in the temporary folder that nothing has used yet.
 function freshPath(name: string): string {
   folderCount += 1;
@@ -199,20 +208,75 @@ describe('startApp', () => {
       { channel: 'accounts:delete', when: 'after-ready' },
       { channel: 'categories:list', when: 'after-ready' },
       { channel: 'categories:create', when: 'after-ready' },
+      { channel: 'categories:update', when: 'after-ready' },
     ]);
   });
 
-  describe('categories:create', () => {
-    const BOOKS_DRAFT = { name: 'Invented Books', colour: 21, kind: 'fixed' };
-
-    // The stored categories but Cash, read through the app's own connection.
-    function storedCategories(): Record<string, unknown>[] {
+  describe('categories:update', () => {
+    // Starts the app and stores an invented category through its own
+    // connection.
+    async function startWithBooks() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
       const [database] = watch.connections();
       if (database === undefined) {
         throw new Error('startApp opened no Database');
       }
-      return readCategoryRows(database).filter(({ id }) => id !== 'cash');
+      storeCategory(
+        database,
+        'cat-invented-books',
+        'Invented Books',
+        21,
+        'fixed',
+      );
+      return fake;
     }
+
+    const COMICS_UPDATE = {
+      id: 'cat-invented-books',
+      name: 'Invented Comics',
+      colour: 34,
+    };
+
+    it('stores the name and the colour in the Database it opened, so that categories:list answers with them, through no other connection', async () => {
+      const fake = await startWithBooks();
+
+      await expect(
+        fake.invoke('categories:update', COMICS_UPDATE),
+      ).resolves.toBeUndefined();
+
+      expect(storedCategories()).toStrictEqual([
+        { ...COMICS_UPDATE, kind: 'fixed', built_in: 0 },
+      ]);
+      await expect(fake.invoke('categories:list')).resolves.toMatchObject([
+        { id: 'cash' },
+        { ...COMICS_UPDATE, kind: 'fixed', builtIn: false },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = await startWithBooks();
+
+      await expect(
+        fake.invoke('categories:update', COMICS_UPDATE),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('categories:update', {
+          ...COMICS_UPDATE,
+          name: '',
+          colour: 35,
+        }),
+      ).rejects.toThrow();
+
+      expect(storedCategories()).toStrictEqual([
+        { ...COMICS_UPDATE, kind: 'fixed', built_in: 0 },
+      ]);
+    });
+  });
+
+  describe('categories:create', () => {
+    const BOOKS_DRAFT = { name: 'Invented Books', colour: 21, kind: 'fixed' };
 
     it('stores the category in the Database it opened, so that categories:list answers with it, through no other connection', async () => {
       const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
@@ -973,8 +1037,8 @@ describe('startApp', () => {
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
-    // accounts:delete, categories:list and categories:create), then the
-    // window.
+    // accounts:delete, categories:list, categories:create and
+    // categories:update), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -988,6 +1052,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

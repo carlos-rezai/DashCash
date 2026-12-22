@@ -1,0 +1,85 @@
+import type { Category } from '@dashcash/contract';
+import { CATEGORY_COLOURS } from '@dashcash/domain/categories/categoryColours/categoryColours';
+import {
+  installFakeBridge,
+  type FakeBridge,
+  type FakeBridgeHandlers,
+  type FakeBridgeOptions,
+} from '../fakeBridge/fakeBridge.ts';
+
+export type FakeCategoriesOptions = FakeBridgeOptions & {
+  // The answers of every other Channel.
+  handlers?: FakeBridgeHandlers;
+};
+
+// store.js's 17 categories, with store.js's ids: id, name, colour, kind,
+// transactions, rules.
+const SAMPLE_ROWS: [
+  string,
+  string,
+  Category['colour'],
+  Category['kind'],
+  number,
+  number,
+][] = [
+  ['groceries', 'Groceries', 1, 'variable', 214, 2],
+  ['dining', 'Dining out', 2, 'variable', 61, 1],
+  ['shopping', 'Shopping', 3, 'variable', 88, 1],
+  ['leisure', 'Leisure', 4, 'variable', 47, 0],
+  ['pets', 'Pets', 5, 'variable', 39, 1],
+  ['transport', 'Transport', 6, 'variable', 72, 2],
+  ['hobbies', 'Hobbies', 7, 'variable', 18, 1],
+  ['health', 'Health', 8, 'variable', 26, 0],
+  ['gifts', 'Gifts', 9, 'variable', 14, 0],
+  ['cash', 'Cash', 10, 'variable', 21, 1],
+  ['rent', 'Rent', 11, 'fixed', 34, 0],
+  ['utilities', 'Utilities', 12, 'fixed', 34, 1],
+  ['phone', 'Phone & internet', 13, 'fixed', 34, 1],
+  ['insurance', 'Insurance', 14, 'fixed', 34, 1],
+  ['subscriptions', 'Subscriptions', 15, 'fixed', 61, 1],
+  ['salary', 'Salary', 16, 'income', 34, 0],
+  ['wohngeld', 'Wohngeld', 17, 'income', 22, 0],
+];
+
+export const SAMPLE_CATEGORIES: Category[] = SAMPLE_ROWS.map(
+  ([id, name, colour, kind, transactionCount, ruleCount]) => ({
+    id,
+    name,
+    colour,
+    kind,
+    builtIn: id === 'cash',
+    transactionCount,
+    ruleCount,
+  }),
+);
+
+// The samples and one invented category for each Category colour they leave
+// free, each with more transactions than Gifts.
+export const ALL_COLOURS_TAKEN: Category[] = [
+  ...SAMPLE_CATEGORIES,
+  ...CATEGORY_COLOURS.slice(SAMPLE_CATEGORIES.length).map(
+    (colour): Category => ({
+      id: `invented-${String(colour)}`,
+      name: `Invented ${String(colour)}`,
+      colour,
+      kind: 'variable',
+      builtIn: false,
+      transactionCount: 20,
+      ruleCount: 0,
+    }),
+  ),
+];
+
+// Installs the Fake bridge with an in-memory copy of the categories that
+// answers categories:list with a copy, in order.
+export function installFakeCategories(
+  categories: Category[],
+  options: FakeCategoriesOptions = {},
+): FakeBridge {
+  const store = categories.map((category) => ({ ...category }));
+  const handlers: FakeBridgeHandlers = {
+    ...options.handlers,
+    'categories:list': () => store.map((category) => ({ ...category })),
+  };
+  return installFakeBridge(handlers, options);
+}

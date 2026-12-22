@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Fake categories story helper
 
@@ -72,17 +72,17 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the helper's **Story** and fails on it; the RED
+- [x] A RED commit adds the helper's **Story** and fails on it; the RED
       checks pass.
-- [ ] **Stories**: `categories:list` answering the categories in order, as a
+- [x] **Stories**: `categories:list` answering the categories in order, as a
       copy (changing the answer leaves the next answer as it was); a pending
       one; a failing one; another **Channel** answered from
       `options.handlers`; the recorded requests.
-- [ ] `SAMPLE_CATEGORIES` holds exactly the table above, Cash alone built in.
-- [ ] `ALL_COLOURS_TAKEN` holds each **Category colour** exactly once, starts
+- [x] `SAMPLE_CATEGORIES` holds exactly the table above, Cash alone built in.
+- [x] `ALL_COLOURS_TAKEN` holds each **Category colour** exactly once, starts
       with the 17 samples, and Gifts alone has the fewest transactions.
-- [ ] No **Shipping code** imports the helper (`npm run lint:deps`).
-- [ ] `npm run verify` is green.
+- [x] No **Shipping code** imports the helper (`npm run lint:deps`).
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

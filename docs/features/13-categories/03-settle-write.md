@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Settle write hook
 
@@ -63,19 +63,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit test and the **Story** and fails on them;
+- [x] A RED commit adds the unit test and the **Story** and fails on them;
       the RED checks pass.
-- [ ] Unit test: `useSettleWrite()` outside a `SnackbarsProvider` throws,
+- [x] Unit test: `useSettleWrite()` outside a `SnackbarsProvider` throws,
       naming the provider.
-- [ ] **Stories**: a success calling `onSuccess` once; a rejection showing
+- [x] **Stories**: a success calling `onSuccess` once; a rejection showing
       the error with its key, tone and title and calling nothing; a second
       call while pending not calling its `send`, and one after either
       outcome calling it; a retry that succeeds removing the error; an error
       with another key staying; `onSuccess` called after the sender was
       unmounted.
-- [ ] AccountFormModal has no lock, `notify` or `dismissKey` of its own; its
+- [x] AccountFormModal has no lock, `notify` or `dismissKey` of its own; its
       **Stories** pass unchanged, a pending save still blocking the delete.
-- [ ] `npm run verify:full` is green, the three accounts **End-to-end tests**
+- [x] `npm run verify:full` is green, the three accounts **End-to-end tests**
       included.
 
 ## Blocked by

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { PageLayout } from '../../layouts/PageLayout/PageLayout.tsx';
+import { copyContents } from '../../test-support/copyContents/copyContents.ts';
 import { DashboardPage } from './DashboardPage.tsx';
 
 // Today in Stories: 26 Oct 2026 at local midnight.
@@ -68,7 +69,7 @@ export const Dashboard: Story = {
 
     const reference = within(canvasElement).getByTestId('reference-page');
     await expect(
-      page.innerHTML === reference.innerHTML,
+      copyContents(page).isEqualNode(copyContents(reference)),
       'PageLayout with the title and the subtitle, and nothing else',
     ).toBe(true);
   },

@@ -8,6 +8,7 @@ import {
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { PageLayout } from '../../layouts/PageLayout/PageLayout.tsx';
 import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
+import { copyContents } from '../../test-support/copyContents/copyContents.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
@@ -32,15 +33,6 @@ const TAKES_NO_PROPS: [keyof AccountsPageProps] extends [never] ? true : false =
 
 function noop(): void {
   // The reference list is never clicked.
-}
-
-// What the element holds, without ids, in a holder without attributes: the page
-// and its reference sit in wrappers that differ on purpose, so only their
-// contents compare.
-function copyContents(element: Element): HTMLElement {
-  const holder = document.createElement('div');
-  holder.append(...cloneWithoutIds(element).childNodes);
-  return holder;
 }
 
 // The page, and beside it, never shown, the PageLayout it should render: the
@@ -120,9 +112,13 @@ export const Accounts: Story = {
       'the list below the subtitle',
     ).toBe(true);
 
+    // The page and its reference sit in wrappers that differ on purpose, so
+    // only their contents compare, without ids.
     const reference = within(canvasElement).getByTestId('reference-page');
     await expect(
-      copyContents(page).isEqualNode(copyContents(reference)),
+      copyContents(cloneWithoutIds(page)).isEqualNode(
+        copyContents(cloneWithoutIds(reference)),
+      ),
       'PageLayout with the title, the subtitle and the AccountList',
     ).toBe(true);
   },

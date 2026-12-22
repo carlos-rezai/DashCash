@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryFormModal, rename form
 
@@ -51,19 +51,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: the title and the filled form without Kind; the category's
+- [x] **Stories**: the title and the filled form without Kind; the category's
       own colour pickable again after another was picked; over
       `ALL_COLOURS_TAKEN` the crossed-out hint, since its own colour is free;
       *Save* disabled for an empty name; an empty `categoryId` showing the
       create form; an unknown id rendering nothing.
-- [ ] **Stories**: a second opening, and another `categoryId`, filled afresh;
+- [x] **Stories**: a second opening, and another `categoryId`, filled afresh;
       a press on *Save* recording no `categories:create`.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

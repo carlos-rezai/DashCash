@@ -10,6 +10,7 @@ import {
   findColourOwner,
   pickNewColour,
 } from '@dashcash/domain/categories/chooseColour/chooseColour';
+import type { Category } from '@dashcash/contract';
 import { useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
@@ -17,12 +18,21 @@ import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts'
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
+import { hasText } from '../../../utils/hasText/hasText.ts';
 import { ColourPicker } from '../ColourPicker/ColourPicker.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
 import { Actions } from './CategoryFormModal.styles.ts';
 
 type CategoryFormModalProps = {
   open: boolean;
+  // The category to rename; absent or '', the form creates one.
+  categoryId?: string;
+  onClose: () => void;
+};
+
+type CategoryFormProps = {
+  // The stored category the form renames; absent, the form is a new one's.
+  category?: Category;
   onClose: () => void;
 };
 
@@ -43,19 +53,23 @@ const CREATE_ERROR = {
   title: "Couldn't create the category",
 };
 
-// The form of a new category, in its Modal. It holds its own values, so each
-// opening, which mounts it afresh, starts from the empty ones.
-function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
+// The form of a new or a stored category, in its Modal. It holds its own
+// values, so each mount starts from the empty or the stored ones.
+function CategoryForm({ category, onClose }: CategoryFormProps) {
   const { categories, createCategory } = useCategories();
   const settle = useSettleWrite();
-  const [name, setName] = useState('');
-  const [colour, setColour] = useState(() => pickNewColour(categories));
+  const [name, setName] = useState(category?.name ?? '');
+  const [colour, setColour] = useState(
+    () => category?.colour ?? pickNewColour(categories),
+  );
   const [kind, setKind] = useState<CategoryKind>(DEFAULT_KIND);
 
-  // With every colour taken, the picked one always has an owner.
-  const owner = findColourOwner(categories, colour);
+  // The renamed category's own colour stays free. With every colour taken, the
+  // picked one always has an owner.
+  const exceptId = category?.id;
+  const owner = findColourOwner(categories, colour, exceptId);
   const colourHint =
-    owner && areAllColoursTaken(categories)
+    owner && areAllColoursTaken(categories, exceptId)
       ? `All ${String(CATEGORY_COLOURS.length)} colours are in use. Sharing with ${owner.name}.`
       : CROSSED_OUT_HINT;
 
@@ -68,7 +82,11 @@ function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
   }
 
   return (
-    <Modal open title="New category" onClose={onClose}>
+    <Modal
+      open
+      title={category ? 'Rename category' : 'New category'}
+      onClose={onClose}
+    >
       <FormField label="Name">
         <Input value={name} onChange={setName} />
       </FormField>
@@ -76,38 +94,55 @@ function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
         <ColourPicker
           value={colour}
           categories={categories}
+          exceptId={exceptId}
           onChange={setColour}
         />
       </FormField>
-      <FormField label="Kind">
-        {/* Keeps the control as wide as its options, not as the field. */}
-        <div>
-          <Segmented
-            value={kind}
-            options={KIND_OPTIONS}
-            onChange={(value) => {
-              if (isCategoryKind(value)) {
-                setKind(value);
-              }
-            }}
-          />
-        </div>
-      </FormField>
+      {category ? null : (
+        <FormField label="Kind">
+          {/* Keeps the control as wide as its options, not as the field. */}
+          <div>
+            <Segmented
+              value={kind}
+              options={KIND_OPTIONS}
+              onChange={(value) => {
+                if (isCategoryKind(value)) {
+                  setKind(value);
+                }
+              }}
+            />
+          </div>
+        </FormField>
+      )}
       <Actions>
         <Button variant="secondary" label="Cancel" onClick={onClose} />
         <Button
           variant="primary"
           icon="check"
-          label="Create"
+          label={category ? 'Save' : 'Create'}
           disabled={name.trim() === ''}
-          onClick={create}
+          // Saving a rename is not built yet, so Save sends nothing.
+          onClick={category ? undefined : create}
         />
       </Actions>
     </Modal>
   );
 }
 
-// The Modal that creates a category: Name, Colour and Kind.
-export function CategoryFormModal({ open, onClose }: CategoryFormModalProps) {
-  return open ? <CategoryForm onClose={onClose} /> : null;
+// The Modal that creates a category, with Name, Colour and Kind, or renames
+// one, without Kind. An id that names no category renders nothing.
+export function CategoryFormModal({
+  open,
+  categoryId,
+  onClose,
+}: CategoryFormModalProps) {
+  const { categories } = useCategories();
+  const category = categories.find((each) => each.id === categoryId);
+  if (!open || (hasText(categoryId) && category === undefined)) {
+    return null;
+  }
+  // Keyed, so another category's form starts from its own values.
+  return (
+    <CategoryForm key={category?.id} category={category} onClose={onClose} />
+  );
 }

@@ -175,6 +175,8 @@ export const theme = {
       loaderGrow: 0.18,
       // loader-keyframes.css: the low point of the reduced-motion breathing
       loaderBreathe: 0.45,
+      // CategoryList.dc.html: the diagonal over a used colour
+      colourPickerCross: 0.7,
     },
   },
   font: {
@@ -387,6 +389,8 @@ export const theme = {
     categoryListSwatchGap: '10px',
     categoryListTagGap: '4px',
     categoryListActionsGap: '2px',
+    // CategoryList.dc.html: the gap between the palette's buttons
+    colourPickerGap: '6px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -466,6 +470,11 @@ export const theme = {
     loadingOverlayMinWidth: '280px',
     // CategoryList.dc.html: the width of the column of a row's buttons
     categoryListActionsWidth: '72px',
+    // CategoryList.dc.html: a colour's button in the palette, the square in
+    // it, and half the width of the diagonal over a used one
+    colourPickerButton: '30px',
+    colourPickerSquare: '16px',
+    colourPickerCrossHalfLine: '0.75px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

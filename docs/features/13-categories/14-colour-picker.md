@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ColourPicker
 
@@ -74,24 +74,35 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: no category, 40 free colours in four rows of ten in hue
+- [x] **Stories**: no category, 40 free colours in four rows of ten in hue
       order; the 17 samples with 17 dimmed, crossed out, disabled and named
       by owner; the value's border, name and `aria-pressed`; `exceptId` with
       the category's own colour free; `ALL_COLOURS_TAKEN` with every colour
       pickable and still crossed out, the value apart.
-- [ ] A press on a free colour reports `onChange` with its number once; a
+- [x] A press on a free colour reports `onChange` with its number once; a
       press on a disabled one reports nothing; a used one reports its number
       once all are taken.
-- [ ] The `:hover` border of a free, a selected and a disabled colour; the
+- [x] The `:hover` border of a free, a selected and a disabled colour; the
       focus ring reached with `userEvent.tab()`, disabled colours skipped; a
       pick by keyboard.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it, and a prototype rule that changes
       nothing visible is left out and listed in this ticket's Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
+
+## Notes
+
+Prototype rules left out, since they change nothing visible:
+
+- `pointer-events: none` on the cross: a press on it reaches its button
+  either way, and a disabled button reports nothing either way.
+- `width: 30px` on a button: its 30 px grid column already gives it.
+
+The `not-allowed` cursor of a disabled colour comes from **GlobalStyle**'s
+`button:disabled` rule, so the picker adds none of its own.
 
 ## Blocked by
 

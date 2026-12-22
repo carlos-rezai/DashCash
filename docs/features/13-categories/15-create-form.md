@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryFormModal, create form
 
@@ -66,22 +66,22 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: closed renders nothing; the defaults (title, empty name
+- [x] **Stories**: closed renders nothing; the defaults (title, empty name
       without a placeholder, colour 18 over the samples, "Variable", the
       crossed-out hint); each kind and another colour picked;
       `ALL_COLOURS_TAKEN` preselecting colour 9 with "Sharing with Gifts.",
       then the hint following the picked colour.
-- [ ] **Stories**: *Create* disabled for "" and for spaces, enabled for a
+- [x] **Stories**: *Create* disabled for "" and for spaces, enabled for a
       name; *Cancel*, the close button, Esc and the backdrop each calling
       `onClose` and recording no `categories:create`; a second opening
       afresh.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it, and a prototype rule that changes
       nothing visible is left out and listed in this ticket's Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

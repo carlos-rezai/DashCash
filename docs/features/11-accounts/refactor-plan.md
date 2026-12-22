@@ -102,7 +102,7 @@ run**.
 - [x] 16 pin that a pending save blocks the delete
 - [x] 17 write the invalid rule once in the form
 - [x] 18 fix the stale comments in the account form
-- [ ] 19 settle account writes in one place
+- [x] 19 settle account writes in one place
 - [ ] 20 fix the tile comment in the list styles
 - [ ] 21 move focus with the delete confirmation
 - [ ] 22 check the exact accounts heading in e2e tests

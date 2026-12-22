@@ -57,12 +57,18 @@ const ALERT_SIZE = 18;
 
 // Each pair is the snackbar key and title of the error a rejected create, save
 // or delete shows; the same action's success dismisses it.
-const CREATE_ERROR_KEY = 'accounts-create';
-const CREATE_ERROR_TITLE = "Couldn't create the account";
-const UPDATE_ERROR_KEY = 'accounts-update';
-const UPDATE_ERROR_TITLE = "Couldn't save the changes";
-const DELETE_ERROR_KEY = 'accounts-delete';
-const DELETE_ERROR_TITLE = "Couldn't delete the account";
+const CREATE_ERROR = {
+  key: 'accounts-create',
+  title: "Couldn't create the account",
+};
+const UPDATE_ERROR = {
+  key: 'accounts-update',
+  title: "Couldn't save the changes",
+};
+const DELETE_ERROR = {
+  key: 'accounts-delete',
+  title: "Couldn't delete the account",
+};
 
 type AccountFormProps = {
   accountId?: string;
@@ -114,11 +120,31 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const balanceToday = parseEuros(balance);
   const invalid = name.trim() === '' || balanceToday === null;
 
+  // Holds the lock until the write settles; then a success dismisses the write's
+  // error and goes on, and a rejection shows it.
+  function settle(
+    write: Promise<unknown>,
+    error: { key: string; title: string },
+    onSuccess: () => void,
+  ) {
+    saving.current = true;
+    write.then(
+      () => {
+        saving.current = false;
+        dismissKey(error.key);
+        onSuccess();
+      },
+      () => {
+        saving.current = false;
+        notify({ ...error, tone: 'error' });
+      },
+    );
+  }
+
   function save() {
     if (saving.current || invalid) {
       return;
     }
-    saving.current = true;
     const draft = {
       name: name.trim(),
       type,
@@ -127,24 +153,12 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
       settledFrom: type === 'card' ? settledValue || null : null,
       today: formatIsoDay(today),
     };
-    const errorKey = editing ? UPDATE_ERROR_KEY : CREATE_ERROR_KEY;
-    const write = editing
-      ? updateAccount({ ...draft, id: accountId })
-      : createAccount(draft);
-    write.then(
-      () => {
-        saving.current = false;
-        dismissKey(errorKey);
-        onClose();
-      },
-      () => {
-        saving.current = false;
-        notify({
-          key: errorKey,
-          tone: 'error',
-          title: editing ? UPDATE_ERROR_TITLE : CREATE_ERROR_TITLE,
-        });
-      },
+    settle(
+      editing
+        ? updateAccount({ ...draft, id: accountId })
+        : createAccount(draft),
+      editing ? UPDATE_ERROR : CREATE_ERROR,
+      onClose,
     );
   }
 
@@ -152,23 +166,10 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
     if (saving.current || !editing) {
       return;
     }
-    saving.current = true;
-    deleteAccount(accountId).then(
-      () => {
-        saving.current = false;
-        dismissKey(DELETE_ERROR_KEY);
-        onDeleted?.();
-        onClose();
-      },
-      () => {
-        saving.current = false;
-        notify({
-          key: DELETE_ERROR_KEY,
-          tone: 'error',
-          title: DELETE_ERROR_TITLE,
-        });
-      },
-    );
+    settle(deleteAccount(accountId), DELETE_ERROR, () => {
+      onDeleted?.();
+      onClose();
+    });
   }
 
   const subtitle = editing

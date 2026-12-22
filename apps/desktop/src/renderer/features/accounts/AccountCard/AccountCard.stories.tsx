@@ -12,6 +12,7 @@ import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
@@ -243,16 +244,6 @@ function theSvg(element: Element): SVGElement {
   return svg;
 }
 
-// The reference the story renders hidden beside the card.
-function reference(canvasElement: HTMLElement, testId: string): Element {
-  const element =
-    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
-  if (element === null) {
-    throw new Error(`no reference ${testId}`);
-  }
-  return element;
-}
-
 // The text node of an element that holds the given text.
 function textNode(element: Element, text: string): Text {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -482,7 +473,7 @@ async function expectCard(
 
   // Edit: the secondary sm Button with the pencil.
   await expect(
-    edit.isEqualNode(reference(canvasElement, 'edit-reference')),
+    edit.isEqualNode(findReference(canvasElement, 'edit-reference')),
     'the Edit button',
   ).toBe(true);
   await expect(edit.matches(':hover'), 'edit hovered').toBe(false);
@@ -510,7 +501,7 @@ async function expectCard(
   await expect(content.right, 'no padding right').toBeCloseTo(openBox.right, 1);
   const arrow = theSvg(open);
   await expect(
-    arrow.isEqualNode(reference(canvasElement, 'arrow-reference')),
+    arrow.isEqualNode(findReference(canvasElement, 'arrow-reference')),
     'the arrow',
   ).toBe(true);
   await expect(getComputedStyle(arrow).color, 'arrow colour').toBe(

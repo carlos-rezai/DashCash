@@ -12,6 +12,7 @@ import {
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
@@ -194,16 +195,6 @@ function theSvg(element: Element): SVGElement {
     throw new Error('no icon');
   }
   return svg;
-}
-
-// The reference the story renders hidden beside the list.
-function reference(canvasElement: HTMLElement, testId: string): Element {
-  const element =
-    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
-  if (element === null) {
-    throw new Error(`no reference ${testId}`);
-  }
-  return element;
 }
 
 // Every text the element shows, in document order.
@@ -477,7 +468,7 @@ export const FailedRead: Story = {
     const alert = await within(holder).findByRole('alert');
     await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
     await expect(
-      alert.isEqualNode(reference(canvasElement, 'error-reference')),
+      alert.isEqualNode(findReference(canvasElement, 'error-reference')),
       'the error Snackbar with the title alone, no message, action or close',
     ).toBe(true);
     await expect(
@@ -573,7 +564,7 @@ export const Empty: Story = {
     // The plus: Icon plus 22, muted.
     const plus = theSvg(tile);
     await expect(
-      plus.isEqualNode(reference(canvasElement, 'plus-reference')),
+      plus.isEqualNode(findReference(canvasElement, 'plus-reference')),
       'the plus',
     ).toBe(true);
     const plusBox = plus.getBoundingClientRect();
@@ -656,7 +647,7 @@ export const FiveAccounts: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.name}'s AccountCard`,
       ).toBe(true);
@@ -843,14 +834,14 @@ export const CreatingAnAccount: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is still ${account.name}'s`,
       ).toBe(true);
     }
     const created = items[SAMPLE_ACCOUNTS.length];
     await expect(
-      created?.isEqualNode(reference(canvasElement, `card-${CREATED_ID}`)),
+      created?.isEqualNode(findReference(canvasElement, `card-${CREATED_ID}`)),
       'the new card after the others',
     ).toBe(true);
     await expect(
@@ -969,7 +960,7 @@ export const SavingAnEdit: Story = {
       'the old name is gone from the card',
     ).not.toContain(EDITED_VALUES.name);
     await expect(
-      card.isEqualNode(reference(canvasElement, `card-${EDITED_ID}`)),
+      card.isEqualNode(findReference(canvasElement, `card-${EDITED_ID}`)),
       "the edited account's AccountCard",
     ).toBe(true);
 
@@ -980,7 +971,7 @@ export const SavingAnEdit: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.id}'s AccountCard`,
       ).toBe(true);
@@ -1027,7 +1018,7 @@ export const DeletingAnAccount: Story = {
     for (const [index, account] of kept.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.id}'s AccountCard`,
       ).toBe(true);

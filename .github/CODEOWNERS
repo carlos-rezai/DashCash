@@ -6,6 +6,7 @@
 /.claude/                @carlos-rezai
 /eslint.config.*         @carlos-rezai
 /.prettierrc*            @carlos-rezai
+/.npmrc                  @carlos-rezai
 /tsconfig*.json          @carlos-rezai
 /.dependency-cruiser.*   @carlos-rezai
 /vitest*.config.*        @carlos-rezai

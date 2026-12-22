@@ -66,19 +66,21 @@ Small moves, one at a time:
    in one place.
 5. Move the focus to *Keep account* when *Delete* asks for confirmation, and
    back to *Delete* when *Keep account* is pressed.
+6. Let `openAccounts` check the Page heading's exact name.
 
-Steps 01 to 20 preserve behaviour: what the user sees and does stays as the
-**Stories** and the **End-to-end tests** pin it, and no existing assertion
-gets weaker. **Step 21 is the single exception.** It changes behaviour, for
-the keyboard only, because the human asked for it by name.
+Every step but 21 preserves behaviour: what the user sees and does stays as
+the **Stories** and the **End-to-end tests** pin it, and no existing assertion
+gets weaker; step 22 makes one stricter. **Step 21 is the single exception.**
+It changes behaviour, for the keyboard only, because the human asked for it by
+name.
 
 ## Commits
 
 Each **Refactor step** is one `refactor:` commit with the step's number and
 description. Run `npm run verify` before committing; every step must leave it
-green. Steps 02 to 05, 14, 15, 17, 19 and 21 change an **End-to-end test** or
-the code behind the account **User flows**, so they run `npm run verify:full`
-instead, which includes it. No step changes code that Stryker mutates
+green. Steps 02 to 05, 14, 15, 17, 19, 21 and 22 change an **End-to-end
+test** or the code behind the account **User flows**, so they run `npm run
+verify:full` instead, which includes it. No step changes code that Stryker mutates
 (`packages/domain`, `scripts/`, `gates/`), so no step needs a **Mutation
 run**.
 
@@ -103,6 +105,7 @@ run**.
 - [ ] 19 settle account writes in one place
 - [ ] 20 fix the tile comment in the list styles
 - [ ] 21 move focus with the delete confirmation
+- [ ] 22 check the exact accounts heading in e2e tests
 
 ### What each step does
 
@@ -304,6 +307,16 @@ and the keyboard:
 
 Every other **Story** stays green unchanged.
 
+**22 check the exact accounts heading in e2e tests.** The human asked for this
+step by name. In `openAccounts` of `e2e/test-support/`, the check of the
+Page's heading gets `exact: true`, as the Sidebar button beside it has, so a
+heading that only contains the word "Accounts" no longer passes. This makes a
+check stricter and changes nothing in the app. Only the helper changes; the
+three account specs stay as they are. Proof, both ways: with the real Page the
+three account specs pass; then temporarily set the AccountsPage's title to
+"Accounts overview", and all three fail at "the Accounts Page". Restore the
+title, and report both results.
+
 ## Decision Document
 
 - **Scope.** The accounts feature's modules and **Stories**, the AccountsPage
@@ -419,7 +432,3 @@ For the human. None of these is a step.
   and subtitle, and on its own it would only pass them through. `noop`,
   `pause` and `theSvg` in the stories files are a few lines each, as 08 left
   such helpers.
-- **The Page heading check matches a part of the name, from step 03's proof.**
-  `openAccounts` asks for the heading "Accounts" without `exact`, as the specs'
-  copies did, so a heading that only contains the word passes too. Making it
-  exact would make the check stricter; it is no part of the move.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The original error of a failed write reaches the caller
 
@@ -29,19 +29,19 @@ No gate file changes. Existing tests stay as they are.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the tests; the three caller tests fail with "cannot
+- [x] A RED commit adds the tests; the three caller tests fail with "cannot
       rollback - no transaction is active".
-- [ ] `runInTransaction`: a successful write is committed; a write that
+- [x] `runInTransaction`: a successful write is committed; a write that
       throws is rolled back, leaves no transaction open and throws the same
       error object; a write after which SQLite has already rolled back throws
       the original error; a `COMMIT` that fails (a deferred foreign key, say)
       is rolled back and its error thrown.
-- [ ] `updateAccount`, `writeUserSettings` and `migrateDatabase` each let the
+- [x] `updateAccount`, `writeUserSettings` and `migrateDatabase` each let the
       original error through when SQLite has already rolled back, and leave
       the stored data (and the **Schema version**) unchanged.
-- [ ] No `BEGIN`, `COMMIT` or `ROLLBACK` is left in `main/db/` outside
+- [x] No `BEGIN`, `COMMIT` or `ROLLBACK` is left in `main/db/` outside
       `runInTransaction` and trigger bodies in tests.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

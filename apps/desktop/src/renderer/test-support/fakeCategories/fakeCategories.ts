@@ -74,9 +74,11 @@ export const ALL_COLOURS_TAKEN: Category[] = [
 const FIRST_CREATED_ID = 101;
 
 // Installs the Fake bridge with an in-memory copy of the categories that
-// answers categories:list with a copy, in order, and categories:create by
+// answers categories:list with a copy, in order, categories:create by
 // appending the category (not built in, both counts 0) with the ids c101, c102
-// and so on, which the next categories:list returns.
+// and so on, and categories:update by replacing the name and the colour of the
+// category in its place (an unknown id changes nothing). The next
+// categories:list returns the changes.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
@@ -97,6 +99,14 @@ export function installFakeCategories(
         ruleCount: 0,
       });
       nextId += 1;
+      return undefined;
+    },
+    'categories:update': (request) => {
+      const category = store.find(({ id }) => id === request.id);
+      if (category !== undefined) {
+        category.name = request.name;
+        category.colour = request.colour;
+      }
       return undefined;
     },
   };

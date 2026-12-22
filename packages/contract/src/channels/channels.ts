@@ -65,6 +65,14 @@ export type CategoryDraft = {
   kind: CategoryKind;
 };
 
+// A Category the page asks to change: the id of the category with its new name
+// and colour. The kind stays.
+export type CategoryUpdate = {
+  id: string;
+  name: string;
+  colour: CategoryColour;
+};
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -75,6 +83,7 @@ export type ChannelMap = {
   'accounts:delete': { request: AccountDelete; response: undefined };
   'categories:list': { request: undefined; response: Category[] };
   'categories:create': { request: CategoryDraft; response: undefined };
+  'categories:update': { request: CategoryUpdate; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -90,6 +99,7 @@ const CHANNEL_SET = {
   'accounts:delete': true,
   'categories:list': true,
   'categories:create': true,
+  'categories:update': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -236,20 +246,36 @@ export function isAccountDelete(value: unknown): value is AccountDelete {
   );
 }
 
-// A categories:create request: a name that is not empty and equals its trim,
-// one of the 40 Category colours and one of the three Category kinds.
-export function isCategoryDraft(value: unknown): value is CategoryDraft {
+// What a Category draft and a Category update share: an object with a name that
+// is not empty and equals its trim, and one of the 40 Category colours.
+function hasCategoryNameAndColour(value: unknown): value is Record<
+  string,
+  unknown
+> & {
+  name: string;
+  colour: CategoryColour;
+} {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
-  const { name, colour, kind } = value as Record<string, unknown>;
+  const { name, colour } = value as Record<string, unknown>;
   return (
     typeof name === 'string' &&
     name !== '' &&
     name === name.trim() &&
-    isCategoryColour(colour) &&
-    isCategoryKind(kind)
+    isCategoryColour(colour)
   );
+}
+
+// A categories:create request: a name, a colour and one of the three Category
+// kinds.
+export function isCategoryDraft(value: unknown): value is CategoryDraft {
+  return hasCategoryNameAndColour(value) && isCategoryKind(value['kind']);
+}
+
+// A categories:update request: a name, a colour and an id (a string).
+export function isCategoryUpdate(value: unknown): value is CategoryUpdate {
+  return hasCategoryNameAndColour(value) && typeof value['id'] === 'string';
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

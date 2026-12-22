@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Update in main
 
@@ -56,19 +56,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change, and
+- [x] A RED commit adds the unit tests and the helper's **Story** change, and
       fails on them; the RED checks pass.
-- [ ] Guard tests: a valid update passes; an empty or untrimmed name, a
+- [x] Guard tests: a valid update passes; an empty or untrimmed name, a
       colour outside 1 to 40, a missing or non-string id and a non-object
       each fail. The **Channel** list holds `categories:update`.
-- [ ] `updateCategory`: the name and colour stored; the kind, `built_in`, the
+- [x] `updateCategory`: the name and colour stored; the kind, `built_in`, the
       other rows and the order kept, also when the request carries a kind;
       Cash renamed and recoloured, still built in; an unknown id changing
       nothing; a refused request writing nothing.
-- [ ] `startApp` answers `categories:update` on the opened **Database**.
-- [ ] The helper's **Story** shows an update, in its place, in the next
+- [x] `startApp` answers `categories:update` on the opened **Database**.
+- [x] The helper's **Story** shows an update, in its place, in the next
       `categories:list`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

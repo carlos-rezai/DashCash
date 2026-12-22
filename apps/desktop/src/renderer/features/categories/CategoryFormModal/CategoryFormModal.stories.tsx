@@ -1,4 +1,4 @@
-import type { CategoryDraft } from '@dashcash/contract';
+import type { Category, CategoryDraft } from '@dashcash/contract';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -58,6 +58,8 @@ const SHARING_WITH_INSURANCE =
 const CANCEL = 'Cancel';
 const CREATE = 'Create';
 const CLOSE = 'Close';
+const RENAME_TITLE = 'Rename category';
+const SAVE = 'Save';
 
 // The three kinds in their order, written out from the prototype.
 const KIND_OPTIONS = [
@@ -73,6 +75,28 @@ const COLOUR_18_SELECTED = 'Colour 18 (selected)';
 const COLOUR_18 = 'Colour 18';
 const COLOUR_27_SELECTED = 'Colour 27 (selected)';
 const COLOUR_27 = 'Colour 27';
+
+// The renamed sample, Rent, neither the first category nor of the default
+// kind, and its own colour as ColourPicker names it; and an id that names no
+// category.
+const RENT = 'rent';
+const RENT_NAME = 'Rent';
+const COLOUR_11_SELECTED = 'Colour 11 (selected)';
+const COLOUR_11 = 'Colour 11';
+const UNKNOWN_ID = 'invented-unknown';
+
+// An invented category that shares Rent's colour.
+const TWIN: Category = {
+  id: 'invented-twin',
+  name: 'Invented Twin',
+  colour: 11,
+  kind: 'variable',
+  builtIn: false,
+  transactionCount: 20,
+  ruleCount: 0,
+};
+const SHARING_WITH_TWIN =
+  'All 40 colours are in use. Sharing with Invented Twin.';
 
 // Invented entries a user types.
 const TYPED_NAME = 'Invented Books';
@@ -100,6 +124,10 @@ const SETTLE_MS = 50;
 
 // The opener the reopening Story renders beside the form.
 const OPEN_THE_FORM = 'Open the form';
+
+// The two openers the switching Story renders beside the form.
+const RENAME_PETS = 'Rename Pets instead';
+const CREATE_INSTEAD = 'Create one instead';
 
 // Holds what the modal renders, once the categories are ready.
 const HOLDER = 'holder';
@@ -198,6 +226,28 @@ function References() {
       <Button variant="primary" icon="check" label={CREATE} />,
     ],
     [
+      'rename-name',
+      <FormField label={NAME}>
+        <Input value={RENT_NAME} onChange={noop} />
+      </FormField>,
+    ],
+    [
+      'rename-colour',
+      <FormField label={COLOUR} hint={CROSSED_OUT_HINT}>
+        <ColourPicker
+          value={11}
+          categories={SAMPLE_CATEGORIES}
+          exceptId={RENT}
+          onChange={noop}
+        />
+      </FormField>,
+    ],
+    [
+      'save-disabled',
+      <Button variant="primary" icon="check" label={SAVE} disabled />,
+    ],
+    ['save-enabled', <Button variant="primary" icon="check" label={SAVE} />],
+    [
       'create-error',
       <SnackbarHost
         items={[{ id: 'create-error', tone: 'error', title: CREATE_ERROR }]}
@@ -236,7 +286,7 @@ function renderInProvider(content: ReactNode) {
 }
 
 // A form that the opener beside it opens again once Cancel has closed it.
-function Reopening() {
+function Reopening({ categoryId }: { categoryId?: string }) {
   const [open, setOpen] = useState(true);
   return (
     <>
@@ -250,6 +300,7 @@ function Reopening() {
       </button>
       <CategoryFormModal
         open={open}
+        categoryId={categoryId}
         onClose={() => {
           setOpen(false);
         }}
@@ -258,9 +309,39 @@ function Reopening() {
   );
 }
 
+// A rename form for Rent whose categoryId the openers beside it change: to
+// Pets, or to none.
+function Switching() {
+  const [categoryId, setCategoryId] = useState(RENT);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCategoryId('pets');
+        }}
+      >
+        {RENAME_PETS}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setCategoryId('');
+        }}
+      >
+        {CREATE_INSTEAD}
+      </button>
+      <CategoryFormModal open categoryId={categoryId} onClose={noop} />
+    </>
+  );
+}
+
 // The open form, named by its title.
-async function findDialog(canvasElement: HTMLElement): Promise<HTMLElement> {
-  return within(canvasElement).findByRole('dialog', { name: TITLE });
+async function findDialog(
+  canvasElement: HTMLElement,
+  title = TITLE,
+): Promise<HTMLElement> {
+  return within(canvasElement).findByRole('dialog', { name: title });
 }
 
 // The FormField whose label reads the text: the label's frame.
@@ -326,17 +407,25 @@ async function expectButton(
   ).toBe(true);
 }
 
-type Values = { name: string; colours: string[]; kinds: string[] };
+type RenameValues = { name: string; colours: string[] };
+type Values = RenameValues & { kinds: string[] };
 
-// The form's values as the user sees them: the name, the names of the pressed
-// colours and the labels of the checked kinds.
-function readValues(dialog: HTMLElement): Values {
+// The values both forms hold, as the user sees them: the name and the names of
+// the pressed colours.
+function readRenameValues(dialog: HTMLElement): RenameValues {
   return {
     name: nameInputOf(dialog).value,
     colours: within(fieldOf(dialog, COLOUR))
       .getAllByRole<HTMLButtonElement>('button')
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
       .map((button) => button.title),
+  };
+}
+
+// The create form's values: those, and the labels of the checked kinds.
+function readValues(dialog: HTMLElement): Values {
+  return {
+    ...readRenameValues(dialog),
     kinds: radiosOf(dialog)
       .filter((radio) => radio.getAttribute('aria-checked') === 'true')
       .map((radio) => radio.textContent),
@@ -358,6 +447,23 @@ async function fillIn(dialog: HTMLElement): Promise<void> {
     name: TYPED_NAME,
     colours: [COLOUR_27_SELECTED],
     kinds: ['Income'],
+  });
+}
+
+// Rent as it is stored, as the rename form shows it.
+const RENT_VALUES: RenameValues = {
+  name: RENT_NAME,
+  colours: [COLOUR_11_SELECTED],
+};
+
+// Enters another name and another colour in the rename form.
+async function editRent(dialog: HTMLElement): Promise<void> {
+  await userEvent.clear(nameInputOf(dialog));
+  await userEvent.type(nameInputOf(dialog), TYPED_NAME);
+  await userEvent.click(buttonOf(dialog, COLOUR_27));
+  await expect(readRenameValues(dialog), 'the values entered').toEqual({
+    name: TYPED_NAME,
+    colours: [COLOUR_27_SELECTED],
   });
 }
 
@@ -815,5 +921,184 @@ export const SecondPressWhilePending: Story = {
     await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
       [],
     );
+  },
+};
+
+// An empty categoryId is no categoryId: the create form.
+export const EmptyCategoryId: Story = {
+  args: { categoryId: '' },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await expect(readValues(dialog)).toEqual(DEFAULTS);
+    await expect(buttonOf(dialog, CREATE)).toBeDisabled();
+  },
+};
+
+// A stored category: the Modal titled "Rename category", Name and Colour
+// filled with its own, no Kind; Cancel, and Save enabled.
+export const Rename: Story = {
+  args: { categoryId: RENT },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await expect(readTexts(dialog), 'every text, in order').toEqual([
+      RENAME_TITLE,
+      NAME,
+      COLOUR,
+      CROSSED_OUT_HINT,
+      CANCEL,
+      SAVE,
+    ]);
+    await expect(readRenameValues(dialog)).toEqual(RENT_VALUES);
+    await expectField(canvasElement, dialog, NAME, 'rename-name');
+    await expectField(canvasElement, dialog, COLOUR, 'rename-colour');
+    await expectButton(canvasElement, dialog, CANCEL, 'cancel');
+    await expectButton(canvasElement, dialog, SAVE, 'save-enabled');
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// The category's own colour stays free after another was picked, and can be
+// picked again.
+export const RenameOwnColourStaysFree: Story = {
+  args: { categoryId: RENT },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await userEvent.click(buttonOf(dialog, COLOUR_27));
+    await expect(readRenameValues(dialog), 'another colour').toEqual({
+      ...RENT_VALUES,
+      colours: [COLOUR_27_SELECTED],
+    });
+
+    const own = buttonOf(dialog, COLOUR_11);
+    await expect(own, 'its own colour').toBeEnabled();
+    await userEvent.click(own);
+    await expect(readRenameValues(dialog), 'its own again').toEqual(
+      RENT_VALUES,
+    );
+  },
+};
+
+// With all 40 colours taken, the category's own is free: the crossed-out hint
+// stays, and the others' colours cannot be picked.
+export const RenameAllColoursTaken: Story = {
+  args: { categoryId: RENT },
+  beforeEach: () => {
+    bridge = installFakeCategories(ALL_COLOURS_TAKEN);
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await expect(readRenameValues(dialog)).toEqual(RENT_VALUES);
+    await expect(
+      within(fieldOf(dialog, COLOUR)).getByText(CROSSED_OUT_HINT),
+    ).toBeVisible();
+    await expect(
+      buttonOf(dialog, 'Used by Gifts'),
+      "another's colour",
+    ).toBeDisabled();
+  },
+};
+
+// With all 40 colours taken by other categories, the hint names the other
+// owner of the shared colour, never the category itself.
+export const RenameSharedColour: Story = {
+  args: { categoryId: RENT },
+  beforeEach: () => {
+    bridge = installFakeCategories([...ALL_COLOURS_TAKEN, TWIN]);
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await expect(
+      within(fieldOf(dialog, COLOUR)).getByText(SHARING_WITH_TWIN),
+    ).toBeVisible();
+  },
+};
+
+// Save is disabled while the name is empty or only spaces, and enabled for a
+// name.
+export const SaveNeedsAName: Story = {
+  args: { categoryId: RENT },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    const name = nameInputOf(dialog);
+    const save = buttonOf(dialog, SAVE);
+    await expect(save, 'the stored name').toBeEnabled();
+
+    await userEvent.clear(name);
+    await expect(save, 'no name').toBeDisabled();
+    await expectButton(canvasElement, dialog, SAVE, 'save-disabled');
+
+    await userEvent.type(name, BLANK_NAME);
+    await expect(name.value, 'the spaces typed').toBe(BLANK_NAME);
+    await expect(save, 'only spaces').toBeDisabled();
+
+    await userEvent.type(name, TYPED_NAME);
+    await expect(save, 'a name').toBeEnabled();
+  },
+};
+
+// An id that names no category renders nothing.
+export const UnknownCategory: Story = {
+  args: { categoryId: UNKNOWN_ID },
+  play: async ({ canvasElement }) => {
+    const holder = await within(canvasElement).findByTestId(HOLDER);
+    await expect(holder.childNodes.length, 'nothing').toBe(0);
+  },
+};
+
+// A second opening starts from the category's stored values.
+export const RenameReopeningStartsAfresh: Story = {
+  render: () => renderInProvider(<Reopening categoryId={RENT} />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await editRent(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'closed',
+    ).toBeNull();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OPEN_THE_FORM }),
+    );
+    const reopened = await findDialog(canvasElement, RENAME_TITLE);
+    await expect(readRenameValues(reopened)).toEqual(RENT_VALUES);
+  },
+};
+
+// Another categoryId fills the form afresh: from Rent, edited, to Pets, then
+// to the create form for none.
+export const SwitchingCategoryStartsAfresh: Story = {
+  render: () => renderInProvider(<Switching />),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await editRent(await findDialog(canvasElement, RENAME_TITLE));
+
+    await userEvent.click(canvas.getByRole('button', { name: RENAME_PETS }));
+    await expect(
+      readRenameValues(await findDialog(canvasElement, RENAME_TITLE)),
+      'Pets as stored',
+    ).toEqual({ name: 'Pets', colours: ['Colour 5 (selected)'] });
+
+    await userEvent.click(canvas.getByRole('button', { name: CREATE_INSTEAD }));
+    await expect(
+      readValues(await findDialog(canvasElement)),
+      'the create defaults',
+    ).toEqual(DEFAULTS);
+  },
+};
+
+// Until 20-rename-save.md, a press on Save sends nothing, and never a create.
+export const RenameSaveSendsNothing: Story = {
+  args: { categoryId: RENT },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement, RENAME_TITLE);
+    await editRent(dialog);
+    await userEvent.click(buttonOf(dialog, SAVE));
+    await pause(SETTLE_MS);
+
+    await expect(draftsSent(), 'no create').toEqual([]);
+    await expect(channelsAsked(), 'no request but the list').toEqual([
+      'categories:list',
+    ]);
   },
 };

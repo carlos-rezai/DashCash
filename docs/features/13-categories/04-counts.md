@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Counts
 
@@ -41,12 +41,12 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks
+- [x] A RED commit adds the unit tests and fails on them; the RED checks
       pass.
-- [ ] `formatCount`: "0", "214", "999", "1.234", "1.234.567".
-- [ ] `describeCount`: "0 rules", "1 rule", "2 rules", "1.234 transactions".
-- [ ] `utils/index.ts` exports both.
-- [ ] `npm run verify` is green.
+- [x] `formatCount`: "0", "214", "999", "1.234", "1.234.567".
+- [x] `describeCount`: "0 rules", "1 rule", "2 rules", "1.234 transactions".
+- [x] `utils/index.ts` exports both.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

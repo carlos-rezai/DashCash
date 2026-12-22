@@ -11,7 +11,7 @@ export const Grid = styled.div`
   gap: ${({ theme }) => theme.space.space6};
 `;
 
-// The dashed tile that will create an account: its content centred, in the
+// The dashed tile that creates an account: its content centred, in the
 // muted text colour until the pointer or the ink takes it.
 export const NewTile = styled.button`
   min-height: ${({ theme }) => theme.size.accountListTileMinHeight};

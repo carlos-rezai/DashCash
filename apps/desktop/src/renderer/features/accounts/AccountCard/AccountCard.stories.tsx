@@ -16,6 +16,7 @@ import { findReference } from '../../../test-support/findReference/findReference
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
 import { AccountCard } from './AccountCard.tsx';
 
@@ -280,18 +281,6 @@ function middle(box: DOMRect): number {
   return (box.top + box.bottom) / 2;
 }
 
-// Every text the element shows, in document order.
-function textsOf(element: Element): string[] {
-  const texts: string[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.textContent !== null && node.textContent !== '') {
-      texts.push(node.textContent);
-    }
-  }
-  return texts;
-}
-
 // What the card shows for an account at rest, read inside the resting cell;
 // afterwards the pointer may reach the card again.
 async function expectCard(
@@ -387,7 +376,7 @@ async function expectCard(
   // Every text in order: the Last import row after the Goal row, and nothing
   // else: no month labels under a Sparkline, no Streak or Paid off row (no
   // account here has Imported history).
-  await expect(textsOf(cell), 'every text').toEqual([
+  await expect(readTexts(cell), 'every text').toEqual([
     shown.kicker,
     shown.name,
     shown.balanceLabel,

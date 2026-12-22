@@ -16,6 +16,7 @@ import { findReference } from '../../../test-support/findReference/findReference
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { theme } from '../../../tokens/index.ts';
 import { AccountCard } from '../AccountCard/AccountCard.tsx';
@@ -195,18 +196,6 @@ function theSvg(element: Element): SVGElement {
     throw new Error('no icon');
   }
   return svg;
-}
-
-// Every text the element shows, in document order.
-function textsOf(element: Element): string[] {
-  const texts: string[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.textContent !== null && node.textContent !== '') {
-      texts.push(node.textContent);
-    }
-  }
-  return texts;
 }
 
 function middleX(box: DOMRect): number {
@@ -475,7 +464,7 @@ export const FailedRead: Story = {
       within(holder).queryAllByRole('button'),
       'no close button, no tile, no card button',
     ).toEqual([]);
-    await expect(textsOf(holder), 'the title and nothing else').toEqual([
+    await expect(readTexts(holder), 'the title and nothing else').toEqual([
       READ_ERROR,
     ]);
     for (const account of SAMPLE_ACCOUNTS) {
@@ -527,7 +516,7 @@ export const Empty: Story = {
     const grid = gridOf(tile);
     await expect([...grid.children], 'the tile alone').toEqual([tile]);
     await expect(within(holder).queryByRole('alert'), 'no error').toBeNull();
-    await expect(textsOf(holder), 'every text').toEqual([
+    await expect(readTexts(holder), 'every text').toEqual([
       TILE_HEADING,
       TILE_LINE,
     ]);
@@ -948,7 +937,7 @@ export const SavingAnEdit: Story = {
     await expectNoForm(canvasElement);
     await expect(updatesSent(), 'one save').toHaveLength(1);
     await waitFor(async () => {
-      const texts = textsOf(editedCard(canvasElement));
+      const texts = readTexts(editedCard(canvasElement));
       await expect(texts, 'the card shows the new name').toContain(NEW_NAME);
       await expect(texts, 'the card shows the new balance').toContain(
         SHOWN_NEW_BALANCE,
@@ -956,7 +945,7 @@ export const SavingAnEdit: Story = {
     });
     const card = editedCard(canvasElement);
     await expect(
-      textsOf(card),
+      readTexts(card),
       'the old name is gone from the card',
     ).not.toContain(EDITED_VALUES.name);
     await expect(

@@ -94,7 +94,7 @@ run**.
 - [x] 08 use clone without ids in the page stories
 - [x] 09 share the focus ring check in the stories
 - [x] 10 share the reference lookup in the stories
-- [ ] 11 share the text reader in the stories
+- [x] 11 share the text reader in the stories
 - [ ] 12 share the stubbed bridge in the api tests
 - [ ] 13 share the account rows in the db tests
 - [ ] 14 even the api import names in use accounts

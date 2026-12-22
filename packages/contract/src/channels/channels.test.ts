@@ -11,6 +11,7 @@ import {
   isAccountDelete,
   isAccountDraft,
   isAccountUpdate,
+  isCategoryDraft,
   isChannel,
   isIsoDay,
   isPageId,
@@ -21,6 +22,7 @@ import {
   type Account,
   type AccountDraft,
   type Category,
+  type CategoryDraft,
   type ChannelMap,
   type PageId,
   type Route,
@@ -143,6 +145,17 @@ const CATEGORIES_LIST_IS_TYPED: Exactly<
   { request: undefined; response: Category[] }
 > = true;
 
+// Typecheck fails when CategoryDraft or the categories:create Channel differ
+// from the Contract of 13 (design log Q14): a name, a colour and a kind.
+const CATEGORY_DRAFT_IS_TYPED: Exactly<
+  CategoryDraft,
+  { name: string; colour: CategoryColour; kind: CategoryKind }
+> = true;
+const CATEGORIES_CREATE_IS_TYPED: Exactly<
+  ChannelMap['categories:create'],
+  { request: CategoryDraft; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -158,7 +171,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete and categories:list', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list and categories:create', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -168,7 +181,14 @@ describe('CHANNELS', () => {
       'accounts:update',
       'accounts:delete',
       'categories:list',
+      'categories:create',
     ]);
+  });
+
+  it('types categories:create as the Category draft as request and no response', () => {
+    expect(CATEGORY_DRAFT_IS_TYPED).toBe(true);
+    expect(CATEGORIES_CREATE_IS_TYPED).toBe(true);
+    expect(isChannel('categories:create')).toBe(true);
   });
 
   it('types categories:list as no request and the Categories as response', () => {
@@ -831,6 +851,72 @@ describe('isAccountDelete', () => {
   });
 });
 
+// A categories:create request (13 design log Q14): a trimmed name that is not
+// empty, one of the 40 Category colours and one of the three Category kinds.
+const VALID_CATEGORY_DRAFT = {
+  name: 'Invented Books',
+  colour: 21,
+  kind: 'variable',
+};
+
+describe('isCategoryDraft', () => {
+  it('accepts a valid draft', () => {
+    expect(isCategoryDraft(VALID_CATEGORY_DRAFT)).toBe(true);
+  });
+
+  it.each([
+    { case: 'the first colour', change: { colour: 1 } },
+    { case: 'the last colour', change: { colour: 40 } },
+    { case: 'the kind fixed', change: { kind: 'fixed' } },
+    { case: 'the kind income', change: { kind: 'income' } },
+    { case: 'a name with inner spaces', change: { name: 'Invented  Books' } },
+  ])('accepts $case', ({ change }) => {
+    expect(isCategoryDraft({ ...VALID_CATEGORY_DRAFT, ...change })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an empty name', change: { name: '' } },
+    { case: 'a name of spaces only', change: { name: '   ' } },
+    { case: 'a name with a leading space', change: { name: ' Books' } },
+    { case: 'a name with a trailing space', change: { name: 'Books ' } },
+    { case: 'a name with a trailing tab', change: { name: 'Books\t' } },
+    { case: 'a name that is no string', change: { name: 42 } },
+    { case: 'a null name', change: { name: null } },
+    { case: 'the colour 0', change: { colour: 0 } },
+    { case: 'the colour 41', change: { colour: 41 } },
+    { case: 'a fractional colour', change: { colour: 1.5 } },
+    { case: 'a colour as a string', change: { colour: '21' } },
+    { case: 'a null colour', change: { colour: null } },
+    { case: 'an unknown kind', change: { kind: 'savings' } },
+    { case: 'a kind in other case', change: { kind: 'Variable' } },
+    { case: 'an empty kind', change: { kind: '' } },
+    { case: 'a null kind', change: { kind: null } },
+  ])('refuses $case', ({ change }) => {
+    expect(isCategoryDraft({ ...VALID_CATEGORY_DRAFT, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'no name', value: { colour: 21, kind: 'variable' } },
+    { case: 'no colour', value: { name: 'Invented Books', kind: 'variable' } },
+    { case: 'no kind', value: { name: 'Invented Books', colour: 21 } },
+    { case: 'no field at all', value: {} },
+  ])('refuses a draft with $case', ({ value }) => {
+    expect(isCategoryDraft(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'Invented Books' },
+    { case: 'an array holding a draft', value: [VALID_CATEGORY_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_CATEGORY_DRAFT),
+    },
+  ])('refuses $case, which is no draft', ({ value }) => {
+    expect(isCategoryDraft(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -903,6 +989,11 @@ describe('the @dashcash/contract package', () => {
   it('exports the guard isAccountDelete', () => {
     expect(typeof contractByName.isAccountDelete).toBe('function');
     expect(contractByName.isAccountDelete).toBe(isAccountDelete);
+  });
+
+  it('exports the guard isCategoryDraft', () => {
+    expect(typeof contractByName.isCategoryDraft).toBe('function');
+    expect(contractByName.isCategoryDraft).toBe(isCategoryDraft);
   });
 
   it('is private and an ES module package', () => {

@@ -24,6 +24,7 @@ const OTHER_HANDLERS = {
   'accounts:update': () => undefined,
   'accounts:delete': () => undefined,
   'categories:list': () => [],
+  'categories:create': () => undefined,
 };
 const DEV_URL = 'http://localhost:5173';
 

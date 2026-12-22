@@ -1,4 +1,9 @@
-import type { AppInfo, Category, DashCashBridge } from '@dashcash/contract';
+import type {
+  AppInfo,
+  Category,
+  CategoryDraft,
+  DashCashBridge,
+} from '@dashcash/contract';
 import { CATEGORY_COLOURS } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
@@ -46,6 +51,40 @@ function inventedCategories(): Category[] {
     },
   ];
 }
+
+// Invented categories:create requests, and the Categories they become:
+// store.js's ids c101, c102, not built in, both counts 0.
+const GARDEN_DRAFT: CategoryDraft = {
+  name: 'Invented Garden',
+  colour: 28,
+  kind: 'fixed',
+};
+
+const BONUS_DRAFT: CategoryDraft = {
+  name: 'Invented Bonus',
+  colour: 40,
+  kind: 'income',
+};
+
+const CREATED_GARDEN: Category = {
+  id: 'c101',
+  name: 'Invented Garden',
+  colour: 28,
+  kind: 'fixed',
+  builtIn: false,
+  transactionCount: 0,
+  ruleCount: 0,
+};
+
+const CREATED_BONUS: Category = {
+  id: 'c102',
+  name: 'Invented Bonus',
+  colour: 40,
+  kind: 'income',
+  builtIn: false,
+  transactionCount: 0,
+  ruleCount: 0,
+};
 
 // store.js's 17 categories: id, name, colour, kind, transactions, rules.
 const SAMPLE_TABLE: [
@@ -165,6 +204,54 @@ export const KeepsItsOwnCopy: Story = {
     await expect(
       bridge().invoke('categories:list', undefined),
     ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// categories:create appends the category with the id c101, then c102, and the
+// next categories:list answers with it.
+export const AppendsACreatedCategory: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories());
+
+    await expect(
+      bridge().invoke('categories:create', GARDEN_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([...inventedCategories(), CREATED_GARDEN]);
+
+    await expect(
+      bridge().invoke('categories:create', BONUS_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      ...inventedCategories(),
+      CREATED_GARDEN,
+      CREATED_BONUS,
+    ]);
+  },
+};
+
+// A create through one install leaves the categories passed in unchanged: the
+// next install answers with them alone, and its first create is c101 again.
+export const LeavesThePassedCategoriesUnchanged: Story = {
+  play: async () => {
+    const passed = inventedCategories();
+    installFakeCategories(passed);
+    await expect(
+      bridge().invoke('categories:create', BONUS_DRAFT),
+    ).resolves.toBeUndefined();
+
+    await expect(passed).toEqual(inventedCategories());
+
+    installFakeCategories(passed);
+    await expect(
+      bridge().invoke('categories:create', GARDEN_DRAFT),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([...inventedCategories(), CREATED_GARDEN]);
   },
 };
 

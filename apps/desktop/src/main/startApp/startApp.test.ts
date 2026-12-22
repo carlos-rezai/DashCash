@@ -18,7 +18,10 @@ import {
   expect,
   it,
 } from 'vitest';
-import { storeCategory } from '../db/test-support/categoryRows/categoryRows.ts';
+import {
+  readCategoryRows,
+  storeCategory,
+} from '../db/test-support/categoryRows/categoryRows.ts';
 import {
   watchConnections,
   type ConnectionWatch,
@@ -195,7 +198,55 @@ describe('startApp', () => {
       { channel: 'accounts:update', when: 'after-ready' },
       { channel: 'accounts:delete', when: 'after-ready' },
       { channel: 'categories:list', when: 'after-ready' },
+      { channel: 'categories:create', when: 'after-ready' },
     ]);
+  });
+
+  describe('categories:create', () => {
+    const BOOKS_DRAFT = { name: 'Invented Books', colour: 21, kind: 'fixed' };
+
+    // The stored categories but Cash, read through the app's own connection.
+    function storedCategories(): Record<string, unknown>[] {
+      const [database] = watch.connections();
+      if (database === undefined) {
+        throw new Error('startApp opened no Database');
+      }
+      return readCategoryRows(database).filter(({ id }) => id !== 'cash');
+    }
+
+    it('stores the category in the Database it opened, so that categories:list answers with it, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('categories:create', BOOKS_DRAFT),
+      ).resolves.toBeUndefined();
+
+      expect(storedCategories()).toStrictEqual([
+        { ...BOOKS_DRAFT, id: expect.any(String) as unknown, built_in: 0 },
+      ]);
+      await expect(fake.invoke('categories:list')).resolves.toMatchObject([
+        { id: 'cash' },
+        { ...BOOKS_DRAFT, builtIn: false },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('categories:create', BOOKS_DRAFT),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('categories:create', { ...BOOKS_DRAFT, name: '' }),
+      ).rejects.toThrow();
+
+      expect(storedCategories().map(({ name }) => name)).toStrictEqual([
+        'Invented Books',
+      ]);
+    });
   });
 
   describe('categories:list', () => {
@@ -922,7 +973,8 @@ describe('startApp', () => {
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
-    // accounts:delete and categories:list), then the window.
+    // accounts:delete, categories:list and categories:create), then the
+    // window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -936,6 +988,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

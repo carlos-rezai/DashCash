@@ -36,24 +36,14 @@ const AccountsContext = createContext<AccountsState | null>(null);
 
 type AccountsProviderProps = { children: ReactNode };
 
-// Reads the accounts once at mount: loading until that read settles, then
-// ready with the list, or failed.
+// Reads the accounts at mount and again after each write: loading until the
+// first read settles, then ready with the list, or failed.
 export function AccountsProvider({ children }: AccountsProviderProps) {
   const [read, setRead] = useState<AccountsRead>(LOADING);
 
-  useEffect(() => {
-    listAccounts().then(
-      (accounts) => {
-        setRead({ status: 'ready', accounts });
-      },
-      () => {
-        setRead(FAILED);
-      },
-    );
-  }, []);
-
-  // The re-read after a write: it never rejects, a failed read sets failed.
-  const reread = useCallback(async (): Promise<void> => {
+  // The read at mount and after a write: it never rejects, a failed read sets
+  // failed.
+  const readAccounts = useCallback(async (): Promise<void> => {
     await listAccounts().then(
       (accounts) => {
         setRead({ status: 'ready', accounts });
@@ -64,28 +54,32 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
     );
   }, []);
 
+  useEffect(() => {
+    void readAccounts();
+  }, [readAccounts]);
+
   const createAccount = useCallback(
     async (draft: AccountDraft): Promise<void> => {
       await sendCreate(draft);
-      await reread();
+      await readAccounts();
     },
-    [reread],
+    [readAccounts],
   );
 
   const updateAccount = useCallback(
     async (update: AccountUpdate): Promise<void> => {
       await sendUpdate(update);
-      await reread();
+      await readAccounts();
     },
-    [reread],
+    [readAccounts],
   );
 
   const deleteAccount = useCallback(
     async (id: string): Promise<void> => {
       await sendDelete(id);
-      await reread();
+      await readAccounts();
     },
-    [reread],
+    [readAccounts],
   );
 
   const state = useMemo(

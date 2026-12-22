@@ -98,7 +98,7 @@ run**.
 - [x] 12 share the stubbed bridge in the api tests
 - [x] 13 share the account rows in the db tests
 - [x] 14 even the api import names in use accounts
-- [ ] 15 read the accounts in one place
+- [x] 15 read the accounts in one place
 - [ ] 16 pin that a pending save blocks the delete
 - [ ] 17 write the invalid rule once in the form
 - [ ] 18 fix the stale comments in the account form

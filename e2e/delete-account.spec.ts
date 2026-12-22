@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Delete an account" (PRD End-to-end, design log Q36): on a
@@ -9,8 +10,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // New account tile remains. The app reads the real clock; the test asserts no
 // date.
 
-const NAV_NAME = 'Main';
-const ACCOUNTS = 'Accounts';
 const TILE_NAME = /^New account/;
 const CREATE_TITLE = 'New account';
 const EDIT_TITLE = 'Edit account';
@@ -27,18 +26,6 @@ const DELETE_ACCOUNT = 'Delete account';
 const NAME = 'Invented Tagesgeld';
 const TYPE = 'Savings';
 const BALANCE = '1.529,60';
-
-// Opens Accounts through the Sidebar.
-async function openAccounts(window: Page): Promise<void> {
-  await window
-    .getByRole('navigation', { name: NAV_NAME })
-    .getByRole('button', { name: ACCOUNTS, exact: true })
-    .click();
-  await expect(
-    window.getByRole('heading', { level: 1, name: ACCOUNTS }),
-    'the Accounts Page',
-  ).toBeVisible();
-}
 
 // Creates the invented account through the New account tile.
 async function createTheAccount(window: Page): Promise<void> {

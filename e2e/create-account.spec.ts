@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Create an account" (PRD End-to-end, design log Q36): on a
@@ -10,8 +11,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // the same Data folder the card is still there. The app reads the real clock;
 // the test asserts no date.
 
-const NAV_NAME = 'Main';
-const ACCOUNTS = 'Accounts';
 const TILE_NAME = /^New account/;
 const FORM_TITLE = 'New account';
 const NAME_LABEL = 'Name';
@@ -24,18 +23,6 @@ const NAME = 'Invented Tagesgeld';
 const TYPE = 'Savings';
 const BALANCE = '1.529,60';
 const SHOWN_BALANCE = '1.529,60\u00a0€';
-
-// Opens Accounts through the Sidebar.
-async function openAccounts(window: Page): Promise<void> {
-  await window
-    .getByRole('navigation', { name: NAV_NAME })
-    .getByRole('button', { name: ACCOUNTS, exact: true })
-    .click();
-  await expect(
-    window.getByRole('heading', { level: 1, name: ACCOUNTS }),
-    'the Accounts Page',
-  ).toBeVisible();
-}
 
 // The grid shows the one created card, then the tile: the card with the name
 // and the balance.

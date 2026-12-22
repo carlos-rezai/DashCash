@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Edit an account" (PRD End-to-end, design log Q36): on a
@@ -9,8 +10,6 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 // changes; the modal closes and the card shows both at once. The app reads the
 // real clock; the test asserts no date.
 
-const NAV_NAME = 'Main';
-const ACCOUNTS = 'Accounts';
 const TILE_NAME = /^New account/;
 const CREATE_TITLE = 'New account';
 const EDIT_TITLE = 'Edit account';
@@ -30,18 +29,6 @@ const SHOWN_BALANCE = '1.529,60\u00a0€';
 const NEW_NAME = 'Invented Festgeld';
 const NEW_BALANCE = '2.040,15';
 const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
-
-// Opens Accounts through the Sidebar.
-async function openAccounts(window: Page): Promise<void> {
-  await window
-    .getByRole('navigation', { name: NAV_NAME })
-    .getByRole('button', { name: ACCOUNTS, exact: true })
-    .click();
-  await expect(
-    window.getByRole('heading', { level: 1, name: ACCOUNTS }),
-    'the Accounts Page',
-  ).toBeVisible();
-}
 
 // The grid's one card, before the New account tile, once both are there.
 async function theOneCard(window: Page): Promise<Locator> {

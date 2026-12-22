@@ -84,7 +84,7 @@ run**.
 
 - [x] 01 reword the projection line in the glossary
 - [x] 02 share wait out splash in the e2e tests
-- [ ] 03 share open accounts in the e2e tests
+- [x] 03 share open accounts in the e2e tests
 - [ ] 04 share create account in the e2e tests
 - [ ] 05 share the grid items lookup in e2e tests
 - [ ] 06 add clone without ids to test support
@@ -419,3 +419,7 @@ For the human. None of these is a step.
   and subtitle, and on its own it would only pass them through. `noop`,
   `pause` and `theSvg` in the stories files are a few lines each, as 08 left
   such helpers.
+- **The Page heading check matches a part of the name, from step 03's proof.**
+  `openAccounts` asks for the heading "Accounts" without `exact`, as the specs'
+  copies did, so a heading that only contains the word passes too. Making it
+  exact would make the check stricter; it is no part of the move.

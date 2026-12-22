@@ -505,3 +505,39 @@ Until 16, 19 and 22 land, the button each wires does nothing.
   ColourPicker and of CategoryFormModal both need all 40 colours taken
   (Q23, Q24), and the human wants shared helpers before the components.
   Overturn by building the 40 inside each story file.
+
+### Assumptions from prd-to-issues
+
+- **I1. Each modal phase is two tickets: the form first, the write
+  second.** **Assumption:** plan phases 15, 18 and 21 each become two
+  tickets: `15-create-form.md` and `16-create-save.md`; `19-rename-form.md`
+  and `20-rename-save.md`; `23-merge-dialog.md` and `24-merge-save.md`. The
+  first builds the form with its states, the second the `api/` call, the
+  provider's write, the request, the rejected write and the second press.
+  Until its write ticket lands, the primary sends nothing. `categoryId`, with
+  `''` as absent, joins CategoryFormModal in `19-rename-form.md`, the first
+  ticket that needs it, not in phase 15. Each ticket still builds one
+  component. Reason: each of these phases holds a unit test, provider
+  **Stories** and about ten modal **Stories**, more than one issue-loop step
+  writes within its 100k-token budget; 11 cut its modal the same way (its
+  I1). Overturn by merging each pair back into its plan phase.
+- **I2. Ticket numbers follow the build order, not the phase numbers.**
+  **Assumption:** with I1 the 22 phases become 25 tickets: phases 1–14 are
+  tickets 01–14; phase 15 is 15 and 16; phase 16 is 17; phase 17 is 18;
+  phase 18 is 19 and 20; phase 19 is 21; phase 20 is 22; phase 21 is 23 and
+  24; phase 22 is 25. The **End-to-end tests** are RED in tickets 17
+  (`create-category`), 21 (`rename-category`) and 25 (`merge-category`).
+  Tickets 03, 11, 17, 21 and 25 finish with `npm run verify:full`, as their
+  phases do. Each ticket names its plan phase; `prd.md` and `plan.md` are not
+  changed. Reason: prd-to-issues numbers tickets in dependency order.
+  Overturn with I1.
+- **I3. The RED checks also allow findings caused by a missing part of an
+  existing module.** **Assumption:** Q34 allows the findings caused by "a
+  module or export the ticket is still to build"; every ticket reads that to
+  include a part an existing one is still to gain: a parameter, a prop, a
+  field or a **Channel**. Reason: many tickets extend a module that exists,
+  such as the second parameter of `installFakeBridge` (ticket 01),
+  `categories:create` in `ChannelMap` (13) or `categoryId` on
+  CategoryFormModal (19). Typecheck must report those on the RED state, and
+  read literally Q34 would stop the first ticket. Nothing else is allowed.
+  Overturn by having the RED step type such tests around the missing part.

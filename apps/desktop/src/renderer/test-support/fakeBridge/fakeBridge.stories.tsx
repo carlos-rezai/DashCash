@@ -125,6 +125,46 @@ export const RecordsTheRequestsInOrder: Story = {
   },
 };
 
+// The Channel has a handler that would answer: without one the call rejects
+// anyway, and the story would not show that the option wins.
+export const KeepsAPendingChannelPendingDespiteItsHandler: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO, 'accounts:list': () => [] },
+      { pending: ['app:info'] },
+    );
+
+    const call = bridge().invoke('app:info', undefined);
+
+    await expect(await settles(call)).toBe(false);
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      [],
+    );
+    await expect(fake.requests).toEqual([
+      { channel: 'app:info', request: undefined },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+  },
+};
+
+export const RejectsAFailingChannelDespiteItsHandler: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO, 'accounts:list': () => [] },
+      { failing: ['app:info'] },
+    );
+
+    await expect(bridge().invoke('app:info', undefined)).rejects.toThrow();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      [],
+    );
+    await expect(fake.requests).toEqual([
+      { channel: 'app:info', request: undefined },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+  },
+};
+
 export const ASecondInstallReplacesTheFirst: Story = {
   play: async () => {
     const first = installFakeBridge({ 'app:info': () => INFO });

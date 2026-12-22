@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Colour choice
 
@@ -53,16 +53,16 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks
+- [x] A RED commit adds the domain tests and fails on them; the RED checks
       pass.
-- [ ] `findColourOwner`: the owner; none; `exceptId` leaving the edited one
+- [x] `findColourOwner`: the owner; none; `exceptId` leaving the edited one
       out; the first of two that share.
-- [ ] `areAllColoursTaken`: 39 taken; 40 taken; 40 with the edited category's
+- [x] `areAllColoursTaken`: 39 taken; 40 taken; 40 with the edited category's
       own colour left out; and that colour shared by another.
-- [ ] `pickNewColour`: 1 for an empty list; the lowest gap; all taken; equal
+- [x] `pickNewColour`: 1 for an empty list; the lowest gap; all taken; equal
       counts; the list given is left unchanged.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

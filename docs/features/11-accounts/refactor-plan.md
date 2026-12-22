@@ -91,7 +91,7 @@ run**.
 - [x] 05 share the grid items lookup in e2e tests
 - [x] 06 add clone without ids to test support
 - [x] 07 use clone without ids in snackbar stories
-- [ ] 08 use clone without ids in the page stories
+- [x] 08 use clone without ids in the page stories
 - [ ] 09 share the focus ring check in the stories
 - [ ] 10 share the reference lookup in the stories
 - [ ] 11 share the text reader in the stories

@@ -1,4 +1,8 @@
-import type { Category, CategoryDraft } from '@dashcash/contract';
+import type {
+  Category,
+  CategoryDraft,
+  CategoryUpdate,
+} from '@dashcash/contract';
 import {
   createContext,
   useCallback,
@@ -10,6 +14,7 @@ import {
 } from 'react';
 import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
+import { updateCategory as sendUpdate } from '../api/updateCategory/updateCategory.ts';
 
 type CategoriesRead = {
   status: 'loading' | 'ready' | 'failed';
@@ -21,6 +26,8 @@ type CategoriesState = CategoriesRead & {
   // settled and rejects only when the write rejects; a failed re-read sets
   // the status to failed.
   createCategory: (draft: CategoryDraft) => Promise<void>;
+  // Stores the rename, then re-reads the list, settling as createCategory does.
+  updateCategory: (update: CategoryUpdate) => Promise<void>;
 };
 
 const LOADING: CategoriesRead = { status: 'loading', categories: [] };
@@ -60,9 +67,17 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     [readCategories],
   );
 
+  const updateCategory = useCallback(
+    async (update: CategoryUpdate): Promise<void> => {
+      await sendUpdate(update);
+      await readCategories();
+    },
+    [readCategories],
+  );
+
   const state = useMemo(
-    () => ({ ...read, createCategory }),
-    [read, createCategory],
+    () => ({ ...read, createCategory, updateCategory }),
+    [read, createCategory, updateCategory],
   );
 
   return (

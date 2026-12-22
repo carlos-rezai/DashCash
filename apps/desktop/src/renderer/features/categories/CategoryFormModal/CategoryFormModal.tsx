@@ -46,17 +46,21 @@ const DEFAULT_KIND: CategoryKind = 'variable';
 const CROSSED_OUT_HINT =
   'Crossed-out colours are taken; deleting a category frees its colour.';
 
-// The snackbar key and title of the error a rejected create shows; a later
-// success dismisses it.
+// The snackbar key and title of the error a rejected create or update shows; a
+// later success under the same key dismisses it.
 const CREATE_ERROR = {
   key: 'categories-create',
   title: "Couldn't create the category",
+};
+const UPDATE_ERROR = {
+  key: 'categories-update',
+  title: "Couldn't save the changes",
 };
 
 // The form of a new or a stored category, in its Modal. It holds its own
 // values, so each mount starts from the empty or the stored ones.
 function CategoryForm({ category, onClose }: CategoryFormProps) {
-  const { categories, createCategory } = useCategories();
+  const { categories, createCategory, updateCategory } = useCategories();
   const settle = useSettleWrite();
   const [name, setName] = useState(category?.name ?? '');
   const [colour, setColour] = useState(
@@ -73,12 +77,18 @@ function CategoryForm({ category, onClose }: CategoryFormProps) {
       ? `All ${String(CATEGORY_COLOURS.length)} colours are in use. Sharing with ${owner.name}.`
       : CROSSED_OUT_HINT;
 
-  function create() {
-    settle(
-      () => createCategory({ name: name.trim(), colour, kind }),
-      CREATE_ERROR,
-      onClose,
-    );
+  // A rename sends no kind: it keeps the stored one.
+  function submit() {
+    const values = { name: name.trim(), colour };
+    if (category) {
+      settle(
+        () => updateCategory({ id: category.id, ...values }),
+        UPDATE_ERROR,
+        onClose,
+      );
+    } else {
+      settle(() => createCategory({ ...values, kind }), CREATE_ERROR, onClose);
+    }
   }
 
   return (
@@ -121,8 +131,7 @@ function CategoryForm({ category, onClose }: CategoryFormProps) {
           icon="check"
           label={category ? 'Save' : 'Create'}
           disabled={name.trim() === ''}
-          // Saving a rename is not built yet, so Save sends nothing.
-          onClick={category ? undefined : create}
+          onClick={submit}
         />
       </Actions>
     </Modal>

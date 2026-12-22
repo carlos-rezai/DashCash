@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryFormModal, rename save
 
@@ -51,19 +51,19 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/updateCategory` unit test and the
+- [x] A RED commit adds the `api/updateCategory` unit test and the
       **Stories** (modal, provider), and fails on them; the RED checks pass.
-- [ ] `updateCategory` sends the update it is given on `categories:update`
+- [x] `updateCategory` sends the update it is given on `categories:update`
       and returns the **Bridge**'s promise itself.
-- [ ] Modal **Stories**: the exact request, its name trimmed and without a
+- [x] Modal **Stories**: the exact request, its name trimmed and without a
       kind, in one `categories:update`, then `onClose` once.
-- [ ] Modal **Stories**: a rejected write keeps the form as entered and shows
+- [x] Modal **Stories**: a rejected write keeps the form as entered and shows
       "Couldn't save the changes"; the retry that succeeds removes it; a
       second press while pending records no second request.
-- [ ] Provider **Stories**: `updateCategory` re-reads the list; a rejected
+- [x] Provider **Stories**: `updateCategory` re-reads the list; a rejected
       write rejects; a failed re-read sets `failed` and still resolves.
-- [ ] The **Accessibility check** passes.
-- [ ] `npm run verify` is green.
+- [x] The **Accessibility check** passes.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

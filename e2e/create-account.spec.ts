@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Create an account" (PRD End-to-end, design log Q36): on a
 // fresh Data folder the user opens Accounts in the Sidebar, presses the New
@@ -8,9 +9,6 @@ import { expect, test } from './test-support/appFixture/appFixture.ts';
 // 1.529,60 € (with a no-break space). Once the App build is launched again on
 // the same Data folder the card is still there. The app reads the real clock;
 // the test asserts no date.
-
-// The Splash (design log Q31): a status named by its fallback title.
-const SPLASH_NAME = 'Opening your accounts…';
 
 const NAV_NAME = 'Main';
 const ACCOUNTS = 'Accounts';
@@ -26,13 +24,6 @@ const NAME = 'Invented Tagesgeld';
 const TYPE = 'Savings';
 const BALANCE = '1.529,60';
 const SHOWN_BALANCE = '1.529,60\u00a0€';
-
-// Waits for the Splash, then for it to go.
-async function waitOutSplash(window: Page): Promise<void> {
-  const splash = window.getByRole('status', { name: SPLASH_NAME });
-  await expect(splash, 'the App opens on the Splash').toBeVisible();
-  await expect(splash, 'the Splash gone').toBeHidden();
-}
 
 // Opens Accounts through the Sidebar.
 async function openAccounts(window: Page): Promise<void> {

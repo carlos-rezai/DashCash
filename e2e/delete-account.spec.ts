@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Delete an account" (PRD End-to-end, design log Q36): on a
 // fresh Data folder the user opens Accounts in the Sidebar and creates an
@@ -7,9 +8,6 @@ import { expect, test } from './test-support/appFixture/appFixture.ts';
 // account in the confirmation; the modal closes, the card is gone and only the
 // New account tile remains. The app reads the real clock; the test asserts no
 // date.
-
-// The Splash (design log Q31): a status named by its fallback title.
-const SPLASH_NAME = 'Opening your accounts…';
 
 const NAV_NAME = 'Main';
 const ACCOUNTS = 'Accounts';
@@ -29,13 +27,6 @@ const DELETE_ACCOUNT = 'Delete account';
 const NAME = 'Invented Tagesgeld';
 const TYPE = 'Savings';
 const BALANCE = '1.529,60';
-
-// Waits for the Splash, then for it to go.
-async function waitOutSplash(window: Page): Promise<void> {
-  const splash = window.getByRole('status', { name: SPLASH_NAME });
-  await expect(splash, 'the App opens on the Splash').toBeVisible();
-  await expect(splash, 'the Splash gone').toBeHidden();
-}
 
 // Opens Accounts through the Sidebar.
 async function openAccounts(window: Page): Promise<void> {

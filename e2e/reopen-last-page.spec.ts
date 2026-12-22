@@ -1,8 +1,9 @@
 import type { ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication } from '@playwright/test';
 import type { DashCashBridge, UserSettings } from '@dashcash/contract';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Reopen on the last page" (design log Q41, A6–A8): on a fresh
 // Data folder the user opens the Import Page and presses the Sidebar toggle
@@ -20,9 +21,6 @@ import { expect, test } from './test-support/appFixture/appFixture.ts';
 // The worker is given a dev server address, so the checks below fail whenever
 // a launch passes ELECTRON_RENDERER_URL through to the app.
 process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173';
-
-// The Splash (design log Q31): a status named by its fallback title.
-const SPLASH_NAME = 'Opening your accounts…';
 
 const NAV_NAME = 'Main';
 const IMPORT = 'Import';
@@ -61,13 +59,6 @@ async function appEnvironment(
   app: ElectronApplication,
 ): Promise<Record<string, string | undefined>> {
   return app.evaluate(() => ({ ...process.env }));
-}
-
-// Waits for the Splash, then for it to go.
-async function waitOutSplash(window: Page): Promise<void> {
-  const splash = window.getByRole('status', { name: SPLASH_NAME });
-  await expect(splash, 'the App opens on the Splash').toBeVisible();
-  await expect(splash, 'the Splash gone').toBeHidden();
 }
 
 test('Reopen on the last page', async ({ app, window, relaunch }) => {

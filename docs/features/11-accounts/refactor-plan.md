@@ -83,7 +83,7 @@ instead, which includes it. No step changes code that Stryker mutates
 run**.
 
 - [x] 01 reword the projection line in the glossary
-- [ ] 02 share wait out splash in the e2e tests
+- [x] 02 share wait out splash in the e2e tests
 - [ ] 03 share open accounts in the e2e tests
 - [ ] 04 share create account in the e2e tests
 - [ ] 05 share the grid items lookup in e2e tests

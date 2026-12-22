@@ -18,6 +18,7 @@ import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
@@ -2657,5 +2658,57 @@ export const DeleteWhileSavePending: Story = {
     ).toBe(dialog);
     await expect(args.onDeleted).not.toHaveBeenCalled();
     await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// More Tabs than the edit form needs to reach any of its controls.
+const TAB_LIMIT = 10;
+
+// Tabs until the button has the focus, as a keyboard user reaches it.
+async function tabTo(button: HTMLElement): Promise<void> {
+  for (let tabs = 0; tabs < TAB_LIMIT; tabs += 1) {
+    if (document.activeElement === button) {
+      break;
+    }
+    await userEvent.tab();
+  }
+  await expectFocusRing(button);
+}
+
+// Delete, pressed by keyboard, moves the focus to Keep account, with the focus
+// ring, not to nowhere; Delete account is one Tab further.
+export const DeleteFocusesKeepAccount: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await tabTo(theButton(form, DELETE));
+    await userEvent.keyboard('{Enter}');
+
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+    await expectFocusRing(theButton(dialog, KEEP_ACCOUNT));
+    await userEvent.tab();
+    await expectFocusRing(theButton(dialog, DELETE_ACCOUNT));
+  },
+};
+
+// Keep account, pressed by keyboard, brings the focus back to Delete, with the
+// focus ring; opening the form does not focus Delete.
+export const KeepAccountFocusesDelete: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      document.activeElement === theButton(form, DELETE),
+      'Delete focused on opening',
+    ).toBe(false);
+    await tabTo(theButton(form, DELETE));
+    await userEvent.keyboard('{Enter}');
+    await findDialog(canvasElement, DELETE_TITLE);
+    await userEvent.keyboard('{Enter}');
+
+    const restored = await findDialog(canvasElement, EDIT_TITLE);
+    await expectFocusRing(theButton(restored, DELETE));
   },
 };

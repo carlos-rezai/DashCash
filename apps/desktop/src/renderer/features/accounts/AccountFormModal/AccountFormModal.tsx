@@ -8,7 +8,7 @@ import {
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import { formatCentsForInput } from '@dashcash/domain/money/formatCentsForInput/formatCentsForInput';
 import { parseEuros } from '@dashcash/domain/money/parseEuros/parseEuros';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
@@ -102,8 +102,20 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   );
   const [settledFrom, setSettledFrom] = useState(account?.settledFrom ?? '');
   // Set once Delete asks for its confirmation, which replaces the form; the
-  // values above stay, so Keep account brings the form back as it was.
-  const [confirming, setConfirming] = useState(false);
+  // values above stay, so Keep account brings the form back as it was. Unset
+  // until then, so false says Keep account was pressed.
+  const [confirming, setConfirming] = useState<boolean>();
+  // The actions row on screen: the form's or the confirmation's.
+  const actions = useRef<HTMLDivElement>(null);
+
+  // The pressed button leaves with its row, so the first button of the row in
+  // its place takes the focus: Keep account, the harmless one, or Delete again.
+  // Opening the form moves nothing.
+  useLayoutEffect(() => {
+    if (confirming !== undefined) {
+      actions.current?.querySelector('button')?.focus();
+    }
+  }, [confirming]);
 
   const details = ACCOUNT_TYPE_DETAILS[type];
   const settleOptions = accounts
@@ -194,7 +206,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
             items are removed. This cannot be undone.
           </Warning>
         </DangerBox>
-        <ConfirmActions>
+        <ConfirmActions ref={actions}>
           <Button
             variant="secondary"
             label="Keep account"
@@ -287,7 +299,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
           </FormField>
         ) : null}
       </Grid>
-      <Actions>
+      <Actions ref={actions}>
         {editing ? (
           <>
             <Button

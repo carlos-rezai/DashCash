@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { stubBridge } from '../../../../test-support/stubBridge/stubBridge.ts';
 import { deleteAccount } from './deleteAccount.ts';
 
 // deleteAccount asks the Bridge for the accounts:delete Channel with the id it
@@ -8,20 +9,6 @@ import { deleteAccount } from './deleteAccount.ts';
 
 // An invented account's id.
 const ID = 'a102';
-
-type Call = { channel: string; request: unknown };
-
-// Puts a Bridge on window whose invoke records each call and answers with the
-// given promise.
-function stubBridge(answer: Promise<undefined>): Call[] {
-  const calls: Call[] = [];
-  const invoke = (channel: string, request: unknown): Promise<undefined> => {
-    calls.push({ channel, request });
-    return answer;
-  };
-  vi.stubGlobal('window', { dashcash: { invoke } });
-  return calls;
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();

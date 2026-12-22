@@ -8,7 +8,7 @@ import {
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import { formatCentsForInput } from '@dashcash/domain/money/formatCentsForInput/formatCentsForInput';
 import { parseEuros } from '@dashcash/domain/money/parseEuros/parseEuros';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
@@ -55,14 +55,20 @@ const DEFAULT_TYPE: AccountType = 'spending';
 // The size of the alert icon in the delete confirmation.
 const ALERT_SIZE = 18;
 
-// The snackbar key and title of the error a rejected save shows; a successful
-// save dismisses it.
-const CREATE_ERROR_KEY = 'accounts-create';
-const CREATE_ERROR_TITLE = "Couldn't create the account";
-const UPDATE_ERROR_KEY = 'accounts-update';
-const UPDATE_ERROR_TITLE = "Couldn't save the changes";
-const DELETE_ERROR_KEY = 'accounts-delete';
-const DELETE_ERROR_TITLE = "Couldn't delete the account";
+// Each pair is the snackbar key and title of the error a rejected create, save
+// or delete shows; the same action's success dismisses it.
+const CREATE_ERROR = {
+  key: 'accounts-create',
+  title: "Couldn't create the account",
+};
+const UPDATE_ERROR = {
+  key: 'accounts-update',
+  title: "Couldn't save the changes",
+};
+const DELETE_ERROR = {
+  key: 'accounts-delete',
+  title: "Couldn't delete the account",
+};
 
 type AccountFormProps = {
   accountId?: string;
@@ -83,7 +89,8 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const account = editing
     ? accounts.find((candidate) => candidate.id === accountId)
     : undefined;
-  // Set while a save is pending, so a second press does nothing.
+  // Set while a save or a delete is pending, so neither is sent twice nor beside
+  // the other.
   const saving = useRef(false);
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? DEFAULT_TYPE);
@@ -95,8 +102,20 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   );
   const [settledFrom, setSettledFrom] = useState(account?.settledFrom ?? '');
   // Set once Delete asks for its confirmation, which replaces the form; the
-  // values above stay, so Keep account brings the form back as it was.
-  const [confirming, setConfirming] = useState(false);
+  // values above stay, so Keep account brings the form back as it was. Unset
+  // until then, so false says Keep account was pressed.
+  const [confirming, setConfirming] = useState<boolean>();
+  // The actions row on screen: the form's or the confirmation's.
+  const actions = useRef<HTMLDivElement>(null);
+
+  // The pressed button leaves with its row, so the first button of the row in
+  // its place takes the focus: Keep account, the harmless one, or Delete again.
+  // Opening the form moves nothing.
+  useLayoutEffect(() => {
+    if (confirming !== undefined) {
+      actions.current?.querySelector('button')?.focus();
+    }
+  }, [confirming]);
 
   const details = ACCOUNT_TYPE_DETAILS[type];
   const settleOptions = accounts
@@ -113,11 +132,31 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const balanceToday = parseEuros(balance);
   const invalid = name.trim() === '' || balanceToday === null;
 
+  // Holds the lock until the write settles; then a success dismisses the write's
+  // error and goes on, and a rejection shows it.
+  function settle(
+    write: Promise<unknown>,
+    error: { key: string; title: string },
+    onSuccess: () => void,
+  ) {
+    saving.current = true;
+    write.then(
+      () => {
+        saving.current = false;
+        dismissKey(error.key);
+        onSuccess();
+      },
+      () => {
+        saving.current = false;
+        notify({ ...error, tone: 'error' });
+      },
+    );
+  }
+
   function save() {
-    if (saving.current || balanceToday === null || name.trim() === '') {
+    if (saving.current || invalid) {
       return;
     }
-    saving.current = true;
     const draft = {
       name: name.trim(),
       type,
@@ -126,24 +165,12 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
       settledFrom: type === 'card' ? settledValue || null : null,
       today: formatIsoDay(today),
     };
-    const errorKey = editing ? UPDATE_ERROR_KEY : CREATE_ERROR_KEY;
-    const write = editing
-      ? updateAccount({ ...draft, id: accountId })
-      : createAccount(draft);
-    write.then(
-      () => {
-        saving.current = false;
-        dismissKey(errorKey);
-        onClose();
-      },
-      () => {
-        saving.current = false;
-        notify({
-          key: errorKey,
-          tone: 'error',
-          title: editing ? UPDATE_ERROR_TITLE : CREATE_ERROR_TITLE,
-        });
-      },
+    settle(
+      editing
+        ? updateAccount({ ...draft, id: accountId })
+        : createAccount(draft),
+      editing ? UPDATE_ERROR : CREATE_ERROR,
+      onClose,
     );
   }
 
@@ -151,23 +178,10 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
     if (saving.current || !editing) {
       return;
     }
-    saving.current = true;
-    deleteAccount(accountId).then(
-      () => {
-        saving.current = false;
-        dismissKey(DELETE_ERROR_KEY);
-        onDeleted?.();
-        onClose();
-      },
-      () => {
-        saving.current = false;
-        notify({
-          key: DELETE_ERROR_KEY,
-          tone: 'error',
-          title: DELETE_ERROR_TITLE,
-        });
-      },
-    );
+    settle(deleteAccount(accountId), DELETE_ERROR, () => {
+      onDeleted?.();
+      onClose();
+    });
   }
 
   const subtitle = editing
@@ -192,7 +206,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
             items are removed. This cannot be undone.
           </Warning>
         </DangerBox>
-        <ConfirmActions>
+        <ConfirmActions ref={actions}>
           <Button
             variant="secondary"
             label="Keep account"
@@ -285,7 +299,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
           </FormField>
         ) : null}
       </Grid>
-      <Actions>
+      <Actions ref={actions}>
         {editing ? (
           <>
             <Button
@@ -312,8 +326,8 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   );
 }
 
-// The Modal that creates or edits an account: Name, Type, Balance today, the
-// Goal and, for a credit card, Settled from. An empty accountId is no
+// The Modal that creates, edits or deletes an account: Name, Type, Balance
+// today, the Goal and, for a credit card, Settled from. An empty accountId is no
 // accountId.
 export function AccountFormModal({
   open,

@@ -18,7 +18,9 @@ import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { AccountsProvider, useAccounts } from '../useAccounts/useAccounts.tsx';
@@ -442,16 +444,6 @@ function theButton(dialog: HTMLElement, name: string): HTMLButtonElement {
   return button;
 }
 
-// The reference the story renders hidden beside the form.
-function reference(canvasElement: HTMLElement, testId: string): Element {
-  const element =
-    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
-  if (element === null) {
-    throw new Error(`no reference ${testId}`);
-  }
-  return element;
-}
-
 // An element's markup without what differs between two renders of the same
 // field: the ids the FormField links its label with, and the value and
 // selection a control holds, which each Story reads from the control.
@@ -478,7 +470,7 @@ async function expectField(
 ): Promise<void> {
   await expect(
     cleanedCopyOf(fieldOf(dialog, label)).isEqualNode(
-      cleanedCopyOf(reference(canvasElement, testId)),
+      cleanedCopyOf(findReference(canvasElement, testId)),
     ),
     `the ${label} field as AccountFormModal.dc.html draws it`,
   ).toBe(true);
@@ -822,12 +814,14 @@ export const CreateDefaults: Story = {
     ).toBeNull();
 
     await expect(
-      theButton(dialog, CANCEL).isEqualNode(reference(canvasElement, 'cancel')),
+      theButton(dialog, CANCEL).isEqualNode(
+        findReference(canvasElement, 'cancel'),
+      ),
       'Cancel, secondary',
     ).toBe(true);
     await expect(
       theButton(dialog, CREATE).isEqualNode(
-        reference(canvasElement, 'create-disabled'),
+        findReference(canvasElement, 'create-disabled'),
       ),
       'Create account, primary with check, disabled',
     ).toBe(true);
@@ -1070,12 +1064,14 @@ export const EditPositiveAccount: Story = {
     ).toBeNull();
 
     await expect(
-      theButton(dialog, CANCEL).isEqualNode(reference(canvasElement, 'cancel')),
+      theButton(dialog, CANCEL).isEqualNode(
+        findReference(canvasElement, 'cancel'),
+      ),
       'Cancel, secondary',
     ).toBe(true);
     await expect(
       theButton(dialog, SAVE_CHANGES).isEqualNode(
-        reference(canvasElement, 'save-enabled'),
+        findReference(canvasElement, 'save-enabled'),
       ),
       'Save changes, primary with check, enabled',
     ).toBe(true);
@@ -1242,7 +1238,7 @@ export const EditSaveDisabledUntilValid: Story = {
     await userEvent.clear(name);
     await expect(save, 'no name').toBeDisabled();
     await expect(
-      save.isEqualNode(reference(canvasElement, 'save-disabled')),
+      save.isEqualNode(findReference(canvasElement, 'save-disabled')),
       'Save changes, primary with check, disabled',
     ).toBe(true);
 
@@ -1675,7 +1671,7 @@ export const RejectedSave: Story = {
     });
     await expect(
       theRegion(canvasElement).isEqualNode(
-        reference(canvasElement, 'create-error'),
+        findReference(canvasElement, 'create-error'),
       ),
       'the error snackbar, its title and a close button only',
     ).toBe(true);
@@ -1929,7 +1925,7 @@ export const EditRejectedSave: Story = {
     });
     await expect(
       theRegion(canvasElement).isEqualNode(
-        reference(canvasElement, 'update-error'),
+        findReference(canvasElement, 'update-error'),
       ),
       'the error snackbar, its title and a close button only',
     ).toBe(true);
@@ -2099,7 +2095,7 @@ export const EditActions: Story = {
     const dialog = await findDialog(canvasElement, EDIT_TITLE);
     const remove = theButton(dialog, DELETE);
     await expect(
-      remove.isEqualNode(reference(canvasElement, 'delete')),
+      remove.isEqualNode(findReference(canvasElement, 'delete')),
       'Delete, danger with trash',
     ).toBe(true);
 
@@ -2201,7 +2197,7 @@ export const DeleteConfirmation: Story = {
     frame.style.pointerEvents = '';
 
     await expect(
-      icon.isEqualNode(reference(canvasElement, 'alert')),
+      icon.isEqualNode(findReference(canvasElement, 'alert')),
       'the alert icon, 18 px',
     ).toBe(true);
     await expect(
@@ -2234,11 +2230,11 @@ export const DeleteConfirmation: Story = {
     const keep = theButton(dialog, KEEP_ACCOUNT);
     const remove = theButton(dialog, DELETE_ACCOUNT);
     await expect(
-      keep.isEqualNode(reference(canvasElement, 'keep-account')),
+      keep.isEqualNode(findReference(canvasElement, 'keep-account')),
       'Keep account, secondary',
     ).toBe(true);
     await expect(
-      remove.isEqualNode(reference(canvasElement, 'delete-account')),
+      remove.isEqualNode(findReference(canvasElement, 'delete-account')),
       'Delete account, danger with trash',
     ).toBe(true);
     const keepBox = boxOf(keep);
@@ -2517,7 +2513,7 @@ export const RejectedDelete: Story = {
     });
     await expect(
       theRegion(canvasElement).isEqualNode(
-        reference(canvasElement, 'delete-error'),
+        findReference(canvasElement, 'delete-error'),
       ),
       'the error snackbar, its title and a close button only',
     ).toBe(true);
@@ -2632,5 +2628,87 @@ export const DeleteSecondPressWhilePending: Story = {
     await expect(args.onDeleted).not.toHaveBeenCalled();
     await expect(args.onClose).not.toHaveBeenCalled();
     await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+  },
+};
+
+// While a save is pending, Delete account sends no accounts:delete: save and
+// delete share one lock. The confirmation stays open, and neither onDeleted
+// nor onClose is called.
+export const DeleteWhileSavePending: Story = {
+  args: { accountId: 'sparkasse', onDeleted: fn() },
+  render: renderWhenReady,
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      pending: ['accounts:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await userEvent.click(theButton(form, SAVE_CHANGES));
+    await waitForUpdates(1);
+
+    const dialog = await openTheConfirmation(canvasElement);
+    await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
+    await pause(SETTLE_MS);
+
+    await expect(deletesSent(), 'no accounts:delete').toEqual([]);
+    await expect(
+      await findDialog(canvasElement, DELETE_TITLE),
+      'still the confirmation',
+    ).toBe(dialog);
+    await expect(args.onDeleted).not.toHaveBeenCalled();
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+// More Tabs than the edit form needs to reach any of its controls.
+const TAB_LIMIT = 10;
+
+// Tabs until the button has the focus, as a keyboard user reaches it.
+async function tabTo(button: HTMLElement): Promise<void> {
+  for (let tabs = 0; tabs < TAB_LIMIT; tabs += 1) {
+    if (document.activeElement === button) {
+      break;
+    }
+    await userEvent.tab();
+  }
+  await expectFocusRing(button);
+}
+
+// Delete, pressed by keyboard, moves the focus to Keep account, with the focus
+// ring, not to nowhere; Delete account is one Tab further.
+export const DeleteFocusesKeepAccount: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await tabTo(theButton(form, DELETE));
+    await userEvent.keyboard('{Enter}');
+
+    const dialog = await findDialog(canvasElement, DELETE_TITLE);
+    await expectFocusRing(theButton(dialog, KEEP_ACCOUNT));
+    await userEvent.tab();
+    await expectFocusRing(theButton(dialog, DELETE_ACCOUNT));
+  },
+};
+
+// Keep account, pressed by keyboard, brings the focus back to Delete, with the
+// focus ring; opening the form does not focus Delete.
+export const KeepAccountFocusesDelete: Story = {
+  args: { accountId: 'sparkasse' },
+  render: renderWhenReady,
+  play: async ({ canvasElement }) => {
+    const form = await findDialog(canvasElement, EDIT_TITLE);
+    await expect(
+      document.activeElement === theButton(form, DELETE),
+      'Delete focused on opening',
+    ).toBe(false);
+    await tabTo(theButton(form, DELETE));
+    await userEvent.keyboard('{Enter}');
+    await findDialog(canvasElement, DELETE_TITLE);
+    await userEvent.keyboard('{Enter}');
+
+    const restored = await findDialog(canvasElement, EDIT_TITLE);
+    await expectFocusRing(theButton(restored, DELETE));
   },
 };

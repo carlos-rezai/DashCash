@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
 import { listAccounts } from '../listAccounts/listAccounts.ts';
+import {
+  readAccountRows,
+  storeAccount,
+} from '../test-support/accountRows/accountRows.ts';
 import { createAccount } from './createAccount.ts';
 
 // Storing a new account (11 design log Q27, Q28, A5) in an in-memory Database
@@ -35,40 +39,11 @@ const GIRO_DRAFT = {
   today: '2026-10-26',
 };
 
-// Stores an account directly, written around createAccount, so a test has
-// rows that a create must keep.
-function storeAccount(id: string, name: string): void {
-  db.prepare(
-    `INSERT INTO accounts
-       (id, name, type, anchor_cents, anchor_day, goal_cents, settled_from)
-     VALUES (?, ?, 'spending', 152960, '2026-10-01', 5000, NULL)`,
-  ).run(id, name);
-}
-
-// Every row of both accounts tables as stored, in creation order.
-function storedRows(): {
-  accounts: Record<string, unknown>[];
-  corrections: Record<string, unknown>[];
-} {
-  return {
-    accounts: db
-      .prepare(
-        'SELECT id, name, type, anchor_cents, anchor_day, goal_cents, settled_from FROM accounts ORDER BY rowid',
-      )
-      .all()
-      .map((row) => ({ ...row })),
-    corrections: db
-      .prepare('SELECT account_id, day, cents FROM balance_corrections')
-      .all()
-      .map((row) => ({ ...row })),
-  };
-}
-
 describe('createAccount', () => {
   it('stores the Balance today given as the Anchor, dated Today as the Anchor day, with its name, type, Goal and no Settlement account', () => {
     createAccount(db, GIRO_DRAFT);
 
-    const { accounts, corrections } = storedRows();
+    const { accounts, corrections } = readAccountRows(db);
     expect(accounts).toStrictEqual([
       {
         id: expect.stringMatching(UUID) as unknown,
@@ -102,13 +77,13 @@ describe('createAccount', () => {
       goal: 0,
     });
 
-    expect(storedRows().accounts).toMatchObject([
+    expect(readAccountRows(db).accounts).toMatchObject([
       { type: 'spending', anchor_cents: -4_250, goal_cents: 0 },
     ]);
   });
 
   it('stores a credit card with the Settlement account it names', () => {
-    storeAccount('acc-invented-giro', 'Postbank Giro');
+    storeAccount(db, 'acc-invented-giro', 'Postbank Giro');
 
     createAccount(db, {
       ...GIRO_DRAFT,
@@ -119,7 +94,7 @@ describe('createAccount', () => {
       settledFrom: 'acc-invented-giro',
     });
 
-    expect(storedRows().accounts[1]).toMatchObject({
+    expect(readAccountRows(db).accounts[1]).toMatchObject({
       name: 'Visa Card',
       type: 'card',
       anchor_cents: -8_640,
@@ -129,8 +104,8 @@ describe('createAccount', () => {
   });
 
   it('adds the account last, so that listAccounts returns it after the stored ones with its Balance today', () => {
-    storeAccount('acc-invented-b', 'Invented B');
-    storeAccount('acc-invented-a', 'Invented A');
+    storeAccount(db, 'acc-invented-b', 'Invented B');
+    storeAccount(db, 'acc-invented-a', 'Invented A');
 
     createAccount(db, GIRO_DRAFT);
 
@@ -183,19 +158,19 @@ describe('createAccount', () => {
       request: { ...GIRO_DRAFT, today: '2026-1-5' },
     },
   ])('refuses $case: it throws and writes nothing', ({ request }) => {
-    storeAccount('acc-invented-a', 'Invented A');
-    const before = storedRows();
+    storeAccount(db, 'acc-invented-a', 'Invented A');
+    const before = readAccountRows(db);
 
     expect(() => {
       createAccount(db, request);
     }).toThrow();
-    expect(storedRows()).toStrictEqual(before);
+    expect(readAccountRows(db)).toStrictEqual(before);
   });
 
   it('refuses a Settlement account that names no account: it throws and writes nothing', () => {
-    storeAccount('acc-invented-a', 'Invented A');
+    storeAccount(db, 'acc-invented-a', 'Invented A');
     createAccount(db, GIRO_DRAFT);
-    const before = storedRows();
+    const before = readAccountRows(db);
 
     expect(() => {
       createAccount(db, {
@@ -205,6 +180,6 @@ describe('createAccount', () => {
         settledFrom: 'acc-invented-unknown',
       });
     }).toThrow();
-    expect(storedRows()).toStrictEqual(before);
+    expect(readAccountRows(db)).toStrictEqual(before);
   });
 });

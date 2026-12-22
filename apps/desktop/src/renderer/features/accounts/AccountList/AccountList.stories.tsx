@@ -6,14 +6,17 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { theme } from '../../../tokens/index.ts';
 import { AccountCard } from '../AccountCard/AccountCard.tsx';
@@ -195,28 +198,6 @@ function theSvg(element: Element): SVGElement {
   return svg;
 }
 
-// The reference the story renders hidden beside the list.
-function reference(canvasElement: HTMLElement, testId: string): Element {
-  const element =
-    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
-  if (element === null) {
-    throw new Error(`no reference ${testId}`);
-  }
-  return element;
-}
-
-// Every text the element shows, in document order.
-function textsOf(element: Element): string[] {
-  const texts: string[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.textContent !== null && node.textContent !== '') {
-      texts.push(node.textContent);
-    }
-  }
-  return texts;
-}
-
 function middleX(box: DOMRect): number {
   return (box.left + box.right) / 2;
 }
@@ -285,19 +266,6 @@ async function expectColumns(
     rowBottom =
       column === 0 ? itemBox.bottom : Math.max(rowBottom, itemBox.bottom);
   }
-}
-
-// A keyboard focus shows the 2 px accent ring, offset 2 (SPEC, Focus/hover).
-async function expectFocusRing(element: HTMLElement): Promise<void> {
-  await expect(document.activeElement === element, 'focused').toBe(true);
-  await expect(element.matches(':focus-visible'), 'focus-visible').toBe(true);
-  const style = getComputedStyle(element);
-  await expect(style.outlineStyle, 'outline style').toBe('solid');
-  await expect(style.outlineWidth, 'outline width').toBe('2px');
-  await expect(style.outlineColor, 'outline colour').toBe(
-    readComputedColour(ACCENT),
-  );
-  await expect(style.outlineOffset, 'outline offset').toBe('2px');
 }
 
 // The create form, once the tile has opened it, named by its title.
@@ -489,14 +457,14 @@ export const FailedRead: Story = {
     const alert = await within(holder).findByRole('alert');
     await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
     await expect(
-      alert.isEqualNode(reference(canvasElement, 'error-reference')),
+      alert.isEqualNode(findReference(canvasElement, 'error-reference')),
       'the error Snackbar with the title alone, no message, action or close',
     ).toBe(true);
     await expect(
       within(holder).queryAllByRole('button'),
       'no close button, no tile, no card button',
     ).toEqual([]);
-    await expect(textsOf(holder), 'the title and nothing else').toEqual([
+    await expect(readTexts(holder), 'the title and nothing else').toEqual([
       READ_ERROR,
     ]);
     for (const account of SAMPLE_ACCOUNTS) {
@@ -548,7 +516,7 @@ export const Empty: Story = {
     const grid = gridOf(tile);
     await expect([...grid.children], 'the tile alone').toEqual([tile]);
     await expect(within(holder).queryByRole('alert'), 'no error').toBeNull();
-    await expect(textsOf(holder), 'every text').toEqual([
+    await expect(readTexts(holder), 'every text').toEqual([
       TILE_HEADING,
       TILE_LINE,
     ]);
@@ -585,7 +553,7 @@ export const Empty: Story = {
     // The plus: Icon plus 22, muted.
     const plus = theSvg(tile);
     await expect(
-      plus.isEqualNode(reference(canvasElement, 'plus-reference')),
+      plus.isEqualNode(findReference(canvasElement, 'plus-reference')),
       'the plus',
     ).toBe(true);
     const plusBox = plus.getBoundingClientRect();
@@ -668,7 +636,7 @@ export const FiveAccounts: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.name}'s AccountCard`,
       ).toBe(true);
@@ -855,14 +823,14 @@ export const CreatingAnAccount: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is still ${account.name}'s`,
       ).toBe(true);
     }
     const created = items[SAMPLE_ACCOUNTS.length];
     await expect(
-      created?.isEqualNode(reference(canvasElement, `card-${CREATED_ID}`)),
+      created?.isEqualNode(findReference(canvasElement, `card-${CREATED_ID}`)),
       'the new card after the others',
     ).toBe(true);
     await expect(
@@ -969,7 +937,7 @@ export const SavingAnEdit: Story = {
     await expectNoForm(canvasElement);
     await expect(updatesSent(), 'one save').toHaveLength(1);
     await waitFor(async () => {
-      const texts = textsOf(editedCard(canvasElement));
+      const texts = readTexts(editedCard(canvasElement));
       await expect(texts, 'the card shows the new name').toContain(NEW_NAME);
       await expect(texts, 'the card shows the new balance').toContain(
         SHOWN_NEW_BALANCE,
@@ -977,11 +945,11 @@ export const SavingAnEdit: Story = {
     });
     const card = editedCard(canvasElement);
     await expect(
-      textsOf(card),
+      readTexts(card),
       'the old name is gone from the card',
     ).not.toContain(EDITED_VALUES.name);
     await expect(
-      card.isEqualNode(reference(canvasElement, `card-${EDITED_ID}`)),
+      card.isEqualNode(findReference(canvasElement, `card-${EDITED_ID}`)),
       "the edited account's AccountCard",
     ).toBe(true);
 
@@ -992,7 +960,7 @@ export const SavingAnEdit: Story = {
     for (const [index, account] of SAMPLE_ACCOUNTS.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.id}'s AccountCard`,
       ).toBe(true);
@@ -1039,7 +1007,7 @@ export const DeletingAnAccount: Story = {
     for (const [index, account] of kept.entries()) {
       await expect(
         items[index]?.isEqualNode(
-          reference(canvasElement, `card-${account.id}`),
+          findReference(canvasElement, `card-${account.id}`),
         ),
         `card ${String(index)} is ${account.id}'s AccountCard`,
       ).toBe(true);

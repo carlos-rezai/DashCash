@@ -7,13 +7,16 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
 import { AccountCard } from './AccountCard.tsx';
 
@@ -30,8 +33,6 @@ const NEGATIVE = '#ed8c80';
 // --color-accent-600: Open details, its text and its arrow; "No import yet"
 // (store.js importAge: stale without lastImport)
 const ACCENT_600 = '#94bce3';
-// --color-accent: the focus ring
-const ACCENT = '#749dc4';
 // --color-divider: the line above the rows
 const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
 // styles.css, .btn-secondary:hover: Edit's fill under the pointer
@@ -244,16 +245,6 @@ function theSvg(element: Element): SVGElement {
   return svg;
 }
 
-// The reference the story renders hidden beside the card.
-function reference(canvasElement: HTMLElement, testId: string): Element {
-  const element =
-    within(canvasElement).getByTestId(testId).firstElementChild ?? null;
-  if (element === null) {
-    throw new Error(`no reference ${testId}`);
-  }
-  return element;
-}
-
 // The text node of an element that holds the given text.
 function textNode(element: Element, text: string): Text {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -288,18 +279,6 @@ function borderedAncestor(element: Element, cell: HTMLElement): Element {
 
 function middle(box: DOMRect): number {
   return (box.top + box.bottom) / 2;
-}
-
-// Every text the element shows, in document order.
-function textsOf(element: Element): string[] {
-  const texts: string[] = [];
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.textContent !== null && node.textContent !== '') {
-      texts.push(node.textContent);
-    }
-  }
-  return texts;
 }
 
 // What the card shows for an account at rest, read inside the resting cell;
@@ -397,7 +376,7 @@ async function expectCard(
   // Every text in order: the Last import row after the Goal row, and nothing
   // else: no month labels under a Sparkline, no Streak or Paid off row (no
   // account here has Imported history).
-  await expect(textsOf(cell), 'every text').toEqual([
+  await expect(readTexts(cell), 'every text').toEqual([
     shown.kicker,
     shown.name,
     shown.balanceLabel,
@@ -483,7 +462,7 @@ async function expectCard(
 
   // Edit: the secondary sm Button with the pencil.
   await expect(
-    edit.isEqualNode(reference(canvasElement, 'edit-reference')),
+    edit.isEqualNode(findReference(canvasElement, 'edit-reference')),
     'the Edit button',
   ).toBe(true);
   await expect(edit.matches(':hover'), 'edit hovered').toBe(false);
@@ -511,7 +490,7 @@ async function expectCard(
   await expect(content.right, 'no padding right').toBeCloseTo(openBox.right, 1);
   const arrow = theSvg(open);
   await expect(
-    arrow.isEqualNode(reference(canvasElement, 'arrow-reference')),
+    arrow.isEqualNode(findReference(canvasElement, 'arrow-reference')),
     'the arrow',
   ).toBe(true);
   await expect(getComputedStyle(arrow).color, 'arrow colour').toBe(
@@ -543,19 +522,6 @@ async function expectCard(
   }
 
   release(canvasElement);
-}
-
-// A keyboard focus shows the 2 px accent ring, offset 2 (SPEC, Focus/hover).
-async function expectFocusRing(element: HTMLElement): Promise<void> {
-  await expect(document.activeElement === element, 'focused').toBe(true);
-  await expect(element.matches(':focus-visible'), 'focus-visible').toBe(true);
-  const style = getComputedStyle(element);
-  await expect(style.outlineStyle, 'outline style').toBe('solid');
-  await expect(style.outlineWidth, 'outline width').toBe('2px');
-  await expect(style.outlineColor, 'outline colour').toBe(
-    readComputedColour(ACCENT),
-  );
-  await expect(style.outlineOffset, 'outline offset').toBe('2px');
 }
 
 function renderWithProviders(content: ReactNode) {

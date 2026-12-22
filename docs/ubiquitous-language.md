@@ -246,7 +246,7 @@
 - (new) A credit card has at most one **Settlement account**, which is an income or spending **Account**; deleting that **Account** leaves the card without one.
 - (new) Deleting an **Account** deletes its **Balance corrections** and, once they exist, its transactions and recurring items.
 - (new) The **Balance today** is computed in the domain from the **Anchor** and the **Balance corrections**; editing it adds one **Balance correction**, none when the balance is unchanged.
-- (new) From the projection feature (19), an **Account** without **Imported history** projects its **Balance today** flat, and 0 for a credit card, until recurring items exist; until then it shows no projection.
+- (new) Until the projection feature (19), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
 - (new) **Euro input** becomes **Cents** only through the domain; the **`Cents` lint rule** reports every other way in, a cast or a plain `number`.
 
 ## Example dialogue

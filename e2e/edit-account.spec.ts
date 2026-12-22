@@ -1,5 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
+import { createAccount } from './test-support/createAccount/createAccount.ts';
+import { findGridItems } from './test-support/findGridItems/findGridItems.ts';
+import { openAccounts } from './test-support/openAccounts/openAccounts.ts';
+import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
 // The User flow "Edit an account" (PRD End-to-end, design log Q36): on a
 // fresh Data folder the user opens Accounts in the Sidebar and creates an
@@ -8,18 +12,9 @@ import { expect, test } from './test-support/appFixture/appFixture.ts';
 // changes; the modal closes and the card shows both at once. The app reads the
 // real clock; the test asserts no date.
 
-// The Splash (design log Q31): a status named by its fallback title.
-const SPLASH_NAME = 'Opening your accounts…';
-
-const NAV_NAME = 'Main';
-const ACCOUNTS = 'Accounts';
-const TILE_NAME = /^New account/;
-const CREATE_TITLE = 'New account';
 const EDIT_TITLE = 'Edit account';
 const NAME_LABEL = 'Name';
-const TYPE_LABEL = 'Type';
 const BALANCE_LABEL = 'Balance today';
-const CREATE = 'Create account';
 const EDIT = 'Edit';
 const SAVE_CHANGES = 'Save changes';
 
@@ -33,52 +28,17 @@ const NEW_NAME = 'Invented Festgeld';
 const NEW_BALANCE = '2.040,15';
 const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
 
-// Waits for the Splash, then for it to go.
-async function waitOutSplash(window: Page): Promise<void> {
-  const splash = window.getByRole('status', { name: SPLASH_NAME });
-  await expect(splash, 'the App opens on the Splash').toBeVisible();
-  await expect(splash, 'the Splash gone').toBeHidden();
-}
-
-// Opens Accounts through the Sidebar.
-async function openAccounts(window: Page): Promise<void> {
-  await window
-    .getByRole('navigation', { name: NAV_NAME })
-    .getByRole('button', { name: ACCOUNTS, exact: true })
-    .click();
-  await expect(
-    window.getByRole('heading', { level: 1, name: ACCOUNTS }),
-    'the Accounts Page',
-  ).toBeVisible();
-}
-
 // The grid's one card, before the New account tile, once both are there.
 async function theOneCard(window: Page): Promise<Locator> {
-  const tile = window.getByRole('button', { name: TILE_NAME });
-  await expect(tile, 'the New account tile').toBeVisible();
-  const items = tile.locator('xpath=..').locator('xpath=./*');
+  const items = await findGridItems(window);
   await expect(items, 'the card and the tile').toHaveCount(2);
   return items.first();
-}
-
-// Creates the invented account through the New account tile.
-async function createTheAccount(window: Page): Promise<void> {
-  await window.getByRole('button', { name: TILE_NAME }).click();
-  const form = window.getByRole('dialog', { name: CREATE_TITLE });
-  await expect(form, 'the tile opens the create form').toBeVisible();
-  await form.getByLabel(NAME_LABEL, { exact: true }).fill(NAME);
-  await form.getByLabel(TYPE_LABEL, { exact: true }).selectOption({
-    label: TYPE,
-  });
-  await form.getByLabel(BALANCE_LABEL, { exact: true }).fill(BALANCE);
-  await form.getByRole('button', { name: CREATE }).click();
-  await expect(form, 'the create form closed').toBeHidden();
 }
 
 test('Edit an account', async ({ window }) => {
   await waitOutSplash(window);
   await openAccounts(window);
-  await createTheAccount(window);
+  await createAccount(window, { name: NAME, type: TYPE, balance: BALANCE });
 
   const card = await theOneCard(window);
   await expect(

@@ -6,6 +6,7 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
@@ -285,19 +286,6 @@ async function expectColumns(
     rowBottom =
       column === 0 ? itemBox.bottom : Math.max(rowBottom, itemBox.bottom);
   }
-}
-
-// A keyboard focus shows the 2 px accent ring, offset 2 (SPEC, Focus/hover).
-async function expectFocusRing(element: HTMLElement): Promise<void> {
-  await expect(document.activeElement === element, 'focused').toBe(true);
-  await expect(element.matches(':focus-visible'), 'focus-visible').toBe(true);
-  const style = getComputedStyle(element);
-  await expect(style.outlineStyle, 'outline style').toBe('solid');
-  await expect(style.outlineWidth, 'outline width').toBe('2px');
-  await expect(style.outlineColor, 'outline colour').toBe(
-    readComputedColour(ACCENT),
-  );
-  await expect(style.outlineOffset, 'outline offset').toBe('2px');
 }
 
 // The create form, once the tile has opened it, named by its title.

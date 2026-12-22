@@ -7,6 +7,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
@@ -30,8 +31,6 @@ const NEGATIVE = '#ed8c80';
 // --color-accent-600: Open details, its text and its arrow; "No import yet"
 // (store.js importAge: stale without lastImport)
 const ACCENT_600 = '#94bce3';
-// --color-accent: the focus ring
-const ACCENT = '#749dc4';
 // --color-divider: the line above the rows
 const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
 // styles.css, .btn-secondary:hover: Edit's fill under the pointer
@@ -543,19 +542,6 @@ async function expectCard(
   }
 
   release(canvasElement);
-}
-
-// A keyboard focus shows the 2 px accent ring, offset 2 (SPEC, Focus/hover).
-async function expectFocusRing(element: HTMLElement): Promise<void> {
-  await expect(document.activeElement === element, 'focused').toBe(true);
-  await expect(element.matches(':focus-visible'), 'focus-visible').toBe(true);
-  const style = getComputedStyle(element);
-  await expect(style.outlineStyle, 'outline style').toBe('solid');
-  await expect(style.outlineWidth, 'outline width').toBe('2px');
-  await expect(style.outlineColor, 'outline colour').toBe(
-    readComputedColour(ACCENT),
-  );
-  await expect(style.outlineOffset, 'outline offset').toBe('2px');
 }
 
 function renderWithProviders(content: ReactNode) {

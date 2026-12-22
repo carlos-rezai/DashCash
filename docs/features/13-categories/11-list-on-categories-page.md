@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # CategoryList on the Categories page
 

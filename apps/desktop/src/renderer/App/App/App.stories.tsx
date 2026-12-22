@@ -5,6 +5,7 @@ import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { SnackbarHost } from '../../components/SnackbarHost/SnackbarHost.tsx';
 import { AccountsProvider } from '../../features/accounts/index.ts';
+import { CategoriesProvider } from '../../features/categories/index.ts';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -22,6 +23,7 @@ import type {
   FakeBridge,
   FakeBridgeHandlers,
 } from '../../test-support/fakeBridge/fakeBridge.ts';
+import { SAMPLE_CATEGORIES } from '../../test-support/fakeCategories/fakeCategories.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { App } from './App.tsx';
@@ -102,21 +104,29 @@ function noop(): void {
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
-// app:info with VERSION, settings:read with no User settings and accounts:list
-// with the sample accounts before every story; a story may replace it.
+// app:info with VERSION, settings:read with no User settings, accounts:list
+// with the sample accounts and categories:list with the sample categories
+// before every story; a story may replace it.
 let bridge: FakeBridge | undefined;
 
-// A Fake bridge that answers accounts:list with the sample accounts and the
-// other Channels from these handlers.
-function answerSampleAccountsAnd(handlers: FakeBridgeHandlers): FakeBridge {
-  return installFakeAccounts(SAMPLE_ACCOUNTS, { handlers });
+// A Fake bridge that answers accounts:list with the sample accounts,
+// categories:list with the sample categories and the other Channels from
+// these handlers.
+function answerSamplesAnd(handlers: FakeBridgeHandlers): FakeBridge {
+  return installFakeAccounts(SAMPLE_ACCOUNTS, {
+    handlers: {
+      ...handlers,
+      'categories:list': () =>
+        SAMPLE_CATEGORIES.map((category) => ({ ...category })),
+    },
+  });
 }
 
 // A Fake bridge that answers app:info with VERSION, settings:read with these
 // User settings, settings:write by storing nothing and resolving, and
-// accounts:list with the sample accounts.
+// accounts:list and categories:list with the samples.
 function answerVersionAnd(settings: UserSettings): FakeBridge {
-  return answerSampleAccountsAnd({
+  return answerSamplesAnd({
     'app:info': () => ({ version: VERSION }),
     'settings:read': () => settings,
     'settings:write': () => undefined,
@@ -135,14 +145,17 @@ function appInfoRequests(): { channel: string; request: unknown }[] {
   return requestsOn('app:info');
 }
 
-// The Accounts Page reads its accounts from a provider; the other Pages need
-// none, and their references ask the Bridge for nothing.
+// The Accounts Page reads its accounts from a provider and the Categories
+// Page its categories; the other Pages need none, and their references ask the
+// Bridge for nothing.
 function withPageProviders(page: PageId, content: ReactNode): ReactNode {
-  return page === 'accounts' ? (
-    <AccountsProvider>{content}</AccountsProvider>
-  ) : (
-    content
-  );
+  if (page === 'accounts') {
+    return <AccountsProvider>{content}</AccountsProvider>;
+  }
+  if (page === 'categories') {
+    return <CategoriesProvider>{content}</CategoriesProvider>;
+  }
+  return content;
 }
 
 // The App on TODAY and beside it, never shown, what it should show on this
@@ -557,6 +570,41 @@ export const AccountsPageShowsCards: Story = {
   },
 };
 
+// The Categories Page shows the stored categories' rows in order. The App
+// reads categories:list once, when the shell mounts, with no request value,
+// already on the Dashboard, and not again when the Categories Page comes back.
+export const CategoriesPageShowsList: Story = {
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await waitFor(async () => {
+      await expect(
+        requestsOn('categories:list'),
+        'one read of categories:list at mount, with no request value',
+      ).toEqual([{ channel: 'categories:list', request: undefined }]);
+    });
+
+    const expectRows = async (): Promise<void> => {
+      const [, ...rows] = await within(theMain(canvasElement)).findAllByRole(
+        'row',
+      );
+      await expect(
+        rows.map((row) => row.firstElementChild?.textContent),
+        'one row per category, in order',
+      ).toEqual(SAMPLE_CATEGORIES.map((category) => category.name));
+    };
+
+    await userEvent.click(theLink(canvasElement, 'categories'));
+    await expectRows();
+    await userEvent.click(theLink(canvasElement, 'dashboard'));
+    await userEvent.click(theLink(canvasElement, 'categories'));
+    await expectRows();
+    await expect(
+      requestsOn('categories:list'),
+      'categories:list not read again on navigation',
+    ).toHaveLength(1);
+  },
+};
+
 // The App reads the App version through the Bridge once, at mount, and shows
 // it as the version line under the logo: "Version 9.8.7".
 export const VersionUnderTheLogo: Story = {
@@ -648,7 +696,7 @@ async function settle(): Promise<void> {
 // line, the App shows no error, and the rejection is handled.
 export const VersionUnreadable: Story = {
   beforeEach: () => {
-    bridge = answerSampleAccountsAnd({
+    bridge = answerSamplesAnd({
       'app:info': () => {
         throw new Error('app:info failed');
       },
@@ -814,7 +862,7 @@ let answerSettings: (settings: UserSettings) => void = () => {
 // settles the Splash goes and the stored Page shows.
 export const SplashWhileSettingsPending: Story = {
   beforeEach: () => {
-    bridge = answerSampleAccountsAnd({
+    bridge = answerSamplesAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () =>
         new Promise<UserSettings>((resolve) => {
@@ -872,7 +920,7 @@ export const SplashWhileSettingsPending: Story = {
 // with no error shown and the rejection handled.
 export const SettingsUnreadable: Story = {
   beforeEach: () => {
-    bridge = answerSampleAccountsAnd({
+    bridge = answerSamplesAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () => {
         throw new Error('settings:read failed');
@@ -981,7 +1029,7 @@ export const ToggleWritesSidebarChoice: Story = {
 // gone, no error shows and the rejection is handled.
 export const WriteFails: Story = {
   beforeEach: () => {
-    bridge = answerSampleAccountsAnd({
+    bridge = answerSamplesAnd({
       'app:info': () => ({ version: VERSION }),
       'settings:read': () => ({}),
       'settings:write': () => {

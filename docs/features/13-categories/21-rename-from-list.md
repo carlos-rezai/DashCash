@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Rename a category from the Categories page
 

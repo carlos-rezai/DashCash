@@ -85,6 +85,21 @@ const CREATED_COLOUR = '#2bc4cf';
 const CREATED_KIND = 'Variable';
 const TITLE_AFTER_CREATE = '18 categories';
 
+// The form Rename opens: its title and its button.
+const RENAME_TITLE = 'Rename category';
+const SAVE = 'Save';
+// The invented names a user gives a category, and the free colour picked for
+// it, --sb-cat-18, as the picker names it and as the swatch shows it.
+const NEW_NAME = 'Invented Animals';
+const NEW_CASH_NAME = 'Invented Coins';
+const FREE_COLOUR = 'Colour 18';
+const FREE_COLOUR_SHOWN = '#2bc4cf';
+// What the picker names the value: Rent's own colour, the first free one
+// beside the 17 samples, and the one Groceries had.
+const RENT_COLOUR_SELECTED = 'Colour 11 (selected)';
+const FREE_COLOUR_SELECTED = 'Colour 18 (selected)';
+const GROCERIES_COLOUR_SELECTED = 'Colour 1 (selected)';
+
 // The 17 samples as the table shows them, written out from store.js and
 // --sb-cat-1 to --sb-cat-17: name, swatch, kind, transactions, rules.
 const SHOWN_SAMPLES: [string, string, string, string, string][] = [
@@ -107,6 +122,10 @@ const SHOWN_SAMPLES: [string, string, string, string, string][] = [
   ['Wohngeld', '#e29d56', 'Income', '22', '0'],
 ];
 const CASH = 'Cash';
+const CASH_COLOUR = '#39c6b4';
+const GROCERIES = 'Groceries';
+const PETS = 'Pets';
+const RENT = 'Rent';
 
 // A fresh Database's one category.
 const ONLY_CASH: Category[] = [
@@ -298,6 +317,21 @@ async function waitTwoFrames(): Promise<void> {
   }
 }
 
+// The form with this title, once the button pressed has opened it.
+async function findForm(
+  canvasElement: HTMLElement,
+  title: string,
+  pressed: string,
+): Promise<HTMLElement> {
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: title }),
+      `${pressed} opened the form`,
+    ).not.toBeNull();
+  });
+  return within(canvasElement).getByRole('dialog', { name: title });
+}
+
 // Presses New category and returns the form, once it has opened, named by its
 // title.
 async function openForm(canvasElement: HTMLElement): Promise<HTMLElement> {
@@ -306,13 +340,97 @@ async function openForm(canvasElement: HTMLElement): Promise<HTMLElement> {
       name: NEW_CATEGORY,
     }),
   );
-  await waitFor(async () => {
-    await expect(
-      within(canvasElement).queryByRole('dialog', { name: NEW_CATEGORY }),
-      'New category opened the form',
-    ).not.toBeNull();
+  return findForm(canvasElement, NEW_CATEGORY, NEW_CATEGORY);
+}
+
+// Presses Rename on the row of the category with this name and returns the
+// form, once it has opened, named by its title.
+async function openRename(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<HTMLElement> {
+  const { actions } = rowNamed(await findTable(canvasElement), name);
+  await userEvent.click(within(actions).getByRole('button', { name: RENAME }));
+  return findForm(canvasElement, RENAME_TITLE, RENAME);
+}
+
+// The names of the colours the form's picker shows as picked.
+function pickedColoursOf(form: HTMLElement): string[] {
+  return within(form)
+    .getAllByRole('button', { pressed: true })
+    .map((button) => button.title);
+}
+
+// The form New category opens, empty, with this colour picked.
+async function expectEmptyCreateForm(
+  form: HTMLElement,
+  colour: string,
+): Promise<void> {
+  await expect(
+    within(form).getByLabelText(NAME_LABEL),
+    'an empty name',
+  ).toHaveValue('');
+  await expect(pickedColoursOf(form), 'the first free colour').toEqual([
+    colour,
+  ]);
+  await expect(
+    within(form).getByRole('button', { name: CREATE }),
+    'the create button',
+  ).toBeVisible();
+}
+
+// Copies of the body rows as they stand.
+function copyRows(table: HTMLElement): HTMLElement[] {
+  return rowsOf(table).map(({ row }) => {
+    const copy = row.cloneNode(true);
+    if (!(copy instanceof HTMLElement)) {
+      throw new Error('no copy of a row');
+    }
+    return copy;
   });
-  return within(canvasElement).getByRole('dialog', { name: NEW_CATEGORY });
+}
+
+// The row that stood at this place among the copied ones now has this name and
+// this swatch there; its other cells and every other row are as they were.
+async function expectRenamedInPlace(
+  table: HTMLElement,
+  before: HTMLElement[],
+  place: number,
+  name: string,
+  colour: string,
+): Promise<void> {
+  const rows = rowsOf(table);
+  await expect(rows, 'as many rows').toHaveLength(before.length);
+  for (const [index, copy] of before.entries()) {
+    const now = rows[index];
+    if (now === undefined) {
+      throw new Error('no row');
+    }
+    if (index !== place) {
+      await expect(
+        now.row.isEqualNode(copy),
+        `row ${String(index)} as it was`,
+      ).toBe(true);
+      continue;
+    }
+    await expect(now.name.textContent, 'the new name').toBe(name);
+    await expect(
+      getComputedStyle(swatchOf(now.name)).backgroundColor,
+      'the swatch',
+    ).toBe(readComputedColour(colour));
+    const cells = [now.kind, now.transactions, now.rules, now.actions];
+    for (const [cellIndex, cell] of cells.entries()) {
+      await expect(
+        cell.isEqualNode(copy.children[cellIndex + 1] ?? null),
+        `cell ${String(cellIndex + 1)} of the renamed row as it was`,
+      ).toBe(true);
+    }
+  }
+}
+
+// The place of the sample with this name in the list.
+function placeOf(name: string): number {
+  return SHOWN_SAMPLES.findIndex(([each]) => each === name);
 }
 
 // The form has closed.
@@ -921,5 +1039,121 @@ export const CancellingCreate: Story = {
       within(theHolder(canvasElement)).getByText(TITLE),
       'the title as it was',
     ).toBeVisible();
+  },
+};
+
+// Rename on a row opens CategoryFormModal for that category: "Rename category"
+// with its name, its colour and Save.
+export const OpeningRename: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const form = await openRename(canvasElement, RENT);
+    await expect(
+      within(form).getByLabelText(NAME_LABEL),
+      "the category's name",
+    ).toHaveValue(RENT);
+    await expect(pickedColoursOf(form), "the category's colour").toEqual([
+      RENT_COLOUR_SELECTED,
+    ]);
+    await expect(
+      within(form).getByRole('button', { name: SAVE }),
+      'the save button',
+    ).toBeVisible();
+  },
+};
+
+// Save closes the form, and the row shows the new name and the new colour in
+// its place, the rest of the table as it was.
+export const RenamingACategory: Story = {
+  play: async ({ canvasElement }) => {
+    const before = copyRows(await findTable(canvasElement));
+    release(canvasElement);
+
+    const form = await openRename(canvasElement, PETS);
+    const name = within(form).getByLabelText(NAME_LABEL);
+    await userEvent.clear(name);
+    await userEvent.type(name, NEW_NAME);
+    await userEvent.click(
+      within(form).getByRole('button', { name: FREE_COLOUR }),
+    );
+    await userEvent.click(within(form).getByRole('button', { name: SAVE }));
+
+    await expectNoForm(canvasElement);
+    await expectRenamedInPlace(
+      await findTable(canvasElement),
+      before,
+      placeOf(PETS),
+      NEW_NAME,
+      FREE_COLOUR_SHOWN,
+    );
+  },
+};
+
+// Cash under another name is still the Built-in category: it keeps its tag.
+export const RenamingCash: Story = {
+  play: async ({ canvasElement }) => {
+    const before = copyRows(await findTable(canvasElement));
+    release(canvasElement);
+
+    const form = await openRename(canvasElement, CASH);
+    const name = within(form).getByLabelText(NAME_LABEL);
+    await userEvent.clear(name);
+    await userEvent.type(name, NEW_CASH_NAME);
+    await userEvent.click(within(form).getByRole('button', { name: SAVE }));
+
+    await expectNoForm(canvasElement);
+    const table = await findTable(canvasElement);
+    await expectRenamedInPlace(
+      table,
+      before,
+      placeOf(CASH),
+      NEW_CASH_NAME,
+      CASH_COLOUR,
+    );
+    await expect(
+      readTexts(rowNamed(table, NEW_CASH_NAME).kind),
+      'its kind and its Built-in tag',
+    ).toEqual(['Variable', BUILT_IN]);
+  },
+};
+
+// The colour a recoloured category had is free again: once Groceries has
+// another, New category opens the empty create form with colour 1 picked.
+export const RecolouringFreesTheColour: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const form = await openRename(canvasElement, GROCERIES);
+    await userEvent.click(
+      within(form).getByRole('button', { name: FREE_COLOUR }),
+    );
+    await userEvent.click(within(form).getByRole('button', { name: SAVE }));
+    await expectNoForm(canvasElement);
+
+    await expectEmptyCreateForm(
+      await openForm(canvasElement),
+      GROCERIES_COLOUR_SELECTED,
+    );
+  },
+};
+
+// New category after a cancelled Rename opens the empty create form, not the
+// category renamed before.
+export const CreateAfterRename: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const form = await openRename(canvasElement, RENT);
+    await userEvent.click(within(form).getByRole('button', { name: CANCEL }));
+    await expectNoForm(canvasElement);
+
+    await expectEmptyCreateForm(
+      await openForm(canvasElement),
+      FREE_COLOUR_SELECTED,
+    );
   },
 };

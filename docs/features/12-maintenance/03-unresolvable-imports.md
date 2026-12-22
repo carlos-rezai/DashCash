@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # lint:deps fails on an import it cannot resolve
 
@@ -31,14 +31,22 @@ reports an unresolved import, stop and report it instead of exempting it.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the gate tests, and they fail for want of the rule.
-- [ ] `lint:deps` fails on a missing file, on a missing package and on the
+- [x] A RED commit adds the gate tests, and they fail for want of the rule.
+- [x] `lint:deps` fails on a missing file, on a missing package and on the
       config without `conditionNames`, each time naming the rule.
-- [ ] On the repository itself, `conditionNames` temporarily removed makes
+- [x] On the repository itself, `conditionNames` temporarily removed makes
       `npm run lint:deps` fail; the Notes record the result.
-- [ ] No existing rule is changed or widened.
-- [ ] `npm run lint:deps` and `npm run verify` are green.
+- [x] No existing rule is changed or widened.
+- [x] `npm run lint:deps` and `npm run verify` are green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+Proof on the repository, 2026-12-22: with `conditionNames` temporarily removed
+from `.dependency-cruiser.js`, `npm run lint:deps` exited 79 with 79 errors and
+0 warnings (363 modules, 1294 dependencies cruised), every one of them
+`not-to-unresolvable`: imports of `vitest`, and one of `vite/client`. With the
+option restored: exit 0, no violations.

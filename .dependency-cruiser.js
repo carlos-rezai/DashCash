@@ -39,6 +39,14 @@ const ladderRules = LADDER.slice(0, -1).map((layer, index) => ({
 export default {
   forbidden: [
     {
+      name: 'not-to-unresolvable',
+      comment:
+        'Every import resolves: no other rule can judge one that does not.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
       name: 'domain-imports-nothing-outside',
       comment:
         'packages/domain imports nothing outside itself: no other workspace, npm package or Node built-in.',

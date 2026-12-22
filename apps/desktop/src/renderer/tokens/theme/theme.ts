@@ -156,6 +156,8 @@ export const theme = {
     inputHover: 'color-mix(in srgb, #e9f1fa 45%, transparent)',
     // --sb-hover: the fill of a Segmented option under the pointer
     hover: 'color-mix(in srgb, #e9f1fa 6%, transparent)',
+    // styles.css, .table tbody tr:hover: the text colour at 4 %
+    tableRowHover: 'color-mix(in srgb, #e9f1fa 4%, transparent)',
     // Logo.dc.html: the mark and the wordmark of the light logo, drawn for a
     // light ground
     logoMarkLight: '#416180',

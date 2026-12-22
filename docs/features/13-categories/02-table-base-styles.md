@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Table base styles
 
@@ -62,18 +62,18 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Story** and fails on it; the RED checks pass.
-- [ ] **Stories**: the table's width, text size and collapsed borders; a
+- [x] A RED commit adds the **Story** and fails on it; the RED checks pass.
+- [x] **Stories**: the table's width, text size and collapsed borders; a
       header cell's size, case, spacing, colour, padding, divider and
       unbroken line in a narrow table; a cell's padding and line; left (the
       default) and right alignment of both by the position of the text; the
       body row's `:hover` rule at 4 %, and no tint on the header row.
-- [ ] `color.tableRowHover` is the only new **Token**.
-- [ ] The **Story** imports nothing from the **Layers** above tokens
+- [x] `color.tableRowHover` is the only new **Token**.
+- [x] The **Story** imports nothing from the **Layers** above tokens
       (`npm run lint:deps`); YearTable is unchanged.
-- [ ] Every style rule has a **Story** that fails without it; the
+- [x] Every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

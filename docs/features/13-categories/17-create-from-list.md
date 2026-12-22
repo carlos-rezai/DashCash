@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Create a category from the Categories page
 

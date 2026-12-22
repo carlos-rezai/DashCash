@@ -2,9 +2,10 @@ import type { ComponentProps } from 'react';
 import type { Category } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
@@ -72,6 +73,17 @@ const DELETE_AND_MERGE = 'Delete and merge';
 const CANNOT_BE_DELETED = 'Built-in category, cannot be deleted';
 const READ_ERROR = "Couldn't load your categories";
 const KIND_LABELS = ['Variable', 'Fixed', 'Income'];
+// The form New category opens: its name field and its two buttons.
+const NAME_LABEL = 'Name';
+const CREATE = 'Create';
+const CANCEL = 'Cancel';
+
+// The invented category a user creates beside the 17 samples: it gets the
+// first free colour, --sb-cat-18, and the kind the form starts with.
+const CREATED_NAME = 'Invented Books';
+const CREATED_COLOUR = '#2bc4cf';
+const CREATED_KIND = 'Variable';
+const TITLE_AFTER_CREATE = '18 categories';
 
 // The 17 samples as the table shows them, written out from store.js and
 // --sb-cat-1 to --sb-cat-17: name, swatch, kind, transactions, rules.
@@ -148,16 +160,24 @@ const TAKES_NO_PROPS: [keyof CategoryListProps] extends [never] ? true : false =
 // The Fake bridge of the running story.
 let bridge: FakeBridge | undefined;
 
-// The list's place in the canvas, as wide as the canvas. It holds the list out
-// of the pointer's reach while its resting colours are read: Chromium on Linux
-// can apply :hover without pointer movement.
-const RestingHolder = styled.div`
+// The list's place in the canvas, as wide as the canvas. While its resting
+// colours are read, it holds the list out of the pointer's reach: Chromium on
+// Linux can apply :hover without pointer movement.
+const Holder = styled.div`
   width: 100%;
-  pointer-events: none;
+
+  &[data-resting] {
+    pointer-events: none;
+  }
 `;
 
 function theHolder(canvasElement: HTMLElement): HTMLElement {
   return within(canvasElement).getByTestId('holder');
+}
+
+// Lets the pointer reach the list again.
+function release(canvasElement: HTMLElement): void {
+  theHolder(canvasElement).removeAttribute('data-resting');
 }
 
 // The table, once the provider has read the categories.
@@ -278,16 +298,52 @@ async function waitTwoFrames(): Promise<void> {
   }
 }
 
-// The list inside its provider, and beside it, never shown, the parts
+// Presses New category and returns the form, once it has opened, named by its
+// title.
+async function openForm(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(
+    within(theHolder(canvasElement)).getByRole('button', {
+      name: NEW_CATEGORY,
+    }),
+  );
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: NEW_CATEGORY }),
+      'New category opened the form',
+    ).not.toBeNull();
+  });
+  return within(canvasElement).getByRole('dialog', { name: NEW_CATEGORY });
+}
+
+// The form has closed.
+async function expectNoForm(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'the form closed',
+    ).toBeNull();
+  });
+}
+
+// How many categories:create requests the Fake bridge recorded.
+function countCreates(): number {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === 'categories:create',
+  ).length;
+}
+
+// The list inside its providers, and beside it, never shown, the parts
 // CategoryList.dc.html draws it from, for the comparison.
 function renderList() {
   return (
     <>
-      <RestingHolder data-testid="holder">
-        <CategoriesProvider>
-          <CategoryList />
-        </CategoriesProvider>
-      </RestingHolder>
+      <Holder data-testid="holder" data-resting="">
+        <SnackbarsProvider>
+          <CategoriesProvider>
+            <CategoryList />
+          </CategoriesProvider>
+        </SnackbarsProvider>
+      </Holder>
       <div hidden data-testid="card-reference">
         <Card kicker={KICKER} title={TITLE} padding="lg">
           {null}
@@ -770,5 +826,100 @@ export const OnlyCash: Story = {
       '0',
       '0',
     ]);
+  },
+};
+
+// New category opens CategoryFormModal for a new category: "New category" with
+// an empty name and Create. No form stands there before.
+export const OpeningCreate: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'no form before New category is pressed',
+    ).toBeNull();
+
+    const form = await openForm(canvasElement);
+    await expect(
+      within(form).getByLabelText(NAME_LABEL),
+      'an empty name',
+    ).toHaveValue('');
+    await expect(
+      within(form).getByRole('button', { name: CREATE }),
+      'the create button',
+    ).toBeVisible();
+  },
+};
+
+// Create closes the form and adds the category's row at the end, with 0
+// transactions and 0 rules, after the 17 rows as they were; the title counts
+// it.
+export const CreatingACategory: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    release(canvasElement);
+    const before = rowsOf(table).map(({ row }) => row.cloneNode(true));
+
+    const form = await openForm(canvasElement);
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), CREATED_NAME);
+    await userEvent.click(within(form).getByRole('button', { name: CREATE }));
+
+    await expectNoForm(canvasElement);
+    await expect(countCreates(), 'one create').toBe(1);
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(rows, 'one row more').toHaveLength(before.length + 1);
+    for (const [index, copy] of before.entries()) {
+      await expect(
+        rows[index]?.row.isEqualNode(copy),
+        `row ${String(index)} as it was`,
+      ).toBe(true);
+    }
+
+    const created = rows.at(-1);
+    if (created === undefined) {
+      throw new Error('no row');
+    }
+    await expect(created.name.textContent, 'the new name').toBe(CREATED_NAME);
+    await expect(
+      getComputedStyle(swatchOf(created.name)).backgroundColor,
+      'the new swatch',
+    ).toBe(readComputedColour(CREATED_COLOUR));
+    await expect(readTexts(created.kind), 'its kind alone').toEqual([
+      CREATED_KIND,
+    ]);
+    await expect(created.transactions.textContent, '0 transactions').toBe('0');
+    await expect(created.rules.textContent, '0 rules').toBe('0');
+
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE_AFTER_CREATE),
+      'the title counts it',
+    ).toBeVisible();
+  },
+};
+
+// Cancel closes the form with the table and its title as they were and nothing
+// created.
+export const CancellingCreate: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    release(canvasElement);
+    const before = table.cloneNode(true);
+
+    const form = await openForm(canvasElement);
+    await userEvent.type(within(form).getByLabelText(NAME_LABEL), CREATED_NAME);
+    await userEvent.click(within(form).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+    await waitTwoFrames();
+    await expect(countCreates(), 'nothing created').toBe(0);
+    await expect(
+      (await findTable(canvasElement)).isEqualNode(before),
+      'the table as it was',
+    ).toBe(true);
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title as it was',
+    ).toBeVisible();
   },
 };

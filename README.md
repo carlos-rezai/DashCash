@@ -46,9 +46,9 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Every component has a story | script | CI | 06 |
 | Coverage on changed lines | Vitest coverage | CI | 06 |
 | End-to-end tests | Playwright driving the Electron app | CI | 04 |
-| Visual regression | Playwright screenshots of Storybook | CI | 24 |
-| Release from CI only | tag → build once → draft release → publish | CI | 24 |
-| SBOM per release | `npm sbom` | release | 24 |
+| Visual regression | Playwright screenshots of Storybook | CI | 25 |
+| Release from CI only | tag → build once → draft release → publish | CI | 25 |
+| SBOM per release | `npm sbom` | release | 25 |
 | Flaky tests quarantined with expiry | quarantine file + expiry check | CI, daily | 04 |
 | License allowlist | script: lockfile licences against `quality/license-allowlist.json` | CI | 02 |
 | Mutation testing | StrykerJS on `packages/domain`, `scripts/` and `gates/` | pull request and nightly, ratchet | 03 |

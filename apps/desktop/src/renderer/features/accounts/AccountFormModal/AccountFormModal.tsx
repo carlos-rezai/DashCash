@@ -114,7 +114,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const invalid = name.trim() === '' || balanceToday === null;
 
   function save() {
-    if (saving.current || balanceToday === null || name.trim() === '') {
+    if (saving.current || invalid) {
       return;
     }
     saving.current = true;

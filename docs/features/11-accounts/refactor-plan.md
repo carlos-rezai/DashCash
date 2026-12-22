@@ -100,7 +100,7 @@ run**.
 - [x] 14 even the api import names in use accounts
 - [x] 15 read the accounts in one place
 - [x] 16 pin that a pending save blocks the delete
-- [ ] 17 write the invalid rule once in the form
+- [x] 17 write the invalid rule once in the form
 - [ ] 18 fix the stale comments in the account form
 - [ ] 19 settle account writes in one place
 - [ ] 20 fix the tile comment in the list styles

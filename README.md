@@ -87,7 +87,7 @@ Folder structure, file naming and commit rules are in [docs/conventions.md](docs
 
 ## Getting started
 
-Requirements: Node (version in `.nvmrc`), npm.
+Requirements: Node (the range in `package.json`; CI uses the exact version in `.nvmrc`), npm.
 
 ```bash
 npm ci               # installs the Electron binary and Chromium for the Story tests, through the postinstall script

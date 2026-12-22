@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # engines.node as a range within the major
 
@@ -35,12 +35,24 @@ its gate stay as they are: the Node rule still covers both files.
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the gate test, and it fails on `24.23.0`.
-- [ ] Every failing sample above is reported.
-- [ ] `.nvmrc` is unchanged, and `engines.node` is `>=24.23.0 <25`.
-- [ ] A clean `npm ci` succeeds and leaves `package-lock.json` unchanged.
-- [ ] `npm run verify` is green, the Renovate gate included.
+- [x] A RED commit changes the gate test, and it fails on `24.23.0`.
+- [x] Every failing sample above is reported.
+- [x] `.nvmrc` is unchanged, and `engines.node` is `>=24.23.0 <25`.
+- [x] A clean `npm ci` succeeds and leaves `package-lock.json` unchanged.
+- [x] `npm run verify` is green, the Renovate gate included.
 
 ## Blocked by
 
 - Blocked by `04-install-script-allowlist.md` (both change `package.json`)
+
+## Notes
+
+- The comparison is `findNodeRangeProblems` in
+  `gates/verifyScripts/nodeRange/`; it compares versions with `localeCompare`
+  and `numeric: true`, so no dependency was added.
+- Clean install: in a fresh local clone in a temporary folder outside the
+  repository, with the changed `package.json` and `package-lock.json` copied
+  in, `npm ci` exited 0 on Node 24.23.0 and `package-lock.json` had the same
+  git object hash before and after. The clone was deleted afterwards.
+- Mutation run limited to `nodeRange.ts`: score 100.00, 69 mutants, all
+  killed, no survivors.

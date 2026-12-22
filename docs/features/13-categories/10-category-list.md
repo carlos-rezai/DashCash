@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryList
 
@@ -70,21 +70,21 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: the 17 samples in order under "17 categories", with their
+- [x] **Stories**: the 17 samples in order under "17 categories", with their
       swatch colours, kind tags, counts and rules; a count shown as "1.234";
       Cash alone under "1 category" with 0 and 0; Cash's "Built-in" tag and
       its disabled button with its title, every other row's enabled with
       "Delete and merge"; loading (nothing); a failed read (the Snackbar, no
       card).
-- [ ] The counts' right alignment and the actions column are checked by
+- [x] The counts' right alignment and the actions column are checked by
       position, never by a computed keyword.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every style rule has a **Story**
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every style rule has a **Story**
       that fails without it, and a prototype rule that changes nothing
       visible is left out and listed in this ticket's Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -100,3 +100,8 @@ the RED report lists the ones left.
 
 - `style="font-size: 14px;"` on the prototype's table repeats the 14 px of
   the base styles, so it is left out.
+- No other prototype rule is left out.
+- The unnamed column's head cell is a `td` with the head-cell styles, not
+  the prototype's `th`, and looks the same. The **Accessibility check** asks
+  a `th` for text inside it, which an `aria-label` on the cell does not
+  give and which the column header must not show.

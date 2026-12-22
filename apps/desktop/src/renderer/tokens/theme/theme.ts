@@ -382,6 +382,11 @@ export const theme = {
     // AccountFormModal.dc.html: the gap between the delete confirmation's
     // alert icon and its warning
     accountFormAlertGap: '10px',
+    // CategoryList.dc.html: the gap between a swatch and its name, between a
+    // row's tags, and between its buttons
+    categoryListSwatchGap: '10px',
+    categoryListTagGap: '4px',
+    categoryListActionsGap: '2px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -459,6 +464,8 @@ export const theme = {
     accountListTileMinHeight: '330px',
     // LoadingOverlay.dc.html: the least width of the overlay's panel
     loadingOverlayMinWidth: '280px',
+    // CategoryList.dc.html: the width of the column of a row's buttons
+    categoryListActionsWidth: '72px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

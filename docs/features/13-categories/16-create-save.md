@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # CategoryFormModal, create save
 
@@ -53,20 +53,20 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/createCategory` unit test and the
+- [x] A RED commit adds the `api/createCategory` unit test and the
       **Stories** (modal, provider), and fails on them; the RED checks pass.
-- [ ] `createCategory` sends the draft it is given on `categories:create` and
+- [x] `createCategory` sends the draft it is given on `categories:create` and
       returns the **Bridge**'s promise itself.
-- [ ] Modal **Stories**: the exact draft, its name trimmed, with a picked
+- [x] Modal **Stories**: the exact draft, its name trimmed, with a picked
       colour and a picked kind in one `categories:create`, then `onClose`
       once.
-- [ ] Modal **Stories**: a rejected write keeps the form as entered and shows
+- [x] Modal **Stories**: a rejected write keeps the form as entered and shows
       "Couldn't create the category"; the retry that succeeds removes it; a
       second press while pending records no second request.
-- [ ] Provider **Stories**: `createCategory` re-reads the list; a rejected
+- [x] Provider **Stories**: `createCategory` re-reads the list; a rejected
       write rejects; a failed re-read sets `failed` and still resolves.
-- [ ] The **Accessibility check** passes.
-- [ ] `npm run verify` is green.
+- [x] The **Accessibility check** passes.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

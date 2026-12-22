@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -35,10 +36,18 @@ const DEFAULT_KIND: CategoryKind = 'variable';
 const CROSSED_OUT_HINT =
   'Crossed-out colours are taken; deleting a category frees its colour.';
 
+// The snackbar key and title of the error a rejected create shows; a later
+// success dismisses it.
+const CREATE_ERROR = {
+  key: 'categories-create',
+  title: "Couldn't create the category",
+};
+
 // The form of a new category, in its Modal. It holds its own values, so each
 // opening, which mounts it afresh, starts from the empty ones.
 function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
-  const { categories } = useCategories();
+  const { categories, createCategory } = useCategories();
+  const settle = useSettleWrite();
   const [name, setName] = useState('');
   const [colour, setColour] = useState(() => pickNewColour(categories));
   const [kind, setKind] = useState<CategoryKind>(DEFAULT_KIND);
@@ -49,6 +58,14 @@ function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
     owner && areAllColoursTaken(categories)
       ? `All ${String(CATEGORY_COLOURS.length)} colours are in use. Sharing with ${owner.name}.`
       : CROSSED_OUT_HINT;
+
+  function create() {
+    settle(
+      () => createCategory({ name: name.trim(), colour, kind }),
+      CREATE_ERROR,
+      onClose,
+    );
+  }
 
   return (
     <Modal open title="New category" onClose={onClose}>
@@ -83,6 +100,7 @@ function CategoryForm({ onClose }: Pick<CategoryFormModalProps, 'onClose'>) {
           icon="check"
           label="Create"
           disabled={name.trim() === ''}
+          onClick={create}
         />
       </Actions>
     </Modal>

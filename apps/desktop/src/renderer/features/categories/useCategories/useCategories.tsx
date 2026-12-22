@@ -1,40 +1,69 @@
-import type { Category } from '@dashcash/contract';
+import type { Category, CategoryDraft } from '@dashcash/contract';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from 'react';
+import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
 
-type CategoriesState = {
+type CategoriesRead = {
   status: 'loading' | 'ready' | 'failed';
   categories: Category[];
 };
 
-const LOADING: CategoriesState = { status: 'loading', categories: [] };
-const FAILED: CategoriesState = { status: 'failed', categories: [] };
+type CategoriesState = CategoriesRead & {
+  // Stores the category, then re-reads the list. It resolves once both have
+  // settled and rejects only when the write rejects; a failed re-read sets
+  // the status to failed.
+  createCategory: (draft: CategoryDraft) => Promise<void>;
+};
+
+const LOADING: CategoriesRead = { status: 'loading', categories: [] };
+const FAILED: CategoriesRead = { status: 'failed', categories: [] };
 
 const CategoriesContext = createContext<CategoriesState | null>(null);
 
 type CategoriesProviderProps = { children: ReactNode };
 
-// Reads the categories at mount: loading until that read settles, then ready
-// with the list, or failed.
+// Reads the categories at mount and again after each write: loading until the
+// first read settles, then ready with the list, or failed.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
-  const [state, setState] = useState<CategoriesState>(LOADING);
+  const [read, setRead] = useState<CategoriesRead>(LOADING);
 
-  useEffect(() => {
-    void listCategories().then(
+  // The read at mount and after a write: it never rejects, a failed read sets
+  // failed.
+  const readCategories = useCallback(async (): Promise<void> => {
+    await listCategories().then(
       (categories) => {
-        setState({ status: 'ready', categories });
+        setRead({ status: 'ready', categories });
       },
       () => {
-        setState(FAILED);
+        setRead(FAILED);
       },
     );
   }, []);
+
+  useEffect(() => {
+    void readCategories();
+  }, [readCategories]);
+
+  const createCategory = useCallback(
+    async (draft: CategoryDraft): Promise<void> => {
+      await sendCreate(draft);
+      await readCategories();
+    },
+    [readCategories],
+  );
+
+  const state = useMemo(
+    () => ({ ...read, createCategory }),
+    [read, createCategory],
+  );
 
   return (
     <CategoriesContext.Provider value={state}>

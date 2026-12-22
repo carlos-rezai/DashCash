@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Category colours
 
@@ -53,14 +53,14 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks
+- [x] A RED commit adds the domain tests and fails on them; the RED checks
       pass.
-- [ ] Tests: the 40 colours in order; `isCategoryColour` true for 1 and 40,
+- [x] Tests: the 40 colours in order; `isCategoryColour` true for 1 and 40,
       false for 0, 41, 1.5, `NaN`, `'1'` and `undefined`; the exact order of
       `COLOURS_BY_HUE` above, each colour once.
-- [ ] No colour value and no hue in `packages/domain`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `npm run verify` is green.
+- [x] No colour value and no hue in `packages/domain`.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

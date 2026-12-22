@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # Exact heading checks in the Import and Dashboard end-to-end tests
 
@@ -29,14 +29,35 @@ No gate file changes.
 
 ## Acceptance criteria
 
-- [ ] All four heading locators have `exact: true`; nothing else in the two
+- [x] All four heading locators have `exact: true`; nothing else in the two
       specs changes.
-- [ ] The Notes record, per check, the temporary break and the result before
+- [x] The Notes record, per check, the temporary break and the result before
       and after the change.
-- [ ] The reviewer has repeated at least one temporary break, and restored it
+- [x] The reviewer has repeated at least one temporary break, and restored it
       with `git status --porcelain` empty.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+The temporary break, the same for all four checks: `title="Import overview"` in
+`ImportPage.tsx` and `title="Dashboard overview"` in `DashboardPage.tsx`,
+followed by `npm run build`. With the unchanged specs both tests passed against
+this build, so none of the four checks noticed the wrong heading.
+
+| Check | Break | Before the change | After the change |
+| --- | --- | --- | --- |
+| 1. `reopen-last-page`, "the Import Page before the relaunch" | "Import overview" | passes | fails, heading not found |
+| 2. `reopen-last-page`, "the Import heading after the relaunch" | "Import overview", with `exact: true` taken off check 1 | passes | fails, heading not found |
+| 3. `start-app`, the Dashboard heading's visibility | "Dashboard overview" | passes | fails, heading not found |
+| 4. `start-app`, the locator whose computed style is read | "Dashboard overview", with `exact: true` taken off check 3 | passes | fails, test timeout waiting for the heading in `locator.evaluate` |
+
+To reach checks 2 and 4, the `exact: true` of the earlier check in the same test
+was temporarily removed. Afterwards both options and both titles were restored,
+the app was rebuilt, and all end-to-end tests passed.
+
+The reviewer repeated the breaks of checks 1 and 2 with the same results, and
+restored them.

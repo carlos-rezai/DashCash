@@ -76,7 +76,7 @@ test('Reopen on the last page', async ({ app, window, relaunch }) => {
   const nav = window.getByRole('navigation', { name: NAV_NAME });
   await nav.getByRole('button', { name: IMPORT, exact: true }).click();
   await expect(
-    window.getByRole('heading', { level: 1, name: IMPORT }),
+    window.getByRole('heading', { level: 1, name: IMPORT, exact: true }),
     'the Import Page before the relaunch',
   ).toBeVisible();
 
@@ -138,7 +138,11 @@ test('Reopen on the last page', async ({ app, window, relaunch }) => {
     name: NAV_NAME,
   });
   await expect(
-    reopened.window.getByRole('heading', { level: 1, name: IMPORT }),
+    reopened.window.getByRole('heading', {
+      level: 1,
+      name: IMPORT,
+      exact: true,
+    }),
     'the Import heading after the relaunch',
   ).toBeVisible();
   await expect(

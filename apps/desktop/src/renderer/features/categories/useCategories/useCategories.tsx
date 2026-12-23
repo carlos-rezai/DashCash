@@ -1,6 +1,7 @@
 import type {
   Category,
   CategoryDraft,
+  CategoryMerge,
   CategoryUpdate,
 } from '@dashcash/contract';
 import {
@@ -14,6 +15,7 @@ import {
 } from 'react';
 import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
+import { mergeCategory as sendMerge } from '../api/mergeCategory/mergeCategory.ts';
 import { updateCategory as sendUpdate } from '../api/updateCategory/updateCategory.ts';
 
 type CategoriesRead = {
@@ -28,6 +30,9 @@ type CategoriesState = CategoriesRead & {
   createCategory: (draft: CategoryDraft) => Promise<void>;
   // Stores the rename, then re-reads the list, settling as createCategory does.
   updateCategory: (update: CategoryUpdate) => Promise<void>;
+  // Merges a category into its replacement, then re-reads the list, settling as
+  // createCategory does.
+  mergeCategory: (merge: CategoryMerge) => Promise<void>;
 };
 
 const LOADING: CategoriesRead = { status: 'loading', categories: [] };
@@ -75,9 +80,17 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     [readCategories],
   );
 
+  const mergeCategory = useCallback(
+    async (merge: CategoryMerge): Promise<void> => {
+      await sendMerge(merge);
+      await readCategories();
+    },
+    [readCategories],
+  );
+
   const state = useMemo(
-    () => ({ ...read, createCategory, updateCategory }),
-    [read, createCategory, updateCategory],
+    () => ({ ...read, createCategory, updateCategory, mergeCategory }),
+    [read, createCategory, updateCategory, mergeCategory],
   );
 
   return (

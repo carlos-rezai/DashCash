@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
@@ -21,10 +22,18 @@ type MergeFormProps = {
   onClose: () => void;
 };
 
+// The snackbar key and title of the error a rejected merge shows; a later
+// success under the same key dismisses it.
+const MERGE_ERROR = {
+  key: 'categories-merge',
+  title: "Couldn't delete the category",
+};
+
 // The dialog of one category. It holds the picked replacement, so each mount
 // starts with none.
 function MergeForm({ category, onClose }: MergeFormProps) {
-  const { categories } = useCategories();
+  const { categories, mergeCategory } = useCategories();
+  const settle = useSettleWrite();
   const { color } = useTheme();
   const [replacementId, setReplacementId] = useState('');
 
@@ -41,6 +50,16 @@ function MergeForm({ category, onClose }: MergeFormProps) {
       label: each.name,
       color: color.category[each.colour],
     }));
+
+  // The re-read after a merge removes the category, and the dialog with it;
+  // onClose is still called.
+  function submit() {
+    settle(
+      () => mergeCategory({ id: category.id, replacementId }),
+      MERGE_ERROR,
+      onClose,
+    );
+  }
 
   return (
     <Modal
@@ -66,6 +85,7 @@ function MergeForm({ category, onClose }: MergeFormProps) {
           icon="merge"
           label="Delete and merge"
           disabled={replacementId === ''}
+          onClick={submit}
         />
       </Actions>
     </Modal>

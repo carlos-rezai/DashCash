@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { Category } from '@dashcash/contract';
+import type { Category, Channel } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -92,6 +92,8 @@ const SAVE = 'Save';
 // it, --sb-cat-18, as the picker names it and as the swatch shows it.
 const NEW_NAME = 'Invented Animals';
 const NEW_CASH_NAME = 'Invented Coins';
+// Typed in a dialog opened while an earlier write is pending.
+const LATER_NAME = 'Invented Trains';
 const FREE_COLOUR = 'Colour 18';
 const FREE_COLOUR_SHOWN = '#2bc4cf';
 // What the picker names the value: Rent's own colour, the first free one
@@ -525,6 +527,53 @@ function countCreates(): number {
 
 function countMerges(): number {
   return countRequests('categories:merge');
+}
+
+// The sample categories, with the requests on this Channel held until
+// finishWrite lets them go.
+function holdWritesOn(channel: Channel): () => void {
+  return () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { pending: [channel] });
+  };
+}
+
+// Lets the write held on this Channel finish, and returns once the list has
+// been read again and painted.
+async function finishWrite(channel: Channel): Promise<void> {
+  bridge?.release(channel);
+  await waitFor(async () => {
+    await expect(countRequests('categories:list'), 'read again').toBe(2);
+  });
+  await waitTwoFrames();
+}
+
+// Puts this name in the form's Name field and returns the field.
+async function typeName(form: HTMLElement, name: string): Promise<HTMLElement> {
+  const field = within(form).getByLabelText(NAME_LABEL);
+  await userEvent.clear(field);
+  await userEvent.type(field, name);
+  return field;
+}
+
+// Saves the category with this name under a new one through its Rename form,
+// and returns that form.
+async function saveRename(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<HTMLElement> {
+  const form = await openRename(canvasElement, name);
+  await typeName(form, NEW_NAME);
+  await userEvent.click(within(form).getByRole('button', { name: SAVE }));
+  return form;
+}
+
+// Closes the dialog with its Cancel.
+async function cancel(
+  canvasElement: HTMLElement,
+  dialog: HTMLElement,
+): Promise<void> {
+  await userEvent.click(within(dialog).getByRole('button', { name: CANCEL }));
+  await expectNoForm(canvasElement);
 }
 
 // The list inside its providers, and beside it, never shown, the parts
@@ -1465,5 +1514,130 @@ export const SavingKeepsMerge: Story = {
     await expect(replacement, 'the picked replacement').toHaveDisplayValue(
       GROCERIES,
     );
+  },
+};
+
+// A Rename form cancelled while its save is pending is gone for good: the save,
+// once finished, leaves the next form open with what was typed in it.
+export const LateRenameKeepsTheNextRename: Story = {
+  beforeEach: holdWritesOn('categories:update'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    await cancel(canvasElement, await saveRename(canvasElement, PETS));
+
+    const next = await openRename(canvasElement, RENT);
+    const name = await typeName(next, LATER_NAME);
+    await finishWrite('categories:update');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(LATER_NAME);
+  },
+};
+
+// The same for the form of the same category: it was opened anew.
+export const LateRenameKeepsTheSameRenameReopened: Story = {
+  beforeEach: holdWritesOn('categories:update'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    await cancel(canvasElement, await saveRename(canvasElement, PETS));
+
+    const next = await openRename(canvasElement, PETS);
+    const name = await typeName(next, LATER_NAME);
+    await finishWrite('categories:update');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(LATER_NAME);
+  },
+};
+
+// And for the create form: two forms for a new category are two forms.
+export const LateCreateKeepsTheNextCreate: Story = {
+  beforeEach: holdWritesOn('categories:create'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    const form = await openForm(canvasElement);
+    await typeName(form, CREATED_NAME);
+    await userEvent.click(within(form).getByRole('button', { name: CREATE }));
+    await cancel(canvasElement, form);
+
+    const next = await openForm(canvasElement);
+    const name = await typeName(next, LATER_NAME);
+    await finishWrite('categories:create');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(LATER_NAME);
+  },
+};
+
+// A cancelled Delete and merge dialog whose merge is pending leaves the next
+// one open with its replacement picked.
+export const LateMergeKeepsTheNextMerge: Story = {
+  beforeEach: holdWritesOn('categories:merge'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    const dialog = await openMerge(canvasElement, PETS);
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(REPLACEMENT),
+      CASH,
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
+    );
+    await cancel(canvasElement, dialog);
+
+    const next = await openMerge(canvasElement, RENT);
+    const replacement = within(next).getByLabelText(REPLACEMENT);
+    await userEvent.selectOptions(replacement, GROCERIES);
+    await finishWrite('categories:merge');
+
+    await expect(next, 'the next dialog still open').toBeInTheDocument();
+    await expect(replacement, 'the picked replacement').toHaveDisplayValue(
+      GROCERIES,
+    );
+  },
+};
+
+// The form need not be cancelled: a Rename opened over one whose save is
+// pending is another form, and stays when that save finishes.
+export const LateSaveKeepsARenameOpenedOverIt: Story = {
+  beforeEach: holdWritesOn('categories:update'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    await saveRename(canvasElement, PETS);
+
+    const next = await openRename(canvasElement, RENT);
+    await expect(
+      within(next).getByLabelText(NAME_LABEL),
+      "Rent's form",
+    ).toHaveValue(RENT);
+    const name = await typeName(next, LATER_NAME);
+    await finishWrite('categories:update');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(LATER_NAME);
+  },
+};
+
+// New category pressed again under its open form keeps that form, so the
+// create it sent still closes it.
+export const NewCategoryAgainKeepsTheForm: Story = {
+  beforeEach: holdWritesOn('categories:create'),
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    const form = await openForm(canvasElement);
+    const name = await typeName(form, CREATED_NAME);
+    await userEvent.click(within(form).getByRole('button', { name: CREATE }));
+
+    await expect(await openForm(canvasElement), 'the same form').toBe(form);
+    await expect(name, 'the typed name').toHaveValue(CREATED_NAME);
+    await finishWrite('categories:create');
+
+    await expectNoForm(canvasElement);
   },
 };

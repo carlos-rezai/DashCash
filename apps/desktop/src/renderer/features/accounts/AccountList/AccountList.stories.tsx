@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
+import type { Channel } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -125,6 +126,8 @@ const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
 const DELETE = 'Delete';
 const DELETE_TITLE = 'Delete account';
 const DELETE_ACCOUNT = 'Delete account';
+// The confirmation has no Cancel; the modal's own button closes it.
+const CLOSE = 'Close';
 
 // SPEC section 3: AccountList's one prop, required, taking the account's id.
 // Typecheck fails when it goes, another is added, or it turns optional.
@@ -352,6 +355,29 @@ async function openEdit(canvasElement: HTMLElement): Promise<HTMLElement> {
     ).not.toBeNull();
   });
   return within(canvasElement).getByRole('dialog', { name: EDIT_TITLE });
+}
+
+// The sample accounts, with the requests on this Channel held until
+// finishWrite lets them go.
+function holdWritesOn(channel: Channel): () => void {
+  return () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, { pending: [channel] });
+  };
+}
+
+// Lets the write held on this Channel finish, and returns once the list has
+// been read again and painted.
+async function finishWrite(channel: Channel): Promise<void> {
+  bridge?.release(channel);
+  await waitFor(async () => {
+    await expect(
+      (bridge?.requests ?? []).filter(
+        (request) => request.channel === 'accounts:list',
+      ),
+      'read again',
+    ).toHaveLength(2);
+  });
+  await waitTwoFrames();
 }
 
 // Every item of the grid equals its copy taken before, node for node.
@@ -1046,5 +1072,60 @@ export const ClosingEdit: Story = {
       args.onOpenAccount,
       'no account opened',
     ).not.toHaveBeenCalled();
+  },
+};
+
+// An edit form cancelled while its save is pending is gone for good: the save,
+// once finished, leaves the New account form opened after it.
+export const LateSaveKeepsNewAccount: Story = {
+  beforeEach: holdWritesOn('accounts:update'),
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const edit = await openEdit(canvasElement);
+    await userEvent.click(
+      within(edit).getByRole('button', { name: SAVE_CHANGES }),
+    );
+    await userEvent.click(within(edit).getByRole('button', { name: CANCEL }));
+    await expectNoForm(canvasElement);
+
+    await userEvent.click(tile);
+    const next = await findForm(canvasElement);
+    const name = within(next).getByLabelText(NAME_LABEL);
+    await userEvent.type(name, CREATED_NAME);
+    await finishWrite('accounts:update');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(CREATED_NAME);
+  },
+};
+
+// The same for a delete whose confirmation was closed while it is pending.
+export const LateDeleteKeepsNewAccount: Story = {
+  beforeEach: holdWritesOn('accounts:delete'),
+  play: async ({ canvasElement }) => {
+    const tile = await findTile(canvasElement);
+    release(canvasElement);
+    const edit = await openEdit(canvasElement);
+    await userEvent.click(within(edit).getByRole('button', { name: DELETE }));
+    const confirmation = await within(canvasElement).findByRole('dialog', {
+      name: DELETE_TITLE,
+    });
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: DELETE_ACCOUNT }),
+    );
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: CLOSE }),
+    );
+    await expectNoForm(canvasElement);
+
+    await userEvent.click(tile);
+    const next = await findForm(canvasElement);
+    const name = within(next).getByLabelText(NAME_LABEL);
+    await userEvent.type(name, CREATED_NAME);
+    await finishWrite('accounts:delete');
+
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(CREATED_NAME);
   },
 };

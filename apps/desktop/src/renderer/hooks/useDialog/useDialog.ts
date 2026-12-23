@@ -1,21 +1,27 @@
 import { useState } from 'react';
 
+// One opening of a dialog. Its identity tells two openings for one id apart.
+type Opening = { id: string };
+
 // What a dialog is open for: the id of what it shows, '' for a new one, and
-// null while it is closed. close() closes whatever is open.
+// null while it is closed. open() for the id it is already open for keeps that
+// opening. close() closes the opening of the render that handed it out, and
+// does nothing once another one is open: a write that finishes late leaves a
+// later dialog alone.
 export function useDialog(): {
   openFor: string | null;
   open: (id: string) => void;
   close: () => void;
 } {
-  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [opening, setOpening] = useState<Opening | null>(null);
 
   return {
-    openFor,
+    openFor: opening?.id ?? null,
     open: (id) => {
-      setOpenFor(id);
+      setOpening((current) => (current?.id === id ? current : { id }));
     },
     close: () => {
-      setOpenFor(null);
+      setOpening((current) => (current === opening ? null : current));
     },
   };
 }

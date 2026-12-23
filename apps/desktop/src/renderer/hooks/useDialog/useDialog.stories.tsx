@@ -1,16 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useRef } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { useDialog } from './useDialog.ts';
 
 // The proof of the hook that holds what a dialog is open for: a small consumer
-// opens and closes it, and shows what it is open for as text. The file imports
-// nothing from the Layers above tokens, as useSettleWrite.stories does.
+// opens and closes it, keeps a close for later as a pending write does, and
+// shows what it is open for as text. The file imports nothing from the Layers
+// above tokens, as useSettleWrite.stories does.
 
 // The consumer's buttons and what it opens them for.
 const OPEN_FIRST = 'Open the first';
 const OPEN_SECOND = 'Open the second';
 const OPEN_NEW = 'Open a new one';
 const CLOSE = 'Close';
+const KEEP_CLOSE = 'Keep this close';
+const CALL_KEPT_CLOSE = 'Call the kept close';
 const FIRST_ID = 'invented-first';
 const SECOND_ID = 'invented-second';
 
@@ -23,6 +27,7 @@ function openFor(id: string): string {
 
 function DialogOpener() {
   const dialog = useDialog();
+  const keptClose = useRef<(() => void) | null>(null);
   return (
     <div>
       <button
@@ -56,6 +61,22 @@ function DialogOpener() {
         }}
       >
         {CLOSE}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          keptClose.current = dialog.close;
+        }}
+      >
+        {KEEP_CLOSE}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          keptClose.current?.();
+        }}
+      >
+        {CALL_KEPT_CLOSE}
       </button>
       <p role="status">
         {dialog.openFor === null ? CLOSED : openFor(dialog.openFor)}
@@ -126,6 +147,37 @@ export const ClosedAgain: Story = {
     await expectShown(canvasElement, openFor(FIRST_ID));
 
     await press(canvasElement, CLOSE);
+
+    await expectShown(canvasElement, CLOSED);
+  },
+};
+
+// A close closes the opening it was handed out for alone: kept from the first
+// one, it leaves a second opening for the same id open.
+export const KeptCloseLeavesTheNextOpening: Story = {
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, OPEN_FIRST);
+    await press(canvasElement, KEEP_CLOSE);
+    await press(canvasElement, CLOSE);
+    await press(canvasElement, OPEN_FIRST);
+    await expectShown(canvasElement, openFor(FIRST_ID));
+
+    await press(canvasElement, CALL_KEPT_CLOSE);
+
+    await expectShown(canvasElement, openFor(FIRST_ID));
+  },
+};
+
+// Opening for the id it is already open for keeps the opening, so a close kept
+// from before still closes it.
+export const OpeningAgainKeepsTheOpening: Story = {
+  play: async ({ canvasElement }) => {
+    await press(canvasElement, OPEN_FIRST);
+    await press(canvasElement, KEEP_CLOSE);
+    await press(canvasElement, OPEN_FIRST);
+    await expectShown(canvasElement, openFor(FIRST_ID));
+
+    await press(canvasElement, CALL_KEPT_CLOSE);
 
     await expectShown(canvasElement, CLOSED);
   },

@@ -87,7 +87,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 13 add a hook for what a dialog is open for
 - [x] 14 use the dialog hook in the category list
 - [x] 15 use the dialog hook in the account list
-- [ ] 16 keep a later dialog open after a save
+- [x] 16 keep a later dialog open after a save
 
 ### What each step does
 

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The coverage gate leaves out thin entry blocks
 
@@ -43,3 +43,31 @@ to pin something new.
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+`findCoverageViolations` gets one new, optional last parameter: the text of the
+changed files by path, `ReadonlyMap<string, string>`, empty by default. A file
+without a text has no block to leave out, so forgetting it only makes the gate
+stricter. `checkCoverage` keeps its signature. Until the parameter exists,
+`npm run typecheck` fails on the three calls that pass it.
+
+A checked-out file has LF (`.gitattributes`), but an untracked one can have CRLF,
+so the line end is not part of the line; a trailing space is.
+
+The cases that pass from the start were proved with a temporary implementation in
+`checkCoverage.ts`, removed afterwards. As the ticket describes it, every new
+case passed. Broken in one way at a time, these failed:
+
+| Temporary break | Failing cases |
+| --- | --- |
+| A block in any folder is left out | the three outside `scripts/` |
+| A path that contains `scripts/` is enough | `apps/desktop/scripts/` |
+| A body of four lines is left out | both of four lines, the long block in the sample repository |
+| Blank and comment lines are not counted | four lines, a comment and a blank one among them |
+| Lines are trimmed before the comparison | start and closing line with indentation, with a space behind it, a nested closing brace |
+| The start line only has to contain the text | indentation, comment, comment or space behind it |
+| The start line only has to name `import.meta.main` | all six start lines, both other conditions among them |
+| The closing line only has to start with `}` | closing brace with a comment or a space behind it |
+| A block without its closing line ends with the file | all four unclosed blocks |
+| A file whose changed lines are all left out is dropped | the script no report lists |

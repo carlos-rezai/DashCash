@@ -156,7 +156,7 @@
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Changed lines** (new) | The lines of **Shipping code** added or changed between the merge base with `origin/main` and the working tree, plus every line of an untracked file. | Diff, patch, branch range |
-| **Changed-lines coverage** (new) | The share of coverable **Changed lines** that the unit tests or the **Story tests** run. | Patch coverage, diff coverage |
+| **Changed-lines coverage** (updated) | The share of coverable **Changed lines** that the unit tests or the **Story tests** run. One exception: the `if (import.meta.main)` block of a file under `scripts/` is left out when its body has at most three lines, because it runs only in a process of its own; a longer block counts in full. | Patch coverage, diff coverage |
 | **Coverage threshold** (new) | The lowest **Changed-lines coverage** that **Verify** passes with, kept in a file in `quality/`; it is only ever raised. | Minimum coverage, coverage target |
 
 ## Desktop app

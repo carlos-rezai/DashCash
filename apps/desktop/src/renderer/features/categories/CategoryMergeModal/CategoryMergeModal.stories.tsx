@@ -270,7 +270,7 @@ const Holder = styled.div`
   }
 `;
 
-// Its content once the categories are read, as CategoryList, which will own
+// Its content once the categories are read, as CategoryList, which owns
 // the modal, renders nothing before.
 function WhenReady({
   resting = false,

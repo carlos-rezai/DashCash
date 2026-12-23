@@ -1,6 +1,7 @@
 import type {
   Category,
   CategoryDraft,
+  CategoryMerge,
   CategoryUpdate,
 } from '@dashcash/contract';
 import { useState } from 'react';
@@ -18,7 +19,8 @@ import { CategoriesProvider, useCategories } from './useCategories.tsx';
 // helper. The provider reads categories:list once at mount: loading until
 // that read settles, then ready with the list, or failed when it rejects. A
 // small writer beside the consumer calls createCategory and shows its outcome;
-// a small updater does the same with updateCategory.
+// a small updater does the same with updateCategory, and a small merger with
+// mergeCategory.
 
 // Invented categories, in an order no sort would give.
 const CATEGORIES: Category[] = [
@@ -195,9 +197,61 @@ async function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
   await userEvent.click(canvas.getByRole('button', { name: UPDATE_BUTTON }));
 }
 
+// An invented merge the merger sends: the second category into the first.
+const MERGE: CategoryMerge = { id: 'c101', replacementId: 'c103' };
+
+// EXPECTED_NAMES without c101, which MERGE deletes.
+const MERGED_NAMES = ['Invented Books', 'Invented Coins'];
+
+const MERGE_BUTTON = 'Merge the category';
+
+// A small merger: a button that sends MERGE through the provider, and the
+// outcome of that write's promise.
+function CategoriesMerger() {
+  const { mergeCategory } = useCategories();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          mergeCategory(MERGE).then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {MERGE_BUTTON}
+      </button>
+      <p>{`Write: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithMerger() {
+  return (
+    <CategoriesProvider>
+      <CategoriesReader />
+      <CategoriesMerger />
+    </CategoriesProvider>
+  );
+}
+
+// Waits until the first read has made the provider ready, then merges.
+async function mergeOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: MERGE_BUTTON }));
+}
+
 // A Fake bridge whose first categories:list answers CATEGORIES and whose every
-// later one, the re-read after a write, answers as given; categories:create
-// and categories:update succeed.
+// later one, the re-read after a write, answers as given; categories:create,
+// categories:update and categories:merge succeed.
 function installWithReRead(
   reRead: () => Category[] | Promise<Category[]>,
 ): FakeBridge {
@@ -211,6 +265,7 @@ function installWithReRead(
     },
     'categories:create': () => undefined,
     'categories:update': () => undefined,
+    'categories:merge': () => undefined,
   });
 }
 
@@ -475,5 +530,94 @@ export const FailedReReadAfterUpdateSetsFailed: Story = {
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
     ).toEqual(['categories:list', 'categories:update', 'categories:list']);
+  },
+};
+
+// mergeCategory sends the merge on categories:merge, then re-reads
+// categories:list; it resolves with the provider ready and the merged category
+// gone.
+export const MergeReReads: Story = {
+  render: renderWithMerger,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await mergeOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'categories:list', request: undefined },
+      { channel: 'categories:merge', request: MERGE },
+      { channel: 'categories:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(MERGED_NAMES);
+  },
+};
+
+// mergeCategory resolves only once the re-read has settled: while the re-read
+// is pending, so is the write.
+export const MergeWaitsForTheReRead: Story = {
+  render: renderWithMerger,
+  beforeEach: () => {
+    bridge = installWithReRead(() => new Promise<never>(() => undefined));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await mergeOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: pending')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['categories:list', 'categories:merge', 'categories:list']);
+    await expect(canvas.getByText('Write: pending')).toBeVisible();
+  },
+};
+
+// A rejected categories:merge makes mergeCategory reject; the provider stays
+// ready with the categories it had.
+export const RejectedMergeRejects: Story = {
+  render: renderWithMerger,
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      failing: ['categories:merge'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await mergeOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(bridge.requests, 'the write sent').toContainEqual({
+      channel: 'categories:merge',
+      request: MERGE,
+    });
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// A re-read that rejects after a successful categories:merge sets the
+// provider failed, with no categories, as a failed first read does;
+// mergeCategory still resolves.
+export const FailedReReadAfterMergeSetsFailed: Story = {
+  render: renderWithMerger,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await mergeOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the write, then the re-read',
+    ).toEqual(['categories:list', 'categories:merge', 'categories:list']);
   },
 };

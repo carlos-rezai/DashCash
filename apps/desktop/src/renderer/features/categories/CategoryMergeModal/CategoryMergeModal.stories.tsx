@@ -1,9 +1,14 @@
-import type { Category } from '@dashcash/contract';
+import type { Category, CategoryMerge } from '@dashcash/contract';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { styled } from 'styled-components';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
+import {
+  SnackbarsProvider,
+  useSnackbars,
+} from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
 import { cloneWithoutIds } from '../../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
@@ -14,6 +19,7 @@ import {
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import {
   CategoriesProvider,
@@ -102,6 +108,28 @@ const WOHNGELD = 'wohngeld';
 const WOHNGELD_TITLE = 'Delete “Wohngeld”';
 const DELETE_WOHNGELD = 'Delete Wohngeld instead';
 
+// What the dialog for Groceries sends once Cash is picked.
+const MERGE_INTO_CASH: CategoryMerge = { id: GROCERIES, replacementId: CASH };
+
+// The Notifications region SnackbarHost renders, and the error a rejected
+// merge shows there, with its key.
+const REGION = 'Notifications';
+const MERGE_ERROR = "Couldn't delete the category";
+const MERGE_ERROR_KEY = 'categories-merge';
+
+// Three other invented snackbars: one without a key, one under a key of its
+// own, and an earlier error under the merge's key, and the button that shows
+// them.
+const OTHER_TITLE = 'Invented notice';
+const OTHER_KEYED_TITLE = 'Invented warning';
+const OTHER_KEY = 'invented-other';
+const EARLIER_TITLE = 'Invented earlier error';
+const SHOW_OTHERS = 'Show the other snackbars';
+
+// How long a story gives the page to answer before it checks that nothing
+// more happened.
+const SETTLE_MS = 50;
+
 // Holds what the modal renders, once the categories are ready.
 const HOLDER = 'holder';
 
@@ -116,6 +144,43 @@ let bridge: FakeBridge | undefined;
 
 function channelsAsked(): string[] {
   return (bridge?.requests ?? []).map((request) => request.channel);
+}
+
+// The merges the Fake bridge received on categories:merge, in order.
+function mergesSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter((request) => request.channel === 'categories:merge')
+    .map((request) => request.request);
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
+// store's items, its close buttons dismissing from the store.
+function Notifications() {
+  const { items, dismiss } = useSnackbars();
+  return <SnackbarHost items={items} onDismiss={dismiss} />;
+}
+
+// A button that shows the three other snackbars.
+function OtherSnackbars() {
+  const { notify } = useSnackbars();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        notify({ tone: 'info', title: OTHER_TITLE });
+        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
+        notify({ key: MERGE_ERROR_KEY, tone: 'error', title: EARLIER_TITLE });
+      }}
+    >
+      {SHOW_OTHERS}
+    </button>
+  );
 }
 
 // The samples, Groceries with these counts.
@@ -177,6 +242,13 @@ function References() {
       'delete-enabled',
       <Button variant="danger" icon="merge" label={DELETE_AND_MERGE} />,
     ],
+    [
+      'merge-error',
+      <SnackbarHost
+        items={[{ id: 'merge-error', tone: 'error', title: MERGE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
   ];
   return (
     <>
@@ -217,10 +289,13 @@ function WhenReady({
 
 function renderInProvider(content: ReactNode, resting = false) {
   return (
-    <CategoriesProvider>
-      <WhenReady resting={resting}>{content}</WhenReady>
-      <References />
-    </CategoriesProvider>
+    <SnackbarsProvider>
+      <CategoriesProvider>
+        <WhenReady resting={resting}>{content}</WhenReady>
+        <References />
+      </CategoriesProvider>
+      <Notifications />
+    </SnackbarsProvider>
   );
 }
 
@@ -375,6 +450,23 @@ async function expectClosedOnce(
   await expect(channelsAsked(), 'no request but the list').toEqual([
     'categories:list',
   ]);
+}
+
+// The Notifications region, and only one.
+function theRegion(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByRole('region', { name: REGION });
+}
+
+// Waits until the region shows these texts, from the top.
+async function waitForSnackbars(
+  canvasElement: HTMLElement,
+  texts: string[],
+): Promise<void> {
+  await waitFor(async () => {
+    await expect(readTexts(theRegion(canvasElement)), 'the snackbars').toEqual(
+      texts,
+    );
+  });
 }
 
 function boxOf(element: Element): DOMRect {
@@ -709,6 +801,150 @@ export const SwitchingToThePickedCategoryStartsAfresh: Story = {
   render: () => renderInProvider(<Switching />),
   play: async ({ canvasElement }) => {
     await expectNonePickedAfterSwitching(canvasElement, WOHNGELD);
+  },
+};
+
+// Delete and merge sends one categories:merge with the category's id and the
+// picked replacement's. The re-read then removes the category, so the dialog
+// is gone, and onClose is called all the same, once. No snackbar shows.
+export const Merge: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await pickCash(dialog);
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await pause(SETTLE_MS);
+    await expect(args.onClose, 'onClose, only once').toHaveBeenCalledTimes(1);
+    // Strict, so a field sent as undefined fails too.
+    await expect(mergesSent(), 'one merge').toStrictEqual([MERGE_INTO_CASH]);
+    await expect(channelsAsked(), 'the merge between two reads').toEqual([
+      'categories:list',
+      'categories:merge',
+      'categories:list',
+    ]);
+    await expect(
+      within(canvasElement).getByTestId(HOLDER).childNodes.length,
+      'the dialog gone with its category',
+    ).toBe(0);
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
+  },
+};
+
+// A rejected merge keeps the dialog open with its replacement and shows the
+// error snackbar in the Notifications region: tone error, "Couldn't delete the
+// category" and the close button only.
+export const RejectedMerge: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:merge'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await pickCash(dialog);
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+
+    await waitForSnackbars(canvasElement, [MERGE_ERROR]);
+    await expect(
+      theRegion(canvasElement).isEqualNode(
+        findReference(canvasElement, 'merge-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(mergesSent(), 'one merge').toEqual([MERGE_INTO_CASH]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(await findDialog(canvasElement), 'the same dialog').toBe(
+      dialog,
+    );
+    await expect(selectOf(dialog).value, 'its replacement').toBe(CASH);
+    await expectField(canvasElement, dialog, 'picked-cash');
+    await expect(buttonOf(dialog, DELETE_AND_MERGE)).toBeEnabled();
+  },
+};
+
+// A rejected merge, then a successful one: the error takes the place of an
+// earlier one under its key, the success removes it, and the other snackbars
+// shown beside it stay.
+export const MergeAfterRejectedMerge: Story = {
+  render: (args) =>
+    renderInProvider(
+      <>
+        <OtherSnackbars />
+        <CategoryMergeModal {...args} />
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      failing: ['categories:merge'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    await pickCash(dialog);
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      MERGE_ERROR,
+    ]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    // The next merge succeeds.
+    bridge = installFakeCategories(SAMPLE_CATEGORIES);
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await expect(mergesSent(), 'one successful merge').toEqual([
+      MERGE_INTO_CASH,
+    ]);
+    await waitForSnackbars(canvasElement, [OTHER_TITLE, OTHER_KEYED_TITLE]);
+  },
+};
+
+// While the merge is pending, a second press of Delete and merge sends no
+// second request, and nothing on screen changes.
+export const SecondPressWhilePending: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      pending: ['categories:merge'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await pickCash(dialog);
+    const before = dialog.cloneNode(true);
+
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+    await waitFor(async () => {
+      await expect(mergesSent(), 'the merge sent').toEqual([MERGE_INTO_CASH]);
+    });
+    await userEvent.click(buttonOf(dialog, DELETE_AND_MERGE));
+    await pause(SETTLE_MS);
+
+    await expect(mergesSent(), 'no second request').toEqual([MERGE_INTO_CASH]);
+    await expect(dialog.isEqualNode(before), 'nothing on screen changed').toBe(
+      true,
+    );
+    await expect(selectOf(dialog).value, 'its replacement').toBe(CASH);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
+      [],
+    );
   },
 };
 

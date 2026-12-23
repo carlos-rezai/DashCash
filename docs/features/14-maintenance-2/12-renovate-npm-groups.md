@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Renovate's npm group in four
 

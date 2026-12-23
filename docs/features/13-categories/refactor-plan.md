@@ -74,7 +74,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 
 - [x] 01 correct two stale comments
 - [x] 02 call the colour picker by its glossary name
-- [ ] 03 share the category row lookup in e2e tests
+- [x] 03 share the category row lookup in e2e tests
 - [ ] 04 share the invented categories in db tests
 - [ ] 05 store and re-read categories in one place
 - [ ] 06 share one writer in the provider stories

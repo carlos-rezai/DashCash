@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Saving a category that no longer exists shows the error
 
@@ -33,16 +33,31 @@ file changes.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the tests, each failing at its assertion.
-- [ ] `updateCategory` throws for the three ids and leaves the stored rows as
+- [x] A RED commit adds the tests, each failing at its assertion.
+- [x] `updateCategory` throws for the three ids and leaves the stored rows as
       they were; an update of a stored category still works, Cash included.
-- [ ] A **Story** of CategoryList with the snackbars: a rename held with
+- [x] A **Story** of CategoryList with the snackbars: a rename held with
       `pending`, the category merged away meanwhile, the rename released; the
       error "Couldn't save the changes" shows, the category does not come back,
       and nothing reports a success.
-- [ ] The same for a recolour, the name unchanged.
-- [ ] `npm run verify:full` is green.
+- [x] The same for a recolour, the name unchanged.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
 - Blocked by `01-edit-of-a-deleted-account.md` (the same rule, settled there)
+
+## Notes
+
+Temporary breaks, each restored afterwards:
+
+- `updateCategory.test.ts`, the rows unchanged after `toThrow`: with
+  `updateCategory` recolouring every row before it throws, all three refusal
+  cases failed at that check.
+- An update of Cash is covered: with `updateCategory` skipping built-in rows,
+  "renames and recolours the Built-in category, which stays built in" failed.
+- The fake putting the category back before it rejects:
+  `RefusesAnUpdateOfAnUnknownId` failed. The names in the list of both
+  CategoryList stories failed only when, as well, `CategoriesProvider` re-read
+  after a failed save: it does not re-read today, so the break in the fake alone
+  never reaches the list and both stories stay green.

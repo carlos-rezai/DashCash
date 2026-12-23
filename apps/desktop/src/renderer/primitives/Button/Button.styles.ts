@@ -55,10 +55,10 @@ const FILLS = {
   `,
 };
 
-// The idle and the loading content, one face each, stacked in the button's
-// one grid cell: the button is as wide as the wider face, in both states. The
-// face not shown is hidden, so it is neither seen, announced nor part of the
-// button's name.
+// The idle content and, in a button that can load, the loading content: one
+// face each, stacked in the button's one grid cell, so such a button is as wide
+// as the wider face, in both states. The face not shown is hidden, so it is
+// neither seen, announced nor part of the button's name.
 export const Face = styled.span<{ $hidden: boolean }>`
   grid-area: 1 / 1;
   display: flex;

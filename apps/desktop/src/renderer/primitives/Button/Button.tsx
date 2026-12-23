@@ -23,6 +23,8 @@ type ButtonProps = {
   disabled?: boolean;
   title?: string;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  // Passed, true or false, by a button that can load: it then keeps one width
+  // in both states. Left out, the button keeps no room for a Loader.
   loading?: boolean;
   // The -ing form of the label, shown while loading.
   loadingLabel?: string;
@@ -97,13 +99,14 @@ export function Button({
   disabled = false,
   title,
   onClick,
-  loading = false,
+  loading,
   loadingLabel,
   loaderVariant = 'draw',
 }: ButtonProps) {
   const iconSize = ICON_SIZE[size];
   const iconOnly = !hasText(label);
   const common = { iconSize, iconRight, loaderVariant };
+  const busy = loading === true;
 
   return (
     <Control
@@ -112,19 +115,21 @@ export function Button({
       $size={size}
       $iconOnly={iconOnly}
       $block={block}
-      $busy={loading}
-      disabled={disabled || loading}
-      aria-busy={loading}
+      $busy={busy}
+      disabled={disabled || busy}
+      aria-busy={busy}
       title={hasText(title) ? title : label}
       onClick={onClick}
     >
-      <ButtonFace {...common} shown={!loading} lead={icon} text={label} />
-      <ButtonFace
-        {...common}
-        shown={loading}
-        lead="loader"
-        text={hasText(loadingLabel) ? loadingLabel : label}
-      />
+      <ButtonFace {...common} shown={!busy} lead={icon} text={label} />
+      {loading === undefined ? null : (
+        <ButtonFace
+          {...common}
+          shown={busy}
+          lead="loader"
+          text={hasText(loadingLabel) ? loadingLabel : label}
+        />
+      )}
     </Control>
   );
 }

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Buttons without an icon have the prototype's width
 
@@ -27,21 +27,48 @@ edit them.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories**; they fail by the 22 and 20 px.
-- [ ] **Stories**, md and sm, label only: the button is as wide as its text, its
+- [x] A RED commit adds the **Stories**; they fail by the 22 and 20 px.
+- [x] **Stories**, md and sm, label only: the button is as wide as its text, its
       padding (14 or 10 px a side) and its borders. Measure the text itself in
       the story; no width written out as a number that depends on the font.
-- [ ] The same with a right icon only: its size and one gap more, no room for a
+- [x] The same with a right icon only: its size and one gap more, no room for a
       Loader.
-- [ ] A button with `loading={false}` is as wide as with `loading={true}`, md
+- [x] A button with `loading={false}` is as wide as with `loading={true}`, md
       and sm, with and without an icon (`LoadingKeepsWidth` stays unchanged).
-- [ ] An icon-only button stays square.
-- [ ] (review) In Storybook, the reviewer compares the width of at least one
+- [x] An icon-only button stays square.
+- [x] (review) In Storybook, the reviewer compares the width of at least one
       medium and one small button with the prototype's (`Button.dc.html`), with
       and without loading, and gives the measured numbers in the review. They
       go into the Notes.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+Some assertions of the new **Stories** already held before the change. Each was
+proven with a temporary break of the code:
+
+- Leaving out the loading face while `loading` is false fails `LoadingWidth` and
+  `LoadingWidthSmall` where the loading label is wider. Checked again on the
+  final code; `LoadingKeepsWidth` fails with them.
+- Leaving out the idle face while loading fails `LoadingWidth` and
+  `LoadingWidthSmall` where the loading label is narrower.
+- Leaving off `aria-busy` fails `LabelOnlyWidth`.
+
+The reviewer measured these widths in Storybook and in `Button.dc.html`, in px,
+all secondary, with the loading label "Importing the file":
+
+| Button | Prototype idle / loading | App without `loading` | App `loading` false / true |
+| --- | --- | --- | --- |
+| md "Cancel", no icon | 64.13 / 140.20 | 64.13 | 140.20 / 140.20 |
+| sm "Cancel", no icon | 53.69 / 123.91 | 53.69 | 123.91 / 123.91 |
+| md "Next", right icon | 75.42 / 162.20 | 75.42 | 162.20 / 162.20 |
+| sm "Next", right icon | 63.75 / 143.91 | 63.75 | 143.91 / 143.91 |
+| md "Import CSV", left icon | 108.11 / 140.20 | 108.11 | 140.20 / 140.20 |
+| sm "Import CSV", left icon | 94.09 / 123.91 | 94.09 | 123.91 / 123.91 |
+
+With the old `Button.tsx`, the four buttons without a left icon measured 22 px
+(md) and 20 px (sm) more without `loading`; the two with one measured the same.

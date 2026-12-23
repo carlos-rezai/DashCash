@@ -30,20 +30,41 @@ This ticket approves exactly these gate files:
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the tests; they fail because the modules do not exist.
-- [ ] Cases: below, at and above the **Fixed version** by major, minor and
+- [x] A RED commit adds the tests; they fail because the modules do not exist.
+- [x] Cases: below, at and above the **Fixed version** by major, minor and
       patch, compared as numbers (10 above 9); a version that is not plain x.y.z
       is an offender; "every entry" finds a nested one; a named dependent is
       judged at the copy Node would load, its own before an enclosing one before
       the root; a named package not found is an offender; a dependent that does
       not name the package, or is not in the lockfile, is none; a package whose
       name only ends like the wanted one is none.
-- [ ] A mutation run narrowed to the two new modules leaves no **Surviving
+- [x] A mutation run narrowed to the two new modules leaves no **Surviving
       mutant** that a test could kill; the Notes give the score and name any
       equivalent one. Do not change `stryker.config.js`; narrow it on the command
       line.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+Mutation run, `stryker.config.js` unchanged:
+
+```bash
+npm run test:mutation -- --mutate "gates/advisoryFixes/advisoryFixes.ts,scripts/readLockfilePackages/readLockfilePackages.ts" --reporters clear-text
+```
+
+Score 100.00: 111 mutants, 107 killed, 4 timed out (which count as detected),
+0 survived. No equivalent mutant is left.
+
+The first run, on the logic moved as it was, scored 98.26 (115 mutants) with
+two survivors. No test could kill either, so the code changed shape:
+
+- `difference > 0` to `>= 0` in the version comparison: the line was only
+  reached when the difference was not 0. The comparison now takes the first
+  part that differs, or 0, and asks `>= 0`.
+- `path === undefined ? '' : versionOf(packages[path])` with the condition
+  `false`: reading the entry at an undefined path gives the empty version
+  anyway. The "not found" path is now filled in first and read like any other.

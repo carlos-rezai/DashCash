@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The coverage gate leaves out thin entry blocks
 

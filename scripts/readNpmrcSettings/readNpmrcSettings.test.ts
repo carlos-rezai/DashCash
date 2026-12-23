@@ -29,6 +29,12 @@ describe('readNpmrcSettings', () => {
     );
   });
 
+  it('keeps an = inside a value', () => {
+    expect(readNpmrcSettings('node-options=--sample=1\n')).toEqual(
+      new Map([['node-options', '--sample=1']]),
+    );
+  });
+
   it('reads nothing below a [section]', () => {
     expect(
       readNpmrcSettings(

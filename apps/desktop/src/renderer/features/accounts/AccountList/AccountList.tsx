@@ -25,6 +25,12 @@ export function AccountList({ onOpenAccount }: AccountListProps) {
     return <Snackbar tone="error" title="Couldn't load your accounts" />;
   }
 
+  // Open for a new account, or for one the list still holds: the edit form of an
+  // account that has gone goes with it, as CategoryList's does.
+  const formOpen =
+    form.openFor === '' ||
+    accounts.some((account) => account.id === form.openFor);
+
   return (
     <>
       <Grid>
@@ -52,7 +58,7 @@ export function AccountList({ onOpenAccount }: AccountListProps) {
         </NewTile>
       </Grid>
       <AccountFormModal
-        open={form.openFor !== null}
+        open={formOpen}
         accountId={form.openFor ?? ''}
         onClose={form.close}
       />

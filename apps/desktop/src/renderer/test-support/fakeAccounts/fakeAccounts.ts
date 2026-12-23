@@ -64,8 +64,9 @@ const FIRST_CREATED_ID = 101;
 // appending the account (its Balance today as given, no Today) with the ids
 // a101, a102 and so on, which the next accounts:list returns, and accounts:update
 // by replacing the fields of the account its id names, in its place, with the
-// Balance today as entered, and accounts:delete by removing the account its
-// id names and clearing the settledFrom of a credit card that named it.
+// Balance today as entered (it rejects for an id that names no account, as
+// main refuses it), and accounts:delete by removing the account its id names
+// and clearing the settledFrom of a credit card that named it.
 export function installFakeAccounts(
   accounts: Account[],
   options: FakeAccountsOptions = {},
@@ -89,16 +90,17 @@ export function installFakeAccounts(
     },
     'accounts:update': (request) => {
       const index = store.findIndex((account) => account.id === request.id);
-      if (index !== -1) {
-        store[index] = {
-          id: request.id,
-          name: request.name,
-          type: request.type,
-          balanceToday: request.balanceToday,
-          goal: request.goal,
-          settledFrom: request.settledFrom,
-        };
+      if (index === -1) {
+        throw new Error('Refused accounts:update: no such account');
       }
+      store[index] = {
+        id: request.id,
+        name: request.name,
+        type: request.type,
+        balanceToday: request.balanceToday,
+        goal: request.goal,
+        settledFrom: request.settledFrom,
+      };
       return undefined;
     },
     'accounts:delete': (request) => {

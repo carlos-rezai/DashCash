@@ -64,3 +64,10 @@ the RED report lists the ones left.
 ## User stories addressed
 
 - User stories 16, 39 (deleting), 46, 51, 53, 65
+
+## Notes
+
+- By keyboard the rename form and the merge dialog can both be open.
+  Dismissing either closes both; a write that goes through closes only its
+  own, through the optional `onSuccess` both modals gained here (design log
+  D1).

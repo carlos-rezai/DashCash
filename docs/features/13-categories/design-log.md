@@ -541,3 +541,15 @@ Until 16, 19 and 22 land, the button each wires does nothing.
   CategoryFormModal (19). Typecheck must report those on the RED state, and
   read literally Q34 would stop the first ticket. Nothing else is allowed.
   Overturn by having the RED step type such tests around the missing part.
+
+## Implementation Results
+
+- **D1. CategoryFormModal and CategoryMergeModal take an optional
+  `onSuccess`** (review of ticket 25). Q22, Q25, `prd.md` ("Renderer
+  components") and `plan.md` give both only `onClose`, called for a
+  dismissal and for a write that went through. The Modal does not hold the
+  focus, so by keyboard both can be open at once, and there the prototype
+  treats the two differently: its one `close` closes both, `saveEdit` and
+  `doMerge` close only their own. CategoryList therefore passes an `onClose`
+  that closes both and an `onSuccess` that closes one. Without `onSuccess`,
+  a write that went through calls `onClose`, as planned.

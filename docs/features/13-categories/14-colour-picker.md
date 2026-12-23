@@ -34,7 +34,7 @@ string` (the category being edited, whose own colour stays free),
   pointer, unless the button is disabled.
 - **Used** is a colour with an owner that is not the value. Its square is
   dimmed to 45 % (the square, not the button) and the button is crossed out
-  from corner to corner, bottom left to top right: `linear-gradient(to top
+  from corner to corner, top left to bottom right: `linear-gradient(to top
   right, …)`, the text colour between 50 % − 0.75 px and 50 % + 0.75 px, at
   70 % opacity.
 - A used colour is disabled, with the `not-allowed` cursor, until

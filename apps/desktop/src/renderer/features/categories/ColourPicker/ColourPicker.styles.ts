@@ -37,7 +37,7 @@ export const Square = styled.span<{ $color: string; $dimmed: boolean }>`
     $dimmed ? theme.color.opacity.disabled : 1};
 `;
 
-// The thin diagonal over a used colour, bottom left to top right.
+// The thin diagonal over a used colour, top left to bottom right.
 export const Cross = styled.span`
   position: absolute;
   inset: 0;

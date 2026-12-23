@@ -73,7 +73,7 @@ const ACCENT_400 = '#597ea3';
 const TRANSPARENT = 'transparent';
 
 // CategoryList.dc.html: a used colour's square at 45 %, and the thin diagonal
-// over it, --color-text at 70 %, from the bottom left to the top right corner.
+// over it, --color-text at 70 %, from the top left to the bottom right corner.
 const DIMMED = 0.45;
 const CROSS =
   'linear-gradient(to top right, transparent calc(50% - 0.75px), #e9f1fa calc(50% - 0.75px), #e9f1fa calc(50% + 0.75px), transparent calc(50% + 0.75px))';

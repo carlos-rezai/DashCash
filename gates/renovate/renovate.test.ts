@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { isRecord } from '../../scripts/isRecord/isRecord.ts';
@@ -18,7 +18,10 @@ import { findRenovateViolations } from './renovate.ts';
 // as the PRD fixes them, no schedule, lockfile maintenance at any time; the
 // Node rule covers both .nvmrc (the nvm manager) and engines.node (the npm
 // manager's engines); lockfile maintenance is enabled; the vulnerability-alert
-// title carries no suffix. Three Hold rules come last, after the Node rule:
+// title carries no suffix. The npm packages are four groups: storybook, test
+// tools and electron each hold exactly their packages, matched by name, and
+// stand after the npm rule and before the Node rule, so that every other
+// package stays in npm dependencies. Three Hold rules come last, after the Node rule:
 // the @types/node cap at the major in .nvmrc, TypeScript majors disabled and
 // Node majors disabled; no other rule comes after the Node rule, and no hold
 // reaches lockfile maintenance.
@@ -41,6 +44,9 @@ const PRESETS = [
 
 const PREFIX = 'chore: [supply-chain]';
 const NPM_TITLE = 'chore: [supply-chain] update npm dependencies';
+const STORYBOOK_TITLE = 'chore: [supply-chain] update storybook';
+const TEST_TOOLS_TITLE = 'chore: [supply-chain] update test tools';
+const ELECTRON_TITLE = 'chore: [supply-chain] update electron';
 const ACTIONS_TITLE = 'chore: [supply-chain] update github actions';
 const NODE_TITLE = 'chore: [supply-chain] update node';
 const LOCKFILE_TITLE = 'chore: [supply-chain] refresh the lockfile';
@@ -140,6 +146,33 @@ function group(groupName: string, changes: Config = {}): Config {
     commitMessageTopic: groupName,
     ...changes,
   };
+}
+
+// The groups split off the npm group and the name patterns each holds, in the
+// order of their rules.
+const SPLIT_PACKAGES = {
+  storybook: ['storybook', '@storybook/*', 'eslint-plugin-storybook'],
+  'test tools': [
+    'vitest',
+    '@vitest/*',
+    '@playwright/test',
+    '@stryker-mutator/*',
+  ],
+  electron: ['electron'],
+};
+type SplitName = keyof typeof SPLIT_PACKAGES;
+
+const SPLIT_NAMES: SplitName[] = ['storybook', 'test tools', 'electron'];
+
+function splitGroup(name: SplitName, changes: Config = {}): Config {
+  return group(name, { matchPackageNames: SPLIT_PACKAGES[name], ...changes });
+}
+
+// The three split groups, each with the changes made for its name.
+function splitGroups(
+  changesFor: (name: SplitName) => Config = () => ({}),
+): Config[] {
+  return SPLIT_NAMES.map((name) => splitGroup(name, changesFor(name)));
 }
 
 // The Node group: the dependency node in both the nvm manager (.nvmrc) and
@@ -249,7 +282,12 @@ function configFrom(scopes: Scopes, changes: Config = {}): Config {
     minimumReleaseAge: '14 days',
     timezone: 'Europe/Berlin',
     commitMessagePrefix: PREFIX,
-    packageRules: [scopes.npmGroup, scopes.nodeGroup, ...holdRules()],
+    packageRules: [
+      scopes.npmGroup,
+      ...splitGroups(),
+      scopes.nodeGroup,
+      ...holdRules(),
+    ],
     lockFileMaintenance: scopes.lockFileMaintenance,
     vulnerabilityAlerts: scopes.vulnerabilityAlerts,
     ...changes,
@@ -325,6 +363,88 @@ function listOpeningScopes(config: Config): Config[] {
   ].filter(isRecord);
 }
 
+// Whether one matcher takes a value, as Renovate reads its patterns: each is a
+// glob, in any case, and one is enough. A regular expression or a negated
+// pattern is not read here, so it fails the test instead of matching nothing.
+function matchesPatterns(value: string, patterns: unknown): boolean {
+  if (!Array.isArray(patterns)) return false;
+  return patterns.map(String).some((pattern) => {
+    if (/^[!/]/.test(pattern)) throw new Error(`cannot read ${pattern}`);
+    return posix.matchesGlob(value.toLowerCase(), pattern.toLowerCase());
+  });
+}
+
+// The groups Renovate puts an npm package into, over all its update types:
+// every matcher of a rule must match, and a later matching rule wins.
+function findGroups(rules: Config[], name: string): unknown[] {
+  const groups = PACKAGE_UPDATE_TYPES.map((updateType) => {
+    const values: Record<string, string> = {
+      matchManagers: 'npm',
+      matchUpdateTypes: updateType,
+      matchPackageNames: name,
+      matchDepNames: name,
+    };
+    const matching = rules.filter((rule) =>
+      Object.entries(rule)
+        .filter(([key]) => key.startsWith('match'))
+        .every(([key, patterns]) => {
+          const value = values[key];
+          if (value === undefined) throw new Error(`cannot read ${key}`);
+          return matchesPatterns(value, patterns);
+        }),
+    );
+    return matching.findLast((rule) => 'groupName' in rule)?.['groupName'];
+  });
+  return [...new Set(groups)];
+}
+
+// The group the ticket's table gives an npm package.
+function tableGroup(name: string): string {
+  if (
+    ['storybook', 'eslint-plugin-storybook'].includes(name) ||
+    name.startsWith('@storybook/')
+  ) {
+    return 'storybook';
+  }
+  if (
+    ['vitest', '@playwright/test'].includes(name) ||
+    /^@(vitest|stryker-mutator)\//.test(name)
+  ) {
+    return 'test tools';
+  }
+  return name === 'electron' ? 'electron' : 'npm dependencies';
+}
+
+function readPackage(path: string): Config {
+  const content: unknown = JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+  return isRecord(content) ? content : {};
+}
+
+// Every dependency named in the package.json files of the root and its
+// workspaces.
+function listWorkspacePackages(): string[] {
+  const root = readPackage('package.json');
+  const workspaces = Array.isArray(root['workspaces'])
+    ? root['workspaces'].map(String)
+    : [];
+  const members = globSync(
+    workspaces.map((workspace) => `${workspace}/package.json`),
+    { cwd: ROOT },
+  );
+  const names = [root, ...members.map(readPackage)].flatMap((content) =>
+    [
+      'dependencies',
+      'devDependencies',
+      'optionalDependencies',
+      'peerDependencies',
+    ].flatMap((key) => {
+      const dependencies = content[key];
+      return isRecord(dependencies) ? Object.keys(dependencies) : [];
+    }),
+  );
+  return [...new Set(names)].sort();
+}
+
 describe('the Renovate rule on invented configs', () => {
   let commitConfig: CommitConfig;
 
@@ -353,6 +473,7 @@ describe('the Renovate rule on invented configs', () => {
       packageRules: [
         group('npm dependencies'),
         group('github actions'),
+        ...splitGroups(),
         nodeRule(),
         ...holdRules(),
       ],
@@ -380,6 +501,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies', { automerge: false }),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -530,6 +652,7 @@ describe('the Renovate rule on invented configs', () => {
         packageRules: [
           group('npm dependencies'),
           actions,
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -581,6 +704,7 @@ describe('the Renovate rule on invented configs', () => {
         packageRules: [
           group('npm dependencies'),
           without(group('github actions'), 'commitMessageTopic'),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -593,6 +717,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           without(group('Npm'), 'commitMessageTopic'),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -657,7 +782,12 @@ describe('the Renovate rule on invented configs', () => {
       [
         `chore: [supply-chain] update ${'a'.repeat(44)}`,
         sampleConfig({
-          packageRules: [group('a'.repeat(44)), nodeRule(), ...holdRules()],
+          packageRules: [
+            group('a'.repeat(44)),
+            ...splitGroups(),
+            nodeRule(),
+            ...holdRules(),
+          ],
         }),
       ],
       [
@@ -678,6 +808,7 @@ describe('the Renovate rule on invented configs', () => {
           packageRules: [
             group('npm dependencies'),
             group('github Actions'),
+            ...splitGroups(),
             nodeRule(),
             ...holdRules(),
           ],
@@ -739,7 +870,7 @@ describe('the Renovate rule on invented configs', () => {
       },
     );
 
-    // Each of the three groups in turn breaks a commit rule in a part the topic
+    // Each of the six groups in turn breaks a commit rule in a part the topic
     // check leaves alone, so only the commitlint config of check:commits can
     // report it.
     it.each([
@@ -756,6 +887,24 @@ describe('the Renovate rule on invented configs', () => {
         'the description must not end with a full stop',
       ],
       [
+        'storybook',
+        { commitMessageExtra: 'to V2' },
+        'chore: [supply-chain] update storybook to V2',
+        'subject must be lower-case',
+      ],
+      [
+        'test tools',
+        { commitMessageSuffix: '.' },
+        'chore: [supply-chain] update test tools .',
+        'the description must not end with a full stop',
+      ],
+      [
+        'electron',
+        { commitMessageExtra: 'to V2' },
+        'chore: [supply-chain] update electron to V2',
+        'subject must be lower-case',
+      ],
+      [
         'node',
         { commitMessageExtra: 'to v25 #15' },
         'chore: [supply-chain] update node to v25 #15',
@@ -770,6 +919,7 @@ describe('the Renovate rule on invented configs', () => {
           packageRules: [
             group('npm dependencies', changesFor('npm dependencies')),
             group('github actions', changesFor('github actions')),
+            ...splitGroups(changesFor),
             nodeRule(changesFor('node')),
             ...holdRules(),
           ],
@@ -815,6 +965,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(narrowing),
           ...holdRules(),
         ],
@@ -830,6 +981,7 @@ describe('the Renovate rule on invented configs', () => {
           nodeRule(),
           group('npm dependencies'),
           group('github actions'),
+          ...splitGroups(),
           ...holdRules(),
         ],
       ],
@@ -837,6 +989,7 @@ describe('the Renovate rule on invented configs', () => {
         'a second npm group after the Node rule',
         [
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(),
           group('github actions'),
           ...holdRules(),
@@ -846,19 +999,23 @@ describe('the Renovate rule on invented configs', () => {
         'a second npm group after the Hold rules',
         [
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
           group('github actions'),
         ],
       ],
     ])('fails the rule order %s', async (_case, packageRules) => {
-      expect(await check(sampleConfig({ packageRules }))).not.toEqual([]);
+      expect(await check(sampleConfig({ packageRules }))).toContainEqual(
+        RULE_ORDER,
+      );
     });
 
     it('fails a later rule without matchManagers, which applies to npm', async () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
           { matchUpdateTypes: ['major'], enabled: false },
@@ -878,6 +1035,7 @@ describe('the Renovate rule on invented configs', () => {
             commitMessageTopic: 'all',
             ...parts('update'),
           },
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -890,6 +1048,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
           {
@@ -908,7 +1067,12 @@ describe('the Renovate rule on invented configs', () => {
       const unrestricted = group('npm dependencies');
       Reflect.deleteProperty(unrestricted, 'matchUpdateTypes');
       const config = sampleConfig({
-        packageRules: [unrestricted, nodeRule(), ...holdRules()],
+        packageRules: [
+          unrestricted,
+          ...splitGroups(),
+          nodeRule(),
+          ...holdRules(),
+        ],
       });
 
       expect(await check(config)).not.toEqual([]);
@@ -920,6 +1084,7 @@ describe('the Renovate rule on invented configs', () => {
           group('npm dependencies', {
             matchUpdateTypes: [...PACKAGE_UPDATE_TYPES, 'lockFileMaintenance'],
           }),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -987,11 +1152,222 @@ describe('the Renovate rule on invented configs', () => {
     );
   });
 
+  describe.each(SPLIT_NAMES)('the split group %s', (name) => {
+    const packages = SPLIT_PACKAGES[name];
+    const missing = {
+      subject: 'renovate.json',
+      reason: `the ${name} group must exist`,
+    };
+    const wrongPackages = {
+      subject: 'renovate.json',
+      reason: `the ${name} group must hold exactly ${packages.join(', ')}`,
+    };
+    const wrongMatchers = {
+      subject: 'renovate.json',
+      reason: `the ${name} group must match the npm manager, every update type but lockFileMaintenance and its package names, and nothing else`,
+    };
+    const wrongPlace = {
+      subject: 'renovate.json',
+      reason: `the ${name} group must come after the npm rule and before the Node rule`,
+    };
+
+    const others = splitGroups().filter((rule) => rule['groupName'] !== name);
+
+    // The sample config with the split group replaced by the given rules.
+    function withGroup(...rules: Config[]): Config {
+      return sampleConfig({
+        packageRules: [
+          group('npm dependencies'),
+          ...rules,
+          ...others,
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+    }
+
+    it('fails when it is missing, with one violation', async () => {
+      expect(await check(withGroup())).toEqual([missing]);
+    });
+
+    it.each(packages)(
+      'fails when it leaves out %s, with one violation',
+      async (left) => {
+        const config = withGroup(
+          splitGroup(name, {
+            matchPackageNames: packages.filter((pattern) => pattern !== left),
+          }),
+        );
+
+        expect(await check(config)).toEqual([wrongPackages]);
+      },
+    );
+
+    // Two of the added packages have a Hold rule, which matches by name too.
+    it.each(['eslint', 'electron-vite', '@types/node', 'typescript'])(
+      'fails when it also holds %s, with one violation',
+      async (added) => {
+        const config = withGroup(
+          splitGroup(name, { matchPackageNames: [...packages, added] }),
+        );
+
+        expect(await check(config)).toEqual([wrongPackages]);
+      },
+    );
+
+    it('fails when a second rule adds a package to it, with one violation', async () => {
+      const config = withGroup(
+        splitGroup(name),
+        splitGroup(name, { matchPackageNames: ['eslint'] }),
+      );
+
+      expect(await check(config)).toEqual([wrongPackages]);
+    });
+
+    it('fails without package names, which takes every npm package, with one violation', async () => {
+      const config = withGroup(without(splitGroup(name), 'matchPackageNames'));
+
+      expect(await check(config)).toEqual([wrongPackages]);
+    });
+
+    it('fails when its update types include lockFileMaintenance', async () => {
+      const config = withGroup(
+        splitGroup(name, {
+          matchUpdateTypes: [...PACKAGE_UPDATE_TYPES, 'lockFileMaintenance'],
+        }),
+      );
+
+      const violations = await check(config);
+
+      expect(violations).toHaveLength(2);
+      expect(violations).toEqual(
+        expect.arrayContaining([LOCKFILE_RULE, wrongMatchers]),
+      );
+    });
+
+    it.each([
+      [
+        'majors to the npm group',
+        {
+          matchUpdateTypes: PACKAGE_UPDATE_TYPES.filter(
+            (type) => type !== 'major',
+          ),
+        },
+      ],
+      [
+        'other dependency types to the npm group',
+        { matchDepTypes: ['dependencies'] },
+      ],
+      [
+        'other files to the npm group',
+        { matchFileNames: ['apps/desktop/package.json'] },
+      ],
+    ])(
+      'fails when it leaves %s, with one violation',
+      async (_case, narrowing) => {
+        const config = withGroup(splitGroup(name, narrowing));
+
+        expect(await check(config)).toEqual([wrongMatchers]);
+      },
+    );
+
+    it.each([
+      ['every manager', without(splitGroup(name), 'matchManagers')],
+      [
+        'a second manager',
+        splitGroup(name, { matchManagers: ['npm', 'github-actions'] }),
+      ],
+      [
+        'another manager only',
+        splitGroup(name, { matchManagers: ['github-actions'] }),
+      ],
+    ])('fails when it matches %s, with one violation', async (_case, rule) => {
+      expect(await check(withGroup(rule))).toEqual([wrongMatchers]);
+    });
+
+    it('fails before the npm rule, with one violation', async () => {
+      const config = sampleConfig({
+        packageRules: [
+          splitGroup(name),
+          group('npm dependencies'),
+          ...others,
+          nodeRule(),
+          ...holdRules(),
+        ],
+      });
+
+      expect(await check(config)).toEqual([wrongPlace]);
+    });
+
+    it.each([
+      ['the Node rule', [splitGroup(name), ...holdRules()]],
+      ['the Hold rules', [...holdRules(), splitGroup(name)]],
+    ])('fails after %s', async (_case, after) => {
+      const config = sampleConfig({
+        packageRules: [
+          group('npm dependencies'),
+          ...others,
+          nodeRule(),
+          ...after,
+        ],
+      });
+
+      const violations = await check(config);
+
+      expect(violations).toHaveLength(2);
+      expect(violations).toEqual(
+        expect.arrayContaining([RULE_ORDER, wrongPlace]),
+      );
+    });
+  });
+
+  describe('the patterns of the split groups', () => {
+    it.each([
+      [
+        'storybook',
+        '@vitest/coverage-v8',
+        ['storybook', '@*/*', 'eslint-plugin-storybook'],
+      ],
+      [
+        'test tools',
+        '@storybook/addon-vitest',
+        ['vitest', '@*/*vitest*', '@playwright/test', '@stryker-mutator/*'],
+      ],
+      ['electron', 'electron-vite', ['electron*']],
+    ] as const)(
+      'fails the %s group with a pattern that also takes %s, of another group',
+      async (name, _taken, patterns) => {
+        const config = sampleConfig({
+          packageRules: [
+            group('npm dependencies'),
+            ...splitGroups((groupName) =>
+              groupName === name ? { matchPackageNames: patterns } : {},
+            ),
+            nodeRule(),
+            ...holdRules(),
+          ],
+        });
+
+        expect(await check(config)).toEqual([
+          {
+            subject: 'renovate.json',
+            reason: `the ${name} group must hold exactly ${SPLIT_PACKAGES[name].join(', ')}`,
+          },
+        ]);
+      },
+    );
+  });
+
   describe('the Hold rules', () => {
     // The sample config with its Hold rules replaced.
     function withHolds(holds: Config[]): Config {
       return sampleConfig({
-        packageRules: [group('npm dependencies'), nodeRule(), ...holds],
+        packageRules: [
+          group('npm dependencies'),
+          ...splitGroups(),
+          nodeRule(),
+          ...holds,
+        ],
       });
     }
 
@@ -1091,6 +1467,7 @@ describe('the Renovate rule on invented configs', () => {
         const config = sampleConfig({
           packageRules: [
             group('npm dependencies'),
+            ...splitGroups(),
             ...(moved === undefined ? [] : [moved]),
             nodeRule(),
             ...holds,
@@ -1107,6 +1484,7 @@ describe('the Renovate rule on invented configs', () => {
         packageRules: [
           ...(cap === undefined ? [] : [cap]),
           group('npm dependencies'),
+          ...splitGroups(),
           nodeRule(),
           ...rest,
         ],
@@ -1224,6 +1602,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies', { commitBody: 'sample body' }),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -1240,6 +1619,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies', { automerge: true }),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -1274,6 +1654,7 @@ describe('the Renovate rule on invented configs', () => {
       const config = sampleConfig({
         packageRules: [
           group('npm dependencies', { schedule: ['on monday'] }),
+          ...splitGroups(),
           nodeRule(),
           ...holdRules(),
         ],
@@ -1414,9 +1795,50 @@ describe('renovate.json', () => {
       groups.map((rule) => [rule['groupName'], rule['commitMessageTopic']]),
     ).toEqual([
       ['npm dependencies', 'npm dependencies'],
+      ['storybook', 'storybook'],
+      ['test tools', 'test tools'],
+      ['electron', 'electron'],
       ['github actions', 'github actions'],
       ['node', 'node'],
     ]);
+  });
+
+  it.each(SPLIT_NAMES)(
+    'sets the %s group up as the npm rule, for its packages alone',
+    (name) => {
+      const npm = readRules().find(
+        (rule) => rule['groupName'] === 'npm dependencies',
+      );
+
+      expect(readRules().find((rule) => rule['groupName'] === name)).toEqual({
+        ...npm,
+        matchPackageNames: SPLIT_PACKAGES[name],
+        groupName: name,
+        commitMessageTopic: name,
+      });
+    },
+  );
+
+  it('puts every npm package of the workspace into the group of the table', () => {
+    const names = listWorkspacePackages();
+
+    expect(names).toContain('electron-vite');
+    expect(names.map((name) => [name, findGroups(readRules(), name)])).toEqual(
+      names.map((name) => [name, [tableGroup(name)]]),
+    );
+  });
+
+  it.each([
+    ['electron', 'electron'],
+    ['electron-vite', 'npm dependencies'],
+    ['eslint-plugin-storybook', 'storybook'],
+    ['@storybook/addon-vitest', 'storybook'],
+    ['@stryker-mutator/vitest-runner', 'test tools'],
+    ['@vitest/eslint-plugin', 'test tools'],
+    ['@types/node', 'npm dependencies'],
+    ['typescript', 'npm dependencies'],
+  ])('puts %s into the group %s, for every update type', (name, groupName) => {
+    expect(findGroups(readRules(), name)).toEqual([groupName]);
   });
 
   it('has no schedule, and runs lockfile maintenance at any time', () => {
@@ -1433,7 +1855,7 @@ describe('renovate.json', () => {
     expect(collectValues(readConfig(), key)).toEqual([]);
   });
 
-  it('assembles exactly the five titles from its parts', () => {
+  it('assembles exactly the eight titles from its parts', () => {
     const config = readConfig();
     const prefix = config['commitMessagePrefix'];
 
@@ -1441,6 +1863,9 @@ describe('renovate.json', () => {
       listOpeningScopes(config).map((scope) => assembleTitle(prefix, scope)),
     ).toEqual([
       NPM_TITLE,
+      STORYBOOK_TITLE,
+      TEST_TOOLS_TITLE,
+      ELECTRON_TITLE,
       ACTIONS_TITLE,
       NODE_TITLE,
       LOCKFILE_TITLE,

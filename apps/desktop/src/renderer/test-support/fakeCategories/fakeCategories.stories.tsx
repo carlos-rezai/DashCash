@@ -330,6 +330,91 @@ export const LeavesThePassedCategoriesUnchangedByAnUpdate: Story = {
   },
 };
 
+// categories:merge removes the category and adds its two counts to the
+// Replacement category, and the next categories:list answers so; everything
+// else stays. A second merge adds to the counts of the first.
+export const MergesACategoryIntoItsReplacement: Story = {
+  play: async () => {
+    const [books, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories());
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([books, wages, coins]);
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      wages,
+      { ...coins, transactionCount: 10, ruleCount: 3 },
+    ]);
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-c',
+        replacementId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([{ ...coins, transactionCount: 22, ruleCount: 3 }]);
+  },
+};
+
+export const IgnoresAMergeOfAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories());
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-unknown',
+        replacementId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+export const IgnoresAMergeIntoAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories());
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-unknown',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// A merge through one install leaves the categories passed in unchanged.
+export const LeavesThePassedCategoriesUnchangedByAMerge: Story = {
+  play: async () => {
+    const passed = inventedCategories();
+    installFakeCategories(passed);
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-c',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(passed).toEqual(inventedCategories());
+  },
+};
+
 export const KeepsAPendingCategoriesList: Story = {
   play: async () => {
     installFakeCategories(inventedCategories(), {

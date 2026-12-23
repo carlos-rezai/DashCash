@@ -80,13 +80,18 @@ function openStates(): boolean[] {
   return watch.connections().map((db) => db.isOpen);
 }
 
-// The stored categories but Cash, read through the app's own connection.
-function storedCategories(): Record<string, unknown>[] {
+// The app's own connection to the Database it opened.
+function openedDatabase() {
   const [database] = watch.connections();
   if (database === undefined) {
     throw new Error('startApp opened no Database');
   }
-  return readCategoryRows(database).filter(({ id }) => id !== 'cash');
+  return database;
+}
+
+// The stored categories but Cash, read through the app's own connection.
+function storedCategories(): Record<string, unknown>[] {
+  return readCategoryRows(openedDatabase()).filter(({ id }) => id !== 'cash');
 }
 
 // A path in the temporary folder that nothing has used yet.
@@ -209,7 +214,98 @@ describe('startApp', () => {
       { channel: 'categories:list', when: 'after-ready' },
       { channel: 'categories:create', when: 'after-ready' },
       { channel: 'categories:update', when: 'after-ready' },
+      { channel: 'categories:merge', when: 'after-ready' },
     ]);
+  });
+
+  describe('categories:merge', () => {
+    // Starts the app and stores two invented categories through its own
+    // connection.
+    async function startWithBooksAndGarden() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const database = openedDatabase();
+      storeCategory(
+        database,
+        'cat-invented-books',
+        'Invented Books',
+        21,
+        'fixed',
+      );
+      storeCategory(
+        database,
+        'cat-invented-garden',
+        'Invented Garden',
+        28,
+        'variable',
+      );
+      return fake;
+    }
+
+    const BOOKS_INTO_GARDEN = {
+      id: 'cat-invented-books',
+      replacementId: 'cat-invented-garden',
+    };
+
+    // The whole table once Invented Books is merged away.
+    const ROWS_WITHOUT_BOOKS = [
+      { id: 'cash', name: 'Cash', colour: 10, kind: 'variable', built_in: 1 },
+      {
+        id: 'cat-invented-garden',
+        name: 'Invented Garden',
+        colour: 28,
+        kind: 'variable',
+        built_in: 0,
+      },
+    ];
+
+    it('deletes the category in the Database it opened, so that categories:list answers without it, through no other connection', async () => {
+      const fake = await startWithBooksAndGarden();
+
+      await expect(
+        fake.invoke('categories:merge', BOOKS_INTO_GARDEN),
+      ).resolves.toBeUndefined();
+
+      expect(readCategoryRows(openedDatabase())).toStrictEqual(
+        ROWS_WITHOUT_BOOKS,
+      );
+      await expect(fake.invoke('categories:list')).resolves.toMatchObject([
+        { id: 'cash' },
+        { id: 'cat-invented-garden' },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    // The accepted merge first: without a handler every request rejects.
+    it.each([
+      {
+        case: 'the Built-in category',
+        request: { id: 'cash', replacementId: 'cat-invented-garden' },
+      },
+      {
+        case: 'a category as its own replacement',
+        request: {
+          id: 'cat-invented-garden',
+          replacementId: 'cat-invented-garden',
+        },
+      },
+    ])(
+      "rejects the page's promise for $case and writes nothing",
+      async ({ request }) => {
+        const fake = await startWithBooksAndGarden();
+        await expect(
+          fake.invoke('categories:merge', BOOKS_INTO_GARDEN),
+        ).resolves.toBeUndefined();
+
+        await expect(
+          fake.invoke('categories:merge', request),
+        ).rejects.toThrow();
+
+        expect(readCategoryRows(openedDatabase())).toStrictEqual(
+          ROWS_WITHOUT_BOOKS,
+        );
+      },
+    );
   });
 
   describe('categories:update', () => {
@@ -1037,8 +1133,8 @@ describe('startApp', () => {
     // The protocol handler, then the session's permission handlers (in
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
-    // accounts:delete, categories:list, categories:create and
-    // categories:update), then the window.
+    // accounts:delete, categories:list, categories:create,
+    // categories:update and categories:merge), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1052,6 +1148,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

@@ -233,6 +233,22 @@ describe('electron install', () => {
     },
   );
 
+  // The first line of the first text is no section header to npm, and the
+  // second text is "false" with its quotes, which npm takes as on.
+  it.each([
+    ['[s] # note\nignore-scripts=true\n'],
+    ['ignore-scripts="false" # note\n'],
+  ])(
+    'names a setting in .npmrc that makes npm skip install scripts, %j',
+    (npmrc) => {
+      expect(
+        findElectronInstallProblems(SOUND_SCRIPTS, SOUND_WORKFLOWS, npmrc),
+      ).toEqual([
+        '.npmrc sets ignore-scripts=true, so npm ci skips postinstall',
+      ]);
+    },
+  );
+
   it('finds nothing when a later line of .npmrc sets ignore-scripts to false', () => {
     expect(
       findElectronInstallProblems(

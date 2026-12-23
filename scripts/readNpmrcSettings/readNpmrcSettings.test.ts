@@ -43,6 +43,42 @@ describe('readNpmrcSettings', () => {
     ).toEqual(new Map([['engine-strict', 'true']]));
   });
 
+  it.each([
+    ['trailing spaces', '[sample]  '],
+    ['an empty name', '[]'],
+  ])('reads nothing below a section header with %s', (_name, header) => {
+    expect(
+      readNpmrcSettings(`engine-strict=true\n${header}\nengine-strict=false\n`),
+    ).toEqual(new Map([['engine-strict', 'true']]));
+  });
+
+  // npm takes only a line that is exactly [name], with optional spaces after
+  // it, as a header; any other line is a key, and the reading goes on.
+  it.each([
+    ['a comment after ]', '[sample] # a note'],
+    ['a space before [', ' [sample]'],
+    ['no closing ]', '[sample'],
+    ['text after ]', '[sample]x=1'],
+  ])('reads on below a line that is no header: %s', (_name, line) => {
+    expect(
+      readNpmrcSettings(`${line}\nengine-strict=true\n`).get('engine-strict'),
+    ).toBe('true');
+  });
+
+  // npm takes the quotes off only when they end the line, so this is a text
+  // with quotes in it, not the bare word.
+  it.each([
+    ['double', 'save-exact="false" # a note\n', '"false"'],
+    ['single', "save-exact='false' ; a note\n", "'false'"],
+  ])(
+    'keeps the %s quotes of a value with a comment after them',
+    (_name, npmrc, value) => {
+      expect(readNpmrcSettings(npmrc)).toEqual(
+        new Map([['save-exact', value]]),
+      );
+    },
+  );
+
   it('reads CRLF line ends', () => {
     expect(
       readNpmrcSettings('engine-strict=true ; a note\r\n\r\nfund=false\r\n'),

@@ -82,7 +82,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 08 share the snackbar checks in the stories
 - [x] 09 share the other snackbars in the stories
 - [x] 10 share the clone without links in stories
-- [ ] 11 share the row of actions of the modals
+- [x] 11 share the row of actions of the modals
 - [ ] 12 let the fake bridge release a request
 - [ ] 13 add a hook for what a dialog is open for
 - [ ] 14 use the dialog hook in the category list

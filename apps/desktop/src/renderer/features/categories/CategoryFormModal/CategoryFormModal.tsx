@@ -18,10 +18,10 @@ import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts'
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
+import { ModalActions } from '../../../styles/modalActions/modalActions.ts';
 import { hasText } from '../../../utils/hasText/hasText.ts';
 import { ColourPicker } from '../ColourPicker/ColourPicker.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
-import { Actions } from './CategoryFormModal.styles.ts';
 
 type CategoryFormModalProps = {
   open: boolean;
@@ -131,7 +131,7 @@ function CategoryForm({ category, onClose, onSuccess }: CategoryFormProps) {
           </div>
         </FormField>
       )}
-      <Actions>
+      <ModalActions>
         <Button variant="secondary" label="Cancel" onClick={onClose} />
         <Button
           variant="primary"
@@ -140,7 +140,7 @@ function CategoryForm({ category, onClose, onSuccess }: CategoryFormProps) {
           disabled={name.trim() === ''}
           onClick={submit}
         />
-      </Actions>
+      </ModalActions>
     </Modal>
   );
 }

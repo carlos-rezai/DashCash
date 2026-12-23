@@ -12,7 +12,7 @@ export type FakeBridgeHandlers = { [C in Channel]?: Handler<C> };
 // Both win over a handler for the same Channel, and failing wins over
 // pending.
 export type FakeBridgeOptions = {
-  // Channels whose request stays pending.
+  // Channels whose requests stay pending until release is called for them.
   pending?: Channel[];
   // Channels whose request rejects.
   failing?: Channel[];
@@ -21,6 +21,9 @@ export type FakeBridgeOptions = {
 export type FakeBridge = {
   // Every request that came, in order.
   readonly requests: { channel: string; request: unknown }[];
+  // Has the handler answer the requests that wait on the pending Channel, and
+  // every later request on it at once.
+  release(channel: Channel): void;
 };
 
 // Puts a Bridge on window.dashcash that answers from the handlers and the
@@ -31,6 +34,10 @@ export function installFakeBridge(
 ): FakeBridge {
   const { pending = [], failing = [] } = options;
   const requests: { channel: string; request: unknown }[] = [];
+  // Each Channel that is still pending, with what lets its waiting requests go.
+  const held = new Map<string, (() => void)[]>(
+    pending.map((channel) => [channel, []]),
+  );
   // At run time any name reaches invoke, so the handlers are read by name.
   const byName = handlers as Record<
     string,
@@ -43,8 +50,11 @@ export function installFakeBridge(
       if (failing.includes(channel)) {
         throw new Error(`the Channel ${channel} fails`);
       }
-      if (pending.includes(channel)) {
-        return new Promise<never>(() => undefined);
+      const waiting = held.get(channel);
+      if (waiting !== undefined) {
+        await new Promise<void>((resolve) => {
+          waiting.push(resolve);
+        });
       }
       const handler = byName[channel];
       if (handler === undefined) {
@@ -58,5 +68,14 @@ export function installFakeBridge(
     configurable: true,
     writable: true,
   });
-  return { requests };
+  return {
+    requests,
+    release: (channel) => {
+      const waiting = held.get(channel) ?? [];
+      held.delete(channel);
+      for (const answer of waiting) {
+        answer();
+      }
+    },
+  };
 }

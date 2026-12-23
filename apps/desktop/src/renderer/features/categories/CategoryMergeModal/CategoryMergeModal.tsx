@@ -6,9 +6,10 @@ import { Modal } from '../../../components/Modal/Modal.tsx';
 import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { ModalActions } from '../../../styles/modalActions/modalActions.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { useCategories } from '../useCategories/useCategories.tsx';
-import { Actions, Text } from './CategoryMergeModal.styles.ts';
+import { Text } from './CategoryMergeModal.styles.ts';
 
 type CategoryMergeModalProps = {
   open: boolean;
@@ -81,7 +82,7 @@ function MergeForm({ category, onClose, onSuccess }: MergeFormProps) {
           onChange={setReplacementId}
         />
       </FormField>
-      <Actions>
+      <ModalActions>
         <Button variant="secondary" label="Cancel" onClick={onClose} />
         <Button
           variant="danger"
@@ -90,7 +91,7 @@ function MergeForm({ category, onClose, onSuccess }: MergeFormProps) {
           disabled={replacementId === ''}
           onClick={submit}
         />
-      </Actions>
+      </ModalActions>
     </Modal>
   );
 }

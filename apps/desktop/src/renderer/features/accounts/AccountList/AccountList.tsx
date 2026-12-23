@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { useDialog } from '../../../hooks/useDialog/useDialog.ts';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { AccountCard } from '../AccountCard/AccountCard.tsx';
 import { AccountFormModal } from '../AccountFormModal/AccountFormModal.tsx';
@@ -16,9 +16,8 @@ const PLUS_SIZE = 22;
 // Nothing while they load; the read error alone when they cannot be read.
 export function AccountList({ onOpenAccount }: AccountListProps) {
   const { status, accounts } = useAccounts();
-  const [open, setOpen] = useState(false);
-  // The account the modal edits; '' creates a new one.
-  const [accountId, setAccountId] = useState('');
+  // The form is open for the account it edits, or for a new one.
+  const form = useDialog();
   if (status === 'loading') {
     return null;
   }
@@ -35,16 +34,14 @@ export function AccountList({ onOpenAccount }: AccountListProps) {
             accountId={account.id}
             onOpen={onOpenAccount}
             onEdit={(id) => {
-              setAccountId(id);
-              setOpen(true);
+              form.open(id);
             }}
           />
         ))}
         <NewTile
           type="button"
           onClick={() => {
-            setAccountId('');
-            setOpen(true);
+            form.open('');
           }}
         >
           <Icon glyph="plus" size={PLUS_SIZE} />
@@ -55,11 +52,9 @@ export function AccountList({ onOpenAccount }: AccountListProps) {
         </NewTile>
       </Grid>
       <AccountFormModal
-        open={open}
-        accountId={accountId}
-        onClose={() => {
-          setOpen(false);
-        }}
+        open={form.openFor !== null}
+        accountId={form.openFor ?? ''}
+        onClose={form.close}
       />
     </>
   );

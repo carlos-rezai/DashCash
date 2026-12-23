@@ -5,22 +5,29 @@ import { styled } from 'styled-components';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
-import {
-  SnackbarsProvider,
-  useSnackbars,
-} from '../../../hooks/useSnackbars/useSnackbars.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
-import { cloneWithoutIds } from '../../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
+import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
   SAMPLE_CATEGORIES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import {
   CategoriesProvider,
   useCategories,
@@ -111,20 +118,9 @@ const DELETE_WOHNGELD = 'Delete Wohngeld instead';
 // What the dialog for Groceries sends once Cash is picked.
 const MERGE_INTO_CASH: CategoryMerge = { id: GROCERIES, replacementId: CASH };
 
-// The Notifications region SnackbarHost renders, and the error a rejected
-// merge shows there, with its key.
-const REGION = 'Notifications';
+// The error a rejected merge shows in the Notifications region, with its key.
 const MERGE_ERROR = "Couldn't delete the category";
 const MERGE_ERROR_KEY = 'categories-merge';
-
-// Three other invented snackbars: one without a key, one under a key of its
-// own, and an earlier error under the merge's key, and the button that shows
-// them.
-const OTHER_TITLE = 'Invented notice';
-const OTHER_KEYED_TITLE = 'Invented warning';
-const OTHER_KEY = 'invented-other';
-const EARLIER_TITLE = 'Invented earlier error';
-const SHOW_OTHERS = 'Show the other snackbars';
 
 // How long a story gives the page to answer before it checks that nothing
 // more happened.
@@ -157,30 +153,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
-// store's items, its close buttons dismissing from the store.
-function Notifications() {
-  const { items, dismiss } = useSnackbars();
-  return <SnackbarHost items={items} onDismiss={dismiss} />;
-}
-
-// A button that shows the three other snackbars.
-function OtherSnackbars() {
-  const { notify } = useSnackbars();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        notify({ tone: 'info', title: OTHER_TITLE });
-        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
-        notify({ key: MERGE_ERROR_KEY, tone: 'error', title: EARLIER_TITLE });
-      }}
-    >
-      {SHOW_OTHERS}
-    </button>
-  );
 }
 
 // The samples, Groceries with these counts.
@@ -383,24 +355,14 @@ function textsOf(title: string, text: string, deleted: string): string {
   ].join('');
 }
 
-// A field without the ids that link its label with its control, which differ
-// between two renders of the same field.
-function withoutLinks(field: Element): Element {
-  const copy = cloneWithoutIds(field);
-  for (const label of copy.querySelectorAll('label')) {
-    label.removeAttribute('for');
-  }
-  return copy;
-}
-
 async function expectField(
   canvasElement: HTMLElement,
   dialog: HTMLElement,
   testId: string,
 ): Promise<void> {
   await expect(
-    withoutLinks(fieldOf(dialog)).isEqualNode(
-      withoutLinks(findReference(canvasElement, testId)),
+    cloneWithoutLinks(fieldOf(dialog)).isEqualNode(
+      cloneWithoutLinks(findReference(canvasElement, testId)),
     ),
     `${testId} as CategoryList.dc.html draws it`,
   ).toBe(true);
@@ -450,23 +412,6 @@ async function expectClosedOnce(
   await expect(channelsAsked(), 'no request but the list').toEqual([
     'categories:list',
   ]);
-}
-
-// The Notifications region, and only one.
-function theRegion(canvasElement: HTMLElement): HTMLElement {
-  return within(canvasElement).getByRole('region', { name: REGION });
-}
-
-// Waits until the region shows these texts, from the top.
-async function waitForSnackbars(
-  canvasElement: HTMLElement,
-  texts: string[],
-): Promise<void> {
-  await waitFor(async () => {
-    await expect(readTexts(theRegion(canvasElement)), 'the snackbars').toEqual(
-      texts,
-    );
-  });
 }
 
 function boxOf(element: Element): DOMRect {
@@ -829,9 +774,10 @@ export const Merge: Story = {
       within(canvasElement).getByTestId(HOLDER).childNodes.length,
       'the dialog gone with its category',
     ).toBe(0);
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -851,7 +797,7 @@ export const RejectedMerge: Story = {
 
     await waitForSnackbars(canvasElement, [MERGE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'merge-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -874,7 +820,7 @@ export const MergeAfterRejectedMerge: Story = {
   render: (args) =>
     renderInProvider(
       <>
-        <OtherSnackbars />
+        <OtherSnackbars earlierKey={MERGE_ERROR_KEY} />
         <CategoryMergeModal {...args} />
       </>,
     ),
@@ -942,9 +888,10 @@ export const SecondPressWhilePending: Story = {
     );
     await expect(selectOf(dialog).value, 'its replacement').toBe(CASH);
     await expect(args.onClose, 'still open').not.toHaveBeenCalled();
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 

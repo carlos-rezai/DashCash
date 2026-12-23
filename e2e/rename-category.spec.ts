@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
 import { createCategory } from './test-support/createCategory/createCategory.ts';
+import { findCategoryRows } from './test-support/findCategoryRows/findCategoryRows.ts';
 import { openCategories } from './test-support/openCategories/openCategories.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -19,20 +19,12 @@ const SAVE = 'Save';
 const NAME = 'Invented Books';
 const NEW_NAME = 'Invented Comics';
 
-// The table's rows whose name cell reads exactly this.
-function rowsNamed(window: Page, name: string) {
-  return window
-    .getByRole('table')
-    .getByRole('row')
-    .filter({ has: window.getByRole('cell', { name, exact: true }) });
-}
-
 test('Rename a category', async ({ window }) => {
   await waitOutSplash(window);
   await openCategories(window);
   await createCategory(window, NAME);
 
-  await rowsNamed(window, NAME)
+  await findCategoryRows(window, NAME)
     .getByRole('button', { name: RENAME, exact: true })
     .click();
   const form = window.getByRole('dialog', { name: RENAME_TITLE, exact: true });
@@ -44,8 +36,10 @@ test('Rename a category', async ({ window }) => {
 
   await expect(form, 'the modal closed').toBeHidden();
   await expect(
-    rowsNamed(window, NEW_NAME),
+    findCategoryRows(window, NEW_NAME),
     'the row has the new name',
   ).toHaveCount(1);
-  await expect(rowsNamed(window, NAME), 'the old name gone').toHaveCount(0);
+  await expect(findCategoryRows(window, NAME), 'the old name gone').toHaveCount(
+    0,
+  );
 });

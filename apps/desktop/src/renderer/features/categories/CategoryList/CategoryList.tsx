@@ -1,8 +1,8 @@
 import { CATEGORY_KIND_LABELS } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
-import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { useDialog } from '../../../hooks/useDialog/useDialog.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Swatch } from '../../../primitives/Swatch/Swatch.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
@@ -28,11 +28,10 @@ import {
 export function CategoryList() {
   const { status, categories } = useCategories();
   const { color } = useTheme();
-  // The open form: the id of the category it renames, '' for a new one, or null
-  // while it is closed.
-  const [formFor, setFormFor] = useState<string | null>(null);
-  // The id of the category Delete and merge is open for, or '' while closed.
-  const [mergeFor, setMergeFor] = useState('');
+  // The form is open for the category it renames, or for a new one.
+  const form = useDialog();
+  // The category Delete and merge is open for.
+  const merge = useDialog();
   if (status === 'loading') {
     return null;
   }
@@ -43,8 +42,8 @@ export function CategoryList() {
   // Both modals can be open: dismissing either closes both, as the prototype's
   // one close does. A write that succeeds closes its own alone.
   function closeBoth() {
-    setFormFor(null);
-    setMergeFor('');
+    form.close();
+    merge.close();
   }
 
   return (
@@ -64,7 +63,7 @@ export function CategoryList() {
             icon="plus"
             label="New category"
             onClick={() => {
-              setFormFor('');
+              form.open('');
             }}
           />
         </Bar>
@@ -109,7 +108,7 @@ export function CategoryList() {
                       icon="pencil"
                       title="Rename"
                       onClick={() => {
-                        setFormFor(category.id);
+                        form.open(category.id);
                       }}
                     />
                     <Button
@@ -123,7 +122,7 @@ export function CategoryList() {
                       }
                       disabled={category.builtIn}
                       onClick={() => {
-                        setMergeFor(category.id);
+                        merge.open(category.id);
                       }}
                     />
                   </Actions>
@@ -134,20 +133,16 @@ export function CategoryList() {
         </Table>
       </Card>
       <CategoryFormModal
-        open={formFor !== null}
-        categoryId={formFor ?? ''}
+        open={form.openFor !== null}
+        categoryId={form.openFor ?? ''}
         onClose={closeBoth}
-        onSuccess={() => {
-          setFormFor(null);
-        }}
+        onSuccess={form.close}
       />
       <CategoryMergeModal
-        open={mergeFor !== ''}
-        categoryId={mergeFor}
+        open={merge.openFor !== null}
+        categoryId={merge.openFor ?? ''}
         onClose={closeBoth}
-        onSuccess={() => {
-          setMergeFor('');
-        }}
+        onSuccess={merge.close}
       />
     </>
   );

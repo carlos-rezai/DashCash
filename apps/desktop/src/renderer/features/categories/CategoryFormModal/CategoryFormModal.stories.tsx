@@ -12,7 +12,7 @@ import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx'
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
-import { cloneWithoutIds } from '../../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
+import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   ALL_COLOURS_TAKEN,
@@ -365,16 +365,6 @@ function radiosOf(dialog: HTMLElement): HTMLElement[] {
   return within(groupOf(dialog)).getAllByRole('radio');
 }
 
-// A field without the ids that link its label with its control, which differ
-// between two renders of the same field.
-function withoutLinks(field: Element): Element {
-  const copy = cloneWithoutIds(field);
-  for (const label of copy.querySelectorAll('label')) {
-    label.removeAttribute('for');
-  }
-  return copy;
-}
-
 async function expectField(
   canvasElement: HTMLElement,
   dialog: HTMLElement,
@@ -382,8 +372,8 @@ async function expectField(
   testId: string,
 ): Promise<void> {
   await expect(
-    withoutLinks(fieldOf(dialog, label)).isEqualNode(
-      withoutLinks(findReference(canvasElement, testId)),
+    cloneWithoutLinks(fieldOf(dialog, label)).isEqualNode(
+      cloneWithoutLinks(findReference(canvasElement, testId)),
     ),
     `the ${label} field as CategoryList.dc.html draws it`,
   ).toBe(true);

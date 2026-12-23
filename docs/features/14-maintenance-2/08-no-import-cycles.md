@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # No import cycles
 
@@ -36,3 +36,19 @@ This ticket approves exactly these gate files: `.dependency-cruiser.js` and
 ## Blocked by
 
 - Blocked by `07-layer-rules-cover-gates.md` (the same files)
+
+## Notes
+
+The cycle cases each run on Shipping code, and the cycle of two also on two
+tests and two `gates/` modules, since the rule has no exemptions. Each expects
+exactly one violation, `no-circular`, `error`, with the modules of the cycle, so
+another rule cannot make it pass or go unnoticed.
+
+The cases without the way back pass from the start. With a temporary rule
+`no-circular` in `.dependency-cruiser.js`, removed afterwards:
+
+| Temporary `to` of the rule | Result in `layerRules.test.ts` |
+| --- | --- |
+| `{ circular: true }` | every case passed; `npm run lint:deps` found no violation in the repository |
+| `{ circular: true, dependencyTypesNot: ['type-only'] }` | only "forbids a cycle of two modules with type-only imports" failed |
+| `{ circular: false }` | every case without the way back failed: `no-circular` on each import of its chain |

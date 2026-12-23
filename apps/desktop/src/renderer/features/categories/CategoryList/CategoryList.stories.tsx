@@ -100,6 +100,16 @@ const RENT_COLOUR_SELECTED = 'Colour 11 (selected)';
 const FREE_COLOUR_SELECTED = 'Colour 18 (selected)';
 const GROCERIES_COLOUR_SELECTED = 'Colour 1 (selected)';
 
+// The dialog Delete and merge opens: its field, the text it shows for Rent,
+// and the title of the list once one of the 17 samples is merged away.
+const REPLACEMENT = 'Replacement category';
+const RENT_MERGE_TEXT =
+  'Its 34 transactions and 0 rules move to the replacement category.';
+const TITLE_AFTER_MERGE = '16 categories';
+// The counts of Groceries, 214 and 2, with those of Pets, 39 and 1.
+const MERGED_TRANSACTIONS = '253';
+const MERGED_RULES = '3';
+
 // The 17 samples as the table shows them, written out from store.js and
 // --sb-cat-1 to --sb-cat-17: name, swatch, kind, transactions, rules.
 const SHOWN_SAMPLES: [string, string, string, string, string][] = [
@@ -354,6 +364,37 @@ async function openRename(
   return findForm(canvasElement, RENAME_TITLE, RENAME);
 }
 
+// Presses Delete and merge on the row of the category with this name and
+// returns the dialog, once it has opened, named by that category.
+async function openMerge(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<HTMLElement> {
+  const { actions } = rowNamed(await findTable(canvasElement), name);
+  await userEvent.click(
+    within(actions).getByRole('button', { name: DELETE_AND_MERGE }),
+  );
+  return findForm(canvasElement, `Delete “${name}”`, DELETE_AND_MERGE);
+}
+
+// Merges the category with this name into the replacement through the dialog,
+// which closes.
+async function mergeInto(
+  canvasElement: HTMLElement,
+  name: string,
+  replacement: string,
+): Promise<void> {
+  const dialog = await openMerge(canvasElement, name);
+  await userEvent.selectOptions(
+    within(dialog).getByLabelText(REPLACEMENT),
+    replacement,
+  );
+  await userEvent.click(
+    within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
+  );
+  await expectNoForm(canvasElement);
+}
+
 // The names of the colours the form's picker shows as picked.
 function pickedColoursOf(form: HTMLElement): string[] {
   return within(form)
@@ -443,11 +484,19 @@ async function expectNoForm(canvasElement: HTMLElement): Promise<void> {
   });
 }
 
-// How many categories:create requests the Fake bridge recorded.
-function countCreates(): number {
+// How many requests the Fake bridge recorded on this Channel.
+function countRequests(channel: string): number {
   return (bridge?.requests ?? []).filter(
-    (request) => request.channel === 'categories:create',
+    (request) => request.channel === channel,
   ).length;
+}
+
+function countCreates(): number {
+  return countRequests('categories:create');
+}
+
+function countMerges(): number {
+  return countRequests('categories:merge');
 }
 
 // The list inside its providers, and beside it, never shown, the parts
@@ -1155,5 +1204,141 @@ export const CreateAfterRename: Story = {
       await openForm(canvasElement),
       FREE_COLOUR_SELECTED,
     );
+  },
+};
+
+// Delete and merge on a row opens CategoryMergeModal for that category, named
+// in the title, with its own counts and no replacement picked.
+export const OpeningMerge: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const dialog = await openMerge(canvasElement, RENT);
+    await expect(
+      within(dialog).getByText(RENT_MERGE_TEXT),
+      "the category's counts",
+    ).toBeVisible();
+    await expect(
+      within(dialog).getByLabelText(REPLACEMENT),
+      'no replacement picked',
+    ).toHaveValue('');
+  },
+};
+
+// The merge closes the dialog and removes the row; the Replacement category's
+// row stays with both counts added to its own, every other row is as it was,
+// and the title counts one less.
+export const MergingACategory: Story = {
+  play: async ({ canvasElement }) => {
+    const before = copyRows(await findTable(canvasElement));
+    release(canvasElement);
+
+    await mergeInto(canvasElement, PETS, GROCERIES);
+
+    await expect(countMerges(), 'one merge').toBe(1);
+    const rows = rowsOf(await findTable(canvasElement));
+    const names = SHOWN_SAMPLES.map(([name]) => name);
+    await expect(
+      rows.map((row) => row.name.textContent),
+      'every name but the merged one, in order',
+    ).toEqual(names.filter((name) => name !== PETS));
+
+    for (const { row, name, kind, transactions, rules, actions } of rows) {
+      const copy = before[placeOf(name.textContent)];
+      if (name.textContent !== GROCERIES) {
+        await expect(
+          row.isEqualNode(copy ?? null),
+          `${name.textContent} as it was`,
+        ).toBe(true);
+        continue;
+      }
+      await expect(transactions.textContent, 'the transactions added').toBe(
+        MERGED_TRANSACTIONS,
+      );
+      await expect(rules.textContent, 'the rules added').toBe(MERGED_RULES);
+      const [nameCopy, kindCopy, , , actionsCopy] = copy?.children ?? [];
+      for (const [cell, cellCopy] of [
+        [name, nameCopy],
+        [kind, kindCopy],
+        [actions, actionsCopy],
+      ] as const) {
+        await expect(
+          cell.isEqualNode(cellCopy ?? null),
+          "the replacement's name, swatch, kind and buttons as they were",
+        ).toBe(true);
+      }
+    }
+
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE_AFTER_MERGE),
+      'the title counts one less',
+    ).toBeVisible();
+  },
+};
+
+// Cancel closes the dialog, a replacement picked, with the table and its title
+// as they were and nothing merged.
+export const CancellingMerge: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    release(canvasElement);
+    const before = table.cloneNode(true);
+
+    const dialog = await openMerge(canvasElement, PETS);
+    await userEvent.selectOptions(
+      within(dialog).getByLabelText(REPLACEMENT),
+      GROCERIES,
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+    await waitTwoFrames();
+    await expect(countMerges(), 'nothing merged').toBe(0);
+    await expect(
+      (await findTable(canvasElement)).isEqualNode(before),
+      'the table as it was',
+    ).toBe(true);
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title as it was',
+    ).toBeVisible();
+  },
+};
+
+// The colour of a category merged away is a Free colour again: once Groceries
+// is gone, New category opens the empty create form with colour 1 picked.
+export const MergingFreesTheColour: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    await mergeInto(canvasElement, GROCERIES, CASH);
+
+    await expectEmptyCreateForm(
+      await openForm(canvasElement),
+      GROCERIES_COLOUR_SELECTED,
+    );
+  },
+};
+
+// A second merge, after one that went through, opens for its own category with
+// no replacement picked.
+export const SecondMerge: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    await mergeInto(canvasElement, PETS, CASH);
+
+    const dialog = await openMerge(canvasElement, RENT);
+    await expect(
+      within(dialog).getByLabelText(REPLACEMENT),
+      'no replacement picked',
+    ).toHaveValue('');
+    await expect(
+      within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
+      'nothing to merge into yet',
+    ).toBeDisabled();
   },
 };

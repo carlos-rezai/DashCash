@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Delete and merge from the Categories page
 

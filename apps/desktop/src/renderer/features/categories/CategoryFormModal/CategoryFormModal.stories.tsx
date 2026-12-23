@@ -23,6 +23,7 @@ import {
   SAMPLE_CATEGORIES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
@@ -170,13 +171,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
-// store's items, its close buttons dismissing from the store.
-function Notifications() {
-  const { items, dismiss } = useSnackbars();
-  return <SnackbarHost items={items} onDismiss={dismiss} />;
 }
 
 // A button that shows the three other snackbars, the earlier error under the

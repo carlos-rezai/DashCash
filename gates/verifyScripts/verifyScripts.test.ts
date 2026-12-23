@@ -22,7 +22,7 @@ const GATE_COMMANDS: Record<string, string> = {
   typecheck:
     'tsc && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p packages/contract/tsconfig.json && tsc -p packages/domain/tsconfig.json && tsc -p .storybook/tsconfig.json',
   'lint:deps':
-    'depcruise --config .dependency-cruiser.js apps packages scripts e2e',
+    'depcruise --config .dependency-cruiser.js apps packages scripts e2e gates',
   test: 'vitest run',
   'test:stories': 'vitest run --config vitest.storybook.config.ts',
   'check:stories': 'node scripts/checkStories/checkStories.ts',

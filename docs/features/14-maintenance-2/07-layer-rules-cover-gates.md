@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # `lint:deps` covers `gates/`
 
@@ -37,3 +37,14 @@ This ticket approves exactly these gate files: the `lint:deps` script in
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+The rules in `.dependency-cruiser.js` already cover `gates/`, so its two
+`test-support/` cases pass from the start. Each was proved by a temporary break
+of `NOT_SHIPPING` in that file, restored afterwards:
+
+| Case in `layerRules.test.ts` | Temporary break | Result |
+| --- | --- | --- |
+| "forbids a Shipping code file in gates/ to import test-support/" | `^gates/` added to the pattern | failed: expected `[]` to include `error` |
+| "allows a gates/ test to import the gates/ test-support/" | `test` taken out of the pattern | failed: `test-support-only-for-tests` on `someGate.test.ts` (the two other cases with a test as importer failed too) |

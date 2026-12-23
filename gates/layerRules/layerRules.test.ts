@@ -29,7 +29,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CONFIG = join(ROOT, '.dependency-cruiser.js');
 
 // The folders lint:deps cruises. A tree passes the ones it has.
-const CRUISED_FOLDERS = ['apps', 'packages', 'scripts', 'e2e'];
+const CRUISED_FOLDERS = ['apps', 'packages', 'scripts', 'e2e', 'gates'];
 
 // Invented npm packages live in the tree's own node_modules and are declared
 // in its package.json, so they resolve as real npm dependencies.
@@ -140,6 +140,8 @@ const MAIN = 'apps/desktop/src/main/ipc/registerHandlers/registerHandlers.ts';
 const PRELOAD = 'apps/desktop/src/preload/exposeContract/exposeContract.ts';
 const RENDERER_TEST_SUPPORT =
   'apps/desktop/src/renderer/test-support/fakeBridge/fakeBridge.ts';
+const GATE = 'gates/someGate/someGate.ts';
+const GATE_TEST_SUPPORT = 'gates/test-support/someHelper/someHelper.ts';
 
 const FEATURE_ENTRY = `${RENDERER_DIR}/features/accounts/index.ts`;
 const FEATURE_INNER = `${RENDERER_DIR}/features/accounts/AccountList/AccountList.tsx`;
@@ -442,6 +444,16 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
         DOMAIN,
       );
     });
+
+    it('allows a gates/ test to import the gates/ test-support/', async () => {
+      await expectAllowed(
+        importTree('gates/someGate/someGate.test.ts', GATE_TEST_SUPPORT),
+      );
+    });
+
+    it('forbids a Shipping code file in gates/ to import test-support/', async () => {
+      await expectErrorFrom(importTree(GATE, GATE_TEST_SUPPORT), GATE);
+    });
   });
   describe('the renderer Layer rules', () => {
     describe('the Layer ladder imports only downwards', () => {
@@ -587,6 +599,7 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
         'packages/domain/src/money/addCents/addCents.ts': LEAF,
         'scripts/checkSomething/checkSomething.ts': LEAF,
         'e2e/import-csv.spec.ts': LEAF,
+        [GATE]: LEAF,
         ...tree,
       });
       copyFileSync(CONFIG, join(root, '.dependency-cruiser.js'));
@@ -644,6 +657,7 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
       const IMPORTERS = [
         { importer: 'a Shipping code file', from: MAIN },
         { importer: 'a test', from: MAIN.replace(/\.ts$/, '.test.ts') },
+        { importer: 'a gates/ module', from: GATE },
       ];
 
       it.each(IMPORTERS)(

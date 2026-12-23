@@ -80,7 +80,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 06 share one writer in the provider stories
 - [x] 07 share the notifications region in stories
 - [x] 08 share the snackbar checks in the stories
-- [ ] 09 share the other snackbars in the stories
+- [x] 09 share the other snackbars in the stories
 - [ ] 10 share the clone without links in stories
 - [ ] 11 share the row of actions of the modals
 - [ ] 12 let the fake bridge release a request
@@ -402,7 +402,8 @@ For the human. None of these is a step.
 - **Copies left in the accounts feature.** AccountFormModal's **Stories** hold the
   same `Notifications` and region lookup as steps 07 and 08, and its
   `ConfirmActions` is the row of step 11. They can move onto the shared ones when
-  that feature is next touched.
+  that feature is next touched. They hold a copy of step 09's `OtherSnackbars`
+  too.
 - **The row of Cash in the start test.** `startApp.test.ts` in `main/` writes out
   the same row as step 04's `CASH_ROW`. Step 04 names only the create, update and
   merge tests, so it stays as it is.

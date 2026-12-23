@@ -8,10 +8,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
-import {
-  SnackbarsProvider,
-  useSnackbars,
-} from '../../../hooks/useSnackbars/useSnackbars.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -25,6 +22,13 @@ import {
 import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
@@ -117,15 +121,6 @@ const CREATE_ERROR_KEY = 'categories-create';
 const UPDATE_ERROR = "Couldn't save the changes";
 const UPDATE_ERROR_KEY = 'categories-update';
 
-// Three other invented snackbars: one without a key, one under a key of its
-// own, and an earlier error under the write's key, and the button that shows
-// them.
-const OTHER_TITLE = 'Invented notice';
-const OTHER_KEYED_TITLE = 'Invented warning';
-const OTHER_KEY = 'invented-other';
-const EARLIER_TITLE = 'Invented earlier error';
-const SHOW_OTHERS = 'Show the other snackbars';
-
 // How long a story gives the page to answer before it checks that nothing
 // more happened.
 const SETTLE_MS = 50;
@@ -172,24 +167,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-// A button that shows the three other snackbars, the earlier error under the
-// given key.
-function OtherSnackbars({ earlierKey }: { earlierKey: string }) {
-  const { notify } = useSnackbars();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        notify({ tone: 'info', title: OTHER_TITLE });
-        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
-        notify({ key: earlierKey, tone: 'error', title: EARLIER_TITLE });
-      }}
-    >
-      {SHOW_OTHERS}
-    </button>
-  );
 }
 
 // What CategoryList.dc.html draws the form from, for the comparison; never

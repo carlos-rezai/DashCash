@@ -5,10 +5,7 @@ import { styled } from 'styled-components';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
-import {
-  SnackbarsProvider,
-  useSnackbars,
-} from '../../../hooks/useSnackbars/useSnackbars.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
 import { cloneWithoutIds } from '../../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
@@ -20,6 +17,13 @@ import {
 import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
@@ -118,15 +122,6 @@ const MERGE_INTO_CASH: CategoryMerge = { id: GROCERIES, replacementId: CASH };
 const MERGE_ERROR = "Couldn't delete the category";
 const MERGE_ERROR_KEY = 'categories-merge';
 
-// Three other invented snackbars: one without a key, one under a key of its
-// own, and an earlier error under the merge's key, and the button that shows
-// them.
-const OTHER_TITLE = 'Invented notice';
-const OTHER_KEYED_TITLE = 'Invented warning';
-const OTHER_KEY = 'invented-other';
-const EARLIER_TITLE = 'Invented earlier error';
-const SHOW_OTHERS = 'Show the other snackbars';
-
 // How long a story gives the page to answer before it checks that nothing
 // more happened.
 const SETTLE_MS = 50;
@@ -158,23 +153,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-// A button that shows the three other snackbars.
-function OtherSnackbars() {
-  const { notify } = useSnackbars();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        notify({ tone: 'info', title: OTHER_TITLE });
-        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
-        notify({ key: MERGE_ERROR_KEY, tone: 'error', title: EARLIER_TITLE });
-      }}
-    >
-      {SHOW_OTHERS}
-    </button>
-  );
 }
 
 // The samples, Groceries with these counts.
@@ -852,7 +830,7 @@ export const MergeAfterRejectedMerge: Story = {
   render: (args) =>
     renderInProvider(
       <>
-        <OtherSnackbars />
+        <OtherSnackbars earlierKey={MERGE_ERROR_KEY} />
         <CategoryMergeModal {...args} />
       </>,
     ),

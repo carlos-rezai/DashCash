@@ -24,6 +24,7 @@ import { listAccounts } from '../db/listAccounts/listAccounts.ts';
 import { listCategories } from '../db/listCategories/listCategories.ts';
 import { createCategory } from '../db/createCategory/createCategory.ts';
 import { updateCategory } from '../db/updateCategory/updateCategory.ts';
+import { mergeCategory } from '../db/mergeCategory/mergeCategory.ts';
 import { readUserSettings } from '../db/readUserSettings/readUserSettings.ts';
 import { writeUserSettings } from '../db/writeUserSettings/writeUserSettings.ts';
 import { getAppInfo } from '../ipc/getAppInfo/getAppInfo.ts';
@@ -84,8 +85,8 @@ export type ElectronParts<Window extends MainWindow & FocusableWindow> = {
 // Database is open, serves the App protocol, hardens the session, registers
 // the IPC handlers (app:info, settings:read, settings:write, accounts:list,
 // accounts:create, accounts:update, accounts:delete, categories:list,
-// categories:create and categories:update, on the opened Database)
-// and opens the main window. Quits when the last window
+// categories:create, categories:update and categories:merge, on the opened
+// Database) and opens the main window. Quits when the last window
 // closes. Electron's default menu stays.
 export function startApp<Window extends MainWindow & FocusableWindow>(
   {
@@ -181,6 +182,9 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
         },
         'categories:update': (request) => {
           updateCategory(database, request);
+        },
+        'categories:merge': (request) => {
+          mergeCategory(database, request);
         },
       },
       origins,

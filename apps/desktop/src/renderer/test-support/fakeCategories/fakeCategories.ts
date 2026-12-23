@@ -76,8 +76,10 @@ const FIRST_CREATED_ID = 101;
 // Installs the Fake bridge with an in-memory copy of the categories that
 // answers categories:list with a copy, in order, categories:create by
 // appending the category (not built in, both counts 0) with the ids c101, c102
-// and so on, and categories:update by replacing the name and the colour of the
-// category in its place (an unknown id changes nothing). The next
+// and so on, categories:update by replacing the name and the colour of the
+// category in its place (an unknown id changes nothing), and categories:merge
+// by removing the category and adding its two counts to the Replacement
+// category (an unknown id on either side changes nothing). The next
 // categories:list returns the changes.
 export function installFakeCategories(
   categories: Category[],
@@ -106,6 +108,17 @@ export function installFakeCategories(
       if (category !== undefined) {
         category.name = request.name;
         category.colour = request.colour;
+      }
+      return undefined;
+    },
+    'categories:merge': (request) => {
+      const index = store.findIndex(({ id }) => id === request.id);
+      const category = store[index];
+      const replacement = store.find(({ id }) => id === request.replacementId);
+      if (category !== undefined && replacement !== undefined) {
+        replacement.transactionCount += category.transactionCount;
+        replacement.ruleCount += category.ruleCount;
+        store.splice(index, 1);
       }
       return undefined;
     },

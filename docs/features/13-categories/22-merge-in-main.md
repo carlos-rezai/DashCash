@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Merge in main
 
@@ -60,20 +60,20 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the helper's **Story** change, and
+- [x] A RED commit adds the unit tests and the helper's **Story** change, and
       fails on them; the RED checks pass.
-- [ ] Guard tests: two different string ids pass; equal ids, a missing or
+- [x] Guard tests: two different string ids pass; equal ids, a missing or
       non-string id, an extra key and a non-object each fail. The **Channel**
       list holds `categories:merge`.
-- [ ] `mergeCategory`: the category gone, the others kept in order; Cash as
+- [x] `mergeCategory`: the category gone, the others kept in order; Cash as
       the replacement; the **Built-in category** refused, also with an
       unknown replacement; an unknown id on either side changing nothing; a
       refused request writing nothing.
-- [ ] `startApp` answers `categories:merge` on the opened **Database**, and a
+- [x] `startApp` answers `categories:merge` on the opened **Database**, and a
       refused merge rejects.
-- [ ] The helper's **Story** shows the category gone and its counts added to
+- [x] The helper's **Story** shows the category gone and its counts added to
       the replacement in the next `categories:list`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

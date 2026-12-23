@@ -73,6 +73,10 @@ export type CategoryUpdate = {
   colour: CategoryColour;
 };
 
+// A Category merge the page asks for: the id of the category that goes and the
+// id of its Replacement category.
+export type CategoryMerge = { id: string; replacementId: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -84,6 +88,7 @@ export type ChannelMap = {
   'categories:list': { request: undefined; response: Category[] };
   'categories:create': { request: CategoryDraft; response: undefined };
   'categories:update': { request: CategoryUpdate; response: undefined };
+  'categories:merge': { request: CategoryMerge; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -100,6 +105,7 @@ const CHANNEL_SET = {
   'categories:list': true,
   'categories:create': true,
   'categories:update': true,
+  'categories:merge': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -276,6 +282,28 @@ export function isCategoryDraft(value: unknown): value is CategoryDraft {
 // A categories:update request: a name, a colour and an id (a string).
 export function isCategoryUpdate(value: unknown): value is CategoryUpdate {
   return hasCategoryNameAndColour(value) && typeof value['id'] === 'string';
+}
+
+// A categories:merge request: an object with exactly two own keys, id and
+// replacementId, both strings and different from each other.
+export function isCategoryMerge(value: unknown): value is CategoryMerge {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  if (
+    keys.length !== 2 ||
+    !keys.includes('id') ||
+    !keys.includes('replacementId')
+  ) {
+    return false;
+  }
+  const { id, replacementId } = value as Record<string, unknown>;
+  return (
+    typeof id === 'string' &&
+    typeof replacementId === 'string' &&
+    id !== replacementId
+  );
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

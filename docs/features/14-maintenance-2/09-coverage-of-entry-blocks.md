@@ -30,15 +30,15 @@ to pin something new.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the tests, through the public functions of the module.
-- [ ] Tests: a body of three lines is left out; one of four counts; the same
+- [x] A RED commit adds the tests, through the public functions of the module.
+- [x] Tests: a body of three lines is left out; one of four counts; the same
       block outside `scripts/` counts; an uncovered line right before or after
       the block counts; a line that only contains the text (indented, in a
       comment, with another condition) starts no block; a block without its
       closing line counts.
-- [ ] In a sample repository, a changed thin block passes the check and a
+- [x] In a sample repository, a changed thin block passes the check and a
       changed long one fails it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

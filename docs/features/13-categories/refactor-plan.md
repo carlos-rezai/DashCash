@@ -86,7 +86,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 12 let the fake bridge release a request
 - [x] 13 add a hook for what a dialog is open for
 - [x] 14 use the dialog hook in the category list
-- [ ] 15 use the dialog hook in the account list
+- [x] 15 use the dialog hook in the account list
 - [ ] 16 keep a later dialog open after a save
 
 ### What each step does

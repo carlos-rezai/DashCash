@@ -72,7 +72,7 @@ behind a **User flow**, so they run `npm run verify:full` instead, which include
 it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 `gates/`), so no step needs a **Mutation run**.
 
-- [ ] 01 correct two stale comments
+- [x] 01 correct two stale comments
 - [ ] 02 call the colour picker by its glossary name
 - [ ] 03 share the category row lookup in e2e tests
 - [ ] 04 share the invented categories in db tests
@@ -417,3 +417,8 @@ For the human. None of these is a step.
   check for a plain object, those of the settings and the accounts too.
 - **Tickets 16, 20 and 24** say that a successful write calls `onClose`. That
   holds only without `onSuccess`; design log D1 and ticket 25's Notes cover it.
+- **The formatting tree test is close to its timeout.** In one of step 01's runs
+  of `npm run verify`, `gates/formatting/formattingTree.test.ts` timed out at
+  60 s (it ran 80 s) beside the other tests, though `format:check` had passed on
+  the same tree just before. Alone it takes 35 s. It is a gate file, so it is
+  left for the human.

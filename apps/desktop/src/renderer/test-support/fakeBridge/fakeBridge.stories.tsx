@@ -15,9 +15,8 @@ function bridge(): DashCashBridge {
   return (window as unknown as { dashcash: DashCashBridge }).dashcash;
 }
 
-// The same Bridge seen at run time, where any name reaches invoke. The
-// Contract holds one Channel so far, so the order story also sends invented
-// Channels and requests through it.
+// The same Bridge seen at run time, where any name reaches invoke, so the
+// order story also sends invented Channels and requests through it.
 function untypedBridge(): {
   invoke(channel: string, request: unknown): Promise<unknown>;
 } {

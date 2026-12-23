@@ -84,7 +84,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 10 share the clone without links in stories
 - [x] 11 share the row of actions of the modals
 - [x] 12 let the fake bridge release a request
-- [ ] 13 add a hook for what a dialog is open for
+- [x] 13 add a hook for what a dialog is open for
 - [ ] 14 use the dialog hook in the category list
 - [ ] 15 use the dialog hook in the account list
 - [ ] 16 keep a later dialog open after a save

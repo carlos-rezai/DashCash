@@ -22,10 +22,10 @@ This ticket approves exactly these gate files: `secretScan.ts` and
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the cases; they fail because the export does not exist.
-- [ ] The action's name is written once in the finders of `gates/`.
-- [ ] No existing assertion changes.
-- [ ] `npm run verify` is green.
+- [x] A RED commit adds the cases; they fail because the export does not exist.
+- [x] The action's name is written once in the finders of `gates/`.
+- [x] No existing assertion changes.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

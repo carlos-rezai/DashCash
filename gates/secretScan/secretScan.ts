@@ -2,10 +2,15 @@ import {
   jobSteps,
   stepIndex,
   type Workflow,
+  type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
 const GITLEAKS_ACTION = 'gitleaks/gitleaks-action';
 const WORKFLOW_TOKEN = '${{ secrets.GITHUB_TOKEN }}';
+
+export function isGitleaksStep(step: WorkflowStep): boolean {
+  return (step.uses ?? '').startsWith(`${GITLEAKS_ACTION}@`);
+}
 
 // What a job lacks in its Secret scan wiring, one line each: the gitleaks
 // step right after the checkout and before setup-node, with comments off and

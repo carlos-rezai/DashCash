@@ -2,18 +2,13 @@ import {
   jobCommands,
   stepIndex,
   type Workflow,
-  type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
+import { isGitleaksStep } from '../secretScan/secretScan.ts';
 
 const MUTATION_COMMANDS = ['npm ci', 'npm run test:mutation'];
 const MUTATION_REPORT_NAME = 'mutation-report';
 const MUTATION_REPORT_PATH = 'reports/mutation/mutation.html';
 const UPLOAD_ACTION = 'actions/upload-artifact';
-const GITLEAKS_ACTION = 'gitleaks/gitleaks-action';
-
-export function isGitleaksStep(step: WorkflowStep): boolean {
-  return (step.uses ?? '').startsWith(`${GITLEAKS_ACTION}@`);
-}
 
 // What the Daily run's mutation job lacks or holds beyond its wiring, one
 // line each: checkout at the default depth, setup-node from .nvmrc with the

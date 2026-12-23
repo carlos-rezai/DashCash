@@ -395,6 +395,34 @@ async function mergeInto(
   await expectNoForm(canvasElement);
 }
 
+// Opens both modals by keyboard: the focus stays on the row's Delete and merge
+// under its dialog, and the row's Rename is one Shift+Tab before it. The
+// Delete and merge dialog is the one in front.
+async function openBoth(
+  canvasElement: HTMLElement,
+): Promise<{ rename: HTMLElement; merge: HTMLElement }> {
+  const merge = await openMerge(canvasElement, PETS);
+  await userEvent.tab({ shift: true });
+  await userEvent.keyboard('{Enter}');
+  const rename = await findForm(canvasElement, RENAME_TITLE, RENAME);
+  return { rename, merge };
+}
+
+// Presses Esc as a keyboard does. userEvent of storybook/test sends the key
+// from script, which runs every listener before React renders; after a real key
+// React renders between two listeners. vitest/browser is imported on the call:
+// in the Storybook UI, where no Vitest exists, that import throws.
+async function pressRealEscape(): Promise<void> {
+  let real: typeof import('vitest/browser').userEvent;
+  try {
+    ({ userEvent: real } = await import('vitest/browser'));
+  } catch {
+    await userEvent.keyboard('{Escape}');
+    return;
+  }
+  await real.keyboard('{Escape}');
+}
+
 // The names of the colours the form's picker shows as picked.
 function pickedColoursOf(form: HTMLElement): string[] {
   return within(form)
@@ -1340,5 +1368,102 @@ export const SecondMerge: Story = {
       within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
       'nothing to merge into yet',
     ).toBeDisabled();
+  },
+};
+
+// Esc with both modals open closes both.
+export const EscapeClosesBoth: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    await openBoth(canvasElement);
+    await pressRealEscape();
+
+    await expectNoForm(canvasElement);
+  },
+};
+
+// Cancel in the Delete and merge dialog, in front, closes the covered Rename
+// form with it.
+export const CancellingMergeClosesBoth: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const { merge } = await openBoth(canvasElement);
+    await userEvent.click(within(merge).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+  },
+};
+
+// Cancel in the covered Rename form, which the keyboard reaches, closes the
+// Delete and merge dialog with it.
+export const CancellingRenameClosesBoth: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const { rename } = await openBoth(canvasElement);
+    await userEvent.click(within(rename).getByRole('button', { name: CANCEL }));
+
+    await expectNoForm(canvasElement);
+  },
+};
+
+// A merge closes its dialog alone: the Rename form of another category stays
+// open with the name typed in it.
+export const MergingKeepsRename: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const rename = await openRename(canvasElement, RENT);
+    const name = within(rename).getByLabelText(NAME_LABEL);
+    await userEvent.clear(name);
+    await userEvent.type(name, NEW_NAME);
+    const merge = await openMerge(canvasElement, PETS);
+    await userEvent.selectOptions(
+      within(merge).getByLabelText(REPLACEMENT),
+      GROCERIES,
+    );
+    await userEvent.click(
+      within(merge).getByRole('button', { name: DELETE_AND_MERGE }),
+    );
+
+    await waitFor(async () => {
+      await expect(merge, 'the merge dialog closed').not.toBeInTheDocument();
+    });
+    await waitTwoFrames();
+    await expect(rename, 'the Rename form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(NEW_NAME);
+  },
+};
+
+// A save closes its form alone: the Delete and merge dialog stays open with the
+// replacement picked in it.
+export const SavingKeepsMerge: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+
+    const merge = await openMerge(canvasElement, PETS);
+    const replacement = within(merge).getByLabelText(REPLACEMENT);
+    await userEvent.selectOptions(replacement, GROCERIES);
+    const rename = await openRename(canvasElement, RENT);
+    const name = within(rename).getByLabelText(NAME_LABEL);
+    await userEvent.clear(name);
+    await userEvent.type(name, NEW_NAME);
+    await userEvent.click(within(rename).getByRole('button', { name: SAVE }));
+
+    await waitFor(async () => {
+      await expect(rename, 'the Rename form closed').not.toBeInTheDocument();
+    });
+    await waitTwoFrames();
+    await expect(merge, 'the merge dialog still open').toBeInTheDocument();
+    await expect(replacement, 'the picked replacement').toHaveDisplayValue(
+      GROCERIES,
+    );
   },
 };

@@ -40,6 +40,13 @@ export function CategoryList() {
     return <Snackbar tone="error" title="Couldn't load your categories" />;
   }
 
+  // Both modals can be open: dismissing either closes both, as the prototype's
+  // one close does. A write that succeeds closes its own alone.
+  function closeBoth() {
+    setFormFor(null);
+    setMergeFor('');
+  }
+
   return (
     <>
       <Card
@@ -129,14 +136,16 @@ export function CategoryList() {
       <CategoryFormModal
         open={formFor !== null}
         categoryId={formFor ?? ''}
-        onClose={() => {
+        onClose={closeBoth}
+        onSuccess={() => {
           setFormFor(null);
         }}
       />
       <CategoryMergeModal
         open={mergeFor !== ''}
         categoryId={mergeFor}
-        onClose={() => {
+        onClose={closeBoth}
+        onSuccess={() => {
           setMergeFor('');
         }}
       />

@@ -15,11 +15,14 @@ type CategoryMergeModalProps = {
   // The category to delete.
   categoryId: string;
   onClose: () => void;
+  // Called in place of onClose once the merge has gone through.
+  onSuccess?: () => void;
 };
 
 type MergeFormProps = {
   category: Category;
   onClose: () => void;
+  onSuccess: () => void;
 };
 
 // The snackbar key and title of the error a rejected merge shows; a later
@@ -31,7 +34,7 @@ const MERGE_ERROR = {
 
 // The dialog of one category. It holds the picked replacement, so each mount
 // starts with none.
-function MergeForm({ category, onClose }: MergeFormProps) {
+function MergeForm({ category, onClose, onSuccess }: MergeFormProps) {
   const { categories, mergeCategory } = useCategories();
   const settle = useSettleWrite();
   const { color } = useTheme();
@@ -52,12 +55,12 @@ function MergeForm({ category, onClose }: MergeFormProps) {
     }));
 
   // The re-read after a merge removes the category, and the dialog with it;
-  // onClose is still called.
+  // onSuccess is still called.
   function submit() {
     settle(
       () => mergeCategory({ id: category.id, replacementId }),
       MERGE_ERROR,
-      onClose,
+      onSuccess,
     );
   }
 
@@ -98,11 +101,19 @@ export function CategoryMergeModal({
   open,
   categoryId,
   onClose,
+  onSuccess = onClose,
 }: CategoryMergeModalProps) {
   const { categories } = useCategories();
   const category = categories.find((each) => each.id === categoryId);
   if (!open || category === undefined) {
     return null;
   }
-  return <MergeForm key={category.id} category={category} onClose={onClose} />;
+  return (
+    <MergeForm
+      key={category.id}
+      category={category}
+      onClose={onClose}
+      onSuccess={onSuccess}
+    />
+  );
 }

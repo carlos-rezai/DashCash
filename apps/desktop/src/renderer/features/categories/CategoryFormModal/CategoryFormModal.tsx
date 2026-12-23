@@ -28,12 +28,15 @@ type CategoryFormModalProps = {
   // The category to rename; absent or '', the form creates one.
   categoryId?: string;
   onClose: () => void;
+  // Called in place of onClose once a create or rename has gone through.
+  onSuccess?: () => void;
 };
 
 type CategoryFormProps = {
   // The stored category the form renames; absent, the form is a new one's.
   category?: Category;
   onClose: () => void;
+  onSuccess: () => void;
 };
 
 const KIND_OPTIONS = CATEGORY_KINDS.map((kind) => ({
@@ -59,7 +62,7 @@ const UPDATE_ERROR = {
 
 // The form of a new or a stored category, in its Modal. It holds its own
 // values, so each mount starts from the empty or the stored ones.
-function CategoryForm({ category, onClose }: CategoryFormProps) {
+function CategoryForm({ category, onClose, onSuccess }: CategoryFormProps) {
   const { categories, createCategory, updateCategory } = useCategories();
   const settle = useSettleWrite();
   const [name, setName] = useState(category?.name ?? '');
@@ -84,10 +87,14 @@ function CategoryForm({ category, onClose }: CategoryFormProps) {
       settle(
         () => updateCategory({ id: category.id, ...values }),
         UPDATE_ERROR,
-        onClose,
+        onSuccess,
       );
     } else {
-      settle(() => createCategory({ ...values, kind }), CREATE_ERROR, onClose);
+      settle(
+        () => createCategory({ ...values, kind }),
+        CREATE_ERROR,
+        onSuccess,
+      );
     }
   }
 
@@ -144,6 +151,7 @@ export function CategoryFormModal({
   open,
   categoryId,
   onClose,
+  onSuccess = onClose,
 }: CategoryFormModalProps) {
   const { categories } = useCategories();
   const category = categories.find((each) => each.id === categoryId);
@@ -152,6 +160,11 @@ export function CategoryFormModal({
   }
   // Keyed, so another category's form starts from its own values.
   return (
-    <CategoryForm key={category?.id} category={category} onClose={onClose} />
+    <CategoryForm
+      key={category?.id}
+      category={category}
+      onClose={onClose}
+      onSuccess={onSuccess}
+    />
   );
 }

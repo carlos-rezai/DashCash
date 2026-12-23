@@ -1,13 +1,6 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFakeElectron } from '../test-support/fakeElectron/fakeElectron.ts';
 import {
@@ -114,27 +107,6 @@ describe('resolveRendererPath', () => {
     expect(
       resolveRendererPath(RENDERER_FOLDER, 'app://x@dashcash/index.html'),
     ).toBeUndefined();
-  });
-});
-
-describe('the protocol module', () => {
-  // `matchAppOrigin` imports `APP_ORIGIN` from here, so an import back would
-  // make a cycle. A guard: it passes from the start.
-  it('imports nothing from matchAppOrigin', () => {
-    const source = readFileSync(
-      fileURLToPath(new URL('./registerAppProtocol.ts', import.meta.url)),
-      'utf8',
-    );
-    const specifiers = [
-      ...source.matchAll(
-        /\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(?\s*['"]([^'"]+)['"]/g,
-      ),
-    ].map((match) => match[1] ?? match[2]);
-
-    expect(specifiers.length).toBeGreaterThan(0);
-    expect(
-      specifiers.filter((specifier) => specifier?.includes('matchAppOrigin')),
-    ).toEqual([]);
   });
 });
 

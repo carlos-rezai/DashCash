@@ -6,9 +6,8 @@ import {
   readWorkflow,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
-import { isGitleaksStep } from '../dailyMutation/dailyMutation.ts';
 import { withJobSteps } from '../test-support/withJobSteps/withJobSteps.ts';
-import { findSecretScanProblems } from './secretScan.ts';
+import { findSecretScanProblems, isGitleaksStep } from './secretScan.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const PUSH_WORKFLOW = 'ci.yml';
@@ -121,5 +120,31 @@ describe('secret scan', () => {
     expect(jobsWithGitleaks).toEqual(SECRET_SCAN_JOBS.map(([job]) => job));
     expect(configFiles).toEqual([]);
     expect(configuredSteps).toEqual([]);
+  });
+});
+
+describe('gitleaks step', () => {
+  it.each([
+    ['a tag', 'gitleaks/gitleaks-action@v3'],
+    [
+      'a commit',
+      'gitleaks/gitleaks-action@0123456789abcdef0123456789abcdef01234567',
+    ],
+  ])('is the gitleaks action at %s', (_version, uses) => {
+    expect(isGitleaksStep({ uses })).toBe(true);
+  });
+
+  it.each([
+    [
+      'an action whose name only starts the same',
+      { uses: 'gitleaks/gitleaks-action-fork@v3' },
+    ],
+    [
+      'the gitleaks action without a version',
+      { uses: 'gitleaks/gitleaks-action' },
+    ],
+    ['a step without uses', { run: 'npm ci' }],
+  ])('is not %s', (_kind, step) => {
+    expect(isGitleaksStep(step)).toBe(false);
   });
 });

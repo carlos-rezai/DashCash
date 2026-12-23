@@ -8,8 +8,9 @@ import {
   type WorkflowJob,
   type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
+import { isGitleaksStep } from '../secretScan/secretScan.ts';
 import { withJobSteps } from '../test-support/withJobSteps/withJobSteps.ts';
-import { findMutationWiringProblems, isGitleaksStep } from './dailyMutation.ts';
+import { findMutationWiringProblems } from './dailyMutation.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const DAILY_WORKFLOW = 'daily.yml';

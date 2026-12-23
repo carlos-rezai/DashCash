@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Saving a category that no longer exists shows the error
 

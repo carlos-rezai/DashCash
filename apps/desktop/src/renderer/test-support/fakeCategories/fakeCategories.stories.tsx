@@ -295,7 +295,9 @@ export const UpdatesACategoryInItsPlace: Story = {
   },
 };
 
-export const IgnoresAnUpdateOfAnUnknownId: Story = {
+// categories:update rejects for an id that names no category, as main refuses
+// it, and the next categories:list answers as before.
+export const RefusesAnUpdateOfAnUnknownId: Story = {
   play: async () => {
     installFakeCategories(inventedCategories());
 
@@ -305,7 +307,7 @@ export const IgnoresAnUpdateOfAnUnknownId: Story = {
         name: 'Invented Pay',
         colour: 38,
       }),
-    ).resolves.toBeUndefined();
+    ).rejects.toThrow();
     await expect(
       bridge().invoke('categories:list', undefined),
     ).resolves.toEqual(inventedCategories());

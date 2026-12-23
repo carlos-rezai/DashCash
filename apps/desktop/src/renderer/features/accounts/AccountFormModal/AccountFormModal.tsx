@@ -11,7 +11,7 @@ import { parseEuros } from '@dashcash/domain/money/parseEuros/parseEuros';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
-import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
@@ -83,15 +83,14 @@ type AccountFormProps = {
 function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const { accounts, createAccount, updateAccount, deleteAccount } =
     useAccounts();
-  const { notify, dismissKey } = useSnackbars();
+  // One call for the save and the delete, so neither is sent twice nor beside
+  // the other.
+  const settle = useSettleWrite();
   const today = useToday();
   const editing = hasText(accountId);
   const account = editing
     ? accounts.find((candidate) => candidate.id === accountId)
     : undefined;
-  // Set while a save or a delete is pending, so neither is sent twice nor beside
-  // the other.
-  const saving = useRef(false);
   const [name, setName] = useState(account?.name ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? DEFAULT_TYPE);
   const [balance, setBalance] = useState(
@@ -132,29 +131,8 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
   const balanceToday = parseEuros(balance);
   const invalid = name.trim() === '' || balanceToday === null;
 
-  // Holds the lock until the write settles; then a success dismisses the write's
-  // error and goes on, and a rejection shows it.
-  function settle(
-    write: Promise<unknown>,
-    error: { key: string; title: string },
-    onSuccess: () => void,
-  ) {
-    saving.current = true;
-    write.then(
-      () => {
-        saving.current = false;
-        dismissKey(error.key);
-        onSuccess();
-      },
-      () => {
-        saving.current = false;
-        notify({ ...error, tone: 'error' });
-      },
-    );
-  }
-
   function save() {
-    if (saving.current || invalid) {
+    if (invalid) {
       return;
     }
     const draft = {
@@ -166,22 +144,27 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
       today: formatIsoDay(today),
     };
     settle(
-      editing
-        ? updateAccount({ ...draft, id: accountId })
-        : createAccount(draft),
+      () =>
+        editing
+          ? updateAccount({ ...draft, id: accountId })
+          : createAccount(draft),
       editing ? UPDATE_ERROR : CREATE_ERROR,
       onClose,
     );
   }
 
   function remove() {
-    if (saving.current || !editing) {
+    if (!editing) {
       return;
     }
-    settle(deleteAccount(accountId), DELETE_ERROR, () => {
-      onDeleted?.();
-      onClose();
-    });
+    settle(
+      () => deleteAccount(accountId),
+      DELETE_ERROR,
+      () => {
+        onDeleted?.();
+        onClose();
+      },
+    );
   }
 
   const subtitle = editing

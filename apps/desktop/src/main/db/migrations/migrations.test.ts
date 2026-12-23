@@ -3,14 +3,22 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { toCents } from '@dashcash/domain/money/cents/cents';
 import { openDatabase } from '../openDatabase/openDatabase.ts';
+import {
+  readAccountRows,
+  storeAccount,
+  storeCorrection,
+} from '../test-support/accountRows/accountRows.ts';
+import { readCategoryRows } from '../test-support/categoryRows/categoryRows.ts';
 import { MIGRATIONS } from './migrations.ts';
 
 // The committed Migrations (08 design log Q34, A4): version 1 creates the
 // settings table, one row per User setting. Version 2 (11 design log Q27)
 // creates the accounts tables: accounts, a credit card's Settlement account
 // set to null when that account goes, and balance_corrections, deleted with
-// their account.
+// their account. Version 3 (13 design log Q13) creates the categories table,
+// holding the Built-in category Cash.
 
 let folder: string;
 let open: DatabaseSync[];
@@ -103,12 +111,21 @@ const BALANCE_CORRECTIONS_FOREIGN_KEYS = [
   { from: 'account_id', table: 'accounts', to: 'id', on_delete: 'CASCADE' },
 ];
 
-// The tables of version 2, and each one's schema.
-function expectVersion2(db: DatabaseSync): void {
-  expect(schemaVersion(db)).toBe(2);
+const CATEGORIES_COLUMNS = [
+  { name: 'id', type: 'TEXT', notnull: 0, pk: 1 },
+  { name: 'name', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'colour', type: 'INTEGER', notnull: 1, pk: 0 },
+  { name: 'kind', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'built_in', type: 'INTEGER', notnull: 1, pk: 0 },
+];
+
+// The tables of version 3, each one's schema, and Cash as the only category.
+function expectVersion3(db: DatabaseSync): void {
+  expect(schemaVersion(db)).toBe(3);
   expect(tableNames(db)).toEqual([
     'accounts',
     'balance_corrections',
+    'categories',
     'settings',
   ]);
   expect(columns(db, 'settings')).toEqual(SETTINGS_COLUMNS);
@@ -120,25 +137,39 @@ function expectVersion2(db: DatabaseSync): void {
   expect(foreignKeys(db, 'balance_corrections')).toEqual(
     BALANCE_CORRECTIONS_FOREIGN_KEYS,
   );
+  expect(columns(db, 'categories')).toEqual(CATEGORIES_COLUMNS);
+  expect(foreignKeys(db, 'categories')).toEqual([]);
+  expect(readCategoryRows(db)).toStrictEqual([
+    { id: 'cash', name: 'Cash', colour: 10, kind: 'variable', built_in: 1 },
+  ]);
+}
+
+// Every row of the settings table, by key.
+function settingsRows(db: DatabaseSync): Record<string, unknown>[] {
+  return db
+    .prepare('SELECT key, value FROM settings ORDER BY key')
+    .all()
+    .map((row) => ({ ...row }));
 }
 
 describe('MIGRATIONS', () => {
-  it('holds version 1, "create the settings table", then version 2, "create the accounts tables"', () => {
+  it('holds version 1, "create the settings table", version 2, "create the accounts tables", then version 3, "create the categories table"', () => {
     expect(
       MIGRATIONS.map(({ version, name }) => ({ version, name })),
     ).toStrictEqual([
       { version: 1, name: 'create the settings table' },
       { version: 2, name: 'create the accounts tables' },
+      { version: 3, name: 'create the categories table' },
     ]);
   });
 
-  it('gives a new database the settings table and both accounts tables at version 2', () => {
+  it('gives a new database the settings table, both accounts tables and the categories table with Cash alone at version 3', () => {
     const db = openTracked(':memory:', MIGRATIONS);
 
-    expectVersion2(db);
+    expectVersion3(db);
   });
 
-  it('migrates an existing version-0 database, as 04 left it, to version 2 with all three tables', () => {
+  it('migrates an existing version-0 database, as 04 left it, to version 3 with all four tables', () => {
     const path = join(folder, 'dashcash.db');
     openTracked(path, []).close();
     const before = openTracked(path, []);
@@ -148,10 +179,10 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion2(db);
+    expectVersion3(db);
   });
 
-  it('migrates an existing version-1 database, as 08 left it, to version 2 and keeps its settings rows', () => {
+  it('migrates an existing version-1 database, as 08 left it, to version 3 and keeps its settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 1));
     expect(schemaVersion(before)).toBe(1);
@@ -165,14 +196,65 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion2(db);
-    expect(
-      db
-        .prepare('SELECT key, value FROM settings ORDER BY key')
-        .all()
-        .map((row) => ({ ...row })),
-    ).toStrictEqual([
+    expectVersion3(db);
+    expect(settingsRows(db)).toStrictEqual([
       { key: 'route', value: '{"page":"accounts","accountId":""}' },
+      { key: 'sidebarCompact', value: 'true' },
+    ]);
+  });
+
+  it('migrates an existing version-2 database, as 11 left it, to version 3 and keeps its accounts, corrections and settings rows', () => {
+    const path = join(folder, 'dashcash.db');
+    const before = openTracked(path, MIGRATIONS.slice(0, 2));
+    expect(schemaVersion(before)).toBe(2);
+    expect(tableNames(before)).toEqual([
+      'accounts',
+      'balance_corrections',
+      'settings',
+    ]);
+    storeAccount(before, 'acc-invented-giro', 'Invented Giro', 'income');
+    storeAccount(
+      before,
+      'acc-invented-card',
+      'Invented Visa',
+      'card',
+      'acc-invented-giro',
+    );
+    storeCorrection(before, 'acc-invented-giro', '2026-10-26', toCents(2_500));
+    before
+      .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
+      .run('sidebarCompact', 'true');
+    before.close();
+
+    const db = openTracked(path, MIGRATIONS);
+
+    expectVersion3(db);
+    expect(readAccountRows(db)).toStrictEqual({
+      accounts: [
+        {
+          id: 'acc-invented-giro',
+          name: 'Invented Giro',
+          type: 'income',
+          anchor_cents: 152_960,
+          anchor_day: '2026-10-01',
+          goal_cents: 5_000,
+          settled_from: null,
+        },
+        {
+          id: 'acc-invented-card',
+          name: 'Invented Visa',
+          type: 'card',
+          anchor_cents: 152_960,
+          anchor_day: '2026-10-01',
+          goal_cents: 5_000,
+          settled_from: 'acc-invented-giro',
+        },
+      ],
+      corrections: [
+        { account_id: 'acc-invented-giro', day: '2026-10-26', cents: 2_500 },
+      ],
+    });
+    expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });

@@ -1,16 +1,13 @@
-import type { Account, Channel } from '@dashcash/contract';
+import type { Account } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import {
   installFakeBridge,
   type FakeBridge,
   type FakeBridgeHandlers,
+  type FakeBridgeOptions,
 } from '../fakeBridge/fakeBridge.ts';
 
-export type FakeAccountsOptions = {
-  // Channels whose request stays pending.
-  pending?: Channel[];
-  // Channels whose request rejects.
-  failing?: Channel[];
+export type FakeAccountsOptions = FakeBridgeOptions & {
   // The answers of every other Channel.
   handlers?: FakeBridgeHandlers;
 };
@@ -117,16 +114,5 @@ export function installFakeAccounts(
       return undefined;
     },
   };
-  // Any Channel name may be pending or failing, so the handlers are
-  // written by name.
-  const byName = handlers as Record<string, (request: unknown) => unknown>;
-  for (const channel of options.pending ?? []) {
-    byName[channel] = () => new Promise<never>(() => undefined);
-  }
-  for (const channel of options.failing ?? []) {
-    byName[channel] = () => {
-      throw new Error(`the Channel ${channel} fails`);
-    };
-  }
-  return installFakeBridge(handlers);
+  return installFakeBridge(handlers, options);
 }

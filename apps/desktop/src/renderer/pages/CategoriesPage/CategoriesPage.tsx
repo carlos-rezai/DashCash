@@ -1,3 +1,4 @@
+import { CategoryList } from '../../features/categories/index.ts';
 import { PageLayout } from '../../layouts/PageLayout/PageLayout.tsx';
 
 export function CategoriesPage() {
@@ -6,7 +7,7 @@ export function CategoriesPage() {
       title="Categories"
       subtitle="Categories with colour and usage, and the one rule list that fills them."
     >
-      {null}
+      <CategoryList />
     </PageLayout>
   );
 }

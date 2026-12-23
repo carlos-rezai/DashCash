@@ -1,3 +1,5 @@
+export { describeCount } from './describeCount/describeCount.ts';
+export { formatCount } from './formatCount/formatCount.ts';
 export { formatDay } from './formatDay/formatDay.ts';
 export { formatIsoDay } from './formatIsoDay/formatIsoDay.ts';
 export { hasText } from './hasText/hasText.ts';

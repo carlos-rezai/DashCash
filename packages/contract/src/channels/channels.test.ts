@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as contractByName from '@dashcash/contract';
 import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
+import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import type { Cents } from '@dashcash/domain/money/cents/cents';
 import {
   CHANNELS,
@@ -9,6 +11,9 @@ import {
   isAccountDelete,
   isAccountDraft,
   isAccountUpdate,
+  isCategoryDraft,
+  isCategoryMerge,
+  isCategoryUpdate,
   isChannel,
   isIsoDay,
   isPageId,
@@ -18,6 +23,10 @@ import {
   USER_SETTING_GUARDS,
   type Account,
   type AccountDraft,
+  type Category,
+  type CategoryDraft,
+  type CategoryMerge,
+  type CategoryUpdate,
   type ChannelMap,
   type PageId,
   type Route,
@@ -120,6 +129,61 @@ const ACCOUNTS_DELETE_IS_TYPED: Exactly<
   { request: { id: string }; response: undefined }
 > = true;
 
+// Typecheck fails when Category or the categories:list Channel differ from the
+// Contract of 13 (design log Q14): the colour and the kind come from the
+// domain.
+const CATEGORY_IS_TYPED: Exactly<
+  Category,
+  {
+    id: string;
+    name: string;
+    colour: CategoryColour;
+    kind: CategoryKind;
+    builtIn: boolean;
+    transactionCount: number;
+    ruleCount: number;
+  }
+> = true;
+const CATEGORIES_LIST_IS_TYPED: Exactly<
+  ChannelMap['categories:list'],
+  { request: undefined; response: Category[] }
+> = true;
+
+// Typecheck fails when CategoryDraft or the categories:create Channel differ
+// from the Contract of 13 (design log Q14): a name, a colour and a kind.
+const CATEGORY_DRAFT_IS_TYPED: Exactly<
+  CategoryDraft,
+  { name: string; colour: CategoryColour; kind: CategoryKind }
+> = true;
+const CATEGORIES_CREATE_IS_TYPED: Exactly<
+  ChannelMap['categories:create'],
+  { request: CategoryDraft; response: undefined }
+> = true;
+
+// Typecheck fails when CategoryUpdate or the categories:update Channel differ
+// from the Contract of 13 (design log Q14): an id, a name and a colour, never
+// a kind.
+const CATEGORY_UPDATE_IS_TYPED: Exactly<
+  CategoryUpdate,
+  { id: string; name: string; colour: CategoryColour }
+> = true;
+const CATEGORIES_UPDATE_IS_TYPED: Exactly<
+  ChannelMap['categories:update'],
+  { request: CategoryUpdate; response: undefined }
+> = true;
+
+// Typecheck fails when CategoryMerge or the categories:merge Channel differ
+// from the Contract of 13 (design log Q14): the id of the category and the id
+// of its Replacement category.
+const CATEGORY_MERGE_IS_TYPED: Exactly<
+  CategoryMerge,
+  { id: string; replacementId: string }
+> = true;
+const CATEGORIES_MERGE_IS_TYPED: Exactly<
+  ChannelMap['categories:merge'],
+  { request: CategoryMerge; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -135,7 +199,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update and accounts:delete', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update and categories:merge', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -144,7 +208,35 @@ describe('CHANNELS', () => {
       'accounts:create',
       'accounts:update',
       'accounts:delete',
+      'categories:list',
+      'categories:create',
+      'categories:update',
+      'categories:merge',
     ]);
+  });
+
+  it('types categories:merge as the Category merge as request and no response', () => {
+    expect(CATEGORY_MERGE_IS_TYPED).toBe(true);
+    expect(CATEGORIES_MERGE_IS_TYPED).toBe(true);
+    expect(isChannel('categories:merge')).toBe(true);
+  });
+
+  it('types categories:update as the Category update as request and no response', () => {
+    expect(CATEGORY_UPDATE_IS_TYPED).toBe(true);
+    expect(CATEGORIES_UPDATE_IS_TYPED).toBe(true);
+    expect(isChannel('categories:update')).toBe(true);
+  });
+
+  it('types categories:create as the Category draft as request and no response', () => {
+    expect(CATEGORY_DRAFT_IS_TYPED).toBe(true);
+    expect(CATEGORIES_CREATE_IS_TYPED).toBe(true);
+    expect(isChannel('categories:create')).toBe(true);
+  });
+
+  it('types categories:list as no request and the Categories as response', () => {
+    expect(CATEGORY_IS_TYPED).toBe(true);
+    expect(CATEGORIES_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('categories:list')).toBe(true);
   });
 
   it('types accounts:delete as the id of the account as request and no response', () => {
@@ -801,6 +893,245 @@ describe('isAccountDelete', () => {
   });
 });
 
+// A categories:create request (13 design log Q14): a trimmed name that is not
+// empty, one of the 40 Category colours and one of the three Category kinds.
+const VALID_CATEGORY_DRAFT = {
+  name: 'Invented Books',
+  colour: 21,
+  kind: 'variable',
+};
+
+// Each change to the name or the colour that makes a valid draft fail
+// isCategoryDraft, and a valid update fail isCategoryUpdate.
+const CATEGORY_FAILURES: { case: string; change: Record<string, unknown> }[] = [
+  { case: 'an empty name', change: { name: '' } },
+  { case: 'a name of spaces only', change: { name: '   ' } },
+  { case: 'a name with a leading space', change: { name: ' Books' } },
+  { case: 'a name with a trailing space', change: { name: 'Books ' } },
+  { case: 'a name with a trailing tab', change: { name: 'Books\t' } },
+  { case: 'a name that is no string', change: { name: 42 } },
+  { case: 'a null name', change: { name: null } },
+  { case: 'the colour 0', change: { colour: 0 } },
+  { case: 'the colour 41', change: { colour: 41 } },
+  { case: 'a fractional colour', change: { colour: 1.5 } },
+  { case: 'a colour as a string', change: { colour: '21' } },
+  { case: 'a null colour', change: { colour: null } },
+];
+
+describe('isCategoryDraft', () => {
+  it('accepts a valid draft', () => {
+    expect(isCategoryDraft(VALID_CATEGORY_DRAFT)).toBe(true);
+  });
+
+  it.each([
+    { case: 'the first colour', change: { colour: 1 } },
+    { case: 'the last colour', change: { colour: 40 } },
+    { case: 'the kind fixed', change: { kind: 'fixed' } },
+    { case: 'the kind income', change: { kind: 'income' } },
+    { case: 'a name with inner spaces', change: { name: 'Invented  Books' } },
+  ])('accepts $case', ({ change }) => {
+    expect(isCategoryDraft({ ...VALID_CATEGORY_DRAFT, ...change })).toBe(true);
+  });
+
+  it.each([
+    ...CATEGORY_FAILURES,
+    { case: 'an unknown kind', change: { kind: 'savings' } },
+    { case: 'a kind in other case', change: { kind: 'Variable' } },
+    { case: 'an empty kind', change: { kind: '' } },
+    { case: 'a null kind', change: { kind: null } },
+  ])('refuses $case', ({ change }) => {
+    expect(isCategoryDraft({ ...VALID_CATEGORY_DRAFT, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'no name', value: { colour: 21, kind: 'variable' } },
+    { case: 'no colour', value: { name: 'Invented Books', kind: 'variable' } },
+    { case: 'no kind', value: { name: 'Invented Books', colour: 21 } },
+    { case: 'no field at all', value: {} },
+  ])('refuses a draft with $case', ({ value }) => {
+    expect(isCategoryDraft(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'Invented Books' },
+    { case: 'an array holding a draft', value: [VALID_CATEGORY_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_CATEGORY_DRAFT),
+    },
+  ])('refuses $case, which is no draft', ({ value }) => {
+    expect(isCategoryDraft(value)).toBe(false);
+  });
+});
+
+// A categories:update request (13 design log Q14): the id of the category as a
+// string, with a name and a colour that pass the checks of a draft.
+const VALID_CATEGORY_UPDATE = {
+  id: 'c101',
+  name: 'Invented Books',
+  colour: 21,
+};
+
+describe('isCategoryUpdate', () => {
+  it('accepts a valid update', () => {
+    expect(isCategoryUpdate(VALID_CATEGORY_UPDATE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', change: { id: 'cat-invented-4' } },
+    { case: 'an empty id', change: { id: '' } },
+    { case: 'the first colour', change: { colour: 1 } },
+    { case: 'the last colour', change: { colour: 40 } },
+    { case: 'a name with inner spaces', change: { name: 'Invented  Books' } },
+    { case: 'a kind beside the three fields', change: { kind: 'fixed' } },
+  ])('accepts $case', ({ change }) => {
+    expect(isCategoryUpdate({ ...VALID_CATEGORY_UPDATE, ...change })).toBe(
+      true,
+    );
+  });
+
+  it.each([
+    ...CATEGORY_FAILURES,
+    { case: 'an undefined id', change: { id: undefined } },
+    { case: 'a null id', change: { id: null } },
+    { case: 'a numeric id', change: { id: 101 } },
+    { case: 'a String object as id', change: { id: new String('c101') } },
+    { case: 'an array holding an id', change: { id: ['c101'] } },
+  ])('refuses $case', ({ change }) => {
+    expect(isCategoryUpdate({ ...VALID_CATEGORY_UPDATE, ...change })).toBe(
+      false,
+    );
+  });
+
+  it.each([
+    { case: 'no id', value: { name: 'Invented Books', colour: 21 } },
+    { case: 'no name', value: { id: 'c101', colour: 21 } },
+    { case: 'no colour', value: { id: 'c101', name: 'Invented Books' } },
+    { case: 'no field at all', value: {} },
+  ])('refuses an update with $case', ({ value }) => {
+    expect(isCategoryUpdate(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'c101' },
+    { case: 'an array holding an update', value: [VALID_CATEGORY_UPDATE] },
+    {
+      case: 'an array carrying the update fields',
+      value: Object.assign([], VALID_CATEGORY_UPDATE),
+    },
+  ])('refuses $case, which is no update', ({ value }) => {
+    expect(isCategoryUpdate(value)).toBe(false);
+  });
+});
+
+// A categories:merge request (13 design log Q14): an object with exactly two
+// own keys, the id of the category and the id of its Replacement category,
+// both strings and different from each other.
+const VALID_CATEGORY_MERGE = { id: 'c101', replacementId: 'cash' };
+
+describe('isCategoryMerge', () => {
+  it('accepts two different string ids', () => {
+    expect(isCategoryMerge(VALID_CATEGORY_MERGE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'ids of any text', change: { id: 'cat-invented-4' } },
+    { case: 'an empty id', change: { id: '' } },
+    { case: 'an empty replacement id', change: { replacementId: '' } },
+    { case: 'ids that differ only in case', change: { id: 'CASH' } },
+  ])('accepts $case', ({ change }) => {
+    expect(isCategoryMerge({ ...VALID_CATEGORY_MERGE, ...change })).toBe(true);
+  });
+
+  it.each([
+    { case: 'equal ids', change: { id: 'cash' } },
+    { case: 'two empty ids', change: { id: '', replacementId: '' } },
+    { case: 'an undefined id', change: { id: undefined } },
+    { case: 'a null id', change: { id: null } },
+    { case: 'a numeric id', change: { id: 101 } },
+    { case: 'a String object as id', change: { id: new String('c101') } },
+    { case: 'an array holding an id', change: { id: ['c101'] } },
+    {
+      case: 'an undefined replacement id',
+      change: { replacementId: undefined },
+    },
+    { case: 'a null replacement id', change: { replacementId: null } },
+    { case: 'a numeric replacement id', change: { replacementId: 101 } },
+    {
+      case: 'a String object as replacement id',
+      change: { replacementId: new String('cash') },
+    },
+    {
+      case: 'an array holding a replacement id',
+      change: { replacementId: ['cash'] },
+    },
+  ])('refuses $case', ({ change }) => {
+    expect(isCategoryMerge({ ...VALID_CATEGORY_MERGE, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'no id', value: { replacementId: 'cash' } },
+    { case: 'no replacement id', value: { id: 'c101' } },
+    { case: 'no field at all', value: {} },
+    {
+      case: 'another key in place of the id',
+      value: { name: 'c101', replacementId: 'cash' },
+    },
+    {
+      case: 'another key in place of the replacement id',
+      value: { id: 'c101', name: 'cash' },
+    },
+    {
+      case: 'both ids only inherited',
+      value: Object.create(VALID_CATEGORY_MERGE) as unknown,
+    },
+    {
+      case: 'both ids only inherited beside two other own keys',
+      value: Object.assign(Object.create(VALID_CATEGORY_MERGE) as object, {
+        name: 'Invented Books',
+        colour: 21,
+      }),
+    },
+    {
+      case: 'the id only inherited beside another own key',
+      value: Object.assign(Object.create({ id: 'c101' }) as object, {
+        name: 'Invented Books',
+        replacementId: 'cash',
+      }),
+    },
+    {
+      case: 'the replacement id only inherited beside another own key',
+      value: Object.assign(Object.create({ replacementId: 'cash' }) as object, {
+        id: 'c101',
+        name: 'Invented Books',
+      }),
+    },
+  ])('refuses a merge with $case', ({ value }) => {
+    expect(isCategoryMerge(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'a name', extra: { name: 'Invented Books' } },
+    { case: 'an undefined key', extra: { name: undefined } },
+  ])('refuses the two ids with $case beside them', ({ extra }) => {
+    expect(isCategoryMerge({ ...VALID_CATEGORY_MERGE, ...extra })).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'c101' },
+    { case: 'an array holding a merge', value: [VALID_CATEGORY_MERGE] },
+    {
+      case: 'an array carrying the two ids',
+      value: Object.assign([], VALID_CATEGORY_MERGE),
+    },
+  ])('refuses $case, which is no merge', ({ value }) => {
+    expect(isCategoryMerge(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -873,6 +1204,21 @@ describe('the @dashcash/contract package', () => {
   it('exports the guard isAccountDelete', () => {
     expect(typeof contractByName.isAccountDelete).toBe('function');
     expect(contractByName.isAccountDelete).toBe(isAccountDelete);
+  });
+
+  it('exports the guard isCategoryDraft', () => {
+    expect(typeof contractByName.isCategoryDraft).toBe('function');
+    expect(contractByName.isCategoryDraft).toBe(isCategoryDraft);
+  });
+
+  it('exports the guard isCategoryUpdate', () => {
+    expect(typeof contractByName.isCategoryUpdate).toBe('function');
+    expect(contractByName.isCategoryUpdate).toBe(isCategoryUpdate);
+  });
+
+  it('exports the guard isCategoryMerge', () => {
+    expect(typeof contractByName.isCategoryMerge).toBe('function');
+    expect(contractByName.isCategoryMerge).toBe(isCategoryMerge);
   });
 
   it('is private and an ES module package', () => {

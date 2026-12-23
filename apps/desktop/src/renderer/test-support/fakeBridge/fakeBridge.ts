@@ -9,14 +9,27 @@ type Handler<C extends Channel> = (
 
 export type FakeBridgeHandlers = { [C in Channel]?: Handler<C> };
 
+// Both win over a handler for the same Channel, and failing wins over
+// pending.
+export type FakeBridgeOptions = {
+  // Channels whose request stays pending.
+  pending?: Channel[];
+  // Channels whose request rejects.
+  failing?: Channel[];
+};
+
 export type FakeBridge = {
   // Every request that came, in order.
   readonly requests: { channel: string; request: unknown }[];
 };
 
-// Puts a Bridge on window.dashcash that answers from the handlers. Each
-// install replaces the previous one.
-export function installFakeBridge(handlers: FakeBridgeHandlers): FakeBridge {
+// Puts a Bridge on window.dashcash that answers from the handlers and the
+// options. Each install replaces the previous one.
+export function installFakeBridge(
+  handlers: FakeBridgeHandlers,
+  options: FakeBridgeOptions = {},
+): FakeBridge {
+  const { pending = [], failing = [] } = options;
   const requests: { channel: string; request: unknown }[] = [];
   // At run time any name reaches invoke, so the handlers are read by name.
   const byName = handlers as Record<
@@ -27,6 +40,12 @@ export function installFakeBridge(handlers: FakeBridgeHandlers): FakeBridge {
   const bridge: DashCashBridge = {
     invoke: async (channel, request) => {
       requests.push({ channel, request });
+      if (failing.includes(channel)) {
+        throw new Error(`the Channel ${channel} fails`);
+      }
+      if (pending.includes(channel)) {
+        return new Promise<never>(() => undefined);
+      }
       const handler = byName[channel];
       if (handler === undefined) {
         throw new Error(`no handler for the Channel ${channel}`);

@@ -138,6 +138,19 @@
 | **Settlement account** (new) | The income or spending **Account** a credit card is settled from ("Settled from"), by a transfer on the 28th. | Linked account, parent account |
 | **Imported history** (new) | The month-end balances before **Today** that imported transactions give an **Account**; none exists before the first import. | Past, actuals, seed |
 
+## Categories
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Category** (new) | What an expense or income is for, such as Groceries, with a name, a **Category kind** and a **Category colour**. | Tag, label, group, budget |
+| **Category kind** (new) | One of `variable`, `fixed` or `income`, chosen when a **Category** is created and never changed. | Category type, class |
+| **Category colour** (new) | One of 40 numbered colours of equal lightness, stored as its number 1 to 40; its value is a **Token**. | Hex value, swatch, hue |
+| **Free colour** (new) | A **Category colour** no **Category** has; a new **Category** gets the first one by number. | Available colour, unused colour |
+| **Built-in category** (new) | Cash, the **Category** of cash withdrawals that every **Database** starts with; it can be renamed and recoloured but not deleted. | Default category, system category |
+| **Category merge** (new) | The only way to delete a **Category**: its transactions and rules move to a **Replacement category**. | Delete category, reassign |
+| **Replacement category** (new) | The other **Category**, picked by the user, that a **Category merge** moves everything to. | Target, fallback category |
+| **Colour picker** (new) | The grid of the 40 **Category colours**, sorted by hue, in the form that creates or renames a **Category**. | Palette, swatches |
+
 ## Coverage
 
 | Term | Definition | Aliases to avoid |
@@ -249,6 +262,9 @@
 - (new) The **Balance today** is computed in the domain from the **Anchor** and the **Balance corrections**; editing it adds one **Balance correction**, none when the balance is unchanged.
 - (new) Until the projection feature (20), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
 - (new) **Euro input** becomes **Cents** only through the domain; the **`Cents` lint rule** reports every other way in, a cast or a plain `number`.
+- (new) A **Category** has exactly one **Category kind** and one **Category colour**; a **Category colour** belongs to at most one **Category** until all 40 are taken, then a new **Category** shares one.
+- (new) A **Category merge** names exactly one **Category** and one other as its **Replacement category**; the **Built-in category** can be the replacement but never the one deleted.
+- (new) A fresh **Database** holds exactly one **Category**, the **Built-in category** Cash.
 
 ## Example dialogue
 
@@ -304,6 +320,10 @@
 > **Domain expert:** "Positive: it is a debt, and the **Account type** `mortgage` tells the card to show it red. Its **Goal kind** is `reduce`, so a **Goal** of 955,00 € reads 'Reduce by 955,00 € per month'."
 > **Dev:** "And the Visa card's 'Settled from'?"
 > **Domain expert:** "Its **Settlement account**, an income or spending **Account**. Delete that account and the card simply has none until you pick another."
+> **Dev:** "The user deletes the **Category** Hobbies. Do I set its transactions to no category?"
+> **Domain expert:** "Never. Deleting is a **Category merge**: the user picks a **Replacement category**, and everything moves there first. Hobbies' **Category colour** is then a **Free colour** again."
+> **Dev:** "And Cash?"
+> **Domain expert:** "It is the **Built-in category**: rename it or give it another colour, but main refuses to merge it away. In a fresh app it is the only **Category** there is."
 
 ## Flagged ambiguities
 
@@ -357,8 +377,12 @@
 - "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (25). Name which.
 - "anchor" (new): store.js's `anchor` is the balance today; in DashCash the **Anchor** is only the balance entered at creation, and the **Balance today** adds the **Balance corrections**. Say **Balance today** for what the card shows.
 - "card" (new) means the credit-card **Account type** (`card`, shown "Credit card"), the Card **Component** and the AccountCard **Feature component**. Say "credit card" for the type, Card or AccountCard for the React components.
-- "type" and "kind" (new): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), and later a category's kind (variable, fixed, income) and a transaction's kind (expense, income, transfer). Always name which.
+- "type" and "kind" (updated): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), a **Category kind** (variable, fixed, income) and later a transaction's kind (expense, income, transfer). Always name which; "income" alone can mean three of them.
 - "linked" (new): store.js calls the **Settlement account** `linked`; the form labels it "Settled from". Say **Settlement account**.
 - "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (20, 22). Say **Goal** for the amount, "Goal card" for the card.
 - "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (15). Name which; a mortgage's balance is its **Restschuld**.
 - "history" (new) is **Imported history**, never the git history of the repository or a browser history.
+- "merge" (new) means a **Category merge** and the git merge of a pull request. Say **Category merge** for the first; the screen says "Delete and merge".
+- "category" (new) means a **Category** of money. `docs/conventions.md` also calls folders such as `primitives/` or the domain's `accounts/` "category folders"; say "folder" for those.
+- "colour" (new): a **Category colour** is a number, the **Token** behind it a value, and a **Tone** a role. store.js and the **Theme** spell `color`; the domain, the **Contract** and the **Database** say `colour`.
+- "built-in" (new) means the **Built-in category** and later the built-in cash rule (16). Name which.

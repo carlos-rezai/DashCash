@@ -1,11 +1,19 @@
 // The Contract: every Channel the page may send on, with its request and
 // response. It imports only from the domain, for its types and for the guards
-// isAccountType and isCents.
+// isAccountType, isCategoryColour, isCategoryKind and isCents.
 
 import {
   isAccountType,
   type AccountType,
 } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import {
+  isCategoryColour,
+  type CategoryColour,
+} from '@dashcash/domain/categories/categoryColours/categoryColours';
+import {
+  isCategoryKind,
+  type CategoryKind,
+} from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
 
 export type AppInfo = { version: string };
@@ -39,6 +47,36 @@ export type AccountUpdate = AccountDraft & { id: string };
 // An account the page asks to delete: the id of the account alone.
 export type AccountDelete = { id: string };
 
+// A Category as the page reads it, with how many Transactions and Rules use it.
+export type Category = {
+  id: string;
+  name: string;
+  colour: CategoryColour;
+  kind: CategoryKind;
+  builtIn: boolean;
+  transactionCount: number;
+  ruleCount: number;
+};
+
+// A Category the page asks to create: what the page chooses of a Category.
+export type CategoryDraft = {
+  name: string;
+  colour: CategoryColour;
+  kind: CategoryKind;
+};
+
+// A Category the page asks to change: the id of the category with its new name
+// and colour. The kind stays.
+export type CategoryUpdate = {
+  id: string;
+  name: string;
+  colour: CategoryColour;
+};
+
+// A Category merge the page asks for: the id of the category that goes and the
+// id of its Replacement category.
+export type CategoryMerge = { id: string; replacementId: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -47,6 +85,10 @@ export type ChannelMap = {
   'accounts:create': { request: AccountDraft; response: undefined };
   'accounts:update': { request: AccountUpdate; response: undefined };
   'accounts:delete': { request: AccountDelete; response: undefined };
+  'categories:list': { request: undefined; response: Category[] };
+  'categories:create': { request: CategoryDraft; response: undefined };
+  'categories:update': { request: CategoryUpdate; response: undefined };
+  'categories:merge': { request: CategoryMerge; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -60,6 +102,10 @@ const CHANNEL_SET = {
   'accounts:create': true,
   'accounts:update': true,
   'accounts:delete': true,
+  'categories:list': true,
+  'categories:create': true,
+  'categories:update': true,
+  'categories:merge': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -203,6 +249,60 @@ export function isAccountDelete(value: unknown): value is AccountDelete {
     keys.length === 1 &&
     keys[0] === 'id' &&
     typeof (value as { id: unknown }).id === 'string'
+  );
+}
+
+// What a Category draft and a Category update share: an object with a name that
+// is not empty and equals its trim, and one of the 40 Category colours.
+function hasCategoryNameAndColour(value: unknown): value is Record<
+  string,
+  unknown
+> & {
+  name: string;
+  colour: CategoryColour;
+} {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { name, colour } = value as Record<string, unknown>;
+  return (
+    typeof name === 'string' &&
+    name !== '' &&
+    name === name.trim() &&
+    isCategoryColour(colour)
+  );
+}
+
+// A categories:create request: a name, a colour and one of the three Category
+// kinds.
+export function isCategoryDraft(value: unknown): value is CategoryDraft {
+  return hasCategoryNameAndColour(value) && isCategoryKind(value['kind']);
+}
+
+// A categories:update request: a name, a colour and an id (a string).
+export function isCategoryUpdate(value: unknown): value is CategoryUpdate {
+  return hasCategoryNameAndColour(value) && typeof value['id'] === 'string';
+}
+
+// A categories:merge request: an object with exactly two own keys, id and
+// replacementId, both strings and different from each other.
+export function isCategoryMerge(value: unknown): value is CategoryMerge {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  if (
+    keys.length !== 2 ||
+    !keys.includes('id') ||
+    !keys.includes('replacementId')
+  ) {
+    return false;
+  }
+  const { id, replacementId } = value as Record<string, unknown>;
+  return (
+    typeof id === 'string' &&
+    typeof replacementId === 'string' &&
+    id !== replacementId
   );
 }
 

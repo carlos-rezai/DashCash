@@ -156,6 +156,8 @@ export const theme = {
     inputHover: 'color-mix(in srgb, #e9f1fa 45%, transparent)',
     // --sb-hover: the fill of a Segmented option under the pointer
     hover: 'color-mix(in srgb, #e9f1fa 6%, transparent)',
+    // styles.css, .table tbody tr:hover: the text colour at 4 %
+    tableRowHover: 'color-mix(in srgb, #e9f1fa 4%, transparent)',
     // Logo.dc.html: the mark and the wordmark of the light logo, drawn for a
     // light ground
     logoMarkLight: '#416180',
@@ -173,6 +175,8 @@ export const theme = {
       loaderGrow: 0.18,
       // loader-keyframes.css: the low point of the reduced-motion breathing
       loaderBreathe: 0.45,
+      // CategoryList.dc.html: the diagonal over a used colour
+      colourPickerCross: 0.7,
     },
   },
   font: {
@@ -380,6 +384,13 @@ export const theme = {
     // AccountFormModal.dc.html: the gap between the delete confirmation's
     // alert icon and its warning
     accountFormAlertGap: '10px',
+    // CategoryList.dc.html: the gap between a swatch and its name, between a
+    // row's tags, and between its buttons
+    categoryListSwatchGap: '10px',
+    categoryListTagGap: '4px',
+    categoryListActionsGap: '2px',
+    // CategoryList.dc.html: the gap between the palette's buttons
+    colourPickerGap: '6px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -457,6 +468,13 @@ export const theme = {
     accountListTileMinHeight: '330px',
     // LoadingOverlay.dc.html: the least width of the overlay's panel
     loadingOverlayMinWidth: '280px',
+    // CategoryList.dc.html: the width of the column of a row's buttons
+    categoryListActionsWidth: '72px',
+    // CategoryList.dc.html: a colour's button in the palette, the square in
+    // it, and half the width of the diagonal over a used one
+    colourPickerButton: '30px',
+    colourPickerSquare: '16px',
+    colourPickerCrossHalfLine: '0.75px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

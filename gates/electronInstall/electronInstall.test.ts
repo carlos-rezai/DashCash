@@ -222,6 +222,27 @@ describe('electron install', () => {
     ).toEqual([]);
   });
 
+  it.each([['ignore-scripts="true"\n'], ['ignore-scripts\n']])(
+    'names a setting in .npmrc that npm reads as ignore-scripts=true, %j',
+    (npmrc) => {
+      expect(
+        findElectronInstallProblems(SOUND_SCRIPTS, SOUND_WORKFLOWS, npmrc),
+      ).toEqual([
+        '.npmrc sets ignore-scripts=true, so npm ci skips postinstall',
+      ]);
+    },
+  );
+
+  it('finds nothing when a later line of .npmrc sets ignore-scripts to false', () => {
+    expect(
+      findElectronInstallProblems(
+        SOUND_SCRIPTS,
+        SOUND_WORKFLOWS,
+        'ignore-scripts=true\nignore-scripts=false\n',
+      ),
+    ).toEqual([]);
+  });
+
   it('names every problem at once, one line each', () => {
     const workflows = withSteps('ci.yml', 'verify', [
       { run: 'npm ci' },

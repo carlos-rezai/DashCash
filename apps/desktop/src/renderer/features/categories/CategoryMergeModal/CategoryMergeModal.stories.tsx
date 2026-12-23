@@ -97,6 +97,11 @@ const CASH = 'cash';
 // The opener the reopening Story renders beside the dialog.
 const OPEN_THE_DIALOG = 'Open the dialog';
 
+// The category the switching Stories change to, and the opener that does it.
+const WOHNGELD = 'wohngeld';
+const WOHNGELD_TITLE = 'Delete “Wohngeld”';
+const DELETE_WOHNGELD = 'Delete Wohngeld instead';
+
 // Holds what the modal renders, once the categories are ready.
 const HOLDER = 'holder';
 
@@ -243,6 +248,25 @@ function Reopening() {
   );
 }
 
+// A dialog for Groceries whose categoryId the opener beside it changes to
+// Wohngeld while it stays open.
+function Switching() {
+  const [categoryId, setCategoryId] = useState(GROCERIES);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setCategoryId(WOHNGELD);
+        }}
+      >
+        {DELETE_WOHNGELD}
+      </button>
+      <CategoryMergeModal open categoryId={categoryId} onClose={noop} />
+    </>
+  );
+}
+
 // The open dialog, named by its title.
 async function findDialog(
   canvasElement: HTMLElement,
@@ -323,6 +347,24 @@ async function expectButton(
 async function pickCash(dialog: HTMLElement): Promise<void> {
   await userEvent.selectOptions(selectOf(dialog), CASH);
   await expect(selectOf(dialog).value, 'Cash picked').toBe(CASH);
+}
+
+// Picks the replacement for Groceries, changes to Wohngeld, and expects its
+// dialog with none picked.
+async function expectNonePickedAfterSwitching(
+  canvasElement: HTMLElement,
+  replacement: string,
+): Promise<void> {
+  const dialog = await findDialog(canvasElement);
+  await userEvent.selectOptions(selectOf(dialog), replacement);
+  await expect(selectOf(dialog).value, 'picked').toBe(replacement);
+
+  await userEvent.click(
+    within(canvasElement).getByRole('button', { name: DELETE_WOHNGELD }),
+  );
+  const switched = await findDialog(canvasElement, WOHNGELD_TITLE);
+  await expect(selectOf(switched).value, 'none picked').toBe('');
+  await expect(buttonOf(switched, DELETE_AND_MERGE)).toBeDisabled();
 }
 
 // One call of onClose, and no request but the list, so no categories:merge.
@@ -649,6 +691,24 @@ export const ReopeningStartsAfresh: Story = {
     await expect(selectOf(reopened).value, 'none picked').toBe('');
     await expectField(canvasElement, reopened, 'none-picked');
     await expect(buttonOf(reopened, DELETE_AND_MERGE)).toBeDisabled();
+  },
+};
+
+// Another categoryId starts with none picked: Cash, picked for Groceries, is
+// not kept for Wohngeld.
+export const SwitchingCategoryStartsAfresh: Story = {
+  render: () => renderInProvider(<Switching />),
+  play: async ({ canvasElement }) => {
+    await expectNonePickedAfterSwitching(canvasElement, CASH);
+  },
+};
+
+// The picked replacement becomes the deleted category: it is not kept as its
+// own replacement.
+export const SwitchingToThePickedCategoryStartsAfresh: Story = {
+  render: () => renderInProvider(<Switching />),
+  play: async ({ canvasElement }) => {
+    await expectNonePickedAfterSwitching(canvasElement, WOHNGELD);
   },
 };
 

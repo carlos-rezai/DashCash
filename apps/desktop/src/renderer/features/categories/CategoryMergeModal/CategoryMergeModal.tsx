@@ -84,5 +84,5 @@ export function CategoryMergeModal({
   if (!open || category === undefined) {
     return null;
   }
-  return <MergeForm category={category} onClose={onClose} />;
+  return <MergeForm key={category.id} category={category} onClose={onClose} />;
 }

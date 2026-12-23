@@ -43,17 +43,17 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the CategoryList **Stories** and
+- [x] A RED commit adds the CategoryList **Stories** and
       `e2e/merge-category.spec.ts`, and fails on them; the RED checks pass.
-- [ ] CategoryList **Stories**: *Delete and merge* on a row opens the dialog
+- [x] CategoryList **Stories**: *Delete and merge* on a row opens the dialog
       for that category; the merge removes the row, adds its counts to the
       replacement's row, counts one less in the title and closes the dialog;
       *Cancel* leaves the table unchanged; after Groceries is merged away,
       *New category* preselects colour 1; a second merge opens with none
       picked.
-- [ ] End-to-end test for merging a category in `e2e/`
+- [x] End-to-end test for merging a category in `e2e/`
       (`e2e/merge-category.spec.ts`) against the **App build**.
-- [ ] `npm run verify:full` is green, all six category and account flows
+- [x] `npm run verify:full` is green, all six category and account flows
       included.
 
 ## Blocked by

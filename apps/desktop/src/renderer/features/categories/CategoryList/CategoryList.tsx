@@ -10,6 +10,7 @@ import { BodyRow, Cell, HeadCell, Table } from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
 import { CategoryFormModal } from '../CategoryFormModal/CategoryFormModal.tsx';
+import { CategoryMergeModal } from '../CategoryMergeModal/CategoryMergeModal.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
 import {
   Actions,
@@ -30,6 +31,8 @@ export function CategoryList() {
   // The open form: the id of the category it renames, '' for a new one, or null
   // while it is closed.
   const [formFor, setFormFor] = useState<string | null>(null);
+  // The id of the category Delete and merge is open for, or '' while closed.
+  const [mergeFor, setMergeFor] = useState('');
   if (status === 'loading') {
     return null;
   }
@@ -112,6 +115,9 @@ export function CategoryList() {
                           : 'Delete and merge'
                       }
                       disabled={category.builtIn}
+                      onClick={() => {
+                        setMergeFor(category.id);
+                      }}
                     />
                   </Actions>
                 </Cell>
@@ -125,6 +131,13 @@ export function CategoryList() {
         categoryId={formFor ?? ''}
         onClose={() => {
           setFormFor(null);
+        }}
+      />
+      <CategoryMergeModal
+        open={mergeFor !== ''}
+        categoryId={mergeFor}
+        onClose={() => {
+          setMergeFor('');
         }}
       />
     </>

@@ -30,6 +30,75 @@
       "commitMessageSuffix": ""
     },
     {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "rollback",
+        "bump",
+        "replacement"
+      ],
+      "matchPackageNames": [
+        "storybook",
+        "@storybook/*",
+        "eslint-plugin-storybook"
+      ],
+      "groupName": "storybook",
+      "commitMessageTopic": "storybook",
+      "commitMessageAction": "update",
+      "commitMessageExtra": "",
+      "commitMessageSuffix": ""
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "rollback",
+        "bump",
+        "replacement"
+      ],
+      "matchPackageNames": [
+        "vitest",
+        "@vitest/*",
+        "@playwright/test",
+        "@stryker-mutator/*"
+      ],
+      "groupName": "test tools",
+      "commitMessageTopic": "test tools",
+      "commitMessageAction": "update",
+      "commitMessageExtra": "",
+      "commitMessageSuffix": ""
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": [
+        "major",
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest",
+        "rollback",
+        "bump",
+        "replacement"
+      ],
+      "matchPackageNames": ["electron"],
+      "groupName": "electron",
+      "commitMessageTopic": "electron",
+      "commitMessageAction": "update",
+      "commitMessageExtra": "",
+      "commitMessageSuffix": ""
+    },
+    {
       "matchManagers": ["github-actions"],
       "groupName": "github actions",
       "commitMessageTopic": "github actions",

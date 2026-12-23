@@ -32,15 +32,15 @@ exist stay as strict as they are.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the tests; the one on the committed config fails.
-- [ ] Tests: a missing group, a package missing from a group, one too many, a
+- [x] A RED commit adds the tests; the one on the committed config fails.
+- [x] Tests: a missing group, a package missing from a group, one too many, a
       group before the npm rule and one after the Node rule each fail with a
       message that names the group.
-- [ ] Every npm package in the workspace's `package.json` files falls into the
+- [x] Every npm package in the workspace's `package.json` files falls into the
       group of the table; a test shows it on the committed files.
-- [ ] The Notes say what cannot be proved here: Renovate's first run after the
+- [x] The Notes say what cannot be proved here: Renovate's first run after the
       merge is the real test, and the open **Renovate PRs** will be regrouped.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -79,3 +79,11 @@ exist stay as strict as they are.
     and all three failed;
   - "fails the rule order": the check of the rules after the Node rule was off, and
     all three orders failed.
+- Renovate's config validator is not installed in `node_modules`, so it was not
+  run on `renovate.json`; nothing was installed or downloaded for it.
+- The gate finds the npm rule by its `groupName`, `npm dependencies`, and takes
+  each split group to be one rule. It does not look for a later rule of another
+  group that takes the same packages back; on the committed config the test of
+  the workspace's packages shows that none does.
+- README.md and the docs that name Renovate's groups stay as they are: the split
+  makes no sentence there wrong.

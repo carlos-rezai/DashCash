@@ -33,6 +33,35 @@ const NODE_MANAGERS = ['nvm', 'npm'];
 const NPM_MANAGER = 'npm';
 const LOCKFILE_UPDATE_TYPE = 'lockFileMaintenance';
 const NODE_RULE_KEYS = ['matchManagers', 'matchDepNames'];
+const NPM_GROUP = 'npm dependencies';
+// The groups split off the npm group, each with the name patterns it holds.
+const SPLIT_GROUPS = {
+  storybook: ['storybook', '@storybook/*', 'eslint-plugin-storybook'],
+  'test tools': [
+    'vitest',
+    '@vitest/*',
+    '@playwright/test',
+    '@stryker-mutator/*',
+  ],
+  electron: ['electron'],
+};
+const SPLIT_RULE_KEYS = [
+  'matchManagers',
+  'matchUpdateTypes',
+  'matchPackageNames',
+];
+// Every update type but lockFileMaintenance.
+const PACKAGE_UPDATE_TYPES = [
+  'major',
+  'minor',
+  'patch',
+  'pin',
+  'pinDigest',
+  'digest',
+  'rollback',
+  'bump',
+  'replacement',
+];
 const COMMIT_MESSAGE_PARTS = [
   'commitMessagePrefix',
   'commitMessageAction',
@@ -116,19 +145,23 @@ function listIncludes(value: unknown, item: string): boolean {
   return Array.isArray(value) && value.includes(item);
 }
 
+// Whether a rule has a match* or exclude* key other than the given ones.
+function hasOtherMatchers(rule: Settings, keys: readonly string[]): boolean {
+  return Object.keys(rule).some(
+    (key) => /^(match|exclude)/.test(key) && !keys.includes(key),
+  );
+}
+
 // The Node rule covers the dependency node in both the nvm manager (.nvmrc)
 // and the npm manager's engines (engines.node): both managers, not disabled,
 // and no other match* or exclude* key that could leave one of them out.
 function isNodeRule(rule: Settings): boolean {
-  const narrowed = Object.keys(rule).some(
-    (key) => /^(match|exclude)/.test(key) && !NODE_RULE_KEYS.includes(key),
-  );
   return (
     listIncludes(rule['matchDepNames'], NODE_DEP) &&
     NODE_MANAGERS.every((manager) =>
       listIncludes(rule['matchManagers'], manager),
     ) &&
-    !narrowed &&
+    !hasOtherMatchers(rule, NODE_RULE_KEYS) &&
     rule['enabled'] !== false
   );
 }
@@ -246,6 +279,50 @@ function hasRuleAfterNode(rules: Settings[], lastNode: number): boolean {
   );
 }
 
+// A split group takes what the npm rule takes, narrowed by package name alone;
+// the names themselves are checked apart.
+function narrowsByNameAlone(rule: Settings): boolean {
+  return (
+    !hasOtherMatchers(rule, SPLIT_RULE_KEYS) &&
+    hasSameItems(rule['matchManagers'], [NPM_MANAGER]) &&
+    hasSameItems(rule['matchUpdateTypes'], PACKAGE_UPDATE_TYPES)
+  );
+}
+
+// Each split group is one rule, after the npm rule, whose packages it takes
+// over since later rules win, and before the Node rule.
+function findSplitViolations(rules: Settings[], lastNode: number): Violation[] {
+  const { violations, fail } = startViolations();
+  const lastNpm = rules.findLastIndex(
+    (rule) => rule['groupName'] === NPM_GROUP,
+  );
+  for (const [name, packages] of Object.entries(SPLIT_GROUPS)) {
+    const [rule, ...others] = rules.filter((one) => one['groupName'] === name);
+    if (rule === undefined) {
+      fail(`the ${name} group must exist`);
+      continue;
+    }
+    if (
+      others.length > 0 ||
+      !hasSameItems(rule['matchPackageNames'], packages)
+    ) {
+      fail(`the ${name} group must hold exactly ${packages.join(', ')}`);
+    }
+    if (!narrowsByNameAlone(rule)) {
+      fail(
+        `the ${name} group must match the npm manager, every update type but ${LOCKFILE_UPDATE_TYPE} and its package names, and nothing else`,
+      );
+    }
+    const place = rules.indexOf(rule);
+    if (place < lastNpm || (lastNode !== -1 && place > lastNode)) {
+      fail(
+        `the ${name} group must come after the npm rule and before the Node rule`,
+      );
+    }
+  }
+  return violations;
+}
+
 function findGroupViolations(
   config: Settings,
   nodeVersion: string,
@@ -264,6 +341,7 @@ function findGroupViolations(
     );
   }
   violations.push(...findHoldViolations(rules, lastNode, nodeVersion));
+  violations.push(...findSplitViolations(rules, lastNode));
   if (rules.some(reachesLockfileMaintenance)) {
     fail(
       `a packageRule for npm must set matchUpdateTypes without ${LOCKFILE_UPDATE_TYPE}`,
@@ -380,10 +458,11 @@ async function findTitleViolations(
 // (a group rule its topic, equal to its groupName, so Renovate never takes
 // its own), each title assembled from the parts names the feature and passes
 // the commitlint config and the Pull-request check, and the base settings
-// hold, no schedule, lockfile maintenance at any time. Three Hold rules come
-// last, after the Node rule: the @types/node cap at the major of .nvmrc
-// (nodeVersion is its text), TypeScript majors disabled and Node majors
-// disabled.
+// hold, no schedule, lockfile maintenance at any time. The storybook, test
+// tools and electron packages are a group each, split off the npm group.
+// Three Hold rules come last, after the Node rule: the @types/node cap at the
+// major of .nvmrc (nodeVersion is its text), TypeScript majors disabled and
+// Node majors disabled.
 export async function findRenovateViolations(
   config: unknown,
   commitConfig: CommitConfig,

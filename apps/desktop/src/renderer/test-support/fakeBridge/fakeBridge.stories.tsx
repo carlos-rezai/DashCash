@@ -146,6 +146,56 @@ export const KeepsAPendingChannelPendingDespiteItsHandler: Story = {
   },
 };
 
+export const AnswersTheWaitingRequestsOnceReleased: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO },
+      { pending: ['app:info'] },
+    );
+
+    const first = bridge().invoke('app:info', undefined);
+    const second = bridge().invoke('app:info', undefined);
+    await expect(await settles(first)).toBe(false);
+
+    fake.release('app:info');
+
+    await expect(await settles(first)).toBe(true);
+    await expect(await settles(second)).toBe(true);
+    await expect(first).resolves.toEqual(INFO);
+    await expect(second).resolves.toEqual(INFO);
+  },
+};
+
+export const KeepsAnotherPendingChannelWaiting: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO, 'accounts:list': () => [] },
+      { pending: ['app:info', 'accounts:list'] },
+    );
+
+    const other = bridge().invoke('accounts:list', undefined);
+
+    fake.release('app:info');
+
+    await expect(await settles(other)).toBe(false);
+  },
+};
+
+export const AnswersALaterRequestOnAReleasedChannel: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO },
+      { pending: ['app:info'] },
+    );
+    fake.release('app:info');
+
+    const call = bridge().invoke('app:info', undefined);
+
+    await expect(await settles(call)).toBe(true);
+    await expect(call).resolves.toEqual(INFO);
+  },
+};
+
 export const RejectsAFailingChannelDespiteItsHandler: Story = {
   play: async () => {
     const fake = installFakeBridge(

@@ -83,7 +83,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 09 share the other snackbars in the stories
 - [x] 10 share the clone without links in stories
 - [x] 11 share the row of actions of the modals
-- [ ] 12 let the fake bridge release a request
+- [x] 12 let the fake bridge release a request
 - [ ] 13 add a hook for what a dialog is open for
 - [ ] 14 use the dialog hook in the category list
 - [ ] 15 use the dialog hook in the account list
@@ -431,3 +431,5 @@ For the human. None of these is a step.
   to give its three functions a new identity with every read, all **Stories**
   still passed. The wait for the re-read is pinned, by `CreateWaitsForTheReRead`,
   `UpdateWaitsForTheReRead` and `MergeWaitsForTheReRead`.
+- **`failing` over `pending` is pinned by no story of the Fake bridge.** None
+  lists one **Channel** in both. Step 12 keeps the order as it was.

@@ -79,7 +79,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 05 store and re-read categories in one place
 - [x] 06 share one writer in the provider stories
 - [x] 07 share the notifications region in stories
-- [ ] 08 share the snackbar checks in the stories
+- [x] 08 share the snackbar checks in the stories
 - [ ] 09 share the other snackbars in the stories
 - [ ] 10 share the clone without links in stories
 - [ ] 11 share the row of actions of the modals

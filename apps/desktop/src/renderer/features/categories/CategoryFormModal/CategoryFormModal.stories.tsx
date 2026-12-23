@@ -22,11 +22,13 @@ import {
   installFakeCategories,
   SAMPLE_CATEGORIES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { ColourPicker } from '../ColourPicker/ColourPicker.tsx';
 import {
   CategoriesProvider,
@@ -108,9 +110,8 @@ const TYPED_NAME = 'Invented Books';
 const BLANK_NAME = '   ';
 const SPACED_NAME = '  Invented Books ';
 
-// The Notifications region SnackbarHost renders, and the errors a rejected
-// create and a rejected update show there, with their keys.
-const REGION = 'Notifications';
+// The errors a rejected create and a rejected update show in the Notifications
+// region, with their keys.
 const CREATE_ERROR = "Couldn't create the category";
 const CREATE_ERROR_KEY = 'categories-create';
 const UPDATE_ERROR = "Couldn't save the changes";
@@ -505,23 +506,6 @@ async function expectClosedOnce(
   ]);
 }
 
-// The Notifications region, and only one.
-function theRegion(canvasElement: HTMLElement): HTMLElement {
-  return within(canvasElement).getByRole('region', { name: REGION });
-}
-
-// Waits until the region shows these texts, from the top.
-async function waitForSnackbars(
-  canvasElement: HTMLElement,
-  texts: string[],
-): Promise<void> {
-  await waitFor(async () => {
-    await expect(readTexts(theRegion(canvasElement)), 'the snackbars').toEqual(
-      texts,
-    );
-  });
-}
-
 // What fillIn enters, as the Channel gets it.
 const FILLED_DRAFT: CategoryDraft = {
   name: TYPED_NAME,
@@ -838,9 +822,10 @@ export const Save: Story = {
     await expect(draftsSent(), 'one create with the draft').toEqual([
       FILLED_DRAFT,
     ]);
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -860,7 +845,7 @@ export const RejectedSave: Story = {
 
     await waitForSnackbars(canvasElement, [CREATE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'create-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -946,9 +931,10 @@ export const SecondPressWhilePending: Story = {
     );
     await expect(readValues(dialog)).toEqual(FILLED_VALUES);
     await expect(args.onClose, 'still open').not.toHaveBeenCalled();
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -1138,9 +1124,10 @@ export const RenameSave: Story = {
       'categories:update',
       'categories:list',
     ]);
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -1161,7 +1148,7 @@ export const RejectedRenameSave: Story = {
 
     await waitForSnackbars(canvasElement, [UPDATE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'update-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -1254,8 +1241,9 @@ export const RenameSecondPressWhilePending: Story = {
     );
     await expect(readRenameValues(dialog)).toEqual(EDITED_VALUES);
     await expect(args.onClose, 'still open').not.toHaveBeenCalled();
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };

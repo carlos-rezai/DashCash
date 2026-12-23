@@ -17,11 +17,13 @@ import {
   installFakeCategories,
   SAMPLE_CATEGORIES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import {
   CategoriesProvider,
   useCategories,
@@ -112,9 +114,7 @@ const DELETE_WOHNGELD = 'Delete Wohngeld instead';
 // What the dialog for Groceries sends once Cash is picked.
 const MERGE_INTO_CASH: CategoryMerge = { id: GROCERIES, replacementId: CASH };
 
-// The Notifications region SnackbarHost renders, and the error a rejected
-// merge shows there, with its key.
-const REGION = 'Notifications';
+// The error a rejected merge shows in the Notifications region, with its key.
 const MERGE_ERROR = "Couldn't delete the category";
 const MERGE_ERROR_KEY = 'categories-merge';
 
@@ -444,23 +444,6 @@ async function expectClosedOnce(
   await expect(channelsAsked(), 'no request but the list').toEqual([
     'categories:list',
   ]);
-}
-
-// The Notifications region, and only one.
-function theRegion(canvasElement: HTMLElement): HTMLElement {
-  return within(canvasElement).getByRole('region', { name: REGION });
-}
-
-// Waits until the region shows these texts, from the top.
-async function waitForSnackbars(
-  canvasElement: HTMLElement,
-  texts: string[],
-): Promise<void> {
-  await waitFor(async () => {
-    await expect(readTexts(theRegion(canvasElement)), 'the snackbars').toEqual(
-      texts,
-    );
-  });
 }
 
 function boxOf(element: Element): DOMRect {
@@ -823,9 +806,10 @@ export const Merge: Story = {
       within(canvasElement).getByTestId(HOLDER).childNodes.length,
       'the dialog gone with its category',
     ).toBe(0);
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -845,7 +829,7 @@ export const RejectedMerge: Story = {
 
     await waitForSnackbars(canvasElement, [MERGE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'merge-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -936,9 +920,10 @@ export const SecondPressWhilePending: Story = {
     );
     await expect(selectOf(dialog).value, 'its replacement').toBe(CASH);
     await expect(args.onClose, 'still open').not.toHaveBeenCalled();
-    await expect(readTexts(theRegion(canvasElement)), 'no snackbar').toEqual(
-      [],
-    );
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 

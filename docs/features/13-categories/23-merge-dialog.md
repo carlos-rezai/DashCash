@@ -65,21 +65,21 @@ the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: closed renders nothing; the title, subtitle and text for
+- [x] **Stories**: closed renders nothing; the title, subtitle and text for
       Groceries; the text with 1 transaction and 1 rule, and with 0 and 0;
       the options without the category itself, Cash and every kind among
       them; the picked one's swatch; an unknown id rendering nothing.
-- [ ] **Stories**: *Delete and merge* disabled until a replacement is picked,
+- [x] **Stories**: *Delete and merge* disabled until a replacement is picked,
       and again once the placeholder is picked; *Cancel*, the close button,
       Esc and the backdrop each calling `onClose` and recording no
       `categories:merge`; a second opening with none picked.
-- [ ] The **Accessibility check** passes.
-- [ ] Every value comes from the **Theme**; every prop and style rule has a
+- [x] The **Accessibility check** passes.
+- [x] Every value comes from the **Theme**; every prop and style rule has a
       **Story** that fails without it, and a prototype rule that changes
       nothing visible is left out and listed in this ticket's Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -89,3 +89,10 @@ the RED report lists the ones left.
 ## User stories addressed
 
 - User stories 16, 46, 47, 48, 49, 50, 53, 65
+
+## Notes
+
+- The text's 14 px font size changes nothing visible, since the Modal's
+  content is already 14 px, so no **Story** fails without it. It stays
+  because this ticket names it.
+- No prototype rule is left out.

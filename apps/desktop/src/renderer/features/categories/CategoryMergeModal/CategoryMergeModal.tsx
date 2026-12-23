@@ -1,0 +1,88 @@
+import type { Category } from '@dashcash/contract';
+import { useState } from 'react';
+import { useTheme } from 'styled-components';
+import { FormField } from '../../../components/FormField/FormField.tsx';
+import { Modal } from '../../../components/Modal/Modal.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
+import { Select } from '../../../primitives/Select/Select.tsx';
+import { describeCount } from '../../../utils/describeCount/describeCount.ts';
+import { useCategories } from '../useCategories/useCategories.tsx';
+import { Actions, Text } from './CategoryMergeModal.styles.ts';
+
+type CategoryMergeModalProps = {
+  open: boolean;
+  // The category to delete.
+  categoryId: string;
+  onClose: () => void;
+};
+
+type MergeFormProps = {
+  category: Category;
+  onClose: () => void;
+};
+
+// The dialog of one category. It holds the picked replacement, so each mount
+// starts with none.
+function MergeForm({ category, onClose }: MergeFormProps) {
+  const { categories } = useCategories();
+  const { color } = useTheme();
+  const [replacementId, setReplacementId] = useState('');
+
+  const transactions = describeCount(
+    category.transactionCount,
+    'transaction',
+    'transactions',
+  );
+  const rules = describeCount(category.ruleCount, 'rule', 'rules');
+  const options = categories
+    .filter((each) => each.id !== category.id)
+    .map((each) => ({
+      value: each.id,
+      label: each.name,
+      color: color.category[each.colour],
+    }));
+
+  return (
+    <Modal
+      open
+      title={`Delete “${category.name}”`}
+      subtitle="Nothing becomes uncategorised silently."
+      onClose={onClose}
+    >
+      <Text>{`Its ${transactions} and ${rules} move to the replacement category.`}</Text>
+      <FormField label="Replacement category">
+        <Select
+          value={replacementId}
+          options={options}
+          placeholder="Pick a replacement"
+          showSwatch
+          onChange={setReplacementId}
+        />
+      </FormField>
+      <Actions>
+        <Button variant="secondary" label="Cancel" onClick={onClose} />
+        <Button
+          variant="danger"
+          icon="merge"
+          label="Delete and merge"
+          disabled={replacementId === ''}
+        />
+      </Actions>
+    </Modal>
+  );
+}
+
+// The Modal that deletes a category by merging it into a replacement. An id
+// that names no category renders nothing.
+export function CategoryMergeModal({
+  open,
+  categoryId,
+  onClose,
+}: CategoryMergeModalProps) {
+  const { categories } = useCategories();
+  const category = categories.find((each) => each.id === categoryId);
+  if (!open || category === undefined) {
+    return null;
+  }
+  return <MergeForm category={category} onClose={onClose} />;
+}

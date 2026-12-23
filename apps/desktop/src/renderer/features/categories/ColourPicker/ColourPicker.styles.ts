@@ -1,6 +1,6 @@
 import { styled } from 'styled-components';
 
-// CategoryList.dc.html: the palette, ten to a row.
+// CategoryList.dc.html: the Colour picker, ten to a row.
 export const Grid = styled.div`
   display: grid;
   grid-template-columns: repeat(

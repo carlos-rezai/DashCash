@@ -389,7 +389,7 @@ export const theme = {
     categoryListSwatchGap: '10px',
     categoryListTagGap: '4px',
     categoryListActionsGap: '2px',
-    // CategoryList.dc.html: the gap between the palette's buttons
+    // CategoryList.dc.html: the gap between the Colour picker's buttons
     colourPickerGap: '6px',
   },
   size: {
@@ -470,8 +470,8 @@ export const theme = {
     loadingOverlayMinWidth: '280px',
     // CategoryList.dc.html: the width of the column of a row's buttons
     categoryListActionsWidth: '72px',
-    // CategoryList.dc.html: a colour's button in the palette, the square in
-    // it, and half the width of the diagonal over a used one
+    // CategoryList.dc.html: a colour's button in the Colour picker, the square
+    // in it, and half the width of the diagonal over a used one
     colourPickerButton: '30px',
     colourPickerSquare: '16px',
     colourPickerCrossHalfLine: '0.75px',

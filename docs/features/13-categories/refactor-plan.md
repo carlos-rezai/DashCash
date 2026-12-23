@@ -73,7 +73,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 `gates/`), so no step needs a **Mutation run**.
 
 - [x] 01 correct two stale comments
-- [ ] 02 call the colour picker by its glossary name
+- [x] 02 call the colour picker by its glossary name
 - [ ] 03 share the category row lookup in e2e tests
 - [ ] 04 share the invented categories in db tests
 - [ ] 05 store and re-read categories in one place

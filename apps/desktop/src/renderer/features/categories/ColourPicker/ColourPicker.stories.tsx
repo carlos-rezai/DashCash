@@ -16,10 +16,11 @@ import { ColourPicker } from './ColourPicker.tsx';
 
 type Colour = Category['colour'];
 
-// The palette as a reader sees it, written out from store.js CAT_HUES,
-// --sb-cat-1 to --sb-cat-40 and the 17 samples, apart from the Theme and the
-// domain: number, value and the sample that has it. Four rows of ten, by hue.
-const PALETTE: [Colour, string, string?][] = [
+// The colours of the Colour picker as a reader sees them, written out from
+// store.js CAT_HUES, --sb-cat-1 to --sb-cat-40 and the 17 samples, apart from
+// the Theme and the domain: number, value and the sample that has it. Four rows
+// of ten, by hue.
+const SHOWN_COLOURS: [Colour, string, string?][] = [
   [27, '#ec8daa'],
   [14, '#ef8d99', 'Insurance'],
   [35, '#f08e8e'],
@@ -124,7 +125,7 @@ function buttonOf(
 ): HTMLButtonElement {
   return takeElementAt(
     buttonsOf(canvasElement),
-    PALETTE.findIndex(([each]) => each === colour),
+    SHOWN_COLOURS.findIndex(([each]) => each === colour),
   );
 }
 
@@ -229,7 +230,7 @@ function readLook(button: HTMLButtonElement): Look {
   };
 }
 
-type Palette = {
+type PickerState = {
   value: Colour;
   // The name of the category that has a colour, the edited one left out.
   ownerOf: (colour: Colour, sampleOwner?: string) => string | undefined;
@@ -253,18 +254,18 @@ function nameOf(colour: Colour, value: Colour, owner?: string): string {
 // The 40 buttons at rest, in hue order: each with its name and the same title,
 // only the value pressed and in accent-600, a used colour dimmed and crossed
 // out, and disabled unless used colours can be picked.
-async function expectPalette(
+async function expectColours(
   canvasElement: HTMLElement,
-  { value, ownerOf, usedPickable }: Palette,
+  { value, ownerOf, usedPickable }: PickerState,
 ): Promise<void> {
   const buttons = buttonsOf(canvasElement);
-  await expect(buttons, 'the buttons').toHaveLength(PALETTE.length);
+  await expect(buttons, 'the buttons').toHaveLength(SHOWN_COLOURS.length);
   await expect(
     buttons.filter((button) => button.matches(':hover')),
     'no button hovered',
   ).toEqual([]);
 
-  for (const [index, [colour, css, sampleOwner]] of PALETTE.entries()) {
+  for (const [index, [colour, css, sampleOwner]] of SHOWN_COLOURS.entries()) {
     const button = takeElementAt(buttons, index);
     const owner = ownerOf(colour, sampleOwner);
     const selected = colour === value;
@@ -326,7 +327,7 @@ type Story = StoryObj<typeof meta>;
 export const FortyFreeColours: Story = {
   args: { value: 3, categories: [] },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 3,
       ownerOf: () => undefined,
       usedPickable: false,
@@ -338,7 +339,7 @@ export const FortyFreeColours: Story = {
       buttons.map((button) => placeIn(first, button)),
       'four rows of ten',
     ).toEqual(
-      PALETTE.map((_, index) => ({
+      SHOWN_COLOURS.map((_, index) => ({
         left: (index % COLUMNS) * PITCH,
         top: Math.floor(index / COLUMNS) * PITCH,
         width: BUTTON,
@@ -351,7 +352,7 @@ export const FortyFreeColours: Story = {
       ),
       'a square in the middle of each',
     ).toEqual(
-      PALETTE.map(() => [
+      SHOWN_COLOURS.map(() => [
         {
           left: SQUARE_INSET,
           top: SQUARE_INSET,
@@ -367,13 +368,13 @@ export const FortyFreeColours: Story = {
 // disabled. The cross fills the button inside its border, over the square.
 export const SeventeenTaken: Story = {
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 18,
       ownerOf: sampleOwnerOf,
       usedPickable: false,
     });
 
-    const taken = PALETTE.filter(([, , owner]) => owner !== undefined);
+    const taken = SHOWN_COLOURS.filter(([, , owner]) => owner !== undefined);
     await expect(taken, 'the samples').toHaveLength(17);
     for (const [colour] of taken) {
       const button = buttonOf(canvasElement, colour);
@@ -403,7 +404,7 @@ export const SeventeenTaken: Story = {
 export const ValueOwnedByAnother: Story = {
   args: { value: 1 },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 1,
       ownerOf: sampleOwnerOf,
       usedPickable: false,
@@ -422,7 +423,7 @@ function ownerExceptGroceries(
 export const OwnColourSelected: Story = {
   args: { value: 1, exceptId: GROCERIES_ID },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 1,
       ownerOf: ownerExceptGroceries,
       usedPickable: false,
@@ -434,7 +435,7 @@ export const OwnColourSelected: Story = {
 export const OwnColourFree: Story = {
   args: { value: 18, exceptId: GROCERIES_ID },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 18,
       ownerOf: ownerExceptGroceries,
       usedPickable: false,
@@ -452,7 +453,7 @@ function anyOwnerOf(colour: Colour, sampleOwner?: string): string {
 export const AllTaken: Story = {
   args: { value: 1, categories: ALL_COLOURS_TAKEN },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 1,
       ownerOf: anyOwnerOf,
       usedPickable: true,
@@ -465,7 +466,7 @@ export const AllTaken: Story = {
 export const AllTakenButItsOwn: Story = {
   args: { value: 1, categories: ALL_COLOURS_TAKEN, exceptId: GROCERIES_ID },
   play: async ({ canvasElement }) => {
-    await expectPalette(canvasElement, {
+    await expectColours(canvasElement, {
       value: 1,
       ownerOf: (colour, sampleOwner) =>
         colour === 1 ? undefined : anyOwnerOf(colour, sampleOwner),

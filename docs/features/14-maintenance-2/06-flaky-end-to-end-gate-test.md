@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The flaky end-to-end gate test
 
@@ -91,7 +91,7 @@ tests only, lighter than `npm test`.
 | downloads no browser, the two `package.json` cases | 1 ms | 1 ms | not compared | 60 s |
 | allows the script, three cases | under 1 ms | under 1 ms | not compared | 60 s |
 | rejects the script, eleven cases | under 1 ms | under 1 ms | not compared | 60 s |
-| the seven config cases and two Quarantine cases | 3 ms | 3 ms | not compared | 5 s |
+| the seven config cases and two Quarantine cases | 2 ms | 3 ms | not compared | 5 s |
 
 The slowest case is not one that starts a Node process but the first typed
 lint. No limit is close in any run seen.

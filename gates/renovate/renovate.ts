@@ -57,10 +57,22 @@ function collectObjects(value: unknown): Settings[] {
   return [value, ...Object.values(value).flatMap(collectObjects)];
 }
 
-function findSettingViolations(config: Settings): Violation[] {
+function readRules(config: Settings): Settings[] {
+  return Array.isArray(config['packageRules'])
+    ? config['packageRules'].filter(isRecord)
+    : [];
+}
+
+// An empty list of violations, and the way to add one on renovate.json.
+function startViolations() {
   const violations: Violation[] = [];
   const fail = (reason: string) =>
     violations.push({ subject: SUBJECT, reason });
+  return { violations, fail };
+}
+
+function findSettingViolations(config: Settings): Violation[] {
+  const { violations, fail } = startViolations();
   if (!hasSameItems(config['extends'], PRESETS)) {
     fail(`extends must be exactly ${PRESETS.join(', ')}`);
   }
@@ -199,9 +211,7 @@ function findHoldViolations(
   lastNode: number,
   nodeVersion: string,
 ): Violation[] {
-  const violations: Violation[] = [];
-  const fail = (reason: string) =>
-    violations.push({ subject: SUBJECT, reason });
+  const { violations, fail } = startViolations();
   const major = readMajor(nodeVersion);
   const caps = rules.filter(isCapRule);
   if (
@@ -240,12 +250,8 @@ function findGroupViolations(
   config: Settings,
   nodeVersion: string,
 ): Violation[] {
-  const violations: Violation[] = [];
-  const fail = (reason: string) =>
-    violations.push({ subject: SUBJECT, reason });
-  const rules = Array.isArray(config['packageRules'])
-    ? config['packageRules'].filter(isRecord)
-    : [];
+  const { violations, fail } = startViolations();
+  const rules = readRules(config);
   if (!rules.some(isNodeRule)) {
     fail(
       'a packageRule must cover the dependency node in both the nvm manager and the npm manager (engines.node)',
@@ -307,20 +313,15 @@ function assembleTitle(prefix: unknown, scope: Settings): string {
 // The scopes that open a PR: every group rule, lockfile maintenance and
 // vulnerability alerts. A missing scope is reported by findGroupViolations.
 function listOpeningScopes(config: Settings): Settings[] {
-  const rules = Array.isArray(config['packageRules'])
-    ? config['packageRules'].filter(isRecord)
-    : [];
   return [
-    ...rules.filter((rule) => rule['groupName'] !== undefined),
+    ...readRules(config).filter((rule) => rule['groupName'] !== undefined),
     config['lockFileMaintenance'],
     config['vulnerabilityAlerts'],
   ].filter(isRecord);
 }
 
 function findPartViolations(config: Settings): Violation[] {
-  const violations: Violation[] = [];
-  const fail = (reason: string) =>
-    violations.push({ subject: SUBJECT, reason });
+  const { violations, fail } = startViolations();
   for (const object of collectObjects(config)) {
     if (object['commitMessage'] !== undefined) {
       fail('no commitMessage is allowed');
@@ -332,10 +333,7 @@ function findPartViolations(config: Settings): Violation[] {
       }
     }
   }
-  const rules = Array.isArray(config['packageRules'])
-    ? config['packageRules'].filter(isRecord)
-    : [];
-  for (const rule of rules) {
+  for (const rule of readRules(config)) {
     if (
       rule['groupName'] !== undefined &&
       rule['commitMessageTopic'] !== rule['groupName']

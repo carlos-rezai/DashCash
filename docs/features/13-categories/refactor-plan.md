@@ -76,7 +76,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 02 call the colour picker by its glossary name
 - [x] 03 share the category row lookup in e2e tests
 - [x] 04 share the invented categories in db tests
-- [ ] 05 store and re-read categories in one place
+- [x] 05 store and re-read categories in one place
 - [ ] 06 share one writer in the provider stories
 - [ ] 07 share the notifications region in stories
 - [ ] 08 share the snackbar checks in the stories
@@ -425,3 +425,8 @@ For the human. None of these is a step.
   60 s (it ran 80 s) beside the other tests, though `format:check` had passed on
   the same tree just before. Alone it takes 35 s. It is a gate file, so it is
   left for the human.
+- **Two things step 05 keeps are pinned by no story.** With the categories
+  provider temporarily changed to re-read after a rejected write too, and then
+  to give its three functions a new identity with every read, all **Stories**
+  still passed. The wait for the re-read is pinned, by `CreateWaitsForTheReRead`,
+  `UpdateWaitsForTheReRead` and `MergeWaitsForTheReRead`.

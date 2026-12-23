@@ -64,34 +64,26 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     void readCategories();
   }, [readCategories]);
 
-  const createCategory = useCallback(
-    async (draft: CategoryDraft): Promise<void> => {
-      await sendCreate(draft);
+  // The three writes, apart from the read state, so that they keep their
+  // identity when the list changes.
+  const writes = useMemo(() => {
+    // A rejected write rejects here, without a re-read.
+    async function storeThenReRead(send: () => Promise<void>): Promise<void> {
+      await send();
       await readCategories();
-    },
-    [readCategories],
-  );
+    }
 
-  const updateCategory = useCallback(
-    async (update: CategoryUpdate): Promise<void> => {
-      await sendUpdate(update);
-      await readCategories();
-    },
-    [readCategories],
-  );
+    return {
+      createCategory: (draft: CategoryDraft) =>
+        storeThenReRead(() => sendCreate(draft)),
+      updateCategory: (update: CategoryUpdate) =>
+        storeThenReRead(() => sendUpdate(update)),
+      mergeCategory: (merge: CategoryMerge) =>
+        storeThenReRead(() => sendMerge(merge)),
+    };
+  }, [readCategories]);
 
-  const mergeCategory = useCallback(
-    async (merge: CategoryMerge): Promise<void> => {
-      await sendMerge(merge);
-      await readCategories();
-    },
-    [readCategories],
-  );
-
-  const state = useMemo(
-    () => ({ ...read, createCategory, updateCategory, mergeCategory }),
-    [read, createCategory, updateCategory, mergeCategory],
-  );
+  const state = useMemo(() => ({ ...read, ...writes }), [read, writes]);
 
   return (
     <CategoriesContext.Provider value={state}>

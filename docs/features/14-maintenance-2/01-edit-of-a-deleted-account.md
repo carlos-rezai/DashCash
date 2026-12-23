@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # An edit of a deleted account is refused, and its form closes
 

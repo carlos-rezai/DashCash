@@ -42,4 +42,4 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | Feature | Contents |
 | --- | --- |
 | manual-entry | Add a transaction by hand, reconciled with the matching CSV row on the next import |
-| gate-maintenance-2 | `git commit` as its own command in the dangerous-git hook (built by the human); "report verify's exit code" and "write files with the Write tool, never a heredoc" in the build, refactor and planner prompts (built by the human) |
+| gate-maintenance-2 | `git commit` as its own command in the dangerous-git hook (built by the human); bash's own `[[ =~ ]]` instead of the pipes into `grep` in the dangerous-git hook, which take most of the about 3 s a case (built by the human; measured in 14 ticket 04); "report verify's exit code" and "write files with the Write tool, never a heredoc" in the build, refactor and planner prompts (built by the human) |

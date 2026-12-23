@@ -1,3 +1,4 @@
+import { readNpmrcSettings } from '../../scripts/readNpmrcSettings/readNpmrcSettings.ts';
 import type { Workflow } from '../../scripts/readWorkflow/readWorkflow.ts';
 
 // npm ci installs the Electron binary and the headless Chromium of the Story
@@ -6,12 +7,11 @@ import type { Workflow } from '../../scripts/readWorkflow/readWorkflow.ts';
 const INSTALL_ELECTRON = 'install-electron';
 const POSTINSTALL =
   'install-electron && playwright install --only-shell chromium';
-const IGNORE_SCRIPTS_LINE = /^[ \t]*ignore-scripts[ \t]*=[ \t]*true[ \t]*\r?$/m;
 
 // What stands between npm ci and the Electron binary, one line each: a
 // postinstall script that is missing or not exactly the Electron and Chromium
 // install, every workflow step that runs install-electron, named by file and
-// job, and an ignore-scripts=true line in .npmrc.
+// job, and an ignore-scripts setting in .npmrc that npm reads as true.
 export function findElectronInstallProblems(
   scripts: Record<string, string>,
   workflows: Record<string, Workflow>,
@@ -44,7 +44,7 @@ export function findElectronInstallProblems(
     }
   }
 
-  if (IGNORE_SCRIPTS_LINE.test(npmrc)) {
+  if (readNpmrcSettings(npmrc).get('ignore-scripts') === 'true') {
     problems.push(
       '.npmrc sets ignore-scripts=true, so npm ci skips postinstall',
     );

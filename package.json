@@ -18,7 +18,7 @@
     "dev": "npm run dev -w @dashcash/desktop",
     "storybook": "storybook dev --port 6006 --no-open",
     "build": "npm run build -w @dashcash/desktop",
-    "lint:deps": "depcruise --config .dependency-cruiser.js apps packages scripts e2e",
+    "lint:deps": "depcruise --config .dependency-cruiser.js apps packages scripts e2e gates",
     "test": "vitest run",
     "test:stories": "vitest run --config vitest.storybook.config.ts",
     "test:e2e": "playwright test",

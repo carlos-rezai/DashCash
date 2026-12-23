@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # `lint:deps` covers `gates/`
 
@@ -28,11 +28,11 @@ This ticket approves exactly these gate files: the `lint:deps` script in
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the pin and adds the cases; the pin fails. A case
+- [x] A RED commit changes the pin and adds the cases; the pin fails. A case
       that passes from the start is proved by a temporary break instead.
-- [ ] A temporary import of a missing file in a module of `gates/` makes `npm
+- [x] A temporary import of a missing file in a module of `gates/` makes `npm
       run lint:deps` fail and name it; restored afterwards. The Notes record it.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -48,3 +48,14 @@ of `NOT_SHIPPING` in that file, restored afterwards:
 | --- | --- | --- |
 | "forbids a Shipping code file in gates/ to import test-support/" | `^gates/` added to the pattern | failed: expected `[]` to include `error` |
 | "allows a gates/ test to import the gates/ test-support/" | `test` taken out of the pattern | failed: `test-support-only-for-tests` on `someGate.test.ts` (the two other cases with a test as importer failed too) |
+
+The proof of the new folder: `gates/renovate/renovate.ts` imported
+`../../scripts/missingModule/missingModule.ts`, a file that does not exist.
+`npm run lint:deps` exited 1 with `error not-to-unresolvable:
+gates/renovate/renovate.ts → ../../scripts/missingModule/missingModule.ts`; the
+command without `gates` exited 0 on the same tree. The import was removed
+afterwards.
+
+`.dependency-cruiser.js` did not change: no comment there names the cruised
+folders, and no rule had to. `README.md` and `docs/quality-gates.md` list no
+folders for `lint:deps`.

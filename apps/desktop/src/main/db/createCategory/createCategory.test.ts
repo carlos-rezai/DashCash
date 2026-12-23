@@ -4,6 +4,7 @@ import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
 import { listCategories } from '../listCategories/listCategories.ts';
 import {
+  CASH_ROW,
   readCategoryRows,
   storeCategory,
 } from '../test-support/categoryRows/categoryRows.ts';
@@ -29,15 +30,6 @@ const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const BOOKS_DRAFT = { name: 'Invented Books', colour: 21, kind: 'fixed' };
-
-// The Built-in category as stored, which every Database starts with.
-const CASH_ROW = {
-  id: 'cash',
-  name: 'Cash',
-  colour: 10,
-  kind: 'variable',
-  built_in: 1,
-};
 
 describe('createCategory', () => {
   it('stores the name, the colour and the kind under a new id, not built in', () => {

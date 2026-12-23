@@ -75,7 +75,7 @@ it. No step changes code that Stryker mutates (`packages/domain`, `scripts/`,
 - [x] 01 correct two stale comments
 - [x] 02 call the colour picker by its glossary name
 - [x] 03 share the category row lookup in e2e tests
-- [ ] 04 share the invented categories in db tests
+- [x] 04 share the invented categories in db tests
 - [ ] 05 store and re-read categories in one place
 - [ ] 06 share one writer in the provider stories
 - [ ] 07 share the notifications region in stories
@@ -403,6 +403,9 @@ For the human. None of these is a step.
   same `Notifications` and region lookup as steps 07 and 08, and its
   `ConfirmActions` is the row of step 11. They can move onto the shared ones when
   that feature is next touched.
+- **The row of Cash in the start test.** `startApp.test.ts` in `main/` writes out
+  the same row as step 04's `CASH_ROW`. Step 04 names only the create, update and
+  merge tests, so it stays as it is.
 - **YearTable on the table base styles.** The design log (Q30) says the
   refactor-loop may move it. It is the design-system's code, and it differs in the
   row's hover (6 %, not 4 %), the header cell's vertical alignment and width, and a

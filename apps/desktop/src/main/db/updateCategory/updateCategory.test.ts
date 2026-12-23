@@ -4,8 +4,12 @@ import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
 import { listCategories } from '../listCategories/listCategories.ts';
 import {
+  BOOKS_ROW,
+  CASH_ROW,
+  GARDEN_ROW,
   readCategoryRows,
-  storeCategory,
+  storeInventedCategories,
+  WAGES_ROW,
 } from '../test-support/categoryRows/categoryRows.ts';
 import { updateCategory } from './updateCategory.ts';
 
@@ -20,46 +24,12 @@ let db: DatabaseSync;
 // categories, the updated one in the middle.
 beforeEach(() => {
   db = openDatabase(':memory:', MIGRATIONS);
-  storeCategory(db, 'cat-invented-c', 'Invented Wages', 5, 'income');
-  storeCategory(db, 'cat-invented-b', 'Invented Books', 21, 'fixed');
-  storeCategory(db, 'cat-invented-a', 'Invented Garden', 28, 'variable');
+  storeInventedCategories(db);
 });
 
 afterEach(() => {
   db.close();
 });
-
-const CASH_ROW = {
-  id: 'cash',
-  name: 'Cash',
-  colour: 10,
-  kind: 'variable',
-  built_in: 1,
-};
-
-const WAGES_ROW = {
-  id: 'cat-invented-c',
-  name: 'Invented Wages',
-  colour: 5,
-  kind: 'income',
-  built_in: 0,
-};
-
-const BOOKS_ROW = {
-  id: 'cat-invented-b',
-  name: 'Invented Books',
-  colour: 21,
-  kind: 'fixed',
-  built_in: 0,
-};
-
-const GARDEN_ROW = {
-  id: 'cat-invented-a',
-  name: 'Invented Garden',
-  colour: 28,
-  kind: 'variable',
-  built_in: 0,
-};
 
 const COMICS_UPDATE = {
   id: 'cat-invented-b',

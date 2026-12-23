@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The formatting tree test goes, its checks stay
 
@@ -45,17 +45,17 @@ is.
 
 ## Acceptance criteria
 
-- [ ] The Notes hold the list: assertion, where it is covered, temporary break,
+- [x] The Notes hold the list: assertion, where it is covered, temporary break,
       result. It is complete before the file is deleted.
-- [ ] Every assertion that was not covered has moved, and fails without what it
+- [x] Every assertion that was not covered has moved, and fails without what it
       covers.
-- [ ] A RED commit changes the pin in `mutationTesting.test.ts` to the two
+- [x] A RED commit changes the pin in `mutationTesting.test.ts` to the two
       files left, and it fails.
-- [ ] With an unformatted file in the tree, `npm run verify` fails at its first
+- [x] With an unformatted file in the tree, `npm run verify` fails at its first
       step; the file is removed afterwards. The Notes record the output.
-- [ ] The reviewer has checked the list against the deleted file line by line
+- [x] The reviewer has checked the list against the deleted file line by line
       and repeated at least one break.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -91,7 +91,7 @@ test itself was run beside every break except those of row 7.
 | 10 | It uses the root `.prettierignore` | Verify; `formatting.test.ts` "ignores README.md" and "format:check never checks the ignored files" | `*.md` deleted from it | Verify failed, 251 files. The named tests failed. Tree test failed too |
 | 11 | It also uses `.gitignore`, as Prettier does by default | Verify | An unformatted `results.sarif`, then its line deleted from `.gitignore` | With the line `format:check` passed; without it Verify failed on that file. Tree test failed too |
 | 12 | A failure prints Prettier's output (`result.output`) | Verify prints it | Row 1 | The file names are in the output below |
-| 13 | It runs in every Verify and in CI, being part of `npm test` | `verifyScripts.test.ts` "runs the gates of verify in order, failing fast" and "runs exactly verify, the App build, then the end-to-end tests from verify:full, failing fast"; `pushWorkflow.test.ts` "runs exactly npm ci, then npm run verify in the verify job" | a) `format:check` taken out of `verify`. b) Also out of `VERIFY_GATES`. c) `npm run verify` taken out of `verify:full`, and replaced by `npm run test` in `ci.yml` | a) The first named test failed. b) That test passes, but "runs the quarantine check as the last of the fifteen gates of verify" failed. c) The other two named tests failed. An unformatted root file was there each time, so the tree test failed too |
+| 13 | It runs in every Verify and in CI, being part of `npm test` | `verifyScripts.test.ts` "runs the gates of verify in order, failing fast" and "runs exactly verify, the App build, then the end-to-end tests from verify:full, failing fast"; `pushWorkflow.test.ts` "runs exactly npm ci, then npm run verify in the verify job"; `pullRequestWorkflow.test.ts` pins `npm run verify:full` (named in the review, by reading) | a) `format:check` taken out of `verify`. b) Also out of `VERIFY_GATES`. c) `npm run verify` taken out of `verify:full`, and replaced by `npm run test` in `ci.yml` | a) The first named test failed. b) That test passes, but "runs the quarantine check as the last of the fifteen gates of verify" failed. c) The other two named tests failed. An unformatted root file was there each time, so the tree test failed too |
 | 14 | `format:check` ends within the time limit, 60 s | For the command itself: `formatting.test.ts`, limit 30 s | 61 s of waiting put before `prettier --check .` | "format:check passes on a formatted tree" and the three other `format:check` tests timed out; the tree test too |
 
 Not an assertion of the file: that the ignore files do not ignore too much, or

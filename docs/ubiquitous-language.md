@@ -78,7 +78,7 @@
 | Term | Definition | Aliases to avoid |
 | --- | --- | --- |
 | **Commit-msg hook** (new) | The local git hook that lints the message being committed with the commitlint config; feedback before the push, not a gate. | Pre-commit hook, local gate |
-| **Dangerous-git hook** (new) | The Claude Code hook that refuses an agent's destructive git commands, and a `git push` that is chained with another command, that pushes to `main`, or that runs on a branch other than `feat/*` or `refactor/*`. | Git guard, push blocker |
+| **Dangerous-git hook** (updated) | The Claude Code hook that refuses an agent's destructive git commands; a `git push` that is chained with another command, that pushes to `main`, or that runs on a branch other than `feat/*` or `refactor/*`; and a `git commit` that is chained with another command or runs on `main`. | Git guard, push blocker |
 | **Claude folder guard** (new) | The Claude Code hook that refuses an agent's change under the project's `.claude/` or to the home settings. | Edit blocker, sandbox |
 | **Home settings** (new) | The user-level Claude Code settings file `~/.claude/settings.json`. | Global config, user config |
 
@@ -260,7 +260,7 @@
 - (new) A credit card has at most one **Settlement account**, which is an income or spending **Account**; deleting that **Account** leaves the card without one.
 - (new) Deleting an **Account** deletes its **Balance corrections** and, once they exist, its transactions and recurring items.
 - (new) The **Balance today** is computed in the domain from the **Anchor** and the **Balance corrections**; editing it adds one **Balance correction**, none when the balance is unchanged.
-- (new) Until the projection feature (21), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
+- (new) Until the projection feature (22), an **Account** without **Imported history** shows no projection; from then on its **Balance today** is projected flat, and 0 for a credit card, until recurring items exist.
 - (new) **Euro input** becomes **Cents** only through the domain; the **`Cents` lint rule** reports every other way in, a cast or a plain `number`.
 - (new) A **Category** has exactly one **Category kind** and one **Category colour**; a **Category colour** belongs to at most one **Category** until all 40 are taken, then a new **Category** shares one.
 - (new) A **Category merge** names exactly one **Category** and one other as its **Replacement category**; the **Built-in category** can be the replacement but never the one deleted.
@@ -328,7 +328,7 @@
 ## Flagged ambiguities
 
 - "feature" means both a checklist **Feature** and the renderer's `features/` **Layer**. Use **Feature** for the checklist row; say "feature module" or the folder path `features/<name>/` for the layer.
-- "step" means both a **Refactor step** and a step of the import wizard (16). Always qualify it: **Refactor step** or "wizard step".
+- "step" means both a **Refactor step** and a step of the import wizard (17). Always qualify it: **Refactor step** or "wizard step".
 - "layer" means both a renderer **Layer** and a test layer (domain, story, end-to-end) in `docs/conventions.md`. Use **Layer** for the renderer; say "test layer" for the other.
 - "status" means both **Ticket status** (`open`, `in-progress`, `done`) and **Feature status** (`planned`, `in-progress`, `done`, `refactored`). Name which one.
 - "issue" appears in skill names (`prd-to-issues`, `issue-loop`) but the files are **Tickets**; GitHub issues are not used. Say **Ticket**.
@@ -342,22 +342,22 @@
 - "mutation" (new) is the technique; one edit is a **Mutant**. Avoid "a mutation" for a single edit.
 - "workflow" (new) means a GitHub Actions file and the planning-and-build workflow of `docs/conventions.md`. Say "CI workflow" for the file, or name it: the push workflow, the pull-request workflow, the **Daily run**.
 - "app" (new) means the product, Electron's `app` object, the renderer's `App/` **Layer**, the `app:` area of **Channels** and the **App protocol**. Say "the app" for the product only, and name the others.
-- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 28), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
+- "data folder" (new): the settings page labels it "Database folder" (verbatim copy, 29), and Electron calls its default location `userData`. In code and docs it is the **Data folder**; `userData` is only its default.
 - "contract", "bridge" and "API" (new) are three things: the **Contract** is the types package, the **Bridge** is the runtime object in the page, and the renderer's `api/` folder holds the calls a feature makes through the **Bridge**. Avoid "API" alone.
 - "version" (new) means the **App version**, the **Schema version** and a dependency's version. Name which.
-- "build" (new) means the **App build**, the issue-loop's build step and the installer (26). Say **App build** for `npm run build`, "installer" for 26.
+- "build" (new) means the **App build**, the issue-loop's build step and the installer (27). Say **App build** for `npm run build`, "installer" for 27.
 - "quarantine" and "exception" (new): a **Quarantine entry** takes a **Flaky test** out of the run; an **Audit exception** accepts an **Advisory**. Both expire, in different files, with different limits (30 and 90 days).
 - "harness" (new): the checklist's "Playwright harness" is the Playwright config, the **App fixture** and `npm run test:e2e` together; the **App fixture** is only the per-test part.
 - "flow" (new): a **User flow** is what one **End-to-end test** covers; a behaviour inside one component or module is never one, and gets a story or a Vitest test.
-- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, on 2026-12-08 dependency-maintenance as 07, on 2026-12-18 security-maintenance as 09, on 2026-12-19 storybook-11 as 10, on 2026-12-22 maintenance as 12, and on 2026-12-23 maintenance-2 as 14; each time the planned features moved up by one (now accounts is 11, categories is 13, and rules to data-settings are 15 to 28). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06, their 06 as 08, their 07 as 11, their 08 as 13 and their 09 to 22 as 15 to 28; 05 and 06's 07 as 08, their 08 as 11, their 09 as 13 and their 10 to 23 as 15 to 28; 07 and 08's 09 as 11, their 10 as 13 and their 11 to 24 as 15 to 28; 09's 10 as 11, its 11 as 13 and its 12 to 25 as 15 to 28; 10 and 11's 12 as 13 and their 13 to 26 as 15 to 28; and 12 and 13's 14 to 27 as 15 to 28.
-- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (26). Name which one.
+- "feature numbers" (updated): on 2026-11-15 gate-maintenance was inserted as 05, on 2026-12-08 dependency-maintenance as 07, on 2026-12-18 security-maintenance as 09, on 2026-12-19 storybook-11 as 10, on 2026-12-22 maintenance as 12, on 2026-12-23 maintenance-2 as 14, and on 2026-12-24 hook-speed as 15; each time the planned features moved up by one (now accounts is 11, categories is 13, and rules to data-settings are 16 to 29). The design logs, PRDs, plans and tickets keep the numbers of their day: read 01 to 04's 05 as 06, their 06 as 08, their 07 as 11, their 08 as 13 and their 09 to 22 as 16 to 29; 05 and 06's 07 as 08, their 08 as 11, their 09 as 13 and their 10 to 23 as 16 to 29; 07 and 08's 09 as 11, their 10 as 13 and their 11 to 24 as 16 to 29; 09's 10 as 11, its 11 as 13 and its 12 to 25 as 16 to 29; 10 and 11's 12 as 13 and their 13 to 26 as 16 to 29; 12 and 13's 14 to 27 as 16 to 29; and 14's 15 to 28 as 16 to 29.
+- "tag" (new) means a Playwright test tag (`@slow`), which a **Quarantine pattern** accepts, and a git tag, which only a release makes (27). Name which one.
 - "hold" and "disabled" (new) both name a **Hold rule**, whatever Renovate option it uses (`enabled: false` or `allowedVersions`). Say **Hold rule**.
 - "hook" (updated): the dangerous-git hook is now the **Dangerous-git hook**.
 - "debug port" (new) is only the **Debug port** of `npm run dev`; the port Playwright opens to drive the **App build** is Playwright's own and not part of the app.
 - "component" (new) means any React component and the components **Layer**. Say **Primitive**, **Component** or **Feature component** for the three kinds, and "React component" for any of them.
 - "story" (new) means a Storybook **Story** and a PRD's user story. Say **Story** for Storybook and "user story" for the PRD.
 - "variant" and "tone" (new): a Button's `variant` is its look (primary, secondary, ghost, danger), a Loader's its motion (draw, march, orbit, grow), a Logo's its form (full, mark). A **Tone** is always a colour role.
-- "milestone" (new) means the **Milestone tone** of the mortgage payoff and a streak's next milestone (3, 6, 12 …, from 18). Name which.
+- "milestone" (new) means the **Milestone tone** of the mortgage payoff and a streak's next milestone (3, 6, 12 …, from 24). Name which.
 - "amount" (new) means the Amount **Primitive** and a sum of money. Money is **Cents**; Amount is the **Primitive** that shows it.
 - "token" (new) is only a **Token** of the **Theme**, never a parser or login token.
 - "Chromium" (new) means the headless browser `npm ci` installs for the **Story tests**, not the Chromium inside the **Electron binary**, which runs the app and the **End-to-end tests**.
@@ -365,7 +365,7 @@
 - "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
 - "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.
 - "fix" (new) means a **Fixed version** of a package and a `fix:` commit. Say **Fixed version** for the version.
-- "settings" (new) means **User settings**, the Settings **Page** (25, 28) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
+- "settings" (new) means **User settings**, the Settings **Page** (26, 29) and Claude Code's settings files (the **Home settings**). Say **User setting** for a stored preference, "Settings page" for the screen.
 - "page" (new) means a **Page** of the pages **Layer**, the **Renderer**'s web page in the window, and Playwright's `page`. Say **Page** for the screen only, **Renderer** for the window's content.
 - "shell" (new) means the **App shell**, the desktop-shell feature 04 (the **Main process**, **Preload** and window) and a command shell. Say **App shell** for the AppShell **Layout**.
 - "route" (new) is only the **Route** of the app; it stays an alias to avoid for a **Channel** and a **Dependency path**.
@@ -374,15 +374,15 @@
 - "toast" (new): store.js keeps its snackbars in `toasts`. Say snackbar, and **Snackbar host** for the stack.
 - "today" (new) is **Today**: the day the app reads at start, or the design's fixed 26 Oct 2026 in **Stories** and tests. In the domain it is always a parameter.
 - "MCP" (new) means the **Storybook MCP** and the **DevTools MCP**. Name which.
-- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (26). Name which.
+- "smoke test" (new) means the **DevTools MCP**'s test in `gates/` and the installer smoke test of the release pipeline (27). Name which.
 - "anchor" (new): store.js's `anchor` is the balance today; in DashCash the **Anchor** is only the balance entered at creation, and the **Balance today** adds the **Balance corrections**. Say **Balance today** for what the card shows.
 - "card" (new) means the credit-card **Account type** (`card`, shown "Credit card"), the Card **Component** and the AccountCard **Feature component**. Say "credit card" for the type, Card or AccountCard for the React components.
 - "type" and "kind" (updated): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), a **Category kind** (variable, fixed, income) and later a transaction's kind (expense, income, transfer). Always name which; "income" alone can mean three of them.
 - "linked" (new): store.js calls the **Settlement account** `linked`; the form labels it "Settled from". Say **Settlement account**.
-- "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (21, 23). Say **Goal** for the amount, "Goal card" for the card.
-- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (16). Name which; a mortgage's balance is its **Restschuld**.
+- "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (22, 24). Say **Goal** for the amount, "Goal card" for the card.
+- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (17). Name which; a mortgage's balance is its **Restschuld**.
 - "history" (new) is **Imported history**, never the git history of the repository or a browser history.
 - "merge" (new) means a **Category merge** and the git merge of a pull request. Say **Category merge** for the first; the screen says "Delete and merge".
 - "category" (new) means a **Category** of money. `docs/conventions.md` also calls folders such as `primitives/` or the domain's `accounts/` "category folders"; say "folder" for those.
 - "colour" (new): a **Category colour** is a number, the **Token** behind it a value, and a **Tone** a role. store.js and the **Theme** spell `color`; the domain, the **Contract** and the **Database** say `colour`.
-- "built-in" (new) means the **Built-in category** and later the built-in cash rule (17). Name which.
+- "built-in" (new) means the **Built-in category** and later the built-in cash rule (18). Name which.

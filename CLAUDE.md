@@ -32,6 +32,8 @@ Run tools only through these scripts or `node_modules/.bin`, never `npx`.
 
 Run `git push` as its own command, never chained with other commands.
 
+- Run `git commit` as its own command, never chained. Write a message with line breaks, `;`, `&` or `|` to a file in the scratchpad with the Write tool and commit with `git commit -F <file>`.
+
 Search files with the Grep and Glob tools, not with grep, find or Select-String in Bash.
 
 Edit files with the Edit and Write tools, not with sed or shell redirection in Bash.
@@ -77,3 +79,4 @@ Edit files with the Edit and Write tools, not with sed or shell redirection in B
 - Publish, release or push tags.
 - Add a `Co-Authored-By` line, or any other trailer or body, to a commit message.
 - Work around a refusal: when a hook, a permission rule or a safety check denies an action, stop and report it. Never make the same change through another tool or command. The one exception: when the refusal itself names the allowed form (a push as its own command, say), or the new form is strictly narrower than the refused one (separate commands instead of a chain, named files instead of `git add -A`), using it is not a workaround.
+- Build a guarded path or name from pieces, variables or encodings to get past a guard. If a step needs that, stop and report it.

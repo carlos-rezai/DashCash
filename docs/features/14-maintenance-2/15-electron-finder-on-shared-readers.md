@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The Electron install finder uses the shared readers
 
@@ -19,10 +19,14 @@ This ticket approves exactly one gate file,
 
 ## Acceptance criteria
 
-- [ ] The finder reads jobs and steps only through `readWorkflow.ts`.
-- [ ] `gates/electronInstall/electronInstall.test.ts` is unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] The finder reads jobs and steps only through `readWorkflow.ts`.
+- [x] `gates/electronInstall/electronInstall.test.ts` is unchanged and green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 - Blocked by `14-one-npmrc-reader.md` (the same file)
+
+## Notes
+
+- Old finder (71e5ecb) and new one gave the same lines in the same order on 200000 generated samples and the committed workflows; they differ only outside the `Workflow` type, where a `null` job or `steps: null` used to throw a TypeError and now reads as no steps, as in the other finders.

@@ -1,5 +1,8 @@
 import { readNpmrcSettings } from '../../scripts/readNpmrcSettings/readNpmrcSettings.ts';
-import type { Workflow } from '../../scripts/readWorkflow/readWorkflow.ts';
+import {
+  jobSteps,
+  type Workflow,
+} from '../../scripts/readWorkflow/readWorkflow.ts';
 
 // npm ci installs the Electron binary and the headless Chromium of the Story
 // tests through the root postinstall script, so no workflow step installs
@@ -31,10 +34,8 @@ export function findElectronInstallProblems(
   }
 
   for (const [file, workflow] of Object.entries(workflows)) {
-    for (const [job, { steps = [] } = {}] of Object.entries(
-      workflow.jobs ?? {},
-    )) {
-      for (const step of steps) {
+    for (const job of Object.keys(workflow.jobs ?? {})) {
+      for (const step of jobSteps(workflow, job)) {
         if ((step.run ?? '').includes(INSTALL_ELECTRON)) {
           problems.push(
             `${file}: the ${job} job runs ${INSTALL_ELECTRON} in a step`,

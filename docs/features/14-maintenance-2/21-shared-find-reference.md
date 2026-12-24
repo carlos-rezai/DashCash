@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Four stories files use the shared `findReference`
 

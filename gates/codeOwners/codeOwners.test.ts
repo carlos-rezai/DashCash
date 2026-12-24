@@ -19,6 +19,7 @@ const GATE_FILE_PATTERNS = [
   'gates/',
   'eslint.config.*',
   '.prettierrc*',
+  '.npmrc',
   'tsconfig*.json',
   '.dependency-cruiser.*',
   'vitest*.config.*',

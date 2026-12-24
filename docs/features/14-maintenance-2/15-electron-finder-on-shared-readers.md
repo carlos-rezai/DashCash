@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The Electron install finder uses the shared readers
 

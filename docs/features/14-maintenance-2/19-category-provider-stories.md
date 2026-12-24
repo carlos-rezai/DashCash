@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Stories for what the category provider keeps
 
@@ -23,14 +23,37 @@ so there is no RED commit; each is proved by a temporary break.
 
 ## Acceptance criteria
 
-- [ ] With the provider temporarily changed to re-read after a rejected write
+- [x] With the provider temporarily changed to re-read after a rejected write
       too, the **Story** of each of the three writes fails, at the check on the
       requests.
-- [ ] With its functions temporarily built anew with every read, the identity
+- [x] With its functions temporarily built anew with every read, the identity
       **Story** fails for each of the three.
-- [ ] The Notes record each break and its result; the provider is restored.
-- [ ] `npm run verify` is green.
+- [x] The Notes record each break and its result; the provider is restored.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 - Blocked by `02-save-of-a-merged-category.md`
+
+## Notes
+
+- The file's own wait is `pause(SETTLE_MS)`, not two animation frames; the
+  stories use it. Break 1c shows it is long enough.
+- Stories: `Rejected{Create,Update,Merge}DoesNotReRead`,
+  `FunctionsKeptWhenTheListChanges` and `FunctionsKeptAfterAFailedReRead`. The
+  last two write with update: the fake gives a created category the id `c101`,
+  which this file's data already uses.
+- Each break below was made in `useCategories.tsx` alone and undone:
+  - 1a, re-read after any rejected write: the three `DoesNotReRead` stories fail
+    at the requests.
+  - 1b, the same for create, update or merge alone: only that write's story
+    fails, at the requests.
+  - 1c, that re-read sent two animation frames after the rejection: all three
+    fail at the requests. In the whole file the previous story's late re-read
+    also lands on the next fake, so this was confirmed with the three run alone.
+  - 1d, a rejected write empties the list without a read: the three fail at the
+    names (the older `Rejected…Rejects` stories too).
+  - 2, `createCategory`, `updateCategory` or `mergeCategory` alone built anew
+    with every read: both `FunctionsKept` stories fail, naming that function.
+  - 3, no re-read after a successful write: both `FunctionsKept` stories fail at
+    their first check, the changed list and `Status: failed`.

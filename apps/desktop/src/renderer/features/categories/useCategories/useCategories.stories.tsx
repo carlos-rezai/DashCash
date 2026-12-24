@@ -205,6 +205,76 @@ function installWithReRead(
   });
 }
 
+// The provider's three writes, by name.
+const FUNCTION_NAMES = [
+  'createCategory',
+  'updateCategory',
+  'mergeCategory',
+] as const;
+
+const KEEP = 'Keep the functions';
+
+const FUNCTIONS_NAME = 'Functions';
+
+// What the keeper lists while each of the three is still the function it kept.
+const ALL_THE_SAME = [
+  'createCategory: the same',
+  'updateCategory: the same',
+  'mergeCategory: the same',
+];
+
+// Keeps the provider's state at the press of its button, then says with every
+// render whether each of the three writes is still the function it kept. It
+// renders together with the consumer, so what it says is as new as the status
+// and the list on screen.
+function FunctionsKeeper() {
+  const state = useCategories();
+  const [kept, setKept] = useState<ReturnType<typeof useCategories> | null>(
+    null,
+  );
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setKept(state);
+        }}
+      >
+        {KEEP}
+      </button>
+      <ul aria-label={FUNCTIONS_NAME}>
+        {kept !== null &&
+          FUNCTION_NAMES.map((name) => (
+            <li key={name}>
+              {`${name}: ${state[name] === kept[name] ? 'the same' : 'another'}`}
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
+// What the keeper lists, one line for each of the three writes.
+function functionLines(canvasElement: HTMLElement): (string | null)[] {
+  const list = within(canvasElement).getByRole('list', {
+    name: FUNCTIONS_NAME,
+  });
+  return within(list)
+    .queryAllByRole('listitem')
+    .map((item) => item.textContent);
+}
+
+// The consumer, a writer that updates, and the keeper.
+function ReaderWriterAndKeeper() {
+  return (
+    <CategoriesProvider>
+      <CategoriesReader />
+      <CategoriesWriter write={UPDATE_WRITE} />
+      <FunctionsKeeper />
+    </CategoriesProvider>
+  );
+}
+
 // Waits until the first read has made the provider ready, then presses the
 // writer's button.
 async function pressOnceReady(
@@ -360,6 +430,30 @@ export const RejectedCreateRejects: Story = {
   },
 };
 
+// A rejected categories:create is followed by no re-read, and the categories on
+// screen stay.
+export const RejectedCreateDoesNotReRead: Story = {
+  render: renderWithWriter(CREATE_WRITE),
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      failing: ['categories:create'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pressOnceReady(canvasElement, CREATE_WRITE);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'no read after the write',
+    ).toEqual(['categories:list', 'categories:create']);
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
 // A re-read that rejects after a successful categories:create sets the
 // provider failed, with no categories, as a failed first read does;
 // createCategory still resolves.
@@ -445,6 +539,30 @@ export const RejectedUpdateRejects: Story = {
       request: UPDATE,
     });
     await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// A rejected categories:update is followed by no re-read, and the categories on
+// screen stay.
+export const RejectedUpdateDoesNotReRead: Story = {
+  render: renderWithWriter(UPDATE_WRITE),
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      failing: ['categories:update'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pressOnceReady(canvasElement, UPDATE_WRITE);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'no read after the write',
+    ).toEqual(['categories:list', 'categories:update']);
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
   },
 };
@@ -538,6 +656,30 @@ export const RejectedMergeRejects: Story = {
   },
 };
 
+// A rejected categories:merge is followed by no re-read, and the categories on
+// screen stay.
+export const RejectedMergeDoesNotReRead: Story = {
+  render: renderWithWriter(MERGE_WRITE),
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      failing: ['categories:merge'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pressOnceReady(canvasElement, MERGE_WRITE);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'no read after the write',
+    ).toEqual(['categories:list', 'categories:merge']);
+    await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
 // A re-read that rejects after a successful categories:merge sets the
 // provider failed, with no categories, as a failed first read does;
 // mergeCategory still resolves.
@@ -559,5 +701,42 @@ export const FailedReReadAfterMergeSetsFailed: Story = {
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
     ).toEqual(['categories:list', 'categories:merge', 'categories:list']);
+  },
+};
+
+// createCategory, updateCategory and mergeCategory are the same functions
+// before and after a write that changed the list.
+export const FunctionsKeptWhenTheListChanges: Story = {
+  render: ReaderWriterAndKeeper,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Status: ready')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: KEEP }));
+    await pressOnceReady(canvasElement, UPDATE_WRITE);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(listedNames(canvasElement), 'the list changed').toEqual(
+      UPDATED_NAMES,
+    );
+    await expect(functionLines(canvasElement)).toEqual(ALL_THE_SAME);
+  },
+};
+
+// They are the same functions after a failed re-read too.
+export const FunctionsKeptAfterAFailedReRead: Story = {
+  render: ReaderWriterAndKeeper,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Status: ready')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: KEEP }));
+    await pressOnceReady(canvasElement, UPDATE_WRITE);
+
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(functionLines(canvasElement)).toEqual(ALL_THE_SAME);
   },
 };

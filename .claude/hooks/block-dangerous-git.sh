@@ -62,12 +62,14 @@ if matches "push -f([[:space:]]|$)"; then
   block 'push -f( |$)'
 fi
 
-# git checkout and git restore of the whole tree: ".", "..", "./", "../..",
-# "./*" or ":/" as a separate argument, ended by the end of the command,
-# whitespace (a line break included), a shell operator, a bracket, a redirect
-# or a quote. A file name that only starts with a dot
-# (.dependency-cruiser.js) is not matched.
-WHOLE_TREE='( [^;&|]*)? ((\.\.?/?)+\*?|:/)($|[][:space:];&|)<>"`'\''])'
+# git checkout and git restore of the whole tree: "." or ":/" as a separate
+# argument, followed only by dots, slashes and stars (".", "..", "./", ".//",
+# "../..", "./*", "./**", ":/*"), then ended by the end of the command,
+# whitespace (a line break included), a shell operator, a bracket, a
+# redirect, a quote, a backslash or a dollar sign. A file name that only
+# starts with a dot (.dependency-cruiser.js) is not matched. Below a dot
+# path, ./src/.. still passes; this is a safety net, not a parser.
+WHOLE_TREE='( [^;&|]*)? (\.|:/)[*./]*($|[][:space:];&|)<>"`'\''\$])'
 
 if matches "git checkout$WHOLE_TREE"; then
   block 'git checkout \.'

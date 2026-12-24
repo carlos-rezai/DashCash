@@ -44,7 +44,6 @@ DANGEROUS_PATTERNS=(
   "git clean -f"
   "git branch -D"
   "push --force"
-  "push -f( |$)"
   "--no-verify"
   "gh pr merge"
   "reset --hard"
@@ -57,11 +56,18 @@ for pattern in "${DANGEROUS_PATTERNS[@]}"; do
   fi
 done
 
-# git checkout and git restore of the whole tree: ".", "..", "./", "./*" or
-# ":/" as a separate argument, ended by the end of the command, whitespace
-# (a line break included), a shell operator, a bracket or a redirect. A file
-# name that only starts with a dot (.dependency-cruiser.js) is not matched.
-WHOLE_TREE='( [^;&|]*)? (\.\.?/?\*?|:/)($|[][:space:];&|)<>])'
+# push -f ended by whitespace (a line break included) or the end of the
+# command. Reported with the old pattern text, which the tests expect.
+if matches "push -f([[:space:]]|$)"; then
+  block 'push -f( |$)'
+fi
+
+# git checkout and git restore of the whole tree: ".", "..", "./", "../..",
+# "./*" or ":/" as a separate argument, ended by the end of the command,
+# whitespace (a line break included), a shell operator, a bracket, a redirect
+# or a quote. A file name that only starts with a dot
+# (.dependency-cruiser.js) is not matched.
+WHOLE_TREE='( [^;&|]*)? ((\.\.?/?)+\*?|:/)($|[][:space:];&|)<>"`'\''])'
 
 if matches "git checkout$WHOLE_TREE"; then
   block 'git checkout \.'

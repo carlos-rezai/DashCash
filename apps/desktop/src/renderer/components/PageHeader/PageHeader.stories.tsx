@@ -6,6 +6,7 @@ import { Button } from '../../primitives/Button/Button.tsx';
 import { Icon } from '../../primitives/Icon/Icon.tsx';
 import { Segmented } from '../../primitives/Segmented/Segmented.tsx';
 import { Tag, type TagTone } from '../../primitives/Tag/Tag.tsx';
+import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
@@ -165,10 +166,6 @@ function theBack(canvasElement: HTMLElement, name: string): HTMLElement {
   return within(theFrame(canvasElement)).getByRole('button', { name });
 }
 
-function theReference(canvasElement: HTMLElement, id: string): Element | null {
-  return within(canvasElement).getByTestId(id).firstElementChild;
-}
-
 // Lets the pointer reach the PageHeader again.
 function release(canvasElement: HTMLElement): void {
   theFrame(canvasElement).removeAttribute('data-resting');
@@ -256,7 +253,7 @@ async function expectBack(
   const icon = back.querySelector('svg');
   await expect(
     icon !== null &&
-      icon.isEqualNode(theReference(canvasElement, 'reference-icon')),
+      icon.isEqualNode(findReference(canvasElement, 'reference-icon')),
     'the arrow',
   ).toBe(true);
   if (icon === null) {
@@ -295,7 +292,7 @@ async function expectTag(
   const tag = title.nextElementSibling;
   await expect(
     tag !== null &&
-      tag.isEqualNode(theReference(canvasElement, 'reference-tag')),
+      tag.isEqualNode(findReference(canvasElement, 'reference-tag')),
     'the tag',
   ).toBe(true);
   if (tag === null) {

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A faster and more exact dangerous-git hook
 
@@ -47,7 +47,7 @@ the hook.
       the last commit before the hook.
 - [x] A second RED commit adds the cases from the review; each fails against the
       first new hook, and passes with the corrected one without a test change.
-- [ ] A third RED commit adds the cases from the second review; each fails
+- [x] A third RED commit adds the cases from the second review; each fails
       against the hook as of 87ecd70, and passes with the corrected one without
       a test change.
 - [x] The Notes give the time of the two hook test files, each alone and in a
@@ -78,7 +78,7 @@ and the 52 cases before them pass. With the corrected hook all 61 pass.
 The second review found more forms the old hook blocked. The third RED commit
 adds 10 cases for them, 5 each for `git restore` and `git checkout`: against the
 hook as of 87ecd70 all 10 exit 0 instead of 2, and the 61 cases before them
-pass, 71 in all.
+pass. With the corrected hook (2e38048) all 71 pass.
 
 ### Times
 

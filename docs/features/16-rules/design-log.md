@@ -546,3 +546,42 @@ Until 18 and 20 land, the button each wires does nothing.
   delete, but also allows one state group a ticket; CategoryList's **Stories** for
   both together are its longest. RuleList is on no page until phase 13. Overturn
   by merging 12 into 11.
+
+### Assumptions from prd-to-issues
+
+- **I1. Five phases are two tickets each, so 31 phases become 36 tickets.**
+  **Assumption:** each of these held more than one step's budget:
+  - phase 10: the provider asks for the rules, with the pinned requests of three
+    **Stories** files (ticket 10); `useRules` hands them out (11). In between
+    nothing reads the answer;
+  - phase 11: RuleList's card and rows (12); the row's buttons and the **Built-in
+    rule** (13);
+  - phase 14: the search (16); the filter and the row the two share (17). In
+    between the search stands alone, as wide as the card;
+  - phase 15: `RuleDraft` and its guard in the **Contract** (18); the **Channel**,
+    `createRule` and the handler (19);
+  - phase 22: the modal with match type and pattern, its opening and closing (26);
+    its field and category (27).
+
+  Reason: the human wants steps that stay inside 100k tokens. The first cut of
+  CategoryList and of CategoryFormModal in 13 wrote 774 and 584 lines of
+  **Stories** in one step, the provider ticket here touches three files of up to
+  1.216 lines, and the create ticket would test a guard, a db module and a
+  handler. The saves (28) and the two tickets with an **End-to-end test** (29,
+  33) stay whole: their second half would pass as soon as the first is built, so
+  it could not be RED. Overturn by merging the two tickets of a pair.
+- **I2. An existing end-to-end test changes with the second table.**
+  **Assumption:** ticket 15 lets `e2e/create-category.spec.ts` read the rows of
+  the categories' table alone; what it expects of them stays. Reason: it counts
+  the rows of every table on the Categories page, which the plan does not
+  mention, and RuleList's head would be one more. Overturn by giving the two
+  tables accessible names, which the prototype does not have.
+- **I3. `useStoredList` takes a `read` that keeps its identity.**
+  **Assumption:** the hook handles no `read` that changes between renders.
+  Reason: Q33 is silent on it, and every caller passes a module's function.
+  Overturn by keeping the latest `read` in a ref.
+- **I4. "Merchant + purpose" depends on the stored field.** **Assumption:** the
+  fourth option of Q28 stays offered in the open form after another field is
+  chosen, since the stored rule still has it. Reason: otherwise a wrong click
+  could be undone only by *Cancel*. Overturn by offering it only while it is
+  selected.

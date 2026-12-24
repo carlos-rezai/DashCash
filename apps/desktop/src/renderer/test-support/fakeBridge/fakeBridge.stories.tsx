@@ -214,6 +214,25 @@ export const RejectsAFailingChannelDespiteItsHandler: Story = {
   },
 };
 
+// The wait comes before the rejection: a call that stayed pending would
+// otherwise hold the story until its time limit.
+export const RejectsAFailingChannelThatIsAlsoPending: Story = {
+  play: async () => {
+    const fake = installFakeBridge(
+      { 'app:info': () => INFO },
+      { pending: ['app:info'], failing: ['app:info'] },
+    );
+
+    const call = bridge().invoke('app:info', undefined);
+
+    await expect(await settles(call)).toBe(true);
+    await expect(call).rejects.toThrow();
+    await expect(fake.requests).toEqual([
+      { channel: 'app:info', request: undefined },
+    ]);
+  },
+};
+
 export const ASecondInstallReplacesTheFirst: Story = {
   play: async () => {
     const first = installFakeBridge({ 'app:info': () => INFO });

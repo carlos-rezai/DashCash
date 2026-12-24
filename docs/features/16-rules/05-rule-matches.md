@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rule matches
 
@@ -47,14 +47,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks pass.
-- [ ] Tests: the order of `RULE_MATCHES`; each label exactly, and no other;
+- [x] A RED commit adds the domain tests and fails on them; the RED checks pass.
+- [x] Tests: the order of `RULE_MATCHES`; each label exactly, and no other;
       `isRuleMatch` for each match, and against an unknown word, a label, a name
       on `Object.prototype`, `undefined` and a non-string.
-- [ ] The **Mutation score** stays at or above the **Break threshold**, shown by
+- [x] The **Mutation score** stays at or above the **Break threshold**, shown by
       a **Mutation run** narrowed to the module
       (`npm run test:mutation -- --mutate "<file>"`).
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -63,3 +63,10 @@ None, can start immediately.
 ## User stories addressed
 
 - User stories 2 (the domain), 69, 70
+
+## Notes
+
+- **Mutation score** 100.00 (4 of 4 mutants killed, **Break threshold** 83),
+  from a **Mutation run** narrowed to
+  `packages/domain/src/rules/ruleMatches/ruleMatches.ts`.
+- `packages/domain/src/rules/.gitkeep` is removed: the module replaces it.

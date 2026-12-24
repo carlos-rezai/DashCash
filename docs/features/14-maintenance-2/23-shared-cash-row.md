@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The start test uses the shared row of Cash
 

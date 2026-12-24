@@ -508,3 +508,41 @@ Until 18 and 20 land, the button each wires does nothing.
   extends have grown to between 1.080 and 1.710 lines, so reading them whole
   takes a large part of a step's budget. Overturn by the cut of the
   Implementation Plan alone.
+
+### Assumptions from prd-to-plan
+
+- **P1. One phase is one ticket; the vertical slices are groups of phases.**
+  **Assumption:** `plan.md` has 31 phases, cut by the PRD's "Scope of a ticket":
+  the shared helpers and base styles (1–4), then stored rules on the Categories
+  page (5–14), rules and categories in main (15–18), editing (19–24), deleting
+  (25–28) and matching (29–31). A step of the Implementation Plan that holds two
+  pieces is two phases: rule matches and rule fields; the **Migration** and the
+  list; the merge in main and the provider's re-reads after it. The provider's
+  `updateRule` and `deleteRule` are phases of their own, not part of the modal's
+  save and of RuleList's delete, and a disabled *Save rule* belongs to the save.
+  Reason: a phase through every layer would break the human's scope, and 13's
+  plan cut its phases the same way (its P1). Overturn by merging neighbouring
+  phases.
+- **P2. The fake's answer to an update and a delete is a phase of its own.**
+  **Assumption:** `installFakeCategories` answers `rules:update` and
+  `rules:delete` in the phase right after the one that adds each in main (20, 26),
+  not in the same ticket as Q35 and the PRD's "Renderer data" say. Reason: the
+  PRD's "Scope of a ticket" lets a ticket write the tests of a db module with its
+  **Channel** or of one helper, not of both, and the main ticket already extends
+  the two longest test files, 1.243 and 1.661 lines. Overturn by merging 20 into
+  19 and 26 into 25.
+- **P3. The two provider moves have no RED commit.** **Assumption:** phases 2 and
+  3 change no behaviour, so no test can fail first. The unchanged **Stories** and
+  two temporary breaks prove each; the four RED checks run before its one commit.
+  Its tickets say so, as those of 14 without a RED commit did (tickets 22 and 24).
+  Reason: the PRD wants one ticket per provider with its **Stories** unchanged.
+  The issue-loop expects a RED commit for every ticket, so its driver must read
+  the ticket here. Overturn by moving a provider in phase 1, whose hook has
+  failing **Stories**.
+- **P4. RuleList's loading and failed states are a phase of their own.**
+  **Assumption:** phase 11 builds the card and the table, phase 12 the two read
+  states; in between, RuleList shows the rules the hook holds whatever the status.
+  Reason: the PRD cuts RuleList into its table, its search and filter, and its
+  delete, but also allows one state group a ticket; CategoryList's **Stories** for
+  both together are its longest. RuleList is on no page until phase 13. Overturn
+  by merging 12 into 11.

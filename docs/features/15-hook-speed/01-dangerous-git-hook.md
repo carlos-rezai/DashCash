@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A faster and more exact dangerous-git hook
 
@@ -41,7 +41,7 @@ the hook.
 - [x] The Notes give the time of the two hook test files, each alone and in a
       full `npm test`, before and after, on the same machine.
 - [x] `docs/quality-gates.md` names the rule against import cycles.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

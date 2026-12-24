@@ -189,6 +189,34 @@ describe('a git restore or git checkout of paths', SPAWNS_HOOK, () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain(`matches dangerous pattern '${rule}`);
   });
+
+  it.each(
+    ['git restore', 'git checkout'].flatMap((rule) =>
+      [
+        `bash -c "${rule} ."`,
+        `bash -c '${rule} .'`,
+        `echo \`${rule} .\``,
+        `${rule} ../..`,
+      ].map((command) => [command, `${rule} \\.`] as const),
+    ),
+  )('blocks %s as %s', (command, pattern) => {
+    const result = runHook(command, 'feat/sample');
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`matches dangerous pattern '${pattern}'`);
+  });
+});
+
+describe('a forced push in another folder', SPAWNS_HOOK, () => {
+  it('blocks git -C <dir> push -f before a line break', () => {
+    const result = runHook(
+      'git -C invented push -f\ngit status',
+      'feat/sample',
+    );
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`matches dangerous pattern 'push -f( |$)'`);
+  });
 });
 
 describe('a pull request against main without a push', SPAWNS_HOOK, () => {

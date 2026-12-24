@@ -1,5 +1,5 @@
 ---
-status: done
+status: in-progress
 ---
 # A faster and more exact dangerous-git hook
 
@@ -22,6 +22,9 @@ lets `:/` through although it means the whole working tree, and allows a chained
   <file>` is allowed on a feature branch, and `git restore .` and
   `git checkout .` stay blocked when a line break and another command follow.
   Every existing case stays as it is.
+- After the review, the same way, cases first and then the hook: `git restore`
+  and `git checkout` stay blocked when a quote or a backtick follows the dot and
+  for `../..`, and `git -C <dir> push -f` when a line break follows.
 - `docs/quality-gates.md`: the rule that refuses import cycles, from 14
   ticket 08, joins the rollout list.
 - `docs/ubiquitous-language.md`: the definition of the **Dangerous-git hook**
@@ -38,10 +41,12 @@ the hook.
       the old hook.
 - [x] With the new hook every case passes, and the test file is unchanged since
       the last commit before the hook.
+- [ ] A second RED commit adds the cases from the review; each fails against the
+      first new hook, and passes with the corrected one without a test change.
 - [x] The Notes give the time of the two hook test files, each alone and in a
       full `npm test`, before and after, on the same machine.
 - [x] `docs/quality-gates.md` names the rule against import cycles.
-- [x] `npm run verify` is green.
+- [ ] `npm run verify` is green.
 
 ## Blocked by
 
@@ -58,6 +63,10 @@ that were there before.
 
 Two guard cases came after the RED commit: `git restore .` and `git checkout .`,
 each followed by a line break and `git status`. Both pass against the old hook.
+
+The review found commands the old hook blocked and the first new one lets
+through. The second RED commit adds 9 cases for them: all 9 exit 0 instead of 2,
+and the 52 cases before them pass.
 
 ### Times
 

@@ -177,6 +177,18 @@ describe('a git restore or git checkout of paths', SPAWNS_HOOK, () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain(`matches dangerous pattern '${rule}`);
   });
+
+  it.each(
+    ['git restore', 'git checkout'].map((rule) => {
+      const command = `${rule} .\ngit status`;
+      return [JSON.stringify(command), command, rule] as const;
+    }),
+  )('blocks %s, a line break after the dot', (_label, command, rule) => {
+    const result = runHook(command, 'feat/sample');
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`matches dangerous pattern '${rule}`);
+  });
 });
 
 describe('a pull request against main without a push', SPAWNS_HOOK, () => {

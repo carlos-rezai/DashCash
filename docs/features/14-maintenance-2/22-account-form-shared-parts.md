@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The account form uses the shared parts
 

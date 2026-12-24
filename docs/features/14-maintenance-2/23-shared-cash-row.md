@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The start test uses the shared row of Cash
 
@@ -16,10 +16,15 @@ No shipping code and no gate file changes. There is no RED commit.
 
 ## Acceptance criteria
 
-- [ ] With the colour in `CASH_ROW` temporarily changed, the start test fails.
+- [x] With the colour in `CASH_ROW` temporarily changed, the start test fails.
       The Notes record it; the file is restored.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+With `colour: 11` in `CASH_ROW`, three `categories:merge` cases of the start test
+failed (expected 11, stored 10); the change was undone.

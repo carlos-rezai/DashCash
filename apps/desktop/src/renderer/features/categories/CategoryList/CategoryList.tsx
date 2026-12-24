@@ -6,22 +6,21 @@ import { useDialog } from '../../../hooks/useDialog/useDialog.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Swatch } from '../../../primitives/Swatch/Swatch.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
-import { BodyRow, Cell, HeadCell, Table } from '../../../styles/table/table.ts';
+import {
+  Actions,
+  ActionsHeadCell,
+  BodyRow,
+  Cell,
+  CountCell,
+  HeadCell,
+  Table,
+} from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
 import { CategoryFormModal } from '../CategoryFormModal/CategoryFormModal.tsx';
 import { CategoryMergeModal } from '../CategoryMergeModal/CategoryMergeModal.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
-import {
-  Actions,
-  ActionsHeadCell,
-  Bar,
-  CountCell,
-  Line,
-  Name,
-  RuleCountCell,
-  Tags,
-} from './CategoryList.styles.ts';
+import { Bar, Line, Name, RuleCountCell, Tags } from './CategoryList.styles.ts';
 
 // The categories in list order in a table inside a Card. Nothing while they
 // load; the read error alone when they cannot be read.

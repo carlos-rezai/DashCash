@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Table count cell and row of buttons
 
@@ -47,16 +47,16 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** of the three styles to
+- [x] A RED commit adds the **Stories** of the three styles to
       `table.stories.tsx` and fails on them; the RED checks pass.
-- [ ] **Stories**: the count cell's tabular figures and the position of its text;
+- [x] **Stories**: the count cell's tabular figures and the position of its text;
       the row of buttons at the right edge of its cell, 2 px apart; the head
       cell's 72 px. Positions are measured, never a computed keyword read.
-- [ ] CategoryList has no copy of the three and no **Token** keeps the old name;
+- [x] CategoryList has no copy of the three and no **Token** keeps the old name;
       CategoryList's **Stories** are unchanged and green.
-- [ ] Every style rule has a **Story** that fails without it; the **Story**
+- [x] Every style rule has a **Story** that fails without it; the **Story**
       imports nothing from the **Layers** above tokens (`lint:deps`).
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

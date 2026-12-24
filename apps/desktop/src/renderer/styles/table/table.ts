@@ -36,3 +36,19 @@ export const Cell = styled.td<{ $align?: Align }>`
   border-bottom: ${({ theme }) => theme.size.hairline} solid
     ${({ theme }) => theme.color.cardBorder};
 `;
+
+export const CountCell = styled(Cell).attrs({ $align: 'right' })`
+  font-variant-numeric: tabular-nums;
+`;
+
+// The column of a row's icon buttons: its head cell, and the row of buttons at
+// the right of a cell.
+export const ActionsHeadCell = styled(HeadCell)`
+  width: ${({ theme }) => theme.size.tableActionsWidth};
+`;
+
+export const Actions = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.space.tableActionsGap};
+`;

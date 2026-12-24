@@ -1,5 +1,5 @@
 import { styled } from 'styled-components';
-import { Cell, HeadCell } from '../../../styles/table/table.ts';
+import { CountCell } from '../../../styles/table/table.ts';
 
 // The line above the table and the New category button, at the two ends.
 export const Bar = styled.div`
@@ -26,20 +26,6 @@ export const Tags = styled.div`
   gap: ${({ theme }) => theme.space.categoryListTagGap};
 `;
 
-export const CountCell = styled(Cell).attrs({ $align: 'right' })`
-  font-variant-numeric: tabular-nums;
-`;
-
 export const RuleCountCell = styled(CountCell)`
   color: ${({ theme }) => theme.color.textMuted};
-`;
-
-export const ActionsHeadCell = styled(HeadCell)`
-  width: ${({ theme }) => theme.size.categoryListActionsWidth};
-`;
-
-export const Actions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.space.categoryListActionsGap};
 `;

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # One reader for `.npmrc`
 
@@ -45,4 +45,4 @@ None — can start immediately.
 - A `;` or `#` inside quotes is kept when the quotes go from end to end of the key or value, and ends it otherwise, as in npm.
 - The Electron install finder names every `ignore-scripts` value but `false`.
 - npm also reads `ignore-scripts` as on from forms that neither gate notices, as before this ticket: `ignore-scripts[]=…`, a `[ignore-scripts]` section, a dotted key such as `ignore-scripts.x=null`, a variable in the name, and an escape, quotes or a list inside a quoted key.
-- One thing the Electron install finder named before and no longer does: a line `ignore-scripts=true` below a section header. npm does not read that line, but the old expression matched it, and so by chance also named a file in which one of the forms above turns the setting on, such as `[ignore-scripts]` with `ignore-scripts=true` below it. Accepted: it takes one of those forms and such a line together.
+- Two lines the Electron install finder named before and no longer does: `ignore-scripts=true` below a section header, which npm does not read, and `ignore-scripts=true` with a later `ignore-scripts=false`, which npm overrides. The old expression matched both, and so by chance also named a file in which one of the forms above turns the setting on, such as `[ignore-scripts]` with `ignore-scripts=true` below it, or `ignore-scripts=true`, `ignore-scripts=false` and `ignore-scripts.x=null`. Accepted by the user: the loss takes either kind of line together with one of those forms.

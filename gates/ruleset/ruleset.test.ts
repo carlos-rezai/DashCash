@@ -57,7 +57,7 @@ function readWorkflow(file: string): Workflow {
   return { jobs: workflow.jobs ?? {} };
 }
 
-function workflowFiles(): string[] {
+function listWorkflowFiles(): string[] {
   return readdirSync(join(ROOT, WORKFLOWS_FOLDER))
     .filter((file) => /\.ya?ml$/.test(file))
     .sort();
@@ -93,7 +93,7 @@ function jobsReportingAs(workflow: Workflow, checkName: unknown): string[] {
     .map(([id]) => id);
 }
 
-function jobCommands(workflow: Workflow, id: string): string[] {
+function readJobCommands(workflow: Workflow, id: string): string[] {
   return (workflow.jobs[id]?.steps ?? []).flatMap((step) =>
     (step.run ?? '')
       .split('\n')
@@ -158,7 +158,7 @@ describe('the Ruleset wiring', () => {
 
   it('has exactly one job across every workflow file reporting as the Required check', () => {
     const [check] = requiredCheckNames(readRuleset());
-    const reporting = workflowFiles().flatMap((file) =>
+    const reporting = listWorkflowFiles().flatMap((file) =>
       jobsReportingAs(readWorkflow(file), check).map((id) => `${file}: ${id}`),
     );
 
@@ -170,7 +170,7 @@ describe('the Ruleset wiring', () => {
     const [job] = requiredCheckNames(readRuleset()).flatMap((check) =>
       jobsReportingAs(workflow, check),
     );
-    const commands = job === undefined ? [] : jobCommands(workflow, job);
+    const commands = job === undefined ? [] : readJobCommands(workflow, job);
 
     expect(commands).toContain('xvfb-run --auto-servernum npm run verify:full');
     expect(commands).toContain('npm run check:pr');

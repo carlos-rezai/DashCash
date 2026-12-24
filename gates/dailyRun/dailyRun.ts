@@ -1,8 +1,8 @@
 import {
-  jobCommands,
-  jobSteps,
-  stepIndex,
-  triggers,
+  readJobCommands,
+  readJobSteps,
+  findStepIndex,
+  readTriggers,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
@@ -22,7 +22,7 @@ export function findDailyWiringProblems(workflow: Workflow): string[] {
     problems.push('the workflow is not named Daily');
   }
 
-  const on = triggers(workflow);
+  const on = readTriggers(workflow);
   if (
     JSON.stringify(on['schedule']) !==
     JSON.stringify([{ cron: DAILY_SCHEDULE }])
@@ -45,9 +45,9 @@ export function findDailyWiringProblems(workflow: Workflow): string[] {
     );
   }
 
-  const steps = jobSteps(workflow, 'daily');
-  const checkout = stepIndex(steps, 'actions/checkout');
-  const setupNode = stepIndex(steps, 'actions/setup-node');
+  const steps = readJobSteps(workflow, 'daily');
+  const checkout = findStepIndex(steps, 'actions/checkout');
+  const setupNode = findStepIndex(steps, 'actions/setup-node');
   if (checkout !== 0) {
     problems.push('the daily job does not start with a checkout');
   }
@@ -65,7 +65,7 @@ export function findDailyWiringProblems(workflow: Workflow): string[] {
     );
   }
 
-  const commands = jobCommands(workflow, 'daily');
+  const commands = readJobCommands(workflow, 'daily');
   const npmCi = commands.indexOf('npm ci');
   const audit = commands.indexOf('npm run check:audit');
   const quarantine = commands.indexOf('npm run check:quarantine');

@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  chainedCommands,
-  jobCommands,
+  splitChainedCommands,
+  readJobCommands,
   readWorkflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 import { VERIFY_GATES } from '../test-support/verifyGates/verifyGates.ts';
@@ -46,20 +46,20 @@ const { scripts } = packageJson;
 
 describe('verify scripts', () => {
   it('runs the gates of verify in order, failing fast', () => {
-    expect(chainedCommands(scripts.verify)).toEqual(
+    expect(splitChainedCommands(scripts.verify)).toEqual(
       VERIFY_GATES.map((gate) => `npm run ${gate}`),
     );
   });
 
   it('runs the quarantine check as the last of the fifteen gates of verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands).toHaveLength(15);
     expect(commands.at(-1)).toBe('npm run check:quarantine');
   });
 
   it('runs the Story check right after the dependency lint in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run lint:deps') + 1]).toBe(
       'npm run check:stories',
@@ -67,7 +67,7 @@ describe('verify scripts', () => {
   });
 
   it('runs the Story tests right after the unit tests in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run test') + 1]).toBe(
       'npm run test:stories',
@@ -75,7 +75,7 @@ describe('verify scripts', () => {
   });
 
   it('runs the coverage check right after the Story tests in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run test:stories') + 1]).toBe(
       'npm run check:coverage',
@@ -93,7 +93,7 @@ describe('verify scripts', () => {
   });
 
   it('runs exactly verify, the App build, then the end-to-end tests from verify:full, failing fast', () => {
-    expect(chainedCommands(scripts['verify:full'])).toEqual([
+    expect(splitChainedCommands(scripts['verify:full'])).toEqual([
       'npm run verify',
       'npm run build',
       'npm run test:e2e',
@@ -116,14 +116,14 @@ describe('verify scripts', () => {
     );
     expect(scripts.verify).not.toMatch(/check:pr|checkPullRequest/);
     expect(scripts['verify:full']).not.toMatch(/check:pr|checkPullRequest/);
-    expect(jobCommands(pushWorkflow, 'verify')).not.toContain(
+    expect(readJobCommands(pushWorkflow, 'verify')).not.toContain(
       'npm run check:pr',
     );
   });
 
   it('runs a Mutation run with Stryker from test:mutation, and from neither verify nor verify:full', () => {
     expect(scripts['test:mutation']).toBe('stryker run stryker.config.js');
-    expect(chainedCommands(scripts.verify)).toHaveLength(15);
+    expect(splitChainedCommands(scripts.verify)).toHaveLength(15);
     expect(scripts.verify).not.toMatch(/test:mutation|stryker/);
     expect(scripts['verify:full']).not.toMatch(/test:mutation|stryker/);
   });

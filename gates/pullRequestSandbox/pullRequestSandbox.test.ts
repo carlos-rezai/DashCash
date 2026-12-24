@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobCommands,
-  jobsRunning,
+  readJobCommands,
+  findJobsRunning,
   readWorkflow,
   type Workflow,
   type WorkflowStep,
@@ -129,17 +129,17 @@ describe('pull-request sandbox', () => {
   );
 
   it('runs the sysctl step and xvfb-run only in the pull-request job, and --no-sandbox in no job', () => {
-    expect(jobsRunning(ROOT, SANDBOX_STEP)).toEqual([
+    expect(findJobsRunning(ROOT, SANDBOX_STEP)).toEqual([
       `${PULL_REQUEST_WORKFLOW}: pull-request`,
     ]);
-    expect(jobsRunning(ROOT, VIRTUAL_DISPLAY)).toEqual([
+    expect(findJobsRunning(ROOT, VIRTUAL_DISPLAY)).toEqual([
       `${PULL_REQUEST_WORKFLOW}: pull-request`,
     ]);
-    expect(jobsRunning(ROOT, NO_SANDBOX)).toEqual([]);
+    expect(findJobsRunning(ROOT, NO_SANDBOX)).toEqual([]);
   });
 
   it('runs npm run verify:full under xvfb-run --auto-servernum in the pull-request job', () => {
-    expect(jobCommands(pullRequestWorkflow, 'pull-request')).toContain(
+    expect(readJobCommands(pullRequestWorkflow, 'pull-request')).toContain(
       VERIFY_FULL_UNDER_DISPLAY,
     );
   });

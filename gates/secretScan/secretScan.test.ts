@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobSteps,
+  readJobSteps,
   readWorkflow,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
@@ -92,7 +92,7 @@ describe('secret scan', () => {
     'runs exactly one gitleaks step in the %s job',
     (job, file) => {
       expect(
-        jobSteps(readWorkflow(ROOT, file), job).filter(isGitleaksStep),
+        readJobSteps(readWorkflow(ROOT, file), job).filter(isGitleaksStep),
       ).toHaveLength(1);
     },
   );
@@ -102,7 +102,7 @@ describe('secret scan', () => {
       (name) => /gitleaks/i.test(name),
     );
     const configuredSteps = SECRET_SCAN_JOBS.flatMap(([job, file]) =>
-      jobSteps(readWorkflow(ROOT, file), job)
+      readJobSteps(readWorkflow(ROOT, file), job)
         .filter(isGitleaksStep)
         .filter(
           (step) =>
@@ -114,7 +114,7 @@ describe('secret scan', () => {
         .map(() => job),
     );
     const jobsWithGitleaks = SECRET_SCAN_JOBS.filter(([job, file]) =>
-      jobSteps(readWorkflow(ROOT, file), job).some(isGitleaksStep),
+      readJobSteps(readWorkflow(ROOT, file), job).some(isGitleaksStep),
     ).map(([job]) => job);
 
     expect(jobsWithGitleaks).toEqual(SECRET_SCAN_JOBS.map(([job]) => job));

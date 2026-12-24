@@ -1,6 +1,6 @@
 import { readNpmrcSettings } from '../../scripts/readNpmrcSettings/readNpmrcSettings.ts';
 import {
-  jobSteps,
+  readJobSteps,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
@@ -35,7 +35,7 @@ export function findElectronInstallProblems(
 
   for (const [file, workflow] of Object.entries(workflows)) {
     for (const job of Object.keys(workflow.jobs ?? {})) {
-      for (const step of jobSteps(workflow, job)) {
+      for (const step of readJobSteps(workflow, job)) {
         if ((step.run ?? '').includes(INSTALL_ELECTRON)) {
           problems.push(
             `${file}: the ${job} job runs ${INSTALL_ELECTRON} in a step`,

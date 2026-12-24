@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobsRunning,
+  findJobsRunning,
   readWorkflow,
-  workflowFiles,
+  listWorkflowFiles,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 import { findElectronInstallProblems } from './electronInstall.ts';
@@ -29,7 +29,7 @@ function readScripts(): Scripts {
 
 function readWorkflows(): Workflows {
   return Object.fromEntries(
-    workflowFiles(ROOT).map((file) => [file, readWorkflow(ROOT, file)]),
+    listWorkflowFiles(ROOT).map((file) => [file, readWorkflow(ROOT, file)]),
   );
 }
 
@@ -94,7 +94,7 @@ describe('electron install', () => {
   });
 
   it('no workflow step runs install-electron', () => {
-    expect(jobsRunning(ROOT, INSTALL_ELECTRON)).toEqual([]);
+    expect(findJobsRunning(ROOT, INSTALL_ELECTRON)).toEqual([]);
   });
 
   it('finds nothing in a sound sample configuration', () => {

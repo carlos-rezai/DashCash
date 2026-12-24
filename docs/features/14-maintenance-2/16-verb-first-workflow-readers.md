@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The workflow readers have verb-first names
 
@@ -30,14 +30,25 @@ under `gates/` that import the module: in `dailyMutation/`, `dailyRun/`,
 
 ## Acceptance criteria
 
-- [ ] None of the old names is left in `scripts/` or `gates/`, comments
+- [x] None of the old names is left in `scripts/` or `gates/`, comments
       included, except as an ordinary word.
-- [ ] The diff under `gates/` holds only the names, and the line breaks
+- [x] The diff under `gates/` holds only the names, and the line breaks
       Prettier sets for them.
-- [ ] The number of tests is the same before and after.
-- [ ] `npm run verify` is green.
+- [x] The number of tests is the same before and after.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 - Blocked by `13-one-gitleaks-step.md`
 - Blocked by `15-electron-finder-on-shared-readers.md`
+
+## Notes
+
+- `npm run test`: 126 files, 3393 tests, before and after.
+- Name-only proof: copies of the 19 changed files under `scripts/` and
+  `gates/`, with the old names put back and Prettier run on them, equal
+  e95fbe1.
+- `gates/ruleset/ruleset.test.ts` does not import the module. It has its own
+  copies of `workflowFiles` and `jobCommands`, renamed here to
+  `listWorkflowFiles` and `readJobCommands`.
+- The old names still left are the word "triggers" in three test titles.

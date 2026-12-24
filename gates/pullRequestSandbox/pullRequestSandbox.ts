@@ -1,5 +1,5 @@
 import {
-  jobCommands,
+  readJobCommands,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
@@ -20,7 +20,7 @@ export function runsVerifyFull(command: string): boolean {
 // xvfb-run wrapping, and a --no-sandbox anywhere in the job.
 export function findPullRequestSandboxProblems(workflow: Workflow): string[] {
   const problems: string[] = [];
-  const commands = jobCommands(workflow, 'pull-request');
+  const commands = readJobCommands(workflow, 'pull-request');
   const sandboxStep = commands.indexOf(SANDBOX_STEP);
   const verifyFull = commands.findIndex(runsVerifyFull);
   if (sandboxStep === -1) {

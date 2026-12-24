@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobCommands,
-  jobSteps,
+  readJobCommands,
+  readJobSteps,
   readWorkflow,
-  triggers,
+  readTriggers,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -27,7 +27,7 @@ const pullRequestWorkflow = readWorkflow(ROOT, PULL_REQUEST_WORKFLOW);
 describe('pull-request workflow', () => {
   it('triggers the pull-request workflow, Pull request, only by pull_request into main', () => {
     expect(pullRequestWorkflow.name).toBe('Pull request');
-    expect(triggers(pullRequestWorkflow)).toEqual({
+    expect(readTriggers(pullRequestWorkflow)).toEqual({
       pull_request: { branches: ['main'] },
     });
   });
@@ -39,7 +39,7 @@ describe('pull-request workflow', () => {
   });
 
   it('runs npm ci, npm run verify:full under xvfb-run, npm run check:pr, then npm run test:mutation in the pull-request job, beside the sysctl step', () => {
-    const commands = jobCommands(pullRequestWorkflow, 'pull-request');
+    const commands = readJobCommands(pullRequestWorkflow, 'pull-request');
 
     expect(commands.filter((command) => command === SANDBOX_STEP)).toEqual([
       SANDBOX_STEP,
@@ -50,7 +50,7 @@ describe('pull-request workflow', () => {
   });
 
   it('runs npm run check:pr after npm run verify:full in the pull-request job', () => {
-    const commands = jobCommands(pullRequestWorkflow, 'pull-request');
+    const commands = readJobCommands(pullRequestWorkflow, 'pull-request');
     const verifyFull = commands.indexOf(VERIFY_FULL_UNDER_DISPLAY);
 
     expect(verifyFull).toBeGreaterThanOrEqual(0);
@@ -58,7 +58,7 @@ describe('pull-request workflow', () => {
   });
 
   it('hands the pull-request title to check:pr only through PR_TITLE', () => {
-    const steps = jobSteps(pullRequestWorkflow, 'pull-request');
+    const steps = readJobSteps(pullRequestWorkflow, 'pull-request');
     const checkStep = steps.find((step) =>
       (step.run ?? '').includes('npm run check:pr'),
     );

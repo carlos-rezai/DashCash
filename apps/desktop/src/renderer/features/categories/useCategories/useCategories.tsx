@@ -4,15 +4,8 @@ import type {
   CategoryMerge,
   CategoryUpdate,
 } from '@dashcash/contract';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
 import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
 import { mergeCategory as sendMerge } from '../api/mergeCategory/mergeCategory.ts';
@@ -35,9 +28,6 @@ type CategoriesState = CategoriesRead & {
   mergeCategory: (merge: CategoryMerge) => Promise<void>;
 };
 
-const LOADING: CategoriesRead = { status: 'loading', categories: [] };
-const FAILED: CategoriesRead = { status: 'failed', categories: [] };
-
 const CategoriesContext = createContext<CategoriesState | null>(null);
 
 type CategoriesProviderProps = { children: ReactNode };
@@ -45,24 +35,7 @@ type CategoriesProviderProps = { children: ReactNode };
 // Reads the categories at mount and again after each write: loading until the
 // first read settles, then ready with the list, or failed.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
-  const [read, setRead] = useState<CategoriesRead>(LOADING);
-
-  // The read at mount and after a write: it never rejects, a failed read sets
-  // failed.
-  const readCategories = useCallback(async (): Promise<void> => {
-    await listCategories().then(
-      (categories) => {
-        setRead({ status: 'ready', categories });
-      },
-      () => {
-        setRead(FAILED);
-      },
-    );
-  }, []);
-
-  useEffect(() => {
-    void readCategories();
-  }, [readCategories]);
+  const { status, items, reRead } = useStoredList(listCategories);
 
   // The three writes, apart from the read state, so that they keep their
   // identity when the list changes.
@@ -70,7 +43,7 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     // A rejected write rejects here, without a re-read.
     async function storeThenReRead(send: () => Promise<void>): Promise<void> {
       await send();
-      await readCategories();
+      await reRead();
     }
 
     return {
@@ -81,9 +54,12 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
       mergeCategory: (merge: CategoryMerge) =>
         storeThenReRead(() => sendMerge(merge)),
     };
-  }, [readCategories]);
+  }, [reRead]);
 
-  const state = useMemo(() => ({ ...read, ...writes }), [read, writes]);
+  const state = useMemo(
+    () => ({ status, categories: items, ...writes }),
+    [status, items, writes],
+  );
 
   return (
     <CategoriesContext.Provider value={state}>

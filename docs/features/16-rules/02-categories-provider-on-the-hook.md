@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # The categories provider on the stored list hook
 
@@ -41,16 +41,16 @@ are clean, with no finding allowed:
 
 ## Acceptance criteria
 
-- [ ] The provider has no `loading`, `ready` or `failed` state and no read
+- [x] The provider has no `loading`, `ready` or `failed` state and no read
       callback of its own.
-- [ ] The **Stories** of `useCategories`, CategoryList, CategoryFormModal,
+- [x] The **Stories** of `useCategories`, CategoryList, CategoryFormModal,
       CategoryMergeModal, CategoriesPage and the App are unchanged and green.
-- [ ] Two temporary breaks in the provider, one at a time and each undone, fail
+- [x] Two temporary breaks in the provider, one at a time and each undone, fail
       a **Story** of `useCategories`: no re-read after a write; a `reRead` that
       changes its identity with the list. The Notes record which **Story**
       failed and how. If none fails, stop and report.
-- [ ] The four checks above are clean before the commit.
-- [ ] `npm run verify:full` is green.
+- [x] The four checks above are clean before the commit.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -59,3 +59,21 @@ are clean, with no finding allowed:
 ## User stories addressed
 
 - User stories 64, 69, 70
+
+## Notes
+
+Two temporary breaks in `CategoriesProvider`, one at a time, each undone by
+editing the file back. Both ran against the 21 **Stories** of `useCategories`.
+
+- No re-read after a write (`await reRead()` removed): 11 failed.
+  - `CreateReReads`, `UpdateReReads`, `MergeReReads`: an assertion failed
+    (expected and received differ).
+  - `CreateWaitsForTheReRead`, `UpdateWaitsForTheReRead`,
+    `MergeWaitsForTheReRead`, `FailedReReadSetsFailed`,
+    `FailedReReadAfterUpdateSetsFailed`, `FailedReReadAfterMergeSetsFailed`,
+    `FunctionsKeptAfterAFailedReRead`: an awaited text was never found.
+  - `FunctionsKeptWhenTheListChanges`: an assertion failed.
+- A `reRead` that changes its identity with the list (the hook's `reRead`
+  wrapped in a `useMemo` that depends on `items`): 2 failed,
+  `FunctionsKeptWhenTheListChanges` and `FunctionsKeptAfterAFailedReRead`.
+  Each expected the three write functions to be "the same" and got "another".

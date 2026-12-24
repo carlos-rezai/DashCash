@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rule fields
 
@@ -50,14 +50,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks pass.
-- [ ] Tests: the order of `RULE_FIELDS`; each label exactly, and no other;
+- [x] A RED commit adds the domain tests and fails on them; the RED checks pass.
+- [x] Tests: the order of `RULE_FIELDS`; each label exactly, and no other;
       `isRuleField` for each field, and against a label, a wrong case, a name on
       `Object.prototype`, `undefined` and a non-string.
-- [ ] The **Mutation score** stays at or above the **Break threshold**, shown by
+- [x] The **Mutation score** stays at or above the **Break threshold**, shown by
       a **Mutation run** narrowed to the module
       (`npm run test:mutation -- --mutate "<file>"`).
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -66,3 +66,9 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 4 (the domain), 69, 70
+
+## Notes
+
+- **Mutation score** 100.00 (6 of 6 mutants killed, **Break threshold** 83),
+  from a **Mutation run** narrowed to
+  `packages/domain/src/rules/ruleFields/ruleFields.ts`.

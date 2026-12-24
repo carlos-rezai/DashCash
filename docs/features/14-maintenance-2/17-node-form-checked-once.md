@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The form of the Node version is checked once
 
@@ -18,12 +18,23 @@ This ticket approves exactly one gate file,
 
 ## Acceptance criteria
 
-- [ ] Before the removal, for each of the two forms, a temporary break of the
+- [x] Before the removal, for each of the two forms, a temporary break of the
       committed file (`.nvmrc` as `24`, `engines.node` as `24.x`) fails the test
       in `nodeRange.test.ts` too. The Notes record both; the files are restored.
-- [ ] `nodeRange.ts` and its test are unchanged.
-- [ ] `npm run verify` is green.
+- [x] `nodeRange.ts` and its test are unchanged.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 - Blocked by `16-verb-first-workflow-readers.md` (the same file)
+
+## Notes
+
+Before the removal, each form was broken in the committed file and then
+restored. Each time the removed test failed, and so did "node range > finds no
+problem in the committed .nvmrc and engines.node" in `nodeRange.test.ts`.
+
+- `.nvmrc` as `24`:
+  `.nvmrc holds "24\n"; it must hold one exact version, major.minor.patch`
+- `engines.node` as `24.x`:
+  `engines.node is "24.x"; it must have exactly the form >=<major.minor.patch> <<major>`

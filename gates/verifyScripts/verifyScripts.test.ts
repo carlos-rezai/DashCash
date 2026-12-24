@@ -10,7 +10,6 @@ import { VERIFY_GATES } from '../test-support/verifyGates/verifyGates.ts';
 
 type PackageJson = {
   scripts: Record<string, string | undefined>;
-  engines: { node: string };
 };
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -126,11 +125,5 @@ describe('verify scripts', () => {
     expect(splitChainedCommands(scripts.verify)).toHaveLength(15);
     expect(scripts.verify).not.toMatch(/test:mutation|stryker/);
     expect(scripts['verify:full']).not.toMatch(/test:mutation|stryker/);
-  });
-
-  // Whether .nvmrc is inside that range is checked in nodeRange/.
-  it('holds one exact Node version in .nvmrc and a range up to a major in engines.node', () => {
-    expect(readRootFile('.nvmrc').trim()).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(packageJson.engines.node).toMatch(/^>=\d+\.\d+\.\d+ <\d+$/);
   });
 });

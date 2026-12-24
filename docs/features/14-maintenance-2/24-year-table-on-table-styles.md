@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # YearTable on the shared table styles
 
@@ -26,7 +26,7 @@ to change, or YearTable has to undo one of them, stop and report.
 - [x] Per rule that YearTable now takes from the shared styles, a temporary break
       there fails a **Story** of YearTable. If one does not, add the missing
       check. The Notes record them.
-- [ ] (review) The reviewer compares YearTable in Storybook before and after.
+- [x] (review) The reviewer compares YearTable in Storybook before and after.
 - [x] `npm run verify` is green.
 
 ## Blocked by

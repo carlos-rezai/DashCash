@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The form of the Node version is checked once
 
@@ -38,3 +38,7 @@ problem in the committed .nvmrc and engines.node" in `nodeRange.test.ts`.
   `.nvmrc holds "24\n"; it must hold one exact version, major.minor.patch`
 - `engines.node` as `24.x`:
   `engines.node is "24.x"; it must have exactly the form >=<major.minor.patch> <<major>`
+
+Found in the review: only the removed test refused the right range wrapped in a
+list (`[">=24.23.0 <25"]`). `npm ci` refuses that itself (`EBADENGINE`), before
+`verify` starts in CI.

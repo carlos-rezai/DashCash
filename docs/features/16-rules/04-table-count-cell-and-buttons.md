@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Table count cell and row of buttons
 

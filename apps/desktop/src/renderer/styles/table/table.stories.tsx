@@ -1,11 +1,19 @@
 import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { theme } from '../../tokens/index.ts';
-import { BodyRow, Cell, HeadCell, Table } from './table.ts';
+import {
+  Actions,
+  ActionsHeadCell,
+  BodyRow,
+  Cell,
+  CountCell,
+  HeadCell,
+  Table,
+} from './table.ts';
 
 // The base styles of Industry's .table, written out from styles.css (.table)
 // and dashcash-dark.css (.table th) over it, apart from the Theme. The mixes
@@ -27,6 +35,17 @@ const HEAD_SIZE = '11px';
 const HEAD_SPACING = 0.88;
 const CELL_PADDING = 6.8;
 const SIDES = ['Top', 'Right', 'Bottom', 'Left'] as const;
+
+// CategoryList.dc.html: the column of a row's icon buttons is 72 px wide, and
+// the buttons stand 2 px apart.
+const ACTIONS_WIDTH = '72px';
+const ACTIONS_GAP = '2px';
+// The side of an invented button: two of them leave room in the 72 px.
+const BUTTON_SIDE = '24px';
+
+// Two counts of four figures, whose figures differ in width unless tabular.
+const ONES = '1.111';
+const EIGHTS = '8.888';
 
 // A container with room beside every text, and one narrower than its longest
 // header.
@@ -71,6 +90,49 @@ function Sample({ width = FRAME_WIDTH }: { width?: number }) {
             <Cell $align="left">Fixed</Cell>
             <Cell $align="right">12</Cell>
           </BodyRow>
+        </tbody>
+      </Table>
+    </RestingFrame>
+  );
+}
+
+// Stands in for an icon Button, which a base style may not import.
+const SampleButton = styled.button`
+  width: ${BUTTON_SIDE};
+  height: ${BUTTON_SIDE};
+  padding: 0;
+`;
+
+// Invented rows with a count and a row of two buttons, under the head cell of
+// the buttons' column.
+function ActionsSample() {
+  return (
+    <RestingFrame style={{ width: `${String(FRAME_WIDTH)}px` }}>
+      <Table>
+        <thead>
+          <tr>
+            <HeadCell>Name</HeadCell>
+            <HeadCell $align="right">Transactions</HeadCell>
+            {/* A td: an empty cell heads nothing, so it needs no name. */}
+            <ActionsHeadCell as="td" data-testid="actions-head" />
+          </tr>
+        </thead>
+        <tbody>
+          {[
+            ['Groceries', ONES],
+            ['Rent', EIGHTS],
+          ].map(([name, count]) => (
+            <BodyRow key={name}>
+              <Cell>{name}</Cell>
+              <CountCell>{count}</CountCell>
+              <Cell data-testid="actions-cell">
+                <Actions>
+                  <SampleButton type="button" aria-label="Edit" />
+                  <SampleButton type="button" aria-label="Delete" />
+                </Actions>
+              </Cell>
+            </BodyRow>
+          ))}
         </tbody>
       </Table>
     </RestingFrame>
@@ -230,6 +292,76 @@ export const Alignment: Story = {
     ] as const) {
       await expectTextAt(canvas.getByRole(role, { name }), side);
     }
+  },
+};
+
+// A count cell is a cell with its text at the right, in figures of one width,
+// so 1.111 is as wide as 8.888.
+export const CountCells: Story = {
+  render: () => <ActionsSample />,
+  play: async ({ canvas }) => {
+    const ones = canvas.getByRole('cell', { name: ONES });
+    const eights = canvas.getByRole('cell', { name: EIGHTS });
+    for (const cell of [ones, eights]) {
+      await expectTextAt(cell, 'right');
+      await expect(
+        getComputedStyle(cell).borderBottomColor,
+        `${cell.textContent}: the line of a cell`,
+      ).toBe(readComputedColour(CELL_LINE));
+    }
+    await expect(
+      textOf(ones).getBoundingClientRect().width,
+      'tabular figures',
+    ).toBeCloseTo(textOf(eights).getBoundingClientRect().width, 1);
+  },
+};
+
+// The head cell above the buttons is a header cell 72 px wide, the Token
+// size.tableActionsWidth, however much room the table has.
+export const ActionsHead: Story = {
+  render: () => <ActionsSample />,
+  play: async ({ canvas }) => {
+    const head = canvas.getByTestId('actions-head');
+    await expect(box(head).width, 'the width').toBeCloseTo(
+      Number.parseFloat(ACTIONS_WIDTH),
+      1,
+    );
+    await expect(
+      getComputedStyle(head).borderBottomColor,
+      'the divider of a header cell',
+    ).toBe(readComputedColour(DIVIDER));
+    await expect(theme.size.tableActionsWidth, 'the Token').toBe(ACTIONS_WIDTH);
+    await expect(theme.size, 'the old name').not.toHaveProperty(
+      'categoryListActionsWidth',
+    );
+  },
+};
+
+// A row's buttons stand at the right edge of their cell, 2 px apart, the Token
+// space.tableActionsGap.
+export const ActionsRow: Story = {
+  render: () => <ActionsSample />,
+  play: async ({ canvas }) => {
+    const cells = canvas.getAllByTestId('actions-cell');
+    await expect(cells).toHaveLength(2);
+    for (const cell of cells) {
+      const [edit, remove] = within(cell).getAllByRole('button');
+      if (edit === undefined || remove === undefined) {
+        throw new Error('fewer than two buttons');
+      }
+      await expect(box(remove).right, 'at the right edge').toBeCloseTo(
+        box(cell).right - CELL_PADDING,
+        1,
+      );
+      await expect(
+        box(remove).left - box(edit).right,
+        'between the buttons',
+      ).toBeCloseTo(Number.parseFloat(ACTIONS_GAP), 1);
+    }
+    await expect(theme.space.tableActionsGap, 'the Token').toBe(ACTIONS_GAP);
+    await expect(theme.space, 'the old name').not.toHaveProperty(
+      'categoryListActionsGap',
+    );
   },
 };
 

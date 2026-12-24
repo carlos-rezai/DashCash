@@ -151,6 +151,21 @@
 | **Replacement category** (new) | The other **Category**, picked by the user, that a **Category merge** moves everything to. | Target, fallback category |
 | **Colour picker** (new) | The grid of the 40 **Category colours**, sorted by hue, in the form that creates or renames a **Category**. | Palette, swatches |
 
+## Rules
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Rule** (new) | One entry of the one rule list: a **Rule match**, a **Pattern** and a **Rule field**, and the **Category** it gives a matching transaction. | Filter, mapping, remembered merchant |
+| **Rule match** (new) | How a **Rule** compares its **Pattern**: `exact` (equal, a merchant the user approved once) or `contains` (a keyword anywhere in the text). | Match kind, operator |
+| **Pattern** (new) | The text a **Rule** looks for, kept as typed and compared in the form of a **Normalised merchant**. | Keyword, search term, regex |
+| **Rule field** (new) | The text of a transaction a **Rule** reads: merchant, purpose for PayPal, purpose for Klarna, or merchant and purpose together. | Column, source |
+| **Merchant** (new) | The other party of a transaction as the bank names it, such as "REWE Markt GmbH". | Payee, vendor, Empfänger |
+| **Purpose** (new) | The free text of a transaction beside its **Merchant**. | Reference, description, Verwendungszweck |
+| **Normalised merchant** (new) | A **Merchant** in lower case without legal suffixes and numbers, such as "rewe markt"; a **Purpose** is normalised the same way. | Clean name, slug |
+| **Payment provider** (new) | PayPal or Klarna: always the **Merchant** itself, so a **Rule** reads the **Purpose** instead. | Processor, gateway |
+| **Hits** (new) | How many transactions a **Rule** has given its **Category**. | Matches, usage count |
+| **Built-in rule** (new) | The cash rule, which gives withdrawals the **Built-in category**; it can be edited but not deleted, and is stored from 18 on. | Default rule, system rule |
+
 ## Coverage
 
 | Term | Definition | Aliases to avoid |
@@ -265,6 +280,9 @@
 - (new) A **Category** has exactly one **Category kind** and one **Category colour**; a **Category colour** belongs to at most one **Category** until all 40 are taken, then a new **Category** shares one.
 - (new) A **Category merge** names exactly one **Category** and one other as its **Replacement category**; the **Built-in category** can be the replacement but never the one deleted.
 - (new) A fresh **Database** holds exactly one **Category**, the **Built-in category** Cash.
+- (new) A **Rule** names exactly one **Category**; a **Category** has zero or more **Rules**, and a **Category merge** moves them to the **Replacement category**.
+- (new) At most one **Rule** decides a transaction: an exact one before a contains one, then the newest.
+- (new) A transaction from a **Payment provider** is matched only by **Rules** whose **Rule field** is that provider's **Purpose**, or merchant and purpose together; every other transaction only by those on its **Merchant** or on both.
 
 ## Example dialogue
 
@@ -324,6 +342,10 @@
 > **Domain expert:** "Never. Deleting is a **Category merge**: the user picks a **Replacement category**, and everything moves there first. Hobbies' **Category colour** is then a **Free colour** again."
 > **Dev:** "And Cash?"
 > **Domain expert:** "It is the **Built-in category**: rename it or give it another colour, but main refuses to merge it away. In a fresh app it is the only **Category** there is."
+> **Dev:** "A transaction reads 'REWE Markt GmbH'. Which **Rule** gives it Groceries?"
+> **Domain expert:** "The exact one with the **Pattern** 'rewe markt', because that is the **Normalised merchant**. A contains **Rule** 'MARKT' would match too, but an exact **Rule** always wins."
+> **Dev:** "And a Spotify payment through PayPal?"
+> **Domain expert:** "PayPal is a **Payment provider**, so its name says nothing. The **Rule field** is the **Purpose** for PayPal, and the **Pattern** 'spotify' is found there."
 
 ## Flagged ambiguities
 
@@ -385,4 +407,8 @@
 - "merge" (new) means a **Category merge** and the git merge of a pull request. Say **Category merge** for the first; the screen says "Delete and merge".
 - "category" (new) means a **Category** of money. `docs/conventions.md` also calls folders such as `primitives/` or the domain's `accounts/` "category folders"; say "folder" for those.
 - "colour" (new): a **Category colour** is a number, the **Token** behind it a value, and a **Tone** a role. store.js and the **Theme** spell `color`; the domain, the **Contract** and the **Database** say `colour`.
-- "built-in" (new) means the **Built-in category** and later the built-in cash rule (18). Name which.
+- "built-in" (updated) means the **Built-in category** and the **Built-in rule** (18). Name which.
+- "rule" (new) means a **Rule** of the rule list, a **Layer rule**, a **Hold rule**, a **Projection rule**, the **`Cents` lint rule**, the **Entry date rules** and the streak rule (24). Only the first is **Rule** alone; name the others in full.
+- "match" (new) means a **Rule match** (`exact`, `contains`) and a **Rule** matching a transaction. Say **Rule match** for the first.
+- "pattern" (new) means a **Rule**'s **Pattern** and a **Quarantine pattern**. A **Pattern** is plain text, never a regular expression.
+- "purpose matching" (new) is matching on the **Purpose**; no **Rule** reads both texts but the **Built-in rule**.

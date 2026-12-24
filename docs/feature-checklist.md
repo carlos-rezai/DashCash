@@ -20,26 +20,27 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 12 | maintenance | The original error of a failed write reaches the caller, through one shared `runInTransaction`; exact heading checks in the Import and Dashboard end-to-end tests; `lint:deps` fails on an import it cannot resolve; npm's install-script allowlist, strict; `engines.node` a range within the Node major; stories compare rendered DOM with `isEqualNode` | done |
 | 13 | categories | Kinds, 40 category colours, built-in Cash category, CategoryList, create, rename, delete-as-merge | refactored |
 | 14 | maintenance-2 | Main refuses to change an account or a category that no longer exists, and an edit form closes once its account is gone; Buttons without an icon at the prototype's width; the formatting tree test, a second run of `format:check`, removed; `lint:deps` covers `gates/` and refuses import cycles; the coverage gate leaves out thin entry blocks; the advisory-fix logic a mutated module; Renovate's npm group split in four; shared readers and finders in the gates; stories for what the category provider and the Fake bridge keep; copied story helpers and table styles shared | done |
-| 15 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
-| 16 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
-| 17 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
-| 18 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
-| 19 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
-| 20 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
-| 21 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
-| 22 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
-| 23 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
-| 24 | compare | CompareTable with months and years, like-for-like comparison | planned |
-| 25 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
-| 26 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
-| 27 | auto-update | UpdateSettings, update check, update snackbars | planned |
-| 28 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
+| 15 | hook-speed | The dangerous-git hook matches with bash's own `[[ =~ ]]` instead of a pipe into `grep` per pattern, so its tests stay under their time limit; it lets through a single file whose name starts with a dot, blocks `:/` as the whole tree, and wants `git commit` as its own command (built by the human) | in-progress |
+| 16 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | planned |
+| 17 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
+| 18 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
+| 19 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
+| 20 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
+| 21 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
+| 22 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
+| 23 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
+| 24 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
+| 25 | compare | CompareTable with months and years, like-for-like comparison | planned |
+| 26 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
+| 27 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
+| 28 | auto-update | UpdateSettings, update check, update snackbars | planned |
+| 29 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
 
-**Release 1.0:** every feature through 28 merged.
+**Release 1.0:** every feature through 29 merged.
 
 ## Later
 
 | Feature | Contents |
 | --- | --- |
 | manual-entry | Add a transaction by hand, reconciled with the matching CSV row on the next import |
-| gate-maintenance-2 | `git commit` as its own command in the dangerous-git hook (built by the human); bash's own `[[ =~ ]]` instead of the pipes into `grep` in the dangerous-git hook, which take most of the about 3 s a case (built by the human; measured in 14 ticket 04); "report verify's exit code" and "write files with the Write tool, never a heredoc" in the build, refactor and planner prompts (built by the human); the `.npmrc` gates ask npm itself (`npm config get ignore-scripts` in the project folder) instead of parsing `.npmrc`, so they can't drift from npm's own reading (14 ticket 14) |
+| gate-maintenance-2 | "report verify's exit code" and "write files with the Write tool, never a heredoc" in the build, refactor and planner prompts (built by the human); the `.npmrc` gates ask npm itself (`npm config get ignore-scripts` in the project folder) instead of parsing `.npmrc`, so they can't drift from npm's own reading (14 ticket 14) |

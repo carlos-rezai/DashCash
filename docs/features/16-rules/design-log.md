@@ -472,3 +472,39 @@ Until 18 and 20 land, the button each wires does nothing.
 - Out of scope: creating a rule on a page, the stored cash rule and its
   keywords, applying rules, transactions, **Hits** above 0, warning about
   equal or useless rules.
+
+### Assumptions from write-a-prd
+
+- **A1. Merchant and purpose are normalised as one text.** **Assumption:** for
+  a `merchantAndPurpose` rule, `findMatchingRule` joins the **Merchant** and
+  the **Purpose** by a space and then normalises the result. Reason: Q10 says
+  both are normalised and joined, but not what an empty purpose gives; joined
+  last, "rewe markt" would keep a space at its end and an exact rule could never
+  equal it. With both texts present the result is the same. Overturn by joining
+  the two normalised texts.
+- **A2. The order of the provider's reads.** **Assumption:** at mount it asks
+  for the categories, then the rules, without waiting for the first answer.
+  After a merge, a rule's update and a rule's delete it re-reads the rules, waits,
+  then re-reads the categories, also when the first of the two reads fails.
+  Reason: Q32 orders the two re-reads only for a merge and says nothing about
+  the mount or a failed one; one order for all three writes is one function, and
+  **Stories** pin the exact requests, so it must be fixed. Neither list waits
+  for the other at start, so CategoryList appears as early as before. Overturn
+  by reading both at once after a rule's write.
+- **A3. The fake categories keep the rule counts they are given.**
+  **Assumption:** `installFakeCategories` does not count its `rules`; a rule's
+  update moves one from the old category's `ruleCount` to the new one's, a
+  delete takes one off, a merge adds them up as today. Reason: Q35 wants the
+  counts right and no rules by default, but the 17 sample categories carry
+  counts of store.js's rules that existing **Stories** show without giving any
+  rule; counting would turn them all to 0. With `SAMPLE_RULES` both ways agree.
+  Overturn by counting, and giving those **Stories** the sample rules.
+- **A4. A ticket names the tests to read, and one kind of test to write.**
+  **Assumption:** beyond Q36, the **Migration** is a piece of its own beside
+  the db module, and a helper or hook another; a plan step that holds two pieces
+  becomes two tickets; and every ticket lists by name the existing tests and
+  **Stories** it extends or updates and one test to follow. Reason: the human
+  wants smaller tickets than in 13; the files each new **Channel** or state
+  extends have grown to between 1.080 and 1.710 lines, so reading them whole
+  takes a large part of a step's budget. Overturn by the cut of the
+  Implementation Plan alone.

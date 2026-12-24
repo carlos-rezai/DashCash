@@ -18,15 +18,18 @@ status: done
 | `chainedCommands` | `splitChainedCommands` |
 | `jobsRunning` | `findJobsRunning` |
 
-`readWorkflow` keeps its name. Only names change, in the module, its test and its
-callers; the `describe` titles that name a function follow. There is no RED
-commit.
+`readWorkflow` keeps its name. Only names change, in the module, its test, its
+callers and `gates/ruleset/ruleset.test.ts`; the `describe` titles that name a
+function follow. There is no RED commit.
 
 This ticket approves the change of these names, and nothing else, in the files
 under `gates/` that import the module: in `dailyMutation/`, `dailyRun/`,
 `electronInstall/`, `pullRequestMutation/`, `pullRequestSandbox/`,
-`pullRequestWorkflow/`, `pushWorkflow/`, `ruleset/`, `secretScan/`,
-`test-support/withJobSteps/`, `verifyScripts/` and `workflows/`.
+`pullRequestWorkflow/`, `pushWorkflow/`, `secretScan/`,
+`test-support/withJobSteps/`, `verifyScripts/` and `workflows/`. It also
+approves `gates/ruleset/ruleset.test.ts`, which does not import the module:
+there, only its two local functions of the same names, `workflowFiles` and
+`jobCommands`, are renamed.
 
 ## Acceptance criteria
 
@@ -51,4 +54,8 @@ under `gates/` that import the module: in `dailyMutation/`, `dailyRun/`,
 - `gates/ruleset/ruleset.test.ts` does not import the module. It has its own
   copies of `workflowFiles` and `jobCommands`, renamed here to
   `listWorkflowFiles` and `readJobCommands`.
+- The owner confirmed the approval for `gates/ruleset/ruleset.test.ts` in the
+  review of PR 33, after the change was made.
+- `git diff origin/main...HEAD -- gates/ruleset/ruleset.test.ts` holds renames
+  only; no assertion changed.
 - The old names still left are the word "triggers" in three test titles.

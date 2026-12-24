@@ -20,9 +20,20 @@ import {
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { AccountsProvider, useAccounts } from '../useAccounts/useAccounts.tsx';
 import { AccountFormModal } from './AccountFormModal.tsx';
 
@@ -145,18 +156,10 @@ const CARD_GOAL = '150';
 const CARD_GOAL_CENTS = toCents(15_000);
 const UNPARSEABLE_GOAL = 'abc';
 
-// The Notifications region SnackbarHost renders, each Snackbar's close button,
-// and the error a rejected create shows there.
-const REGION = 'Notifications';
+// Each Snackbar's close button, and the error a rejected create shows in the
+// Notifications region.
 const DISMISS = 'Dismiss';
 const CREATE_ERROR = "Couldn't create the account";
-
-// Two other invented snackbars, shown beside the error: one without a key, one
-// under a key of its own.
-const OTHER_TITLE = 'Invented notice';
-const OTHER_KEYED_TITLE = 'Invented warning';
-const OTHER_KEY = 'invented-other';
-const SHOW_OTHERS = 'Show the other snackbars';
 
 // The error a rejected save of an edit shows, and the opener that shows the
 // notice and a rejected create's error, under its own key, beside it.
@@ -309,55 +312,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-// The Notifications region, and only one.
-function theRegion(canvasElement: HTMLElement): HTMLElement {
-  return within(canvasElement).getByRole('region', { name: REGION });
-}
-
-// The titles of the snackbars the region shows, from the top; null for a
-// snackbar with none of the known titles.
-function shownTitles(canvasElement: HTMLElement): (string | null)[] {
-  const known = [
-    CREATE_ERROR,
-    UPDATE_ERROR,
-    DELETE_ERROR,
-    OTHER_TITLE,
-    OTHER_KEYED_TITLE,
-  ];
-  return [
-    ...theRegion(canvasElement).querySelectorAll<HTMLElement>(
-      '[role="alert"], [role="status"]',
-    ),
-  ].map(
-    (snackbar) =>
-      known.find((title) => within(snackbar).queryByText(title) !== null) ??
-      null,
-  );
-}
-
-// The app's snackbar stack as AppSnackbars renders it: SnackbarHost with the
-// store's items, its close buttons dismissing from the store.
-function Notifications() {
-  const { items, dismiss } = useSnackbars();
-  return <SnackbarHost items={items} onDismiss={dismiss} />;
-}
-
-// A button that shows the two other snackbars.
-function OtherSnackbars() {
-  const { notify } = useSnackbars();
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        notify({ tone: 'info', title: OTHER_TITLE });
-        notify({ key: OTHER_KEY, tone: 'warning', title: OTHER_KEYED_TITLE });
-      }}
-    >
-      {SHOW_OTHERS}
-    </button>
-  );
 }
 
 // A button that shows two other snackbars beside a save's error: one without
@@ -1500,7 +1454,10 @@ export const Save: Story = {
       today: TODAY_ISO,
     };
     await expect(draftsSent(), 'one create with the draft').toEqual([draft]);
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -1662,15 +1619,16 @@ export const RejectedSave: Story = {
   play: async ({ args, canvasElement }) => {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
-    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar yet',
+    ).toEqual([]);
     await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
     await enterAndCreate(dialog);
 
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([CREATE_ERROR]);
-    });
+    await waitForSnackbars(canvasElement, [CREATE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'create-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -1687,32 +1645,40 @@ export const RejectedSave: Story = {
     await expect(theButton(dialog, CREATE)).toBeEnabled();
 
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'still shown').toEqual([
-      CREATE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'still shown',
+    ).toEqual([CREATE_ERROR]);
 
     await userEvent.click(theButton(dialog, CREATE));
     await waitForDrafts(2);
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
-      CREATE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'replaced, not added',
+    ).toEqual([CREATE_ERROR]);
 
     await userEvent.click(
-      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+      within(findNotifications(canvasElement)).getByRole('button', {
+        name: DISMISS,
+      }),
     );
-    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'dismissed',
+    ).toEqual([]);
     await expect(args.onClose).not.toHaveBeenCalled();
   },
 };
 
-// A rejected create, then a successful one: the success removes "Couldn't
-// create the account", and the other snackbars shown beside it stay.
+// A rejected create, then a successful one: the error takes the place of an
+// earlier one under its key, the success removes "Couldn't create the
+// account", and the other snackbars shown beside it stay.
 export const SaveAfterRejectedSave: Story = {
   render: (args) =>
     renderWithProviders(
       <>
-        <OtherSnackbars />
+        <OtherSnackbars earlierKey={CREATE_ERROR_KEY} />
         <AccountFormModal {...args} />
       </>,
     ),
@@ -1727,14 +1693,17 @@ export const SaveAfterRejectedSave: Story = {
     await userEvent.click(
       within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
     );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
     await enterAndCreate(dialog);
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([
-        OTHER_TITLE,
-        OTHER_KEYED_TITLE,
-        CREATE_ERROR,
-      ]);
-    });
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      CREATE_ERROR,
+    ]);
 
     // The next create succeeds.
     bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
@@ -1745,7 +1714,7 @@ export const SaveAfterRejectedSave: Story = {
     });
     await expect(draftsSent(), 'one successful create').toHaveLength(1);
     await expect(
-      shownTitles(canvasElement),
+      readTexts(findNotifications(canvasElement)),
       'the error gone, the others kept',
     ).toEqual([OTHER_TITLE, OTHER_KEYED_TITLE]);
   },
@@ -1787,7 +1756,10 @@ export const SecondPressWhilePending: Story = {
       goal: TYPED_GOAL,
     });
     await expect(args.onClose).not.toHaveBeenCalled();
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -1849,7 +1821,10 @@ export const EditSave: Story = {
       SPARKASSE_UPDATE,
     ]);
     await expect(draftsSent(), 'no accounts:create').toEqual([]);
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -1915,16 +1890,17 @@ export const EditRejectedSave: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const dialog = await findDialog(canvasElement, EDIT_TITLE);
-    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar yet',
+    ).toEqual([]);
     await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
     await editSparkasse(dialog);
     await userEvent.click(theButton(dialog, SAVE_CHANGES));
 
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([UPDATE_ERROR]);
-    });
+    await waitForSnackbars(canvasElement, [UPDATE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'update-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -1944,21 +1920,28 @@ export const EditRejectedSave: Story = {
     await expect(theButton(dialog, SAVE_CHANGES)).toBeEnabled();
 
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'still shown').toEqual([
-      UPDATE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'still shown',
+    ).toEqual([UPDATE_ERROR]);
 
     await userEvent.click(theButton(dialog, SAVE_CHANGES));
     await waitForUpdates(2);
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
-      UPDATE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'replaced, not added',
+    ).toEqual([UPDATE_ERROR]);
 
     await userEvent.click(
-      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+      within(findNotifications(canvasElement)).getByRole('button', {
+        name: DISMISS,
+      }),
     );
-    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'dismissed',
+    ).toEqual([]);
     await expect(args.onClose).not.toHaveBeenCalled();
   },
 };
@@ -1989,13 +1972,11 @@ export const EditSaveAfterRejectedSave: Story = {
     );
     await editSparkasse(dialog);
     await userEvent.click(theButton(dialog, SAVE_CHANGES));
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([
-        OTHER_TITLE,
-        CREATE_ERROR,
-        UPDATE_ERROR,
-      ]);
-    });
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      CREATE_ERROR,
+      UPDATE_ERROR,
+    ]);
 
     // The next save succeeds.
     bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
@@ -2008,7 +1989,7 @@ export const EditSaveAfterRejectedSave: Story = {
       SPARKASSE_UPDATE,
     ]);
     await expect(
-      shownTitles(canvasElement),
+      readTexts(findNotifications(canvasElement)),
       'the error gone, the others kept',
     ).toEqual([OTHER_TITLE, CREATE_ERROR]);
   },
@@ -2045,7 +2026,10 @@ export const EditSecondPressWhilePending: Story = {
       goal: EDITED_GOAL,
     });
     await expect(args.onClose).not.toHaveBeenCalled();
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -2468,7 +2452,10 @@ export const DeleteAccount: Story = {
     ]);
     await expect(updatesSent(), 'no accounts:update').toEqual([]);
     await expect(draftsSent(), 'no accounts:create').toEqual([]);
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 
@@ -2504,15 +2491,16 @@ export const RejectedDelete: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const dialog = await openTheConfirmation(canvasElement);
-    await expect(shownTitles(canvasElement), 'no snackbar yet').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar yet',
+    ).toEqual([]);
     const before = dialog.cloneNode(true);
     await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
 
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([DELETE_ERROR]);
-    });
+    await waitForSnackbars(canvasElement, [DELETE_ERROR]);
     await expect(
-      theRegion(canvasElement).isEqualNode(
+      findNotifications(canvasElement).isEqualNode(
         findReference(canvasElement, 'delete-error'),
       ),
       'the error snackbar, its title and a close button only',
@@ -2530,21 +2518,28 @@ export const RejectedDelete: Story = {
     await expect(theButton(dialog, DELETE_ACCOUNT)).toBeEnabled();
 
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'still shown').toEqual([
-      DELETE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'still shown',
+    ).toEqual([DELETE_ERROR]);
 
     await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
     await waitForDeletes(2);
     await pause(SETTLE_MS);
-    await expect(shownTitles(canvasElement), 'replaced, not added').toEqual([
-      DELETE_ERROR,
-    ]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'replaced, not added',
+    ).toEqual([DELETE_ERROR]);
 
     await userEvent.click(
-      within(theRegion(canvasElement)).getByRole('button', { name: DISMISS }),
+      within(findNotifications(canvasElement)).getByRole('button', {
+        name: DISMISS,
+      }),
     );
-    await expect(shownTitles(canvasElement), 'dismissed').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'dismissed',
+    ).toEqual([]);
     await expect(args.onDeleted).not.toHaveBeenCalled();
     await expect(args.onClose).not.toHaveBeenCalled();
   },
@@ -2576,13 +2571,11 @@ export const DeleteAfterRejectedDelete: Story = {
       within(canvasElement).getByRole('button', { name: SHOW_SAVE_ERRORS }),
     );
     await userEvent.click(theButton(dialog, DELETE_ACCOUNT));
-    await waitFor(async () => {
-      await expect(shownTitles(canvasElement)).toEqual([
-        CREATE_ERROR,
-        UPDATE_ERROR,
-        DELETE_ERROR,
-      ]);
-    });
+    await waitForSnackbars(canvasElement, [
+      CREATE_ERROR,
+      UPDATE_ERROR,
+      DELETE_ERROR,
+    ]);
 
     // The next delete succeeds.
     bridge = installFakeAccounts(SAMPLE_ACCOUNTS);
@@ -2596,7 +2589,7 @@ export const DeleteAfterRejectedDelete: Story = {
     ]);
     await expect(args.onDeleted).toHaveBeenCalledTimes(1);
     await expect(
-      shownTitles(canvasElement),
+      readTexts(findNotifications(canvasElement)),
       'the error gone, the others kept',
     ).toEqual([CREATE_ERROR, UPDATE_ERROR]);
   },
@@ -2627,7 +2620,10 @@ export const DeleteSecondPressWhilePending: Story = {
     );
     await expect(args.onDeleted).not.toHaveBeenCalled();
     await expect(args.onClose).not.toHaveBeenCalled();
-    await expect(shownTitles(canvasElement), 'no snackbar').toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 

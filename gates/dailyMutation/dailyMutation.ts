@@ -1,19 +1,14 @@
 import {
-  jobCommands,
-  stepIndex,
+  readJobCommands,
+  findStepIndex,
   type Workflow,
-  type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
+import { isGitleaksStep } from '../secretScan/secretScan.ts';
 
 const MUTATION_COMMANDS = ['npm ci', 'npm run test:mutation'];
 const MUTATION_REPORT_NAME = 'mutation-report';
 const MUTATION_REPORT_PATH = 'reports/mutation/mutation.html';
 const UPLOAD_ACTION = 'actions/upload-artifact';
-const GITLEAKS_ACTION = 'gitleaks/gitleaks-action';
-
-export function isGitleaksStep(step: WorkflowStep): boolean {
-  return (step.uses ?? '').startsWith(`${GITLEAKS_ACTION}@`);
-}
 
 // What the Daily run's mutation job lacks or holds beyond its wiring, one
 // line each: checkout at the default depth, setup-node from .nvmrc with the
@@ -34,14 +29,14 @@ export function findMutationWiringProblems(workflow: Workflow): string[] {
   }
 
   const steps = job.steps ?? [];
-  const checkout = stepIndex(steps, 'actions/checkout');
+  const checkout = findStepIndex(steps, 'actions/checkout');
   if (checkout !== 0) {
     problems.push('the mutation job does not start with a checkout');
   } else if (steps[checkout]?.with !== undefined) {
     problems.push('the mutation job does not check out at the default depth');
   }
 
-  const setupNode = stepIndex(steps, 'actions/setup-node');
+  const setupNode = findStepIndex(steps, 'actions/setup-node');
   if (setupNode === -1) {
     problems.push('the mutation job does not set up Node');
   } else {
@@ -65,7 +60,7 @@ export function findMutationWiringProblems(workflow: Workflow): string[] {
     problems.push('the mutation job does not run npm run test:mutation');
   }
 
-  const upload = stepIndex(steps, UPLOAD_ACTION);
+  const upload = findStepIndex(steps, UPLOAD_ACTION);
   if (upload === -1) {
     problems.push('the mutation job does not upload the mutation report');
   } else {
@@ -101,7 +96,7 @@ export function findMutationWiringProblems(workflow: Workflow): string[] {
   if (steps.some(isGitleaksStep)) {
     problems.push('the mutation job runs gitleaks');
   }
-  for (const command of jobCommands(workflow, 'mutation')) {
+  for (const command of readJobCommands(workflow, 'mutation')) {
     if (!MUTATION_COMMANDS.includes(command)) {
       problems.push(`the mutation job also runs ${command}`);
     }

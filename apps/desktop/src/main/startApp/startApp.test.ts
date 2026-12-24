@@ -19,6 +19,7 @@ import {
   it,
 } from 'vitest';
 import {
+  CASH_ROW,
   readCategoryRows,
   storeCategory,
 } from '../db/test-support/categoryRows/categoryRows.ts';
@@ -249,7 +250,7 @@ describe('startApp', () => {
 
     // The whole table once Invented Books is merged away.
     const ROWS_WITHOUT_BOOKS = [
-      { id: 'cash', name: 'Cash', colour: 10, kind: 'variable', built_in: 1 },
+      CASH_ROW,
       {
         id: 'cat-invented-garden',
         name: 'Invented Garden',

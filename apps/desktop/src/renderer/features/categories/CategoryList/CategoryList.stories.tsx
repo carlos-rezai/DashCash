@@ -14,10 +14,12 @@ import {
   SAMPLE_CATEGORIES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { CategoryList } from './CategoryList.tsx';
 
@@ -88,6 +90,8 @@ const TITLE_AFTER_CREATE = '18 categories';
 // The form Rename opens: its title and its button.
 const RENAME_TITLE = 'Rename category';
 const SAVE = 'Save';
+// The title of the error a refused save shows.
+const UPDATE_ERROR = "Couldn't save the changes";
 // The invented names a user gives a category, and the free colour picked for
 // it, --sb-cat-18, as the picker names it and as the swatch shows it.
 const NEW_NAME = 'Invented Animals';
@@ -567,6 +571,24 @@ async function saveRename(
   return form;
 }
 
+// Merges Pets away while the save its Rename form sent is held, then lets that
+// save go: the error shows, alone, and Pets does not come back under any name.
+async function expectRefusedOnceMerged(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  await mergeInto(canvasElement, PETS, GROCERIES);
+  bridge?.release('categories:update');
+
+  await waitForSnackbars(canvasElement, [UPDATE_ERROR]);
+  await waitTwoFrames();
+  await expect(
+    rowsOf(await findTable(canvasElement)).map((row) => row.name.textContent),
+    'every name but the merged one, in order',
+  ).toEqual(
+    SHOWN_SAMPLES.map(([name]) => name).filter((name) => name !== PETS),
+  );
+}
+
 // Closes the dialog with its Cancel.
 async function cancel(
   canvasElement: HTMLElement,
@@ -633,6 +655,20 @@ function renderList() {
         <Snackbar tone="error" title={READ_ERROR} />
       </div>
     </>
+  );
+}
+
+// The list with the app's snackbar stack beside it, for what a write shows.
+function renderWithNotifications() {
+  return (
+    <SnackbarsProvider>
+      <CategoriesProvider>
+        <Holder data-testid="holder" data-resting="">
+          <CategoryList />
+        </Holder>
+        <Notifications />
+      </CategoriesProvider>
+    </SnackbarsProvider>
   );
 }
 
@@ -1620,6 +1656,37 @@ export const LateSaveKeepsARenameOpenedOverIt: Story = {
 
     await expect(next, 'the next form still open').toBeInTheDocument();
     await expect(name, 'the typed name').toHaveValue(LATER_NAME);
+  },
+};
+
+// A category merged away while its rename is pending: the form goes with it, and
+// the rename, once finished, shows the error.
+export const LateRenameOfAMergedCategory: Story = {
+  beforeEach: holdWritesOn('categories:update'),
+  render: renderWithNotifications,
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    await saveRename(canvasElement, PETS);
+
+    await expectRefusedOnceMerged(canvasElement);
+  },
+};
+
+// The same for a new colour under the name it has.
+export const LateRecolourOfAMergedCategory: Story = {
+  beforeEach: holdWritesOn('categories:update'),
+  render: renderWithNotifications,
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    release(canvasElement);
+    const form = await openRename(canvasElement, PETS);
+    await userEvent.click(
+      within(form).getByRole('button', { name: FREE_COLOUR }),
+    );
+    await userEvent.click(within(form).getByRole('button', { name: SAVE }));
+
+    await expectRefusedOnceMerged(canvasElement);
   },
 };
 

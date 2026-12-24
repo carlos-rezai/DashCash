@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobCommands,
+  readJobCommands,
   readWorkflow,
-  triggers,
+  readTriggers,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 import { VERIFY_GATES } from '../test-support/verifyGates/verifyGates.ts';
@@ -27,7 +27,7 @@ function withoutTrigger(workflow: Workflow, event: string): Workflow {
   return {
     ...workflow,
     on: Object.fromEntries(
-      Object.entries(triggers(workflow)).filter(([name]) => name !== event),
+      Object.entries(readTriggers(workflow)).filter(([name]) => name !== event),
     ),
   };
 }
@@ -76,7 +76,7 @@ const dailyWorkflow = readWorkflow(ROOT, DAILY_WORKFLOW);
 
 describe('daily run', () => {
   it('triggers the daily workflow, Daily, only by the schedule 0 5 * * * and workflow_dispatch', () => {
-    const on = triggers(dailyWorkflow);
+    const on = readTriggers(dailyWorkflow);
 
     expect(dailyWorkflow.name).toBe('Daily');
     expect(Object.keys(on).sort()).toEqual(['schedule', 'workflow_dispatch']);
@@ -88,7 +88,7 @@ describe('daily run', () => {
   });
 
   it('runs npm ci, then npm run check:audit and npm run check:quarantine and no other gate of verify in the daily job', () => {
-    const commands = jobCommands(dailyWorkflow, 'daily');
+    const commands = readJobCommands(dailyWorkflow, 'daily');
 
     expect(commands).toEqual(DAILY_COMMANDS);
     for (const gate of VERIFY_GATES.filter(

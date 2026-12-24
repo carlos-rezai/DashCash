@@ -1,15 +1,16 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobCommands,
-  jobSteps,
+  readJobCommands,
+  readJobSteps,
   readWorkflow,
   type Workflow,
   type WorkflowJob,
   type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
+import { isGitleaksStep } from '../secretScan/secretScan.ts';
 import { withJobSteps } from '../test-support/withJobSteps/withJobSteps.ts';
-import { findMutationWiringProblems, isGitleaksStep } from './dailyMutation.ts';
+import { findMutationWiringProblems } from './dailyMutation.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const DAILY_WORKFLOW = 'daily.yml';
@@ -99,7 +100,7 @@ function withMutationStepAfter(
 
 // The daily job's own gitleaks step, copied as it is.
 function dailyGitleaksStep(workflow: Workflow): WorkflowStep {
-  return jobSteps(workflow, 'daily').find(isGitleaksStep) ?? {};
+  return readJobSteps(workflow, 'daily').find(isGitleaksStep) ?? {};
 }
 
 const dailyWorkflow = readWorkflow(ROOT, DAILY_WORKFLOW);
@@ -114,7 +115,7 @@ describe('daily mutation', () => {
   });
 
   it('runs checkout, setup-node, npm ci, npm run test:mutation, then the upload of the mutation report in the mutation job', () => {
-    const steps = jobSteps(dailyWorkflow, 'mutation');
+    const steps = readJobSteps(dailyWorkflow, 'mutation');
     const kinds = steps.map(
       (step) => step.run ?? (step.uses ?? '').split('@')[0],
     );
@@ -139,7 +140,9 @@ describe('daily mutation', () => {
   });
 
   it('runs exactly npm ci, then npm run test:mutation in the mutation job', () => {
-    expect(jobCommands(dailyWorkflow, 'mutation')).toEqual(MUTATION_COMMANDS);
+    expect(readJobCommands(dailyWorkflow, 'mutation')).toEqual(
+      MUTATION_COMMANDS,
+    );
   });
 
   it('finds nothing missing from the mutation wiring', () => {

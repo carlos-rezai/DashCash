@@ -4,6 +4,7 @@ import styled from 'styled-components';
 import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { Icon } from '../../primitives/Icon/Icon.tsx';
 import { Tag, type TagTone } from '../../primitives/Tag/Tag.tsx';
+import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
@@ -192,14 +193,6 @@ function release(canvasElement: HTMLElement): void {
   theFrame(canvasElement).removeAttribute('data-resting');
 }
 
-function theReference(canvasElement: HTMLElement, id: string): Element {
-  const part = within(canvasElement).getByTestId(id).firstElementChild;
-  if (part === null) {
-    throw new Error(`no reference ${id}`);
-  }
-  return part;
-}
-
 // The header: the button that holds the title.
 function theHeader(element: HTMLElement, title: string): HTMLElement {
   const header = within(element).getByText(title).closest('button');
@@ -327,7 +320,7 @@ async function expectChevron(
 ): Promise<void> {
   const { svg, turner } = theChevron(header);
   await expect(
-    svg.isEqualNode(theReference(canvasElement, 'reference-chevron')),
+    svg.isEqualNode(findReference(canvasElement, 'reference-chevron')),
     'the 16 px chevronRight',
   ).toBe(true);
   await expect(getComputedStyle(svg).color, 'chevron colour').toBe(
@@ -388,7 +381,7 @@ async function expectTag(
 ): Promise<void> {
   const frame = partHolding(header, within(header).getByText(tag));
   await expect(
-    frame.isEqualNode(theReference(canvasElement, 'reference-tag')),
+    frame.isEqualNode(findReference(canvasElement, 'reference-tag')),
     'the Tag',
   ).toBe(true);
   await expect(
@@ -461,7 +454,7 @@ export const Closed: Story = {
       box(theSection(header)).bottom - box(header).bottom,
       'only the line below the header',
     ).toBeCloseTo(BORDER, 1);
-    const emptyTag = theReference(canvasElement, 'reference-tag');
+    const emptyTag = findReference(canvasElement, 'reference-tag');
     await expect(
       [...header.children].some((part) => part.isEqualNode(emptyTag)),
       'no tag',
@@ -533,7 +526,7 @@ export const EmptyTagAndMeta: Story = {
       TITLE,
     );
     await expect(header.textContent, 'text').toBe(TITLE);
-    const emptyTag = theReference(canvasElement, 'reference-tag');
+    const emptyTag = findReference(canvasElement, 'reference-tag');
     await expect(
       [...header.children].some((part) => part.isEqualNode(emptyTag)),
       'no tag',

@@ -1,11 +1,16 @@
 import {
-  jobSteps,
-  stepIndex,
+  readJobSteps,
+  findStepIndex,
   type Workflow,
+  type WorkflowStep,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
 const GITLEAKS_ACTION = 'gitleaks/gitleaks-action';
 const WORKFLOW_TOKEN = '${{ secrets.GITHUB_TOKEN }}';
+
+export function isGitleaksStep(step: WorkflowStep): boolean {
+  return (step.uses ?? '').startsWith(`${GITLEAKS_ACTION}@`);
+}
 
 // What a job lacks in its Secret scan wiring, one line each: the gitleaks
 // step right after the checkout and before setup-node, with comments off and
@@ -14,15 +19,15 @@ export function findSecretScanProblems(
   workflow: Workflow,
   job: string,
 ): string[] {
-  const steps = jobSteps(workflow, job);
-  const gitleaks = stepIndex(steps, GITLEAKS_ACTION);
+  const steps = readJobSteps(workflow, job);
+  const gitleaks = findStepIndex(steps, GITLEAKS_ACTION);
   if (gitleaks === -1) {
     return [`the ${job} job does not run gitleaks`];
   }
 
   const problems: string[] = [];
-  const checkout = stepIndex(steps, 'actions/checkout');
-  const setupNode = stepIndex(steps, 'actions/setup-node');
+  const checkout = findStepIndex(steps, 'actions/checkout');
+  const setupNode = findStepIndex(steps, 'actions/setup-node');
   if (checkout === -1 || gitleaks !== checkout + 1) {
     problems.push(`the ${job} job does not run gitleaks right after checkout`);
   }

@@ -7,6 +7,7 @@ import { Amount } from '../../primitives/Amount/Amount.tsx';
 import { Icon, type IconName } from '../../primitives/Icon/Icon.tsx';
 import { Swatch } from '../../primitives/Swatch/Swatch.tsx';
 import { Tag, type TagTone } from '../../primitives/Tag/Tag.tsx';
+import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../test-support/readHoveredStyle/readHoveredStyle.ts';
@@ -631,14 +632,6 @@ function theTable(element: HTMLElement): HTMLTableElement {
   return table;
 }
 
-function theReference(canvasElement: HTMLElement, id: string): Element {
-  const part = within(canvasElement).getByTestId(id).firstElementChild;
-  if (part === null) {
-    throw new Error(`no reference ${id}`);
-  }
-  return part;
-}
-
 function hasReference(canvasElement: HTMLElement, id: string): boolean {
   return within(canvasElement).queryByTestId(id) !== null;
 }
@@ -839,7 +832,7 @@ async function expectHeaders(
     await expect(labelStyle.columnGap, 'dot gap').toBe(`${String(DOT_GAP)}px`);
     const dotId = referenceId('dot', index);
     const dot = hasReference(canvasElement, dotId)
-      ? partMatching(header, theReference(canvasElement, dotId))
+      ? partMatching(header, findReference(canvasElement, dotId))
       : undefined;
     if (column.color === undefined) {
       await expect(
@@ -925,7 +918,7 @@ async function expectYearRow(
 
   const { svg, turner } = theChevron(row);
   await expect(
-    svg.isEqualNode(theReference(canvasElement, 'reference-chevron')),
+    svg.isEqualNode(findReference(canvasElement, 'reference-chevron')),
     'the 16 px chevronRight',
   ).toBe(true);
   await expect(getComputedStyle(svg).color, 'chevron colour').toBe(
@@ -968,7 +961,7 @@ async function expectYearRow(
   if (year.tag === undefined) {
     await expect(holder.children.length, 'no tag').toBe(2);
   } else {
-    const tag = partMatching(first, theReference(canvasElement, tagId));
+    const tag = partMatching(first, findReference(canvasElement, tagId));
     await expect(tag, `the tag of ${year.label}`).toBeDefined();
     if (tag !== undefined) {
       await expect(box(tag).left - box(label).right, 'tag gap').toBeCloseTo(
@@ -1017,7 +1010,7 @@ async function expectCells(
     const id = referenceId(...idParts, 'cell', index);
     if (data.type === 'amount') {
       await expect(
-        holdsOnly(element, theReference(canvasElement, id)),
+        holdsOnly(element, findReference(canvasElement, id)),
         `${name} shows its Amount`,
       ).toBe(true);
     } else if (data.type === 'icon') {
@@ -1027,7 +1020,7 @@ async function expectCells(
       }
       await expect(element.children.length, `${name} one holder`).toBe(1);
       await expect(
-        holdsOnly(holder, theReference(canvasElement, id)),
+        holdsOnly(holder, findReference(canvasElement, id)),
         `${name} shows its Icon`,
       ).toBe(true);
       const holderStyle = getComputedStyle(holder);
@@ -1110,7 +1103,7 @@ async function expectMonthRow(
   } else {
     const tag = partMatching(
       first,
-      theReference(canvasElement, referenceId(year.key, rowIndex, 'tag')),
+      findReference(canvasElement, referenceId(year.key, rowIndex, 'tag')),
     );
     await expect(tag, `the tag of ${data.label}`).toBeDefined();
     if (tag !== undefined) {

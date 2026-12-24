@@ -45,10 +45,3 @@ export const AlertIcon = styled.span`
 export const Warning = styled.span`
   text-wrap: pretty;
 `;
-
-// The confirmation's buttons at the right, with no padding above them.
-export const ConfirmActions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.space.space2};
-`;

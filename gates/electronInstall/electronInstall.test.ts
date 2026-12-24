@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobsRunning,
+  findJobsRunning,
   readWorkflow,
-  workflowFiles,
+  listWorkflowFiles,
   type Workflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 import { findElectronInstallProblems } from './electronInstall.ts';
@@ -29,7 +29,7 @@ function readScripts(): Scripts {
 
 function readWorkflows(): Workflows {
   return Object.fromEntries(
-    workflowFiles(ROOT).map((file) => [file, readWorkflow(ROOT, file)]),
+    listWorkflowFiles(ROOT).map((file) => [file, readWorkflow(ROOT, file)]),
   );
 }
 
@@ -94,7 +94,7 @@ describe('electron install', () => {
   });
 
   it('no workflow step runs install-electron', () => {
-    expect(jobsRunning(ROOT, INSTALL_ELECTRON)).toEqual([]);
+    expect(findJobsRunning(ROOT, INSTALL_ELECTRON)).toEqual([]);
   });
 
   it('finds nothing in a sound sample configuration', () => {
@@ -218,6 +218,43 @@ describe('electron install', () => {
         SOUND_SCRIPTS,
         SOUND_WORKFLOWS,
         'ignore-scripts=false\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([['ignore-scripts="true"\n'], ['ignore-scripts\n']])(
+    'names a setting in .npmrc that npm reads as ignore-scripts=true, %j',
+    (npmrc) => {
+      expect(
+        findElectronInstallProblems(SOUND_SCRIPTS, SOUND_WORKFLOWS, npmrc),
+      ).toEqual([
+        '.npmrc sets ignore-scripts=true, so npm ci skips postinstall',
+      ]);
+    },
+  );
+
+  // The first line of the first text is no section header to npm, and the
+  // second text is "false" with its quotes, which npm takes as on.
+  it.each([
+    ['[s] # note\nignore-scripts=true\n'],
+    ['ignore-scripts="false" # note\n'],
+  ])(
+    'names a setting in .npmrc that makes npm skip install scripts, %j',
+    (npmrc) => {
+      expect(
+        findElectronInstallProblems(SOUND_SCRIPTS, SOUND_WORKFLOWS, npmrc),
+      ).toEqual([
+        '.npmrc sets ignore-scripts=true, so npm ci skips postinstall',
+      ]);
+    },
+  );
+
+  it('finds nothing when a later line of .npmrc sets ignore-scripts to false', () => {
+    expect(
+      findElectronInstallProblems(
+        SOUND_SCRIPTS,
+        SOUND_WORKFLOWS,
+        'ignore-scripts=true\nignore-scripts=false\n',
       ),
     ).toEqual([]);
   });

@@ -16,7 +16,8 @@ import { updateCategory } from './updateCategory.ts';
 // Renaming and recolouring a stored Category (13 design log Q12, Q14, Q16) in
 // an in-memory Database with the committed Migrations: a request that fails
 // isCategoryUpdate throws and writes nothing; otherwise the name and the
-// colour are stored, never the kind. An unknown id changes nothing.
+// colour are stored, never the kind. An unknown id is refused: it throws and
+// writes nothing.
 
 let db: DatabaseSync;
 
@@ -106,10 +107,10 @@ describe('updateCategory', () => {
     { case: 'an unknown id', id: 'cat-invented-unknown' },
     { case: 'an empty id', id: '' },
     { case: 'an id in other case', id: 'CASH' },
-  ])('changes nothing and succeeds for $case', ({ id }) => {
+  ])('refuses $case: it throws and writes nothing', ({ id }) => {
     expect(() => {
       updateCategory(db, { ...COMICS_UPDATE, id });
-    }).not.toThrow();
+    }).toThrow('Refused categories:update: no such category');
 
     expect(readCategoryRows(db)).toStrictEqual([
       CASH_ROW,

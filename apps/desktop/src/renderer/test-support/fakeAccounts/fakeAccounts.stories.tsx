@@ -315,6 +315,21 @@ export const ReplacesAnUpdatedAccount: Story = {
   },
 };
 
+// accounts:update rejects for an id that names no account, as main refuses it,
+// and the next accounts:list answers as before.
+export const RefusesAnUpdateOfAnUnknownAccount: Story = {
+  play: async () => {
+    installFakeAccounts(ACCOUNTS);
+
+    await expect(
+      bridge().invoke('accounts:update', { ...CARD_UPDATE, id: 'a101' }),
+    ).rejects.toThrow();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual(
+      EXPECTED_ACCOUNTS,
+    );
+  },
+};
+
 // accounts:delete removes the account its id names, the others keep their
 // places, and the Visa Card settled from it keeps no Settlement account; the
 // next accounts:list answers so.

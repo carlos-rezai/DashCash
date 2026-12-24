@@ -434,6 +434,124 @@ export const InHiddenContainer: Story = {
   },
 };
 
+// Loads the font the button is set in, so that a width read afterwards is its
+// final one.
+async function loadFontOf(button: HTMLElement): Promise<void> {
+  await document.fonts.load(getComputedStyle(button).font);
+}
+
+// The button is as wide as its text, measured in place, and the given room
+// beside it: both paddings and borders, and a right icon with its gap.
+async function expectWidthBesideText(
+  button: HTMLElement,
+  room: number,
+): Promise<void> {
+  await loadFontOf(button);
+  await expect(
+    button.getBoundingClientRect().width - textBox(button).width,
+    'room beside the text',
+  ).toBeCloseTo(room, 1);
+}
+
+// The 1 px border and the padding of Button.dc.html, on both sides.
+const EDGES_MD = 2 * (1 + 14);
+const EDGES_SM = 2 * (1 + 10);
+// The gap of .btn in the prototype's styles.css.
+const GAP = 6;
+
+// A button that is not passed `loading` keeps no room for a Loader: it is as
+// wide as the prototype's. It still says that it is not busy.
+export const LabelOnlyWidth: Story = {
+  args: { label: 'Export CSV' },
+  play: async ({ canvasElement }) => {
+    const button = theButton(canvasElement, 'Export CSV');
+    await expect(button).toHaveAttribute('aria-busy', 'false');
+    await expectWidthBesideText(button, EDGES_MD);
+  },
+};
+
+export const LabelOnlyWidthSmall: Story = {
+  args: { size: 'sm', label: 'Export CSV' },
+  play: async ({ canvasElement }) => {
+    const button = theButton(canvasElement, 'Export CSV');
+    await expectWidthBesideText(button, EDGES_SM);
+  },
+};
+
+// A right icon adds its size and one gap, nothing more.
+export const RightIconWidth: Story = {
+  args: { label: 'Next', iconRight: 'arrowRight' },
+  play: async ({ canvasElement }) => {
+    const button = theButton(canvasElement, 'Next');
+    await expectWidthBesideText(button, EDGES_MD + GAP + 16);
+  },
+};
+
+export const RightIconWidthSmall: Story = {
+  args: { size: 'sm', label: 'Next', iconRight: 'arrowRight' },
+  play: async ({ canvasElement }) => {
+    const button = theButton(canvasElement, 'Next');
+    await expectWidthBesideText(button, EDGES_SM + GAP + 14);
+  },
+};
+
+// Pairs of the same button, not loading and loading: without and with an icon,
+// each with a loading label wider and one narrower than the label.
+const PAIRS: ComponentProps<typeof Button>[] = [
+  { label: 'Import CSV', loadingLabel: 'Importing the file…' },
+  { label: 'Delete this account', loadingLabel: 'Deleting…' },
+  { label: 'Import CSV', loadingLabel: 'Importing the file…', icon: 'upload' },
+  { label: 'Delete this account', loadingLabel: 'Deleting…', icon: 'trash' },
+];
+
+function renderPairs(args: ComponentProps<typeof Button>) {
+  return (
+    <>
+      {PAIRS.map((pair) => (
+        <div key={`${pair.label ?? ''} ${pair.icon ?? ''}`}>
+          <Button {...args} {...pair} loading={false} />
+          <Button {...args} {...pair} loading />
+        </div>
+      ))}
+    </>
+  );
+}
+
+async function expectPairsOfOneWidth(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  const buttons = within(canvasElement).getAllByRole('button');
+  for (const [index, pair] of PAIRS.entries()) {
+    const idle = buttons[2 * index];
+    const busy = buttons[2 * index + 1];
+    if (idle === undefined || busy === undefined) {
+      throw new Error('no pair of buttons');
+    }
+    await loadFontOf(idle);
+    await expect(
+      idle.getBoundingClientRect().width,
+      `${pair.label ?? ''}, icon ${pair.icon ?? 'none'}: width before loading`,
+    ).toBeCloseTo(busy.getBoundingClientRect().width, 1);
+  }
+}
+
+// A button that is passed `loading` has one width, whether it loads or not.
+export const LoadingWidth: Story = {
+  args: {},
+  render: renderPairs,
+  play: async ({ canvasElement }) => {
+    await expectPairsOfOneWidth(canvasElement);
+  },
+};
+
+export const LoadingWidthSmall: Story = {
+  args: { size: 'sm' },
+  render: renderPairs,
+  play: async ({ canvasElement }) => {
+    await expectPairsOfOneWidth(canvasElement);
+  },
+};
+
 // A button with an icon and one without, neither loading yet, and a plain
 // control that starts both.
 function StartsLoading(args: ComponentProps<typeof Button>) {

@@ -1,5 +1,5 @@
 import {
-  jobSteps,
+  readJobSteps,
   type Workflow,
   type WorkflowStep,
 } from '../../../scripts/readWorkflow/readWorkflow.ts';
@@ -16,7 +16,7 @@ export function withJobSteps(
       ...workflow.jobs,
       [job]: {
         ...workflow.jobs?.[job],
-        steps: change(jobSteps(workflow, job)),
+        steps: change(readJobSteps(workflow, job)),
       },
     },
   };

@@ -47,6 +47,14 @@ export default {
       to: { couldNotResolve: true },
     },
     {
+      name: 'no-circular',
+      comment:
+        'No module imports itself back, directly or through others, type-only imports included.',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
       name: 'domain-imports-nothing-outside',
       comment:
         'packages/domain imports nothing outside itself: no other workspace, npm package or Node built-in.',

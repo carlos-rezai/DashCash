@@ -506,6 +506,162 @@ describe('findCoverageViolations', () => {
   });
 });
 
+const SCRIPT = 'scripts/sample/sample.ts';
+const ENTRY_START = 'if (import.meta.main) {';
+
+// The lines of an entry block with the given body.
+function entryBlock(...body: string[]): string[] {
+  return [ENTRY_START, ...body, '}'];
+}
+
+// Judges one file whose every line is changed and coverable and never runs,
+// at a threshold of 100: whatever counts is named as not covered.
+function judgeUncovered(
+  source: readonly string[],
+  { path = SCRIPT, lineEnd = '\n' } = {},
+): ReturnType<typeof findCoverageViolations> {
+  return findCoverageViolations(
+    changed({ [path]: lineRange(1, source.length) }),
+    [report({ [path]: linesWithHits(1, source.length, 0) }), EMPTY_REPORT],
+    100,
+    new Map([[path, source.map((line) => line + lineEnd).join('')]]),
+  );
+}
+
+// The violations when `count` lines count, none is covered, and the file's
+// reason names them as `lines`.
+function noneCovered(
+  count: number,
+  lines: string,
+  path = SCRIPT,
+): ReturnType<typeof findCoverageViolations> {
+  return [
+    {
+      subject: 'changed lines',
+      reason: `0 of ${String(count)} covered (0 %), below the threshold of 100 %`,
+    },
+    { subject: path, reason: `lines ${lines} not covered` },
+  ];
+}
+
+describe('findCoverageViolations on an entry block', () => {
+  it.each([
+    ['one line', ['  run();']],
+    ['three lines', ['  first();', '  second();', '  third();']],
+    [
+      'three lines, a comment and a blank one among them',
+      ['  // Runs the gate.', '', '  run();'],
+    ],
+    [
+      'three lines, the last a closing brace with indentation',
+      ['  if (ready) {', '    run();', '  }'],
+    ],
+  ])('leaves out a block with a body of %s', (_, body) => {
+    expect(judgeUncovered(entryBlock(...body))).toEqual([]);
+  });
+
+  it('leaves out the block of a file with CRLF line ends', () => {
+    expect(
+      judgeUncovered(entryBlock('  first();', '  second();', '  third();'), {
+        lineEnd: '\r\n',
+      }),
+    ).toEqual([]);
+  });
+
+  it('counts the uncovered lines right before and right after the block', () => {
+    const source = [
+      'const first = 1;',
+      'const before = 2;',
+      ...entryBlock('  run();'),
+      'const after = 6;',
+      'const last = 7;',
+    ];
+
+    expect(judgeUncovered(source)).toEqual(noneCovered(4, '1–2, 6–7'));
+  });
+
+  it('leaves out a changed line of the block when the rest of the block is unchanged', () => {
+    const source = entryBlock('  first();', '  second();', '  third();');
+
+    expect(
+      findCoverageViolations(
+        changed({ [SCRIPT]: [3] }),
+        [report({ [SCRIPT]: linesWithHits(1, 5, 0) }), EMPTY_REPORT],
+        100,
+        new Map([[SCRIPT, `${source.join('\n')}\n`]]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not count a line of the block as covered either', () => {
+    const source = ['const before = 1;', ...entryBlock('  run();')];
+
+    expect(
+      findCoverageViolations(
+        changed({ [SCRIPT]: lineRange(1, 4) }),
+        [
+          report({ [SCRIPT]: { 1: 0, ...linesWithHits(2, 4, 1) } }),
+          EMPTY_REPORT,
+        ],
+        75,
+        new Map([[SCRIPT, `${source.join('\n')}\n`]]),
+      ),
+    ).toEqual([
+      {
+        subject: 'changed lines',
+        reason: '0 of 1 covered (0 %), below the threshold of 75 %',
+      },
+      { subject: SCRIPT, reason: 'lines 1 not covered' },
+    ]);
+  });
+
+  it.each([
+    ['four lines', ['  first();', '  second();', '  third();', '  fourth();']],
+    [
+      'four lines, a comment and a blank one among them',
+      ['  // Runs the gate.', '', '  first();', '  second();'],
+    ],
+  ])('counts a block with a body of %s in full', (_, body) => {
+    expect(judgeUncovered(entryBlock(...body))).toEqual(noneCovered(6, '1–6'));
+  });
+
+  it.each([
+    'gates/sample/sample.ts',
+    'packages/sample/src/sum/sum.ts',
+    'apps/desktop/scripts/sample/sample.ts',
+  ])('counts a block outside scripts/: %s', (path) => {
+    expect(judgeUncovered(entryBlock('  run();'), { path })).toEqual(
+      noneCovered(3, '1–3', path),
+    );
+  });
+
+  it.each([
+    ['with indentation', `  ${ENTRY_START}`],
+    ['in a comment', `// ${ENTRY_START}`],
+    ['with a comment behind it', `${ENTRY_START} // entry`],
+    ['with a space behind it', `${ENTRY_START} `],
+    ['with a longer condition', 'if (import.meta.main && ready) {'],
+    ['with the opposite condition', 'if (!import.meta.main) {'],
+  ])('starts no block at a line %s', (_, start) => {
+    expect(judgeUncovered([start, '  run();', '}'])).toEqual(
+      noneCovered(3, '1–3'),
+    );
+  });
+
+  it.each([
+    ['nothing', []],
+    ['a brace with indentation', ['  }']],
+    ['a brace with a comment behind it', ['} // entry']],
+    ['a brace with a space behind it', ['} ']],
+  ])('counts a block closed by %s', (_, close) => {
+    const source = [ENTRY_START, '  run();', ...close];
+
+    expect(judgeUncovered(source)).toEqual(
+      noneCovered(source.length, `1–${String(source.length)}`),
+    );
+  });
+});
+
 // The include and exclude patterns of a coverage config.
 type CoveragePatterns = { include?: unknown; exclude?: unknown };
 
@@ -878,8 +1034,74 @@ describe('check:coverage', { timeout: 30_000 }, () => {
     ]);
   });
 
+  // A script whose entry block has the given body.
+  function scriptText(...body: string[]): string {
+    return `${['const ready = true;', ...entryBlock(...body)].join('\n')}\n`;
+  }
+
+  // The script at the merge base with one text, in the working tree with
+  // another; its report counts a hit on line 1 only.
+  function changeScript(base: string, current: string): void {
+    commitFiles(tree, 'add a script', { [SCRIPT]: base });
+    setOriginMain(tree);
+    writeTreeFile(tree, SCRIPT, current);
+    const last = current.split('\n').length - 1;
+    writeReports({ [SCRIPT]: { 1: 1, ...linesWithHits(2, last, 0) } });
+  }
+
+  it('exits 0 without output for a changed line in a thin entry block', () => {
+    changeScript(
+      scriptText('  first();', '  second();', '  third();'),
+      scriptText('  first();', '  changed();', '  third();'),
+    );
+
+    const result = run();
+
+    expect(result.status, result.lines.join('\n')).toBe(0);
+    expect(result.stdout).toBe('');
+    expect(result.lines).toEqual([]);
+  });
+
+  it('exits 1 for a changed line in a long entry block', () => {
+    changeScript(
+      scriptText('  first();', '  second();', '  third();', '  fourth();'),
+      scriptText('  first();', '  changed();', '  third();', '  fourth();'),
+    );
+
+    const result = run();
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.lines).toEqual([
+      'changed lines: 0 of 1 covered (0 %), below the threshold of 80 %',
+      `${SCRIPT}: lines 4 not covered`,
+    ]);
+  });
+
   // The same checks run in this process, so the coverage reports see the entry.
   describe('checkCoverage in this process', () => {
+    it('leaves out the thin entry block of an untracked script, and nothing else in it', () => {
+      writeTreeFile(tree, SCRIPT, scriptText('  run();'));
+      writeReports({ [SCRIPT]: linesWithHits(1, 4, 0) });
+
+      expect(checkCoverage(tree)).toEqual([
+        {
+          subject: 'changed lines',
+          reason: '0 of 1 covered (0 %), below the threshold of 80 %',
+        },
+        { subject: SCRIPT, reason: 'lines 1 not covered' },
+      ]);
+    });
+
+    it('returns a script no report lists when only its thin entry block changed', () => {
+      changeScript(scriptText('  run();'), scriptText('  changed();'));
+      writeReports({});
+
+      expect(checkCoverage(tree)).toEqual([
+        { subject: SCRIPT, reason: NOT_MEASURED },
+      ]);
+    });
+
     it('returns the violations below the threshold, with an untracked file counted whole', () => {
       const fresh = 'packages/sample/src/fresh/fresh.ts';
       changeSum();

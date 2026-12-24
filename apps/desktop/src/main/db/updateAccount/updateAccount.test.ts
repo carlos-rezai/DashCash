@@ -17,7 +17,7 @@ import { updateAccount } from './updateAccount.ts';
 // the name, type, Goal and Settlement account are stored, and a changed
 // balance adds one Balance correction dated Today of the difference to the
 // Balance today, none when it is 0. The Anchor and Anchor day stay; an
-// unknown id changes nothing and succeeds.
+// unknown id is refused: it throws and writes nothing.
 
 let db: DatabaseSync;
 
@@ -180,7 +180,7 @@ describe('updateAccount', () => {
     ]);
   });
 
-  it('changes nothing and succeeds for an id that names no account', () => {
+  it('refuses an id that names no account: it throws and writes nothing', () => {
     storeAccount(db, 'acc-invented-a', 'Invented A');
     const before = readAccountRows(db);
 
@@ -190,7 +190,7 @@ describe('updateAccount', () => {
         id: 'acc-invented-unknown',
         balanceToday: 164_720,
       });
-    }).not.toThrow();
+    }).toThrow('Refused accounts:update: no such account');
     expect(readAccountRows(db)).toStrictEqual(before);
   });
 

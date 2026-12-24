@@ -35,14 +35,14 @@ export function readWorkflow(root: string, file: string): Workflow {
   return (parse(readFileSync(path, 'utf8')) ?? {}) as Workflow;
 }
 
-export function workflowFiles(root: string): string[] {
+export function listWorkflowFiles(root: string): string[] {
   return readdirSync(join(root, WORKFLOWS_FOLDER))
     .filter((file) => /\.ya?ml$/.test(file))
     .sort();
 }
 
 // The events a workflow runs on, as written under its `on:` key.
-export function triggers(workflow: Workflow): Record<string, unknown> {
+export function readTriggers(workflow: Workflow): Record<string, unknown> {
   const { on } = workflow;
   if (typeof on === 'string') {
     return { [on]: null };
@@ -57,16 +57,16 @@ export function triggers(workflow: Workflow): Record<string, unknown> {
     : {};
 }
 
-export function jobSteps(workflow: Workflow, job: string): WorkflowStep[] {
+export function readJobSteps(workflow: Workflow, job: string): WorkflowStep[] {
   return workflow.jobs?.[job]?.steps ?? [];
 }
 
-export function stepIndex(steps: WorkflowStep[], action: string): number {
+export function findStepIndex(steps: WorkflowStep[], action: string): number {
   return steps.findIndex((step) => (step.uses ?? '').startsWith(`${action}@`));
 }
 
-export function jobCommands(workflow: Workflow, job: string): string[] {
-  return jobSteps(workflow, job).flatMap((step) =>
+export function readJobCommands(workflow: Workflow, job: string): string[] {
+  return readJobSteps(workflow, job).flatMap((step) =>
     (step.run ?? '')
       .split('\n')
       .map((command) => command.trim())
@@ -74,17 +74,19 @@ export function jobCommands(workflow: Workflow, job: string): string[] {
   );
 }
 
-export function chainedCommands(script: string | undefined): string[] {
+export function splitChainedCommands(script: string | undefined): string[] {
   return (script ?? '').split('&&').map((command) => command.trim());
 }
 
 // The workflow files and jobs whose commands hold `text`, as `file: job`.
-export function jobsRunning(root: string, text: string): string[] {
-  return workflowFiles(root).flatMap((file) => {
+export function findJobsRunning(root: string, text: string): string[] {
+  return listWorkflowFiles(root).flatMap((file) => {
     const workflow = readWorkflow(root, file);
     return Object.keys(workflow.jobs ?? {})
       .filter((job) =>
-        jobCommands(workflow, job).some((command) => command.includes(text)),
+        readJobCommands(workflow, job).some((command) =>
+          command.includes(text),
+        ),
       )
       .map((job) => `${file}: ${job}`);
   });

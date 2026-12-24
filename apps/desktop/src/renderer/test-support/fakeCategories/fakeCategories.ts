@@ -77,10 +77,10 @@ const FIRST_CREATED_ID = 101;
 // answers categories:list with a copy, in order, categories:create by
 // appending the category (not built in, both counts 0) with the ids c101, c102
 // and so on, categories:update by replacing the name and the colour of the
-// category in its place (an unknown id changes nothing), and categories:merge
-// by removing the category and adding its two counts to the Replacement
-// category (an unknown id on either side changes nothing). The next
-// categories:list returns the changes.
+// category in its place (it rejects for an id that names no category, as main
+// refuses it), and categories:merge by removing the category and adding its two
+// counts to the Replacement category (an unknown id on either side changes
+// nothing). The next categories:list returns the changes.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
@@ -105,10 +105,11 @@ export function installFakeCategories(
     },
     'categories:update': (request) => {
       const category = store.find(({ id }) => id === request.id);
-      if (category !== undefined) {
-        category.name = request.name;
-        category.colour = request.colour;
+      if (category === undefined) {
+        throw new Error('Refused categories:update: no such category');
       }
+      category.name = request.name;
+      category.colour = request.colour;
       return undefined;
     },
     'categories:merge': (request) => {

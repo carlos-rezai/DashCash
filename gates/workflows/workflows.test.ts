@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  jobSteps,
+  readJobSteps,
   readWorkflow,
-  stepIndex,
-  triggers,
-  workflowFiles,
+  findStepIndex,
+  readTriggers,
+  listWorkflowFiles,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -22,9 +22,9 @@ describe('workflows', () => {
   ] as const)(
     'checks out full history, then sets up Node from .nvmrc with the npm cache, before npm ci in the %s job',
     (job, workflow) => {
-      const steps = jobSteps(workflow, job);
-      const checkout = stepIndex(steps, 'actions/checkout');
-      const setupNode = stepIndex(steps, 'actions/setup-node');
+      const steps = readJobSteps(workflow, job);
+      const checkout = findStepIndex(steps, 'actions/checkout');
+      const setupNode = findStepIndex(steps, 'actions/setup-node');
       const npmCi = steps.findIndex((step) => step.run === 'npm ci');
 
       expect(checkout).toBe(0);
@@ -37,7 +37,7 @@ describe('workflows', () => {
   );
 
   it('keeps every job of every workflow free of if:', () => {
-    const conditionalJobs = workflowFiles(ROOT).flatMap((file) =>
+    const conditionalJobs = listWorkflowFiles(ROOT).flatMap((file) =>
       Object.entries(readWorkflow(ROOT, file).jobs ?? {})
         .filter(([, job]) => job?.if !== undefined)
         .map(([id]) => `${file}: ${id}`),
@@ -47,9 +47,9 @@ describe('workflows', () => {
   });
 
   it('runs only the CI workflow on push, with its one job verify', () => {
-    const pushRuns = workflowFiles(ROOT)
+    const pushRuns = listWorkflowFiles(ROOT)
       .map((file) => readWorkflow(ROOT, file))
-      .filter((workflow) => 'push' in triggers(workflow))
+      .filter((workflow) => 'push' in readTriggers(workflow))
       .map((workflow) => ({
         name: workflow.name,
         jobs: Object.keys(workflow.jobs ?? {}),

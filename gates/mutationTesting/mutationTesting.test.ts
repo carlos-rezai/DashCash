@@ -15,7 +15,7 @@ import { hasBreakThreshold } from './mutationTesting.ts';
 // test runs Stryker.
 //
 // The Stryker Vitest config: the root Vitest config plus an exclude of exactly
-// the three files that hold the whole-repository tests, listed by file name,
+// the two files that hold the whole-repository tests, listed by file name,
 // never by pattern. Those tests check the state of the repository, not code,
 // and fail inside Stryker's sandbox; they still run in Verify. A file gained,
 // lost or replaced, or a pattern in place of a name, fails.
@@ -213,7 +213,6 @@ const STRYKER_VITEST_CONFIG = join(ROOT, 'vitest.stryker.config.ts');
 // The files of the whole-repository tests, by name (design log D4).
 const WHOLE_REPOSITORY_TEST_FILES = [
   'gates/commitMsgHook/commitMsgHookTracking.test.ts',
-  'gates/formatting/formattingTree.test.ts',
   'gates/lint/lintTree.test.ts',
 ];
 // The files the moved tests leave, and an unrelated test: all still run.
@@ -252,7 +251,7 @@ const withoutExclude = (config: VitestConfig): Record<string, unknown> => {
 };
 
 describe('the Stryker Vitest configuration', () => {
-  it('excludes exactly the three whole-repository test files, by name', async () => {
+  it('excludes exactly the two whole-repository test files, by name', async () => {
     const config = await loadStrykerVitestConfig();
 
     expect(addedExcludes(config).sort()).toEqual(WHOLE_REPOSITORY_TEST_FILES);

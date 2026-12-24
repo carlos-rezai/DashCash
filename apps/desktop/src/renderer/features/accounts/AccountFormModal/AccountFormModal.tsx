@@ -17,6 +17,7 @@ import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { ModalActions } from '../../../styles/modalActions/modalActions.ts';
 import { formatDay } from '../../../utils/formatDay/formatDay.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
 import { hasText } from '../../../utils/hasText/hasText.ts';
@@ -24,7 +25,6 @@ import { useAccounts } from '../useAccounts/useAccounts.tsx';
 import {
   Actions,
   AlertIcon,
-  ConfirmActions,
   DangerBox,
   FullRow,
   Grid,
@@ -189,7 +189,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
             items are removed. This cannot be undone.
           </Warning>
         </DangerBox>
-        <ConfirmActions ref={actions}>
+        <ModalActions ref={actions}>
           <Button
             variant="secondary"
             label="Keep account"
@@ -203,7 +203,7 @@ function AccountForm({ accountId, onClose, onDeleted }: AccountFormProps) {
             label="Delete account"
             onClick={remove}
           />
-        </ConfirmActions>
+        </ModalActions>
       </Modal>
     );
   }

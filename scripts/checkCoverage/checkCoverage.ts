@@ -85,14 +85,47 @@ function formatLines(lines: readonly number[]): string {
     .join(', ');
 }
 
+const SCRIPTS_FOLDER = 'scripts/';
+const ENTRY_START = 'if (import.meta.main) {';
+const ENTRY_END = '}';
+const ENTRY_BODY_LIMIT = 3;
+
+// The line numbers of the thin entry blocks of a file under scripts/: from a
+// line `if (import.meta.main) {` to the next line `}`, both without
+// indentation, with at most three lines between them. Such a body runs only in
+// a process of its own, so no report counts it. A longer block and a block
+// without its closing line are not among them.
+function findThinEntryLines(path: string, text: string): ReadonlySet<number> {
+  const found = new Set<number>();
+  if (!path.startsWith(SCRIPTS_FOLDER)) {
+    return found;
+  }
+  const lines = text.split(/\r?\n/);
+  for (const [start, line] of lines.entries()) {
+    if (line !== ENTRY_START) {
+      continue;
+    }
+    const end = lines.indexOf(ENTRY_END, start + 1);
+    if (end !== -1 && end - start - 1 <= ENTRY_BODY_LIMIT) {
+      for (let index = start; index <= end; index += 1) {
+        found.add(index + 1);
+      }
+    }
+  }
+  return found;
+}
+
 // Returns a violation for every changed file no report lists and, when the
 // share of covered changed lines is below the threshold (in percent), a
 // summary and the uncovered lines of each file. A line is covered when any
-// report counts a hit on it; a changed line no report lists does not count.
+// report counts a hit on it; a changed line no report lists does not count,
+// and neither does a line of a thin entry block, found in the file's text in
+// `texts`.
 export function findCoverageViolations(
   changed: ChangedLines,
   reports: readonly CoverageReport[],
   threshold: number,
+  texts: ReadonlyMap<string, string> = new Map(),
 ): Violation[] {
   const notMeasured: Violation[] = [];
   const uncovered: Violation[] = [];
@@ -105,11 +138,12 @@ export function findCoverageViolations(
       continue;
     }
     const missed: number[] = [];
+    const leftOut = findThinEntryLines(path, texts.get(path) ?? '');
     for (const line of lines) {
       const counts = listing.flatMap(
         (report) => report.get(path)?.get(line) ?? [],
       );
-      if (counts.length === 0) {
+      if (counts.length === 0 || leftOut.has(line)) {
         continue;
       }
       coverable += 1;
@@ -236,12 +270,31 @@ function readReport(cwd: string, path: string): CoverageReport {
   }
 }
 
+// The text of each changed file under scripts/, the only files with an entry
+// block to leave out; throws on one that cannot be read.
+function readScriptTexts(
+  cwd: string,
+  changed: ChangedLines,
+): ReadonlyMap<string, string> {
+  return new Map(
+    [...changed.keys()]
+      .filter((path) => path.startsWith(SCRIPTS_FOLDER))
+      .map((path) => [path, readFileSync(join(cwd, path), 'utf8')]),
+  );
+}
+
 // Judges the changed lines of the working tree against both coverage reports
 // and the threshold file. Throws when any of the inputs cannot be read.
 export function checkCoverage(cwd: string): Violation[] {
   const threshold = readThreshold(cwd);
   const reports = REPORT_FILES.map((path) => readReport(cwd, path));
-  return findCoverageViolations(readChangedLines(cwd), reports, threshold);
+  const changed = readChangedLines(cwd);
+  return findCoverageViolations(
+    changed,
+    reports,
+    threshold,
+    readScriptTexts(cwd, changed),
+  );
 }
 
 if (import.meta.main) {

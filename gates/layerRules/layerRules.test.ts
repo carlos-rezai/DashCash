@@ -18,10 +18,10 @@ import { runNpmScript } from '../../scripts/test-support/runNpmScript/runNpmScri
 
 // The dependency-cruiser config: the workspace boundaries, test-support/, the
 // renderer's Layer rules (the Layer ladder, the feature module's single entry
-// point, and the shared folders beside the ladder), and imports that do not
-// resolve, which no other rule can judge. Every case is a
-// small copy of the repository's folders in a temporary folder, cruised from
-// its own root with the real config.
+// point, and the shared folders beside the ladder), import cycles, and imports
+// that do not resolve, which no other rule can judge. Every case is a small copy
+// of the repository's folders in a temporary folder, cruised from its own root
+// with the real config.
 
 type Tree = Record<string, string>;
 
@@ -29,7 +29,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CONFIG = join(ROOT, '.dependency-cruiser.js');
 
 // The folders lint:deps cruises. A tree passes the ones it has.
-const CRUISED_FOLDERS = ['apps', 'packages', 'scripts', 'e2e'];
+const CRUISED_FOLDERS = ['apps', 'packages', 'scripts', 'e2e', 'gates'];
 
 // Invented npm packages live in the tree's own node_modules and are declared
 // in its package.json, so they resolve as real npm dependencies.
@@ -140,6 +140,8 @@ const MAIN = 'apps/desktop/src/main/ipc/registerHandlers/registerHandlers.ts';
 const PRELOAD = 'apps/desktop/src/preload/exposeContract/exposeContract.ts';
 const RENDERER_TEST_SUPPORT =
   'apps/desktop/src/renderer/test-support/fakeBridge/fakeBridge.ts';
+const GATE = 'gates/someGate/someGate.ts';
+const GATE_TEST_SUPPORT = 'gates/test-support/someHelper/someHelper.ts';
 
 const FEATURE_ENTRY = `${RENDERER_DIR}/features/accounts/index.ts`;
 const FEATURE_INNER = `${RENDERER_DIR}/features/accounts/AccountList/AccountList.tsx`;
@@ -442,6 +444,16 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
         DOMAIN,
       );
     });
+
+    it('allows a gates/ test to import the gates/ test-support/', async () => {
+      await expectAllowed(
+        importTree('gates/someGate/someGate.test.ts', GATE_TEST_SUPPORT),
+      );
+    });
+
+    it('forbids a Shipping code file in gates/ to import test-support/', async () => {
+      await expectErrorFrom(importTree(GATE, GATE_TEST_SUPPORT), GATE);
+    });
   });
   describe('the renderer Layer rules', () => {
     describe('the Layer ladder imports only downwards', () => {
@@ -562,6 +574,88 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
     });
   });
 
+  // No other rule covers these modules' imports of each other, and each case
+  // expects the violations it names and no others, so a failure comes from the
+  // cycle.
+  describe('no module imports itself back, directly or through others', () => {
+    const MAIN_SECOND = 'apps/desktop/src/main/ipc/readRequest/readRequest.ts';
+    const MAIN_THIRD = 'apps/desktop/src/main/ipc/sendReply/sendReply.ts';
+
+    // Each module imports the next one; the way back is the import of the
+    // first module from the last.
+    const CHAINS = [
+      { kind: 'two modules', chain: [MAIN, MAIN_SECOND], write: importOf },
+      {
+        kind: 'three modules',
+        chain: [MAIN, MAIN_SECOND, MAIN_THIRD],
+        write: importOf,
+      },
+      {
+        kind: 'two modules with type-only imports',
+        chain: [MAIN, MAIN_SECOND],
+        write: typeImportOf,
+      },
+      {
+        kind: 'two tests',
+        chain: [MAIN, MAIN_SECOND].map((file) =>
+          file.replace(/\.ts$/, '.test.ts'),
+        ),
+        write: importOf,
+      },
+      {
+        kind: 'two gates/ modules',
+        chain: [GATE, 'gates/otherGate/otherGate.ts'],
+        write: importOf,
+      },
+    ];
+
+    function typeImportOf(from: string, target: string): string {
+      return `import type * as imported from '${relativeSpecifier(from, target)}';\n\nexport type Value = typeof imported;\n`;
+    }
+
+    function chainTree(
+      chain: string[],
+      write: typeof importOf,
+      last: string,
+    ): Tree {
+      return Object.fromEntries(
+        chain.map((file, index) => {
+          const next = chain[index + 1];
+          return [file, next === undefined ? last : write(file, next)];
+        }),
+      );
+    }
+
+    it.each(CHAINS)('forbids a cycle of $kind', async ({ chain, write }) => {
+      const [first = '', last = ''] = [chain[0], chain.at(-1)];
+
+      const { summary } = await cruiseTree(
+        chainTree(chain, write, write(last, first)),
+      );
+
+      expect(
+        summary.violations.map((violation) => ({
+          rule: violation.rule.name,
+          severity: violation.rule.severity,
+          modules: violation.cycle?.map((module) => module.name).sort(),
+        })),
+      ).toEqual([
+        {
+          rule: 'no-circular',
+          severity: 'error',
+          modules: [...chain].sort(),
+        },
+      ]);
+    });
+
+    it.each(CHAINS)(
+      'allows $kind without the way back',
+      async ({ chain, write }) => {
+        await expectAllowed(chainTree(chain, write, LEAF));
+      },
+    );
+  });
+
   describe('the App build in apps/desktop/out/ is not cruised', () => {
     it('leaves out every file under apps/desktop/out/ and cruises the source', async () => {
       const builtMain = 'apps/desktop/out/main/main.js';
@@ -587,6 +681,7 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
         'packages/domain/src/money/addCents/addCents.ts': LEAF,
         'scripts/checkSomething/checkSomething.ts': LEAF,
         'e2e/import-csv.spec.ts': LEAF,
+        [GATE]: LEAF,
         ...tree,
       });
       copyFileSync(CONFIG, join(root, '.dependency-cruiser.js'));
@@ -644,6 +739,7 @@ describe('dependency-cruiser config', { timeout: 60_000 }, () => {
       const IMPORTERS = [
         { importer: 'a Shipping code file', from: MAIN },
         { importer: 'a test', from: MAIN.replace(/\.ts$/, '.test.ts') },
+        { importer: 'a gates/ module', from: GATE },
       ];
 
       it.each(IMPORTERS)(

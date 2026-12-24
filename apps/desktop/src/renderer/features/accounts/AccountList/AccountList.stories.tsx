@@ -13,12 +13,15 @@ import {
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { theme } from '../../../tokens/index.ts';
 import { AccountCard } from '../AccountCard/AccountCard.tsx';
 import { AccountsProvider } from '../useAccounts/useAccounts.tsx';
@@ -120,6 +123,9 @@ const EDITED_VALUES = {
 const NEW_NAME = 'Invented Girokonto';
 const NEW_BALANCE = '2.040,15';
 const SHOWN_NEW_BALANCE = '2.040,15\u00a0€';
+
+// The title of the error a refused save shows.
+const UPDATE_ERROR = "Couldn't save the changes";
 
 // AccountFormModal.dc.html: the edit form's Delete, the confirmation's title
 // and its danger button.
@@ -418,6 +424,18 @@ function renderWithProviders(content: ReactNode) {
         </AccountsProvider>
       </SnackbarsProvider>
     </TodayProvider>
+  );
+}
+
+// The list with the app's snackbar stack beside it, for what a write shows.
+function renderWithNotifications(args: AccountListProps) {
+  return renderWithProviders(
+    <>
+      <Holder data-testid="holder" data-resting="">
+        <AccountList {...args} />
+      </Holder>
+      <Notifications />
+    </>,
   );
 }
 
@@ -1127,5 +1145,71 @@ export const LateDeleteKeepsNewAccount: Story = {
 
     await expect(next, 'the next form still open').toBeInTheDocument();
     await expect(name, 'the typed name').toHaveValue(CREATED_NAME);
+  },
+};
+
+// An edit form opened on the account whose delete is still running goes once
+// the delete has finished and the list no longer holds the account; no error
+// shows.
+export const LateDeleteClosesItsEdit: Story = {
+  beforeEach: holdWritesOn('accounts:delete'),
+  render: renderWithNotifications,
+  play: async ({ canvasElement }) => {
+    await findTile(canvasElement);
+    release(canvasElement);
+    const edit = await openEdit(canvasElement);
+    await userEvent.click(within(edit).getByRole('button', { name: DELETE }));
+    const confirmation = await within(canvasElement).findByRole('dialog', {
+      name: DELETE_TITLE,
+    });
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: DELETE_ACCOUNT }),
+    );
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: CLOSE }),
+    );
+    await expectNoForm(canvasElement);
+
+    await openEdit(canvasElement);
+    await finishWrite('accounts:delete');
+
+    await expect(itemsOf(canvasElement), 'the card gone').toHaveLength(
+      SAMPLE_ACCOUNTS.length,
+    );
+    await expectNoForm(canvasElement);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no error',
+    ).toEqual([]);
+  },
+};
+
+// An account gone from the store while the list still shows it: Save changes
+// shows the error, and the form stays open with what was typed.
+export const SavingAGoneAccount: Story = {
+  render: renderWithNotifications,
+  play: async ({ canvasElement }) => {
+    await findTile(canvasElement);
+    release(canvasElement);
+    // Past the provider, so nothing reads the accounts again.
+    await window.dashcash.invoke('accounts:delete', { id: EDITED_ID });
+
+    const form = await openEdit(canvasElement);
+    const name = within(form).getByLabelText(NAME_LABEL);
+    const balance = within(form).getByLabelText(BALANCE_LABEL);
+    await userEvent.clear(name);
+    await userEvent.type(name, NEW_NAME);
+    await userEvent.clear(balance);
+    await userEvent.type(balance, NEW_BALANCE);
+    await userEvent.click(
+      within(form).getByRole('button', { name: SAVE_CHANGES }),
+    );
+
+    await waitForSnackbars(canvasElement, [UPDATE_ERROR]);
+    await waitTwoFrames();
+    await expect(updatesSent(), 'one save').toHaveLength(1);
+    await expect(form, 'the form still open').toBeInTheDocument();
+    await expect(name, 'the typed name').toHaveValue(NEW_NAME);
+    await expect(balance, 'the typed balance').toHaveValue(NEW_BALANCE);
   },
 };

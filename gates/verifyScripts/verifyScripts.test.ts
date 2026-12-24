@@ -2,15 +2,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  chainedCommands,
-  jobCommands,
+  splitChainedCommands,
+  readJobCommands,
   readWorkflow,
 } from '../../scripts/readWorkflow/readWorkflow.ts';
 import { VERIFY_GATES } from '../test-support/verifyGates/verifyGates.ts';
 
 type PackageJson = {
   scripts: Record<string, string | undefined>;
-  engines: { node: string };
 };
 
 const ROOT = join(import.meta.dirname, '..', '..');
@@ -22,7 +21,7 @@ const GATE_COMMANDS: Record<string, string> = {
   typecheck:
     'tsc && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p packages/contract/tsconfig.json && tsc -p packages/domain/tsconfig.json && tsc -p .storybook/tsconfig.json',
   'lint:deps':
-    'depcruise --config .dependency-cruiser.js apps packages scripts e2e',
+    'depcruise --config .dependency-cruiser.js apps packages scripts e2e gates',
   test: 'vitest run',
   'test:stories': 'vitest run --config vitest.storybook.config.ts',
   'check:stories': 'node scripts/checkStories/checkStories.ts',
@@ -46,20 +45,20 @@ const { scripts } = packageJson;
 
 describe('verify scripts', () => {
   it('runs the gates of verify in order, failing fast', () => {
-    expect(chainedCommands(scripts.verify)).toEqual(
+    expect(splitChainedCommands(scripts.verify)).toEqual(
       VERIFY_GATES.map((gate) => `npm run ${gate}`),
     );
   });
 
   it('runs the quarantine check as the last of the fifteen gates of verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands).toHaveLength(15);
     expect(commands.at(-1)).toBe('npm run check:quarantine');
   });
 
   it('runs the Story check right after the dependency lint in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run lint:deps') + 1]).toBe(
       'npm run check:stories',
@@ -67,7 +66,7 @@ describe('verify scripts', () => {
   });
 
   it('runs the Story tests right after the unit tests in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run test') + 1]).toBe(
       'npm run test:stories',
@@ -75,7 +74,7 @@ describe('verify scripts', () => {
   });
 
   it('runs the coverage check right after the Story tests in verify', () => {
-    const commands = chainedCommands(scripts.verify);
+    const commands = splitChainedCommands(scripts.verify);
 
     expect(commands[commands.indexOf('npm run test:stories') + 1]).toBe(
       'npm run check:coverage',
@@ -93,7 +92,7 @@ describe('verify scripts', () => {
   });
 
   it('runs exactly verify, the App build, then the end-to-end tests from verify:full, failing fast', () => {
-    expect(chainedCommands(scripts['verify:full'])).toEqual([
+    expect(splitChainedCommands(scripts['verify:full'])).toEqual([
       'npm run verify',
       'npm run build',
       'npm run test:e2e',
@@ -116,21 +115,15 @@ describe('verify scripts', () => {
     );
     expect(scripts.verify).not.toMatch(/check:pr|checkPullRequest/);
     expect(scripts['verify:full']).not.toMatch(/check:pr|checkPullRequest/);
-    expect(jobCommands(pushWorkflow, 'verify')).not.toContain(
+    expect(readJobCommands(pushWorkflow, 'verify')).not.toContain(
       'npm run check:pr',
     );
   });
 
   it('runs a Mutation run with Stryker from test:mutation, and from neither verify nor verify:full', () => {
     expect(scripts['test:mutation']).toBe('stryker run stryker.config.js');
-    expect(chainedCommands(scripts.verify)).toHaveLength(15);
+    expect(splitChainedCommands(scripts.verify)).toHaveLength(15);
     expect(scripts.verify).not.toMatch(/test:mutation|stryker/);
     expect(scripts['verify:full']).not.toMatch(/test:mutation|stryker/);
-  });
-
-  // Whether .nvmrc is inside that range is checked in nodeRange/.
-  it('holds one exact Node version in .nvmrc and a range up to a major in engines.node', () => {
-    expect(readRootFile('.nvmrc').trim()).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(packageJson.engines.node).toMatch(/^>=\d+\.\d+\.\d+ <\d+$/);
   });
 });

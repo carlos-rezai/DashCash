@@ -1,4 +1,9 @@
 import { styled, type DefaultTheme } from 'styled-components';
+import {
+  Cell,
+  HeadCell,
+  Table as BaseTable,
+} from '../../styles/table/table.ts';
 
 export type Align = 'left' | 'right';
 export type Highlight = 'today' | 'payoff';
@@ -12,13 +17,9 @@ export const Wrapper = styled.div`
   padding: 0 ${({ theme }) => theme.space.yearTableBleed};
 `;
 
-// styles.css, .table: the full width, collapsed borders, 14 px. Equal columns
-// use the fixed layout and keep the first column and every data column at
-// their least width.
-export const Table = styled.table<{ $equal: boolean; $columns: number }>`
-  width: 100%;
-  border-collapse: collapse;
-  font-size: ${({ theme }) => theme.fontSize.md};
+// The shared table. Equal columns use the fixed layout and keep the first
+// column and every data column at their least width.
+export const Table = styled(BaseTable)<{ $equal: boolean; $columns: number }>`
   table-layout: ${({ $equal }) => ($equal ? 'fixed' : 'auto')};
   min-width: ${({ $equal, $columns, theme }) =>
     $equal
@@ -26,19 +27,12 @@ export const Table = styled.table<{ $equal: boolean; $columns: number }>`
       : '0'};
 `;
 
-// styles.css, .table th and dashcash-dark.css: small, spaced, upper case,
-// never wrapping, at the bottom of the cell.
-export const Head = styled.th<{ $align: Align; $width: string | undefined }>`
+// The shared header cell, at its column's width and at the bottom of the cell.
+export const Head = styled(HeadCell)<{
+  $align: Align;
+  $width: string | undefined;
+}>`
   width: ${({ $width, theme }) => $width ?? theme.size.yearTableFirstColumn};
-  padding: ${({ theme }) => theme.space.space2};
-  border-bottom: ${({ theme }) => theme.size.hairline} solid
-    ${({ theme }) => theme.color.divider};
-  text-align: ${({ $align }) => $align};
-  font-size: ${({ theme }) => theme.fontSize.tableHead};
-  letter-spacing: ${({ theme }) => theme.font.tableHeadLetterSpacing};
-  text-transform: uppercase;
-  color: ${({ theme }) => theme.color.textFaint};
-  white-space: nowrap;
   vertical-align: bottom;
 `;
 
@@ -77,15 +71,10 @@ export const MonthRow = styled.tr<{ $highlight: Highlight | undefined }>`
   background: ${({ $highlight, theme }) => pickGround(theme, $highlight)};
 `;
 
-// styles.css, .table td: padded, with the faint line under it. A month's
-// first cell is inset.
-export const DataCell = styled.td<{ $align: Align; $inset?: boolean }>`
-  padding: ${({ theme }) => theme.space.space2};
-  padding-left: ${({ $inset, theme }) =>
-    $inset === true ? theme.space.yearTableMonthInset : theme.space.space2};
-  border-bottom: ${({ theme }) => theme.size.hairline} solid
-    ${({ theme }) => theme.color.cardBorder};
-  text-align: ${({ $align }) => $align};
+// The shared cell. A month's first cell is inset.
+export const DataCell = styled(Cell)<{ $align: Align; $inset?: boolean }>`
+  ${({ $inset, theme }) =>
+    $inset === true ? `padding-left: ${theme.space.yearTableMonthInset};` : ''}
 `;
 
 // A year row's first cell: the real button that opens the year (design log

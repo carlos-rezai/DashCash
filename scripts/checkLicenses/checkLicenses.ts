@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isRecord } from '../isRecord/isRecord.ts';
+import { readLockfilePackages } from '../readLockfilePackages/readLockfilePackages.ts';
 import {
   runGate,
   type Violation,
@@ -94,13 +95,6 @@ function judgeLicence(
     : `licence "${license}" is not on the licence allowlist`;
 }
 
-// Returns the lockfile's packages object, or undefined when the lockfile or
-// its packages is not a plain object.
-function readPackages(lockfile: unknown): Record<string, unknown> | undefined {
-  const packages = isRecord(lockfile) ? lockfile['packages'] : undefined;
-  return isRecord(packages) ? packages : undefined;
-}
-
 // Returns every package of the lockfile whose licence is missing or not on
 // the allowlist.
 function judgePackages(
@@ -130,7 +124,7 @@ export function findLicenseViolations(
   allowlist: unknown,
 ): Violation[] {
   const validAllowlist = isAllowlist(allowlist) ? allowlist : undefined;
-  const packages = readPackages(lockfile);
+  const packages = readLockfilePackages(lockfile);
   const malformed: Violation[] = [];
   if (validAllowlist === undefined) {
     malformed.push({

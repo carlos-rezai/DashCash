@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # A faster and more exact dangerous-git hook
 
@@ -44,3 +44,29 @@ the hook.
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+### RED
+
+Against the old hook 8 of the 50 cases fail: four chained commits and `:/` twice
+exit 0 instead of 2, the two files whose name starts with a dot exit 2 instead
+of 0. The guard case, `git commit -F message.txt`, passes, as do all 41 cases
+that were there before.
+
+### Times
+
+Vitest's time per file in seconds, with the 50 cases of the RED commit and the
+91 of the folder guard, measured on 2026-12-24:
+
+| | before |
+| --- | --- |
+| Git guard alone | 251.0 |
+| Folder guard alone (whole run) | 86.9 |
+| Git guard in a full run | 269.5 and 262.0 |
+| Folder guard in a full run | 120.9 |
+| Full `npm test`, wall clock | 275 and 267 |
+
+The slowest git guard case in a full run took 14.4 s, against the limit of 15 s.
+The machine was slower than on the day of 14 ticket 04, where 41 cases took
+109.5 s alone.

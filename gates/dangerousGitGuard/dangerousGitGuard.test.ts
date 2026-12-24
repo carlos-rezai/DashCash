@@ -137,6 +137,48 @@ describe('a lone git push', SPAWNS_HOOK, () => {
   });
 });
 
+describe('a git commit chained with another command', SPAWNS_HOOK, () => {
+  const chainedCommits = [
+    'git add . && git commit -m invented',
+    'git add . ; git commit -m invented',
+    'git add .\ngit commit -m invented',
+    'git commit -m invented && git status',
+  ];
+
+  it.each(chainedCommits.map((command) => [JSON.stringify(command), command]))(
+    'blocks %s from a feat/* branch',
+    (_label, command) => {
+      const result = runHook(command, 'feat/sample');
+
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain(
+        `'git commit chained with another command'`,
+      );
+    },
+  );
+});
+
+describe('a git restore or git checkout of paths', SPAWNS_HOOK, () => {
+  it.each(['git restore .dependency-cruiser.js', 'git checkout .gitignore'])(
+    'allows %s, a file whose name starts with a dot',
+    (command) => {
+      const result = runHook(command, 'feat/sample');
+
+      expect(result.status, result.stderr).toBe(0);
+    },
+  );
+
+  it.each([
+    ['git restore :/', 'git restore'],
+    ['git checkout :/', 'git checkout'],
+  ])('blocks %s, the whole working tree', (command, rule) => {
+    const result = runHook(command, 'feat/sample');
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`matches dangerous pattern '${rule}`);
+  });
+});
+
 describe('a pull request against main without a push', SPAWNS_HOOK, () => {
   it('allows gh pr create --base main on its own', () => {
     const result = runHook('gh pr create --base main', 'feat/sample');
@@ -186,6 +228,12 @@ describe('every other rule', SPAWNS_HOOK, () => {
 
   it('allows a commit on a feat/* branch', () => {
     const result = runHook('git commit -m invented', 'feat/sample');
+
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it('allows a commit with its message in a file on a feat/* branch', () => {
+    const result = runHook('git commit -F message.txt', 'feat/sample');
 
     expect(result.status, result.stderr).toBe(0);
   });

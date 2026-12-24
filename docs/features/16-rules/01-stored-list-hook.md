@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Stored list hook
 
@@ -56,17 +56,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the hook's **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the hook's **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**, first read: `loading` with no items while it is pending;
+- [x] **Stories**, first read: `loading` with no items while it is pending;
       `ready` with the items in order; `failed` with none; `read` called once at
       mount.
-- [ ] **Stories**, re-read: one that changes the items, the old ones shown until
+- [x] **Stories**, re-read: one that changes the items, the old ones shown until
       it settles; a failed one, which resolves and empties the list; one after a
       failure that ends in `ready`; `reRead` the same function after each.
-- [ ] The **Story** imports nothing from the **Layers** above tokens
+- [x] The **Story** imports nothing from the **Layers** above tokens
       (`lint:deps`).
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

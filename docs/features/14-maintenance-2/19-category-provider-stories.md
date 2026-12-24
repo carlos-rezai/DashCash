@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Stories for what the category provider keeps
 

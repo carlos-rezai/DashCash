@@ -41,7 +41,8 @@ None — can start immediately.
 
 - Trial: with `value.join('=')` cut down to the first part, "keeps an = inside a value" fails (`--sample` for `--sample=1`); restored.
 - Review fix: the reader departs from "moved as it is" in two points, because texts that make npm skip install scripts passed both gates. Only a line that is npm's `[name]` header ends the reading; any other line starting with `[` is a key. A comment behind a quoted value leaves the quotes on.
+- A line is split by npm's own pattern, so one with a U+2028 or U+2029 behind its `=` is passed over, as npm does.
 - A `;` or `#` inside quotes is kept when the quotes go from end to end of the key or value, and ends it otherwise, as in npm.
 - The Electron install finder names every `ignore-scripts` value but `false`.
-- npm also reads `ignore-scripts` as on from a section or dotted key of that name (`[ignore-scripts]`, `ignore-scripts.x=null`) and from a key with a variable in it (`ignore-scripts${X?}=true`). The finder names these too, whatever the value. No test covers this yet.
-- npm's array form `ignore-scripts[]=…` is noticed by neither gate, as before.
+- npm also reads `ignore-scripts` as on from forms that neither gate notices, as before this ticket: `ignore-scripts[]=…`, a `[ignore-scripts]` section, a dotted key such as `ignore-scripts.x=null`, a variable in the name, and an escape, quotes or a list inside a quoted key.
+- One thing the Electron install finder named before and no longer does: a line `ignore-scripts=true` below a section header. npm does not read that line, but the old expression matched it, and so by chance also named a file in which one of the forms above turns the setting on, such as `[ignore-scripts]` with `ignore-scripts=true` below it. Accepted: it takes one of those forms and such a line together.

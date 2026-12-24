@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A faster and more exact dangerous-git hook
 
@@ -41,12 +41,12 @@ the hook.
       the old hook.
 - [x] With the new hook every case passes, and the test file is unchanged since
       the last commit before the hook.
-- [ ] A second RED commit adds the cases from the review; each fails against the
+- [x] A second RED commit adds the cases from the review; each fails against the
       first new hook, and passes with the corrected one without a test change.
 - [x] The Notes give the time of the two hook test files, each alone and in a
       full `npm test`, before and after, on the same machine.
 - [x] `docs/quality-gates.md` names the rule against import cycles.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -66,7 +66,7 @@ each followed by a line break and `git status`. Both pass against the old hook.
 
 The review found commands the old hook blocked and the first new one lets
 through. The second RED commit adds 9 cases for them: all 9 exit 0 instead of 2,
-and the 52 cases before them pass.
+and the 52 cases before them pass. With the corrected hook all 61 pass.
 
 ### Times
 

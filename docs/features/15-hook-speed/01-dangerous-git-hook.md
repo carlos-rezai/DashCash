@@ -34,13 +34,13 @@ the hook.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the cases; each one except the guard cases fails against
+- [x] A RED commit adds the cases; each one except the guard cases fails against
       the old hook.
-- [ ] With the new hook every case passes, and the test file is unchanged since
+- [x] With the new hook every case passes, and the test file is unchanged since
       the last commit before the hook.
-- [ ] The Notes give the time of the two hook test files, each alone and in a
+- [x] The Notes give the time of the two hook test files, each alone and in a
       full `npm test`, before and after, on the same machine.
-- [ ] `docs/quality-gates.md` names the rule against import cycles.
+- [x] `docs/quality-gates.md` names the rule against import cycles.
 - [ ] `npm run verify` is green.
 
 ## Blocked by
@@ -65,15 +65,16 @@ Vitest's time per file in seconds, measured on 2026-12-24 with the 91 cases of
 the folder guard, and with the 50 cases of the RED commit and then all 52 of the
 git guard:
 
-| | before, 50 cases | before, 52 cases |
-| --- | --- | --- |
-| Git guard alone | 251.0 | 218.0 |
-| Folder guard alone (whole run) | 86.9 | not repeated |
-| Git guard in a full run | 269.5 and 262.0 | 226.0 |
-| Folder guard in a full run | 120.9 | 84.8 |
-| Full `npm test`, wall clock | 275 and 267 | 228 |
+| | before, 50 cases | before, 52 cases | after, 52 cases |
+| --- | --- | --- | --- |
+| Git guard alone | 251.0 | 218.0 | 40.4 (whole run) |
+| Folder guard alone (whole run) | 86.9 | not repeated | 52.1 |
+| Git guard in a full run | 269.5 and 262.0 | 226.0 | 65.4 |
+| Folder guard in a full run | 120.9 | 84.8 | 83.9 |
+| Full `npm test`, wall clock | 275 and 267 | 228 | 84.5 |
 
 The slowest git guard case in a full run took 14.4 s with 50 cases and 8.6 s
-with 52, against the limit of 15 s: the load on the machine moves the times.
+with 52, against the limit of 15 s; with the new hook it takes 2.4 s. The folder
+guard's hook did not change: the load on the machine moves its times.
 The machine was slower than on the day of 14 ticket 04, where 41 cases took
 109.5 s alone.

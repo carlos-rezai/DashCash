@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The code owners test names `.npmrc`
 

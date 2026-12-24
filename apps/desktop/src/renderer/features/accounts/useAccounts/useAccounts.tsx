@@ -3,11 +3,10 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from 'react';
+import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
 import { createAccount as sendCreate } from '../api/createAccount/createAccount.ts';
 import { deleteAccount as sendDelete } from '../api/deleteAccount/deleteAccount.ts';
 import { listAccounts } from '../api/listAccounts/listAccounts.ts';
@@ -29,9 +28,6 @@ type AccountsState = AccountsRead & {
   deleteAccount: (id: string) => Promise<void>;
 };
 
-const LOADING: AccountsRead = { status: 'loading', accounts: [] };
-const FAILED: AccountsRead = { status: 'failed', accounts: [] };
-
 const AccountsContext = createContext<AccountsState | null>(null);
 
 type AccountsProviderProps = { children: ReactNode };
@@ -39,52 +35,41 @@ type AccountsProviderProps = { children: ReactNode };
 // Reads the accounts at mount and again after each write: loading until the
 // first read settles, then ready with the list, or failed.
 export function AccountsProvider({ children }: AccountsProviderProps) {
-  const [read, setRead] = useState<AccountsRead>(LOADING);
-
-  // The read at mount and after a write: it never rejects, a failed read sets
-  // failed.
-  const readAccounts = useCallback(async (): Promise<void> => {
-    await listAccounts().then(
-      (accounts) => {
-        setRead({ status: 'ready', accounts });
-      },
-      () => {
-        setRead(FAILED);
-      },
-    );
-  }, []);
-
-  useEffect(() => {
-    void readAccounts();
-  }, [readAccounts]);
+  const { status, items, reRead } = useStoredList(listAccounts);
 
   const createAccount = useCallback(
     async (draft: AccountDraft): Promise<void> => {
       await sendCreate(draft);
-      await readAccounts();
+      await reRead();
     },
-    [readAccounts],
+    [reRead],
   );
 
   const updateAccount = useCallback(
     async (update: AccountUpdate): Promise<void> => {
       await sendUpdate(update);
-      await readAccounts();
+      await reRead();
     },
-    [readAccounts],
+    [reRead],
   );
 
   const deleteAccount = useCallback(
     async (id: string): Promise<void> => {
       await sendDelete(id);
-      await readAccounts();
+      await reRead();
     },
-    [readAccounts],
+    [reRead],
   );
 
   const state = useMemo(
-    () => ({ ...read, createAccount, updateAccount, deleteAccount }),
-    [read, createAccount, updateAccount, deleteAccount],
+    () => ({
+      status,
+      accounts: items,
+      createAccount,
+      updateAccount,
+      deleteAccount,
+    }),
+    [status, items, createAccount, updateAccount, deleteAccount],
   );
 
   return (

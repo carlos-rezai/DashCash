@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # The accounts provider on the stored list hook
 
@@ -43,17 +43,17 @@ are clean, with no finding allowed:
 
 ## Acceptance criteria
 
-- [ ] The provider has no `loading`, `ready` or `failed` state and no read
+- [x] The provider has no `loading`, `ready` or `failed` state and no read
       callback of its own.
-- [ ] The existing **Stories** of `useAccounts`, AccountList, AccountFormModal,
+- [x] The existing **Stories** of `useAccounts`, AccountList, AccountFormModal,
       AccountsPage and the App are unchanged and green.
-- [ ] Two temporary breaks in the provider, one at a time and each undone, fail
+- [x] Two temporary breaks in the provider, one at a time and each undone, fail
       a **Story** of `useAccounts`: no re-read after a write; a `reRead` that
       changes its identity with the list. If one fails none, add the missing
       **Story** and show it failing under the break. The Notes record which
       **Story** failed and how.
-- [ ] The four checks above are clean before the commit.
-- [ ] `npm run verify:full` is green.
+- [x] The four checks above are clean before the commit.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -63,3 +63,25 @@ are clean, with no finding allowed:
 ## User stories addressed
 
 - User stories 64, 69, 70
+
+## Notes
+
+Two temporary breaks in `AccountsProvider`, one at a time, each undone by
+editing the file back.
+
+- No re-read after a write (`await reRead()` removed from all three writes):
+  9 of the 16 **Stories** of `useAccounts` failed.
+  - `CreateReReads`, `UpdateReReads`, `DeleteReReads`: an assertion failed
+    (two requests instead of three).
+  - `CreateWaitsForTheReRead`, `UpdateWaitsForTheReRead`,
+    `DeleteWaitsForTheReRead`: the text "Write: pending" was never found.
+  - `FailedReReadSetsFailed`, `FailedReReadAfterUpdateSetsFailed`,
+    `FailedReReadAfterDeleteSetsFailed`: the text "Status: failed" was never
+    found.
+- A `reRead` that changes its identity with the list (the hook's `reRead`
+  wrapped in a `useMemo` that depends on `items`): all 16 passed, so none
+  covered it. Added `FunctionsKeptWhenTheListChanges`, which failed under the
+  break: it expected the three write functions to be "the same" and got
+  "another" for each. It passes without the break.
+
+The same agent wrote the code and the added **Story**.

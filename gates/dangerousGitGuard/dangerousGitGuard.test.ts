@@ -205,6 +205,25 @@ describe('a git restore or git checkout of paths', SPAWNS_HOOK, () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain(`matches dangerous pattern '${pattern}'`);
   });
+
+  it.each(
+    ['git restore', 'git checkout'].flatMap((rule) =>
+      [
+        `${rule} .//`,
+        `${rule} ./**`,
+        `${rule} .$EMPTY`,
+        `${rule} .\\\n src`,
+        `bash -c "bash -c \\"${rule} .\\""`,
+      ].map(
+        (command) => [JSON.stringify(command), `${rule} \\.`, command] as const,
+      ),
+    ),
+  )('blocks %s as %s', (_label, pattern, command) => {
+    const result = runHook(command, 'feat/sample');
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain(`matches dangerous pattern '${pattern}'`);
+  });
 });
 
 describe('a forced push in another folder', SPAWNS_HOOK, () => {

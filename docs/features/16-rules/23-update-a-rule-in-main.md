@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Update a rule in main
 

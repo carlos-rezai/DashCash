@@ -21,6 +21,7 @@ import {
   isPageId,
   isRoute,
   isRuleDraft,
+  isRuleUpdate,
   isUserSettingKey,
   isUserSettings,
   USER_SETTING_GUARDS,
@@ -35,6 +36,7 @@ import {
   type Route,
   type Rule,
   type RuleDraft,
+  type RuleUpdate,
   type UserSettings,
 } from './channels.ts';
 
@@ -224,6 +226,18 @@ const RULES_CREATE_IS_TYPED: Exactly<
   { request: RuleDraft; response: undefined }
 > = true;
 
+// Typecheck fails when RuleUpdate, by its package name too, or the rules:update
+// Channel differ from the Contract of 16 (design log Q16): a RuleDraft with the
+// id of the rule.
+const RULE_UPDATE_IS_TYPED: Exactly<RuleUpdate, RuleDraft & { id: string }> =
+  true;
+const RULE_UPDATE_IS_EXPORTED: Exactly<contractByName.RuleUpdate, RuleUpdate> =
+  true;
+const RULES_UPDATE_IS_TYPED: Exactly<
+  ChannelMap['rules:update'],
+  { request: RuleUpdate; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -239,7 +253,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list and rules:create', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create and rules:update', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -254,7 +268,14 @@ describe('CHANNELS', () => {
       'categories:merge',
       'rules:list',
       'rules:create',
+      'rules:update',
     ]);
+  });
+
+  it('types rules:update as the Rule update as request and no response', () => {
+    expect(RULE_UPDATE_IS_TYPED).toBe(true);
+    expect(RULES_UPDATE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:update')).toBe(true);
   });
 
   it('types rules:create as the Rule draft as request and no response', () => {
@@ -1197,7 +1218,7 @@ const VALID_RULE_DRAFT = {
 };
 
 // Each change to one of the four values that makes a valid draft fail
-// isRuleDraft.
+// isRuleDraft, and a valid update fail isRuleUpdate.
 const RULE_FAILURES: { case: string; change: Record<string, unknown> }[] = [
   { case: 'an unknown match', change: { match: 'startsWith' } },
   { case: 'a match in another case', change: { match: 'Exact' } },
@@ -1277,6 +1298,96 @@ describe('isRuleDraft', () => {
     },
   ])('refuses $case, which is no draft', ({ value }) => {
     expect(isRuleDraft(value)).toBe(false);
+  });
+});
+
+// A rules:update request (16 design log Q16): the id of the rule as a string,
+// with four values that pass the checks of a draft.
+const VALID_RULE_UPDATE = { id: 'r101', ...VALID_RULE_DRAFT };
+
+describe('isRuleUpdate', () => {
+  it('accepts a valid update', () => {
+    expect(isRuleUpdate(VALID_RULE_UPDATE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', change: { id: 'rule-invented-4' } },
+    { case: 'an empty id', change: { id: '' } },
+    { case: 'the match contains', change: { match: 'contains' } },
+    {
+      case: 'the field merchantAndPurpose',
+      change: { field: 'merchantAndPurpose' },
+    },
+    { case: 'a pattern with capitals', change: { pattern: 'INVENTED Books' } },
+    { case: 'a builtIn beside the five fields', change: { builtIn: true } },
+  ])('accepts $case', ({ change }) => {
+    expect(isRuleUpdate({ ...VALID_RULE_UPDATE, ...change })).toBe(true);
+  });
+
+  it.each([
+    ...RULE_FAILURES,
+    { case: 'an undefined id', change: { id: undefined } },
+    { case: 'a null id', change: { id: null } },
+    { case: 'a numeric id', change: { id: 101 } },
+    { case: 'a String object as id', change: { id: new String('r101') } },
+    { case: 'an array holding an id', change: { id: ['r101'] } },
+  ])('refuses $case', ({ change }) => {
+    expect(isRuleUpdate({ ...VALID_RULE_UPDATE, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'no id', value: VALID_RULE_DRAFT },
+    {
+      case: 'no match',
+      value: {
+        id: 'r101',
+        pattern: 'invented',
+        field: 'merchant',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no pattern',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        field: 'merchant',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no field',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        pattern: 'invented',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no category id',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        pattern: 'invented',
+        field: 'merchant',
+      },
+    },
+    { case: 'no field at all', value: {} },
+  ])('refuses an update with $case', ({ value }) => {
+    expect(isRuleUpdate(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'r101' },
+    { case: 'an array holding an update', value: [VALID_RULE_UPDATE] },
+    {
+      case: 'an array carrying the update fields',
+      value: Object.assign([], VALID_RULE_UPDATE),
+    },
+  ])('refuses $case, which is no update', ({ value }) => {
+    expect(isRuleUpdate(value)).toBe(false);
   });
 });
 
@@ -1374,6 +1485,12 @@ describe('the @dashcash/contract package', () => {
     expect(RULE_DRAFT_IS_EXPORTED).toBe(true);
     expect(typeof contractByName.isRuleDraft).toBe('function');
     expect(contractByName.isRuleDraft).toBe(isRuleDraft);
+  });
+
+  it('exports the type RuleUpdate and the guard isRuleUpdate', () => {
+    expect(RULE_UPDATE_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleUpdate).toBe('function');
+    expect(contractByName.isRuleUpdate).toBe(isRuleUpdate);
   });
 
   it('is private and an ES module package', () => {

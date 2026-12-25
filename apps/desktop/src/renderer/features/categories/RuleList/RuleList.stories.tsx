@@ -2,11 +2,12 @@ import type { ComponentProps } from 'react';
 import type { Rule } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
+import { Input } from '../../../primitives/Input/Input.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -28,7 +29,8 @@ import { RuleList } from './RuleList.tsx';
 // strings, so each colour is compared through what Chromium computes for it.
 // --color-text: a pattern and a category's name
 const INK = '#e9f1fa';
-// --sb-text-muted: the line above the table, a rule field and the hits
+// --sb-text-muted: the line above the table, a rule field, the hits and the
+// line of a search that finds nothing
 const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
 // --color-divider: the line under the header cells
 const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
@@ -43,6 +45,8 @@ const TRANSPARENT = 'transparent';
 // before the name, the Tag "Built-in" 6 px after the pattern, and the 72 px
 // column of the two buttons, 2 px apart.
 const LINE_SIZE = '13px';
+// RuleList.dc.html: the line of a search that finds nothing.
+const NO_MATCH_SIZE = '14px';
 const SPACE_3 = 10.2;
 const MATCH_WIDTH = 90;
 const SWATCH_SIZE = 10;
@@ -67,6 +71,8 @@ const KICKER = 'Rules';
 const TITLE = '13 rules · one list';
 const LINE =
   'Matching runs on the normalised merchant name (lower case, legal suffixes and reference numbers removed). For PayPal and Klarna it uses the purpose text.';
+const SEARCH = 'Search pattern or category';
+const NO_MATCH = /^No rules match/;
 const HEADERS = ['Match', 'Pattern', 'Field', 'Category', 'Hits'];
 const NO_CATEGORY = 'None';
 const BUILT_IN = 'Built-in';
@@ -319,6 +325,70 @@ async function findPatternAndTag(
   return { patternText: within(cell).getByText(pattern), tag };
 }
 
+// The search, the list's one text field.
+async function findSearch(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const fields = within(theHolder(canvasElement)).queryAllByRole('textbox');
+  await expect(fields, 'the search alone').toHaveLength(1);
+  const [field] = fields;
+  if (field === undefined) {
+    throw new Error('no search');
+  }
+  return field;
+}
+
+// Types the query into the search once the rules are on screen, and returns
+// the table. The Holder's pointer-events do not keep the search from it.
+async function searchFor(
+  canvasElement: HTMLElement,
+  query: string,
+): Promise<HTMLElement> {
+  const table = await findTable(canvasElement);
+  const field = await findSearch(canvasElement);
+  await userEvent.type(field, query, { pointerEventsCheck: 0 });
+  await expect(field, 'the query as typed').toHaveValue(query);
+  return table;
+}
+
+// The search found these patterns, in list order, and no line says it found
+// none. The title goes on counting the 13 samples.
+async function expectFound(
+  canvasElement: HTMLElement,
+  table: HTMLElement,
+  patterns: string[],
+): Promise<void> {
+  await expect(
+    rowsOf(table).map((row) => readTexts(row.pattern)[0]),
+    'the patterns found, in order',
+  ).toEqual(patterns);
+  const holder = within(theHolder(canvasElement));
+  await expect(holder.queryByText(NO_MATCH), 'no line').toBeNull();
+  await expect(holder.getByText(TITLE), 'the title').toBeVisible();
+}
+
+// The search found nothing: the table keeps its head alone, and the line below
+// it has the query as typed. Returns that line.
+async function expectNoneFound(
+  canvasElement: HTMLElement,
+  table: HTMLElement,
+  query: string,
+): Promise<HTMLElement> {
+  await expect(within(table).getAllByRole('row'), 'the head').toHaveLength(1);
+  await expect(
+    headCellsOf(table).map((cell) => cell.textContent),
+    'the column headers',
+  ).toEqual([...HEADERS, '']);
+  for (const cell of headCellsOf(table)) {
+    await expect(cell, `header ${cell.textContent}`).toBeVisible();
+  }
+  const line = within(theHolder(canvasElement)).getByText(NO_MATCH);
+  await expect(line).toBeVisible();
+  // textContent keeps the spaces around the query, which getByText trims.
+  await expect(line.textContent, 'the query as typed').toBe(
+    `No rules match “${query}”.`,
+  );
+  return line;
+}
+
 function swatchOf(cell: HTMLElement): HTMLElement {
   const swatch = cell.querySelector('[aria-hidden="true"]');
   if (!(swatch instanceof HTMLElement)) {
@@ -496,6 +566,15 @@ const meta = {
         <Card kicker={KICKER} title={TITLE} padding="lg">
           {null}
         </Card>
+      </div>
+      <div hidden data-testid="search-reference">
+        <Input
+          value=""
+          onChange={() => undefined}
+          placeholder={SEARCH}
+          icon="search"
+          size="sm"
+        />
       </div>
       <div hidden data-testid="tag-Exact">
         <Tag label="Exact" tone="accent" />
@@ -959,6 +1038,131 @@ export const UnknownCategory: Story = {
     }
     await expectSwatchAndName(unknown.category, NO_CATEGORY, TRANSPARENT);
     await expectRestingColour(unknown.category, NO_CATEGORY, INK);
+  },
+};
+
+// The empty search between the Card's title and the line, as wide as the Card
+// inside its padding: an sm Input with the search icon and its placeholder.
+export const EmptySearch: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    const holder = theHolder(canvasElement);
+    const input = (await findSearch(canvasElement)).parentElement;
+    const card = holder.firstElementChild;
+    const header = card?.firstElementChild;
+    if (input === null || card === null || !header) {
+      throw new Error('no input, card or header');
+    }
+    await expect(
+      input.isEqualNode(findReference(canvasElement, 'search-reference')),
+      'an empty sm Input with the icon and the placeholder',
+    ).toBe(true);
+
+    await expect(box(input).left, 'at the left').toBeCloseTo(
+      box(card).left + CARD_INSET,
+      1,
+    );
+    await expect(box(input).width, 'as wide as the card').toBeCloseTo(
+      box(card).width - 2 * CARD_INSET,
+      1,
+    );
+    await expect(
+      box(input).top - box(header).bottom,
+      'the title to the search',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(
+      box(within(holder).getByText(LINE)).top - box(input).bottom,
+      'the search to the line',
+    ).toBeCloseTo(SPACE_3, 1);
+  },
+};
+
+// A query found in patterns alone, at their start and inside them: the one of
+// the built-in rule and the one stored in capitals too.
+export const SearchByPattern: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, 'ar');
+    await expectFound(canvasElement, table, [
+      BUILT_IN_PATTERN,
+      'rewe markt',
+      'ARAL',
+      'kickstarter',
+    ]);
+  },
+};
+
+// A query found in a category's name alone, Transport: the rules of that
+// category.
+export const SearchByCategory: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, 'port');
+    await expectFound(canvasElement, table, ['DB VERTRIEB', 'ARAL']);
+  },
+};
+
+// A query in capitals with spaces around it, found in the category's name Pets
+// and in the pattern petprotect.
+export const SearchInAnotherCase: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, '  PET ');
+    await expectFound(canvasElement, table, ['zooplus', 'petprotect']);
+  },
+};
+
+// A query no rule has: under the table's head the muted 14 px line, --space-3
+// below it at the left, with the query's capitals and spaces kept. The title
+// goes on counting the 13 samples.
+export const SearchWithoutMatch: Story = {
+  play: async ({ canvasElement }) => {
+    const query = '  Invented Bistro ';
+    const table = await searchFor(canvasElement, query);
+    const line = await expectNoneFound(canvasElement, table, query);
+    await expect(getComputedStyle(line).fontSize, 'line size').toBe(
+      NO_MATCH_SIZE,
+    );
+    await expect(line.matches(':hover'), 'line hovered').toBe(false);
+    await expect(getComputedStyle(line).color, 'line colour').toBe(
+      readComputedColour(TEXT_MUTED),
+    );
+    await expect(
+      box(line).top - box(table).bottom,
+      'the table to the line',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(box(line).left, 'the line at the left').toBeCloseTo(
+      box(table).left,
+      1,
+    );
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title',
+    ).toBeVisible();
+  },
+};
+
+// A query of spaces alone is no query: every rule, and no line.
+export const SearchForSpaces: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, '   ');
+    await expectFound(
+      canvasElement,
+      table,
+      SHOWN_SAMPLES.map(([, pattern]) => pattern),
+    );
+  },
+};
+
+// The word "None" of a category the list does not hold is no category's name:
+// the search does not find its rule by it.
+export const SearchForNone: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: UNKNOWN_CATEGORY,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const query = 'none';
+    const table = await searchFor(canvasElement, query);
+    await expectNoneFound(canvasElement, table, query);
   },
 };
 

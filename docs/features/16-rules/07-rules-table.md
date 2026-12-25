@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The rules table
 
@@ -59,15 +59,15 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Migration** tests and the row helper, and fails on
+- [x] A RED commit adds the **Migration** tests and the row helper, and fails on
       the tests; the RED checks pass.
-- [ ] Tests: the list of versions and names; a new **Database** at version 4 with
+- [x] Tests: the list of versions and names; a new **Database** at version 4 with
       the table, its columns and its foreign key, and no row; a version-0, a
       version-1, a version-2 and a version-3 **Database** each migrating to 4,
       the last keeping its accounts, corrections, categories and settings.
-- [ ] With foreign keys on, a row with an unknown `category_id`, and the delete
+- [x] With foreign keys on, a row with an unknown `category_id`, and the delete
       of a category a row references, each fail.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

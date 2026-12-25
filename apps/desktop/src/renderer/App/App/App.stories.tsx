@@ -6,6 +6,7 @@ import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.t
 import { SnackbarHost } from '../../components/SnackbarHost/SnackbarHost.tsx';
 import { AccountsProvider } from '../../features/accounts/index.ts';
 import { CategoriesProvider } from '../../features/categories/index.ts';
+import { SnackbarsProvider } from '../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -151,14 +152,18 @@ function appInfoRequests(): { channel: string; request: unknown }[] {
 }
 
 // The Accounts Page reads its accounts from a provider and the Categories
-// Page its categories; the other Pages need none, and their references ask the
-// Bridge for nothing.
+// Page its categories, inside a provider for the Snackbars it shows; the other
+// Pages need none, and their references ask the Bridge for nothing.
 function withPageProviders(page: PageId, content: ReactNode): ReactNode {
   if (page === 'accounts') {
     return <AccountsProvider>{content}</AccountsProvider>;
   }
   if (page === 'categories') {
-    return <CategoriesProvider>{content}</CategoriesProvider>;
+    return (
+      <SnackbarsProvider>
+        <CategoriesProvider>{content}</CategoriesProvider>
+      </SnackbarsProvider>
+    );
   }
   return content;
 }

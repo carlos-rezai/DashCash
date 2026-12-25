@@ -25,8 +25,10 @@ type CategoriesState = CategoriesRead & {
   createCategory: (draft: CategoryDraft) => Promise<void>;
   // Stores the rename, then re-reads the list, settling as createCategory does.
   updateCategory: (update: CategoryUpdate) => Promise<void>;
-  // Merges a category into its replacement, then re-reads the list, settling as
-  // createCategory does.
+  // Merges a category into its replacement, then re-reads the rules and, once
+  // that has settled, the list. It resolves once both have settled and rejects
+  // only when the write rejects; a failed re-read sets the status of what it
+  // read to failed.
   mergeCategory: (merge: CategoryMerge) => Promise<void>;
 };
 
@@ -45,10 +47,15 @@ type CategoriesProviderProps = { children: ReactNode };
 
 // Reads the categories at mount and again after each write: loading until the
 // first read settles, then ready with the list, or failed. Also reads the rules
-// once at mount, without waiting for the categories.
+// at mount, without waiting for the categories, and again after a merge, which
+// moves rules.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
   const { status, items, reRead } = useStoredList(listCategories);
-  const { status: rulesStatus, items: rules } = useStoredList(listRules);
+  const {
+    status: rulesStatus,
+    items: rules,
+    reRead: reReadRules,
+  } = useStoredList(listRules);
 
   // The three writes, apart from the read state, so that they keep their
   // identity when the list changes.
@@ -64,10 +71,15 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
         storeThenReRead(() => sendCreate(draft)),
       updateCategory: (update: CategoryUpdate) =>
         storeThenReRead(() => sendUpdate(update)),
+      // The rules before the categories, so that every rule's category is in
+      // the list at every moment.
       mergeCategory: (merge: CategoryMerge) =>
-        storeThenReRead(() => sendMerge(merge)),
+        storeThenReRead(async () => {
+          await sendMerge(merge);
+          await reReadRules();
+        }),
     };
-  }, [reRead]);
+  }, [reRead, reReadRules]);
 
   const state = useMemo(
     () => ({ status, categories: items, ...writes }),

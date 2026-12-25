@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The provider after a merge
 
@@ -53,15 +53,15 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds and changes the **Stories** and fails on them; the RED
+- [x] A RED commit adds and changes the **Stories** and fails on them; the RED
       checks pass.
-- [ ] **Stories**: after a merge `rules:list`, and `categories:list` only once
+- [x] **Stories**: after a merge `rules:list`, and `categories:list` only once
       that has settled; the rules naming the replacement; `mergeCategory` pending
       until both have settled; a failed `rules:list` still followed by
       `categories:list`, the rules `failed`, the categories `ready`.
-- [ ] `RejectedMergeDoesNotReRead` and every **Story** of a create or an update
+- [x] `RejectedMergeDoesNotReRead` and every **Story** of a create or an update
       are unchanged and green.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -70,3 +70,27 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 44, 69, 70
+
+## Notes
+
+Wrong versions of `mergeCategory`, each tried once against the **Stories** of
+`features/categories` and then restored. Names without a file are in
+`useCategories.stories.tsx`.
+
+- Both re-reads in parallel: `MergeReReadsTheRulesFirst`.
+- The categories first: `MergeReReads`, `MergeReReadsTheRulesFirst`,
+  `MergeWaitsForTheReRead`, `MergeWaitsForBothReReads`,
+  `FailedReReadAfterMergeSetsFailed`, `FailedRulesReReadAfterMerge` and `Merge`
+  of `CategoryMergeModal.stories.tsx`.
+- Neither awaited, started together: `MergeReReadsTheRulesFirst`,
+  `MergeWaitsForTheReRead`, `MergeWaitsForBothReReads`.
+- Neither awaited, one after the other: `MergeWaitsForTheReRead`,
+  `MergeWaitsForBothReReads`.
+- The categories skipped after a failed re-read of the rules:
+  `FailedRulesReReadAfterMerge`.
+- A rejected merge re-reading: `RejectedMergeDoesNotReRead`.
+- A create re-reading the rules: `CreateReReads`, `CreateWaitsForTheReRead`,
+  `FailedReReadSetsFailed`.
+- An update re-reading the rules: `UpdateReReads`, `UpdateWaitsForTheReRead`,
+  `FailedReReadAfterUpdateSetsFailed` and `RenameSave` of
+  `CategoryFormModal.stories.tsx`.

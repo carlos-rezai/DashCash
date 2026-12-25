@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -47,6 +48,13 @@ const MATCH_HINTS: Readonly<Record<RuleMatch, string>> = {
   contains: 'A keyword anywhere in the field, e.g. AMAZON.',
 };
 
+// The snackbar key and title of the error a rejected update shows; a later
+// success under the same key dismisses it.
+const SAVE_ERROR = {
+  key: 'rules-update',
+  title: "Couldn't save the rule",
+};
+
 // The form of a stored rule, in its Modal. It holds its own values, so each
 // mount starts from the stored ones.
 function RuleForm({ rule, onClose }: RuleFormProps) {
@@ -55,6 +63,8 @@ function RuleForm({ rule, onClose }: RuleFormProps) {
   const [field, setField] = useState<RuleField>(rule.field);
   const [categoryId, setCategoryId] = useState(rule.categoryId);
   const { categories } = useCategories();
+  const { updateRule } = useRules();
+  const settle = useSettleWrite();
   const { color } = useTheme();
 
   // "Merchant + purpose" is offered only to a rule stored with it, and stays
@@ -67,6 +77,22 @@ function RuleForm({ rule, onClose }: RuleFormProps) {
     label: each.name,
     color: color.category[each.colour],
   }));
+
+  // The pattern is stored without its outer spaces, otherwise as typed.
+  function submit() {
+    settle(
+      () =>
+        updateRule({
+          id: rule.id,
+          match,
+          pattern: pattern.trim(),
+          field,
+          categoryId,
+        }),
+      SAVE_ERROR,
+      onClose,
+    );
+  }
 
   return (
     <Modal
@@ -116,7 +142,13 @@ function RuleForm({ rule, onClose }: RuleFormProps) {
       </Grid>
       <ModalActions>
         <Button variant="secondary" label="Cancel" onClick={onClose} />
-        <Button variant="primary" icon="check" label="Save rule" />
+        <Button
+          variant="primary"
+          icon="check"
+          label="Save rule"
+          disabled={pattern.trim() === ''}
+          onClick={submit}
+        />
       </ModalActions>
     </Modal>
   );

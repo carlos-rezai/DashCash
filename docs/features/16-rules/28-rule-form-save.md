@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleFormModal, the save
 
@@ -52,17 +52,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, stored: *Save rule* disabled for "" and for spaces, enabled for a
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, stored: *Save rule* disabled for "" and for spaces, enabled for a
       text; one `rules:update` with the exact request after each of the four
       values was changed, the pattern's capitals kept and its outer spaces
       dropped, then `onClose` once; the **Built-in rule** saved unchanged keeping
       its field; a pattern equal to another rule's accepted.
-- [ ] **Stories**, not stored: a rejected write keeps the form as entered and shows
+- [x] **Stories**, not stored: a rejected write keeps the form as entered and shows
       the error snackbar with a close button only; the retry that succeeds
       removes it and leaves other snackbars; a second press while pending sends
       no second request.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -72,3 +72,36 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 25, 29, 30, 31 (the form), 34, 40, 55, 56, 57, 59, 69, 70
+
+## Notes
+
+Each wrong version was tried once against the rule form **Stories** and put
+back. Every one fails at least one of them.
+
+| Wrong version | Stories that fail |
+| --- | --- |
+| The button never disabled | `SaveNeedsAPattern` |
+| Disabled for "" only | `SaveNeedsAPattern` |
+| Pattern sent untrimmed | `Save`, `SaveEditedInReverse`, `SaveClosesOnceStored`, `SecondPressWhilePending`, `RejectedSave`, `SaveAfterRejectedSave` |
+| Pattern lower-cased | as untrimmed, and `SaveBuiltInRuleUnchanged` |
+| Inner spaces collapsed | as untrimmed |
+| Match type sent as stored | as untrimmed |
+| Pattern sent as stored | as untrimmed, and `SaveAPatternOfAnotherRule` |
+| Field sent as stored | as untrimmed |
+| Category sent as stored | as untrimmed, and `SaveAPatternOfAnotherRule` |
+| Choosing a field resets the category | `SaveEditedInReverse` |
+| Choosing a category resets the field | `Save`, `SaveClosesOnceStored`, `SecondPressWhilePending`, `UnchangedWhilePending`, `RejectedSave`, `SaveAfterRejectedSave` |
+| Choosing a field clears the pattern | `Save`, `SaveClosesOnceStored`, `SecondPressWhilePending`, `UnchangedWhilePending`, `RejectedSave`, `SaveAfterRejectedSave` |
+| Closed at the press | `SaveClosesOnceStored`, `SecondPressWhilePending`, `RejectedSave`, `SaveAfterRejectedSave` |
+| Closed after a rejected write | `RejectedSave`, `SaveAfterRejectedSave` |
+| `onClose` called twice | `Save`, `SaveEditedInReverse`, `SaveBuiltInRuleUnchanged`, `SaveAPatternOfAnotherRule`, `SaveClosesOnceStored`, `SecondPressWhilePending`, `SaveAfterRejectedSave` |
+| A second request while pending | `SecondPressWhilePending` |
+| Button disabled while pending | `UnchangedWhilePending` |
+| Values reset while pending | `UnchangedWhilePending`, `RejectedSave`, `SaveAfterRejectedSave` |
+| Another snackbar key | `SaveAfterRejectedSave` |
+| Another title | `RejectedSave`, `SaveAfterRejectedSave` |
+| An equal rule refused | `SaveAPatternOfAnotherRule` |
+| Built-in rule's field changed | `SaveBuiltInRuleUnchanged` |
+
+The second request while pending was made in `useSettleWrite`, which was put
+back too.

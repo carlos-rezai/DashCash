@@ -186,8 +186,8 @@ function renderWithWriter(write: Write) {
 }
 
 // A Fake bridge whose first categories:list answers CATEGORIES and whose every
-// later one, the re-read after a write, answers as given; categories:create,
-// categories:update and categories:merge succeed.
+// later one, the re-read after a write, answers as given; rules:list answers
+// with none; categories:create, categories:update and categories:merge succeed.
 function installWithReRead(
   reRead: () => Category[] | Promise<Category[]>,
 ): FakeBridge {
@@ -199,6 +199,7 @@ function installWithReRead(
         ? CATEGORIES.map((category) => ({ ...category }))
         : reRead();
     },
+    'rules:list': () => [],
     'categories:create': () => undefined,
     'categories:update': () => undefined,
     'categories:merge': () => undefined,
@@ -358,7 +359,31 @@ export const OneReadAtMount: Story = {
 
     await expect(bridge.requests).toEqual([
       { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
     ]);
+  },
+};
+
+// The provider asks for the rules without waiting for the categories: while
+// categories:list is still pending, rules:list has been asked for, once and
+// after it.
+export const RulesAskedWhileCategoriesPending: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      pending: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Status: loading')).toBeVisible();
+
+    await pause(SETTLE_MS);
+
+    await expect(bridge.requests).toEqual([
+      { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: loading')).toBeVisible();
   },
 };
 
@@ -374,6 +399,7 @@ export const CreateReReads: Story = {
     await expect(await canvas.findByText('Write: resolved')).toBeVisible();
     await expect(bridge.requests).toEqual([
       { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
       { channel: 'categories:create', request: DRAFT },
       { channel: 'categories:list', request: undefined },
     ]);
@@ -402,7 +428,12 @@ export const CreateWaitsForTheReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the re-read asked for',
-    ).toEqual(['categories:list', 'categories:create', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:create',
+      'categories:list',
+    ]);
     await expect(canvas.getByText('Write: pending')).toBeVisible();
   },
 };
@@ -449,7 +480,7 @@ export const RejectedCreateDoesNotReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'no read after the write',
-    ).toEqual(['categories:list', 'categories:create']);
+    ).toEqual(['categories:list', 'rules:list', 'categories:create']);
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
   },
 };
@@ -474,7 +505,12 @@ export const FailedReReadSetsFailed: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
-    ).toEqual(['categories:list', 'categories:create', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:create',
+      'categories:list',
+    ]);
   },
 };
 
@@ -490,6 +526,7 @@ export const UpdateReReads: Story = {
     await expect(await canvas.findByText('Write: resolved')).toBeVisible();
     await expect(bridge.requests).toEqual([
       { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
       { channel: 'categories:update', request: UPDATE },
       { channel: 'categories:list', request: undefined },
     ]);
@@ -515,7 +552,12 @@ export const UpdateWaitsForTheReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the re-read asked for',
-    ).toEqual(['categories:list', 'categories:update', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:update',
+      'categories:list',
+    ]);
     await expect(canvas.getByText('Write: pending')).toBeVisible();
   },
 };
@@ -562,7 +604,7 @@ export const RejectedUpdateDoesNotReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'no read after the write',
-    ).toEqual(['categories:list', 'categories:update']);
+    ).toEqual(['categories:list', 'rules:list', 'categories:update']);
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
   },
 };
@@ -587,7 +629,12 @@ export const FailedReReadAfterUpdateSetsFailed: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
-    ).toEqual(['categories:list', 'categories:update', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:update',
+      'categories:list',
+    ]);
   },
 };
 
@@ -603,6 +650,7 @@ export const MergeReReads: Story = {
     await expect(await canvas.findByText('Write: resolved')).toBeVisible();
     await expect(bridge.requests).toEqual([
       { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
       { channel: 'categories:merge', request: MERGE },
       { channel: 'categories:list', request: undefined },
     ]);
@@ -628,7 +676,12 @@ export const MergeWaitsForTheReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the re-read asked for',
-    ).toEqual(['categories:list', 'categories:merge', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:merge',
+      'categories:list',
+    ]);
     await expect(canvas.getByText('Write: pending')).toBeVisible();
   },
 };
@@ -675,7 +728,7 @@ export const RejectedMergeDoesNotReRead: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'no read after the write',
-    ).toEqual(['categories:list', 'categories:merge']);
+    ).toEqual(['categories:list', 'rules:list', 'categories:merge']);
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
   },
 };
@@ -700,7 +753,12 @@ export const FailedReReadAfterMergeSetsFailed: Story = {
     await expect(
       bridge.requests.map((request) => request.channel),
       'the write, then the re-read',
-    ).toEqual(['categories:list', 'categories:merge', 'categories:list']);
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:merge',
+      'categories:list',
+    ]);
   },
 };
 

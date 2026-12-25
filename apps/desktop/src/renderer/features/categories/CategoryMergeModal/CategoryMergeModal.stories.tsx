@@ -411,6 +411,7 @@ async function expectClosedOnce(
   await expect(onClose, 'onClose').toHaveBeenCalledTimes(1);
   await expect(channelsAsked(), 'no request but the list').toEqual([
     'categories:list',
+    'rules:list',
   ]);
 }
 
@@ -767,6 +768,7 @@ export const Merge: Story = {
     await expect(mergesSent(), 'one merge').toStrictEqual([MERGE_INTO_CASH]);
     await expect(channelsAsked(), 'the merge between two reads').toEqual([
       'categories:list',
+      'rules:list',
       'categories:merge',
       'categories:list',
     ]);

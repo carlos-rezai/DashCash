@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, waitFor, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -35,13 +36,17 @@ const ROW_HOVER = 'color-mix(in srgb, #e9f1fa 4%, transparent)';
 const TRANSPARENT = 'transparent';
 
 // RuleList.dc.html: the 13 px line, --space-3 (10.2 px at 0.85x density)
-// between the Card's parts, the 90 px Match column, and the 10 px swatch, 8 px
-// before the name.
+// between the Card's parts, the 90 px Match column, the 10 px swatch, 8 px
+// before the name, the Tag "Built-in" 6 px after the pattern, and the 72 px
+// column of the two buttons, 2 px apart.
 const LINE_SIZE = '13px';
 const SPACE_3 = 10.2;
 const MATCH_WIDTH = 90;
 const SWATCH_SIZE = 10;
 const SWATCH_GAP = 8;
+const TAG_GAP = 6;
+const ACTIONS_WIDTH = 72;
+const ACTIONS_GAP = 2;
 // styles.css, .table: 14 px, its header cells 11 px, both padded --space-2.
 const TABLE_SIZE = '14px';
 const HEAD_SIZE = '11px';
@@ -52,6 +57,8 @@ const CARD_INSET = 21.4;
 // Wide enough that every column has room beside its text, and tall enough for
 // the 13 samples.
 const WIDE = { width: 1160, height: 1000 };
+// Too narrow for a long pattern and the Tag "Built-in" side by side.
+const NARROW = { width: 520, height: 1000 };
 
 const KICKER = 'Rules';
 const TITLE = '13 rules · one list';
@@ -59,6 +66,10 @@ const LINE =
   'Matching runs on the normalised merchant name (lower case, legal suffixes and reference numbers removed). For PayPal and Klarna it uses the purpose text.';
 const HEADERS = ['Match', 'Pattern', 'Field', 'Category', 'Hits'];
 const NO_CATEGORY = 'None';
+const BUILT_IN = 'Built-in';
+const EDIT_RULE = 'Edit rule';
+const DELETE_RULE = 'Delete rule';
+const CANNOT_BE_DELETED = 'Built-in cash rule, cannot be deleted';
 
 // The 13 samples as the table shows them, written out from store.js and
 // --sb-cat-1 to --sb-cat-15: match, pattern, field, category, swatch, hits.
@@ -92,6 +103,8 @@ const SHOWN_SAMPLES: [string, string, string, string, string, string][] = [
   ['Exact', 'petprotect', 'Merchant', 'Insurance', '#ef8d99', '34'],
 ];
 const GROCERIES = 'Groceries';
+// The pattern of the Built-in rule among the samples.
+const BUILT_IN_PATTERN = 'Bargeld · Geldautomat · ATM';
 
 // An invented rule on Groceries.
 const ONE_RULE: Rule[] = [
@@ -153,6 +166,32 @@ const UNKNOWN_CATEGORY: Rule[] = [
   ...ONE_RULE,
 ];
 
+// An invented built-in rule with a long pattern.
+const LONG_PATTERN =
+  'invented cash machine · invented bank branch · invented till';
+const LONG_BUILT_IN: Rule[] = [
+  {
+    id: 'r1',
+    match: 'contains',
+    pattern: LONG_PATTERN,
+    field: 'merchant',
+    categoryId: 'groceries',
+    builtIn: true,
+    hits: 3,
+  },
+];
+
+// Two invented built-in rules with patterns of figures.
+const BUILT_IN_FIGURES: Rule[] = ['1111', '8888'].map((pattern) => ({
+  id: pattern,
+  match: 'contains',
+  pattern,
+  field: 'merchant',
+  categoryId: 'groceries',
+  builtIn: true,
+  hits: 3,
+}));
+
 // The list takes no props. Typecheck fails when one is added.
 type RuleListProps = ComponentProps<typeof RuleList>;
 const TAKES_NO_PROPS: [keyof RuleListProps] extends [never] ? true : false =
@@ -207,21 +246,21 @@ type Row = {
   hits: HTMLElement;
 };
 
-// The table's body rows in order, each with its five cells.
+// The table's body rows in order, each with its five cells of text. The sixth,
+// of the buttons, is findActions' to read.
 function rowsOf(table: HTMLElement): Row[] {
   const [, ...rows] = within(table).getAllByRole('row');
   return rows.map((row) => {
-    const [match, pattern, field, category, hits, ...more] =
+    const [match, pattern, field, category, hits] =
       within(row).getAllByRole('cell');
     if (
       match === undefined ||
       pattern === undefined ||
       field === undefined ||
       category === undefined ||
-      hits === undefined ||
-      more.length > 0
+      hits === undefined
     ) {
-      throw new Error('a row without exactly five cells');
+      throw new Error('a row with fewer than five cells');
     }
     return { row, match, pattern, field, category, hits };
   });
@@ -233,6 +272,47 @@ function firstRowOf(table: HTMLElement): Row {
     throw new Error('no row');
   }
   return row;
+}
+
+// The sixth and last cell of a row, which holds its buttons.
+async function findActions(row: HTMLElement): Promise<HTMLElement> {
+  const cells = within(row).getAllByRole('cell');
+  await expect(cells, 'the cells of a row').toHaveLength(6);
+  const [, , , , , actions] = cells;
+  if (actions === undefined) {
+    throw new Error('no sixth cell');
+  }
+  return actions;
+}
+
+// The two buttons of a row, *Edit rule* first.
+async function findButtons(
+  row: HTMLElement,
+): Promise<{ edit: HTMLElement; remove: HTMLElement }> {
+  const buttons = within(await findActions(row)).getAllByRole('button');
+  await expect(buttons, 'the buttons of a row').toHaveLength(2);
+  const [edit, remove] = buttons;
+  if (edit === undefined || remove === undefined) {
+    throw new Error('fewer than two buttons');
+  }
+  return { edit, remove };
+}
+
+// The pattern's own element and the Tag "Built-in" after it, in the pattern
+// cell of a built-in rule.
+async function findPatternAndTag(
+  cell: HTMLElement,
+  pattern: string,
+): Promise<{ patternText: HTMLElement; tag: HTMLElement }> {
+  await expect(readTexts(cell), `${pattern}: the pattern and the Tag`).toEqual([
+    pattern,
+    BUILT_IN,
+  ]);
+  const tag = within(cell).getByText(BUILT_IN).parentElement;
+  if (tag === null) {
+    throw new Error('no tag');
+  }
+  return { patternText: within(cell).getByText(pattern), tag };
 }
 
 function swatchOf(cell: HTMLElement): HTMLElement {
@@ -345,6 +425,24 @@ const meta = {
       <div hidden data-testid="tag-Contains">
         <Tag label="Contains" tone="outline" />
       </div>
+      <div hidden data-testid="built-in-reference">
+        <Tag label={BUILT_IN} tone="outline" />
+      </div>
+      <div hidden data-testid="edit-reference">
+        <Button variant="ghost" size="sm" icon="pencil" title={EDIT_RULE} />
+      </div>
+      <div hidden data-testid="delete-reference">
+        <Button variant="ghost" size="sm" icon="trash" title={DELETE_RULE} />
+      </div>
+      <div hidden data-testid="no-delete-reference">
+        <Button
+          variant="ghost"
+          size="sm"
+          icon="trash"
+          title={CANNOT_BE_DELETED}
+          disabled
+        />
+      </div>
     </>
   ),
   beforeEach: async () => {
@@ -357,9 +455,9 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// The 13 samples in order under the five column names: each with its match as
-// an accent or outline Tag, its pattern as stored, its field, its category
-// after the swatch in the Category colour, and its hits.
+// The 13 samples in order under the five column names and the unnamed column:
+// each with its match as an accent or outline Tag, its pattern as stored, its
+// field, its category after the swatch in the Category colour, and its hits.
 export const ThirteenRules: Story = {
   play: async ({ canvasElement }) => {
     await expect(TAKES_NO_PROPS).toBe(true);
@@ -371,13 +469,13 @@ export const ThirteenRules: Story = {
     await expect(
       headCellsOf(table).map((cell) => cell.textContent),
       'the column headers',
-    ).toEqual(HEADERS);
+    ).toEqual([...HEADERS, '']);
 
     const rows = rowsOf(table);
     await expect(
       rows.map((row) => [
         row.match.textContent,
-        row.pattern.textContent,
+        readTexts(row.pattern)[0],
         row.field.textContent,
         row.category.textContent,
         row.hits.textContent,
@@ -468,14 +566,15 @@ export const TableStyles: Story = {
     }
 
     const { row, match, pattern, field, category, hits } = firstRowOf(table);
-    for (const cell of [match, pattern, field, category, hits]) {
+    const actions = await findActions(row);
+    for (const cell of [match, pattern, field, category, hits, actions]) {
       await expect(
         getComputedStyle(cell).borderBottomColor,
         `${cell.textContent}: the line below`,
       ).toBe(readComputedColour(CELL_LINE));
     }
 
-    await expectRestingColour(pattern, pattern.textContent, INK);
+    await expectRestingColour(pattern, BUILT_IN_PATTERN, INK);
     await expectRestingColour(field, field.textContent, TEXT_MUTED);
     await expectRestingColour(category, category.textContent, INK);
     await expectRestingColour(hits, hits.textContent, TEXT_MUTED);
@@ -493,19 +592,34 @@ export const TableStyles: Story = {
 
 // Where each column's content stands: a Match column of 90 px; the swatch at
 // the left with the name 8 px after it, centred on each other; the hits and
-// their header at the right.
+// their header at the right; and the two buttons 2 px apart at the right of a
+// column of 72 px, which has no name.
 export const Columns: Story = {
   play: async ({ canvasElement }) => {
     const table = await findTable(canvasElement);
-    const [matchHead, , , , hitsHead] = headCellsOf(table);
-    if (matchHead === undefined || hitsHead === undefined) {
-      throw new Error('fewer than five columns');
+    const headCells = headCellsOf(table);
+    await expect(headCells, 'the columns').toHaveLength(6);
+    const [matchHead, , , , hitsHead, actionsHead] = headCells;
+    if (
+      matchHead === undefined ||
+      hitsHead === undefined ||
+      actionsHead === undefined
+    ) {
+      throw new Error('fewer than six columns');
     }
     await expect(box(matchHead).width, 'the Match column').toBeCloseTo(
       MATCH_WIDTH,
       1,
     );
     await expectTextAtRight(hitsHead);
+    await expect(box(actionsHead).width, 'the buttons column').toBeCloseTo(
+      ACTIONS_WIDTH,
+      1,
+    );
+    await expect(
+      within(table).getAllByRole('columnheader'),
+      'a header cell for each named column alone',
+    ).toHaveLength(HEADERS.length);
 
     const rows = rowsOf(table);
     for (const [index, sample] of SHOWN_SAMPLES.entries()) {
@@ -516,7 +630,146 @@ export const Columns: Story = {
       }
       await expectSwatchAndName(row.category, category, colour);
       await expectTextAtRight(row.hits);
+
+      const { edit, remove } = await findButtons(row.row);
+      await expect(
+        box(remove).right,
+        `${pattern}: buttons at the right`,
+      ).toBeCloseTo(box(await findActions(row.row)).right - CELL_PADDING, 1);
+      await expect(
+        box(remove).left - box(edit).right,
+        `${pattern}: between the buttons`,
+      ).toBeCloseTo(ACTIONS_GAP, 1);
     }
+  },
+};
+
+// Every row has a ghost sm pencil Button "Edit rule" and a ghost sm trash
+// Button "Delete rule", both enabled. On the Built-in rule the second is
+// disabled and says why, and *Edit rule* stays enabled.
+export const RowButtons: Story = {
+  play: async ({ canvasElement }) => {
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(rows, 'the samples').toHaveLength(SHOWN_SAMPLES.length);
+    for (const { row, pattern } of rows) {
+      const [name = ''] = readTexts(pattern);
+      const isBuiltIn = name === BUILT_IN_PATTERN;
+      const { edit, remove } = await findButtons(row);
+      await expect(edit, `${name}: Edit rule`).toHaveAccessibleName(EDIT_RULE);
+      await expect(edit, `${name}: Edit rule`).toHaveAttribute(
+        'title',
+        EDIT_RULE,
+      );
+      await expect(edit, `${name}: Edit rule`).toBeEnabled();
+      await expect(
+        edit.isEqualNode(findReference(canvasElement, 'edit-reference')),
+        `${name}: a ghost sm pencil Button`,
+      ).toBe(true);
+
+      await expect(remove, `${name}: Delete rule`).toHaveAttribute(
+        'title',
+        isBuiltIn ? CANNOT_BE_DELETED : DELETE_RULE,
+      );
+      if (isBuiltIn) {
+        await expect(remove, `${name}: Delete rule`).toBeDisabled();
+      } else {
+        await expect(remove, `${name}: Delete rule`).toBeEnabled();
+      }
+      await expect(
+        remove.isEqualNode(
+          findReference(
+            canvasElement,
+            isBuiltIn ? 'no-delete-reference' : 'delete-reference',
+          ),
+        ),
+        `${name}: a ghost sm trash Button`,
+      ).toBe(true);
+    }
+  },
+};
+
+// The Built-in rule carries the outline Tag "Built-in" 6 px after its pattern
+// and centred on it. Every other row has its pattern alone.
+export const BuiltInRule: Story = {
+  play: async ({ canvasElement }) => {
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(
+      rows.map((row) => readTexts(row.pattern)),
+      'the Tag on the Built-in rule alone',
+    ).toEqual(
+      SHOWN_SAMPLES.map(([, pattern]) =>
+        pattern === BUILT_IN_PATTERN ? [pattern, BUILT_IN] : [pattern],
+      ),
+    );
+
+    const [builtIn] = rows;
+    if (builtIn === undefined) {
+      throw new Error('no row');
+    }
+    const { patternText, tag } = await findPatternAndTag(
+      builtIn.pattern,
+      BUILT_IN_PATTERN,
+    );
+    await expect(
+      tag.isEqualNode(findReference(canvasElement, 'built-in-reference')),
+      'an outline Tag',
+    ).toBe(true);
+    await expect(
+      box(tag).left - textBox(patternText).right,
+      'pattern to Built-in',
+    ).toBeCloseTo(TAG_GAP, 1);
+    await expect(
+      Math.abs(middleY(box(tag)) - middleY(textBox(patternText))),
+      'the Tag centred on the pattern',
+    ).toBeLessThan(1);
+  },
+};
+
+// In a narrow card the Tag "Built-in" stands below a long pattern, at the left
+// like it and 6 px under it.
+export const BuiltInRuleInANarrowCard: Story = {
+  beforeEach: async () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: LONG_BUILT_IN });
+    await setViewport(NARROW.width, NARROW.height);
+  },
+  play: async ({ canvasElement }) => {
+    const { pattern } = firstRowOf(await findTable(canvasElement));
+    const { patternText, tag } = await findPatternAndTag(pattern, LONG_PATTERN);
+    await expect(
+      box(tag).top - box(patternText).bottom,
+      'the Tag below the pattern',
+    ).toBeCloseTo(TAG_GAP, 1);
+    for (const [name, element] of [
+      ['pattern', patternText],
+      ['Tag', tag],
+    ] as const) {
+      await expect(box(element).left, `the ${name} at the left`).toBeCloseTo(
+        box(pattern).left + CELL_PADDING,
+        1,
+      );
+    }
+  },
+};
+
+// Beside the Tag "Built-in" the patterns still stand in figures of one width,
+// so the Tags after 1111 and 8888 stand in one line.
+export const BuiltInFigures: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: BUILT_IN_FIGURES,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const [ones, eights] = rowsOf(await findTable(canvasElement));
+    if (ones === undefined || eights === undefined) {
+      throw new Error('fewer than two rows');
+    }
+    const onesTag = await findPatternAndTag(ones.pattern, '1111');
+    const eightsTag = await findPatternAndTag(eights.pattern, '8888');
+    await expect(box(onesTag.tag).left, 'tabular figures').toBeCloseTo(
+      box(eightsTag.tag).left,
+      1,
+    );
   },
 };
 

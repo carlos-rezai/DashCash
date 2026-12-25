@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # RuleList, the row's buttons and the built-in rule
 

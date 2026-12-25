@@ -211,6 +211,35 @@ const CONTAINS_ONLY: Rule[] = SAMPLE_RULES.filter(
   (rule) => rule.match === 'contains',
 );
 
+// The form *Edit rule* opens: its fields, by their labels, and its two buttons.
+const PATTERN_LABEL = 'Pattern';
+const FIELD_LABEL = 'Field';
+const CATEGORY_LABEL = 'Category';
+const CANCEL = 'Cancel';
+const SAVE_RULE = 'Save rule';
+
+// Two samples that share none of the form's four values.
+const LIEFERANDO = 'lieferando';
+const STADTWERKE = 'stadtwerke nord';
+// One of the two samples on Groceries, and the one on Shopping.
+const LIDL = 'LIDL';
+const AMAZON = 'AMAZON';
+const SHOPPING = 'Shopping';
+
+// What a story turns the sample DB VERTRIEB into: another value in each of the
+// four fields, with the swatch of its new category. Its 28 hits stay.
+const DB_VERTRIEB = 'DB VERTRIEB';
+const EDITED: [string, string, string, string, string, string] = [
+  'Exact',
+  'Invented Books',
+  'Purpose · PayPal',
+  'Hobbies',
+  '#95bd6a',
+  '28',
+];
+// An invented pattern typed into a second form.
+const LATER_PATTERN = 'Invented Kiosk';
+
 // The list takes no props. Typecheck fails when one is added.
 type RuleListProps = ComponentProps<typeof RuleList>;
 const TAKES_NO_PROPS: [keyof RuleListProps] extends [never] ? true : false =
@@ -593,6 +622,183 @@ async function expectErrorAlone(canvasElement: HTMLElement): Promise<void> {
   );
 }
 
+// The place of the sample with this pattern in the list.
+function placeOf(pattern: string): number {
+  return SHOWN_SAMPLES.findIndex(([, each]) => each === pattern);
+}
+
+// Presses Edit rule on the row with this pattern and returns the form, once it
+// has opened, named by its title.
+async function openEdit(
+  canvasElement: HTMLElement,
+  pattern: string,
+): Promise<HTMLElement> {
+  const row = rowsOf(await findTable(canvasElement)).find(
+    (each) => readTexts(each.pattern)[0] === pattern,
+  );
+  if (row === undefined) {
+    throw new Error(`no row ${pattern}`);
+  }
+  const { edit } = await findButtons(row.row);
+  await userEvent.click(edit);
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog', { name: EDIT_RULE }),
+      `Edit rule on ${pattern} opened the form`,
+    ).not.toBeNull();
+  });
+  return within(canvasElement).getByRole('dialog', { name: EDIT_RULE });
+}
+
+// The form holds the four values of the sample with this pattern.
+async function expectFilledWith(
+  form: HTMLElement,
+  pattern: string,
+): Promise<void> {
+  const sample = SHOWN_SAMPLES[placeOf(pattern)];
+  if (sample === undefined) {
+    throw new Error(`no sample ${pattern}`);
+  }
+  const [match, , field, category] = sample;
+  const inForm = within(form);
+  await expect(
+    inForm.getByRole('radio', { name: match }),
+    `${pattern}: its match`,
+  ).toBeChecked();
+  await expect(
+    inForm.getByLabelText(PATTERN_LABEL),
+    `${pattern}: its pattern`,
+  ).toHaveValue(pattern);
+  await expect(
+    inForm.getByRole('combobox', { name: FIELD_LABEL }),
+    `${pattern}: its field`,
+  ).toHaveDisplayValue(field);
+  await expect(
+    inForm.getByRole('combobox', { name: CATEGORY_LABEL }),
+    `${pattern}: its category`,
+  ).toHaveDisplayValue(category);
+}
+
+// Puts this pattern in the form's Pattern field and returns the field.
+async function typePattern(
+  form: HTMLElement,
+  pattern: string,
+): Promise<HTMLElement> {
+  const field = within(form).getByLabelText(PATTERN_LABEL);
+  await userEvent.clear(field);
+  await userEvent.type(field, pattern);
+  return field;
+}
+
+// Chooses the option in the form's Select with this label.
+async function choose(
+  form: HTMLElement,
+  label: string,
+  option: string,
+): Promise<void> {
+  const select = within(form).getByRole('combobox', { name: label });
+  await userEvent.selectOptions(
+    select,
+    within(select).getByRole('option', { name: option }),
+  );
+}
+
+// Fills the form with the four values of EDITED.
+async function fillEdited(form: HTMLElement): Promise<void> {
+  const [match, pattern, field, category] = EDITED;
+  await userEvent.click(within(form).getByRole('radio', { name: match }));
+  await typePattern(form, pattern);
+  await choose(form, FIELD_LABEL, field);
+  await choose(form, CATEGORY_LABEL, category);
+}
+
+async function press(form: HTMLElement, name: string): Promise<void> {
+  await userEvent.click(within(form).getByRole('button', { name }));
+}
+
+// The form has closed.
+async function expectNoForm(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'the form closed',
+    ).toBeNull();
+  });
+}
+
+// How many requests the Fake bridge recorded on this Channel.
+function countRequests(channel: string): number {
+  return (bridge?.requests ?? []).filter(
+    (request) => request.channel === channel,
+  ).length;
+}
+
+// Copies of the body rows as they stand.
+function copyRows(table: HTMLElement): HTMLElement[] {
+  return rowsOf(table).map(({ row }) => {
+    const copy = row.cloneNode(true);
+    if (!(copy instanceof HTMLElement)) {
+      throw new Error('no copy of a row');
+    }
+    return copy;
+  });
+}
+
+// The row at this place now shows EDITED, with its buttons as they were; every
+// other row is as it was, and there are as many.
+async function expectEditedInPlace(
+  table: HTMLElement,
+  before: HTMLElement[],
+  place: number,
+): Promise<void> {
+  const rows = rowsOf(table);
+  await expect(rows, 'as many rows').toHaveLength(before.length);
+  for (const [index, copy] of before.entries()) {
+    const now = rows[index];
+    if (now === undefined) {
+      throw new Error('no row');
+    }
+    if (index !== place) {
+      await expect(
+        now.row.isEqualNode(copy),
+        `row ${String(index)} as it was`,
+      ).toBe(true);
+      continue;
+    }
+    const [match, pattern, field, category, colour, hits] = EDITED;
+    await expect(
+      [now.match, now.pattern, now.field, now.category, now.hits].map(
+        (cell) => cell.textContent,
+      ),
+      'the changed row in its place',
+    ).toEqual([match, pattern, field, category, hits]);
+    await expect(
+      getComputedStyle(swatchOf(now.category)).backgroundColor,
+      'the swatch of the new category',
+    ).toBe(readComputedColour(colour));
+    await expect(
+      (await findActions(now.row)).isEqualNode(copy.lastElementChild),
+      'the buttons as they were',
+    ).toBe(true);
+  }
+}
+
+// Each category in the CategoryList beside the list, in order, with the count
+// in its Rules column.
+function readRuleCounts(canvasElement: HTMLElement): [string, string][] {
+  const table = within(
+    within(canvasElement).getByTestId('category-list'),
+  ).getByRole('table');
+  const [, ...rows] = within(table).getAllByRole('row');
+  return rows.map((row) => {
+    const [name, , , rules] = within(row).getAllByRole('cell');
+    if (name === undefined || rules === undefined) {
+      throw new Error('a category without a Rules cell');
+    }
+    return [name.textContent, rules.textContent];
+  });
+}
+
 // The error Snackbar the list shows, for the comparison, never shown.
 function renderErrorReference() {
   return (
@@ -618,6 +824,23 @@ function renderBesideCategories() {
       </SnackbarsProvider>
       {renderErrorReference()}
     </>
+  );
+}
+
+// The same two lists with nothing held out of the pointer's reach, for the
+// stories that press the rows' buttons and use the form they open.
+function renderEditable() {
+  return (
+    <SnackbarsProvider>
+      <CategoriesProvider>
+        <div data-testid="holder">
+          <RuleList />
+        </div>
+        <div data-testid="category-list">
+          <CategoryList />
+        </div>
+      </CategoriesProvider>
+    </SnackbarsProvider>
   );
 }
 
@@ -1541,5 +1764,157 @@ export const CategoriesFailedRulesLoading: Story = {
   },
   play: async ({ canvasElement }) => {
     await expectErrorAlone(canvasElement);
+  },
+};
+
+// Edit rule on a row opens the form filled with that rule, and on another row,
+// once the first form is cancelled, with the other.
+export const OpeningTheForm: Story = {
+  render: renderEditable,
+  play: async ({ canvasElement }) => {
+    const first = await openEdit(canvasElement, LIEFERANDO);
+    await expectFilledWith(first, LIEFERANDO);
+    await press(first, CANCEL);
+    await expectNoForm(canvasElement);
+
+    const second = await openEdit(canvasElement, STADTWERKE);
+    await expectFilledWith(second, STADTWERKE);
+  },
+};
+
+// The Built-in rule can be edited like any other: Edit rule opens the form
+// filled with it, its field "Merchant + purpose" included.
+export const OpeningTheFormOfTheBuiltInRule: Story = {
+  render: renderEditable,
+  play: async ({ canvasElement }) => {
+    const form = await openEdit(canvasElement, BUILT_IN_PATTERN);
+    await expectFilledWith(form, BUILT_IN_PATTERN);
+  },
+};
+
+// Save rule closes the form, and the row shows the new match, pattern, field
+// and category in its place, the rest of the table and the title as they were.
+export const SavingARule: Story = {
+  render: renderEditable,
+  play: async ({ canvasElement }) => {
+    const before = copyRows(await findTable(canvasElement));
+
+    const form = await openEdit(canvasElement, DB_VERTRIEB);
+    await fillEdited(form);
+    await press(form, SAVE_RULE);
+
+    await expectNoForm(canvasElement);
+    await expectEditedInPlace(
+      await findTable(canvasElement),
+      before,
+      placeOf(DB_VERTRIEB),
+    );
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title as it was',
+    ).toBeVisible();
+  },
+};
+
+// A rule saved on another category moves from the one's count to the other's in
+// the CategoryList beside the list; every other count stays.
+export const ChangingTheCategoryOfARule: Story = {
+  render: renderEditable,
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    const before = readRuleCounts(canvasElement);
+    await expect(before, 'the counts before').toEqual(
+      expect.arrayContaining([
+        [GROCERIES, '2'],
+        [SHOPPING, '1'],
+      ]),
+    );
+
+    const form = await openEdit(canvasElement, LIDL);
+    await choose(form, CATEGORY_LABEL, SHOPPING);
+    await press(form, SAVE_RULE);
+
+    await expectNoForm(canvasElement);
+    await expect(
+      readRuleCounts(canvasElement),
+      'one fewer on Groceries, one more on Shopping',
+    ).toEqual(
+      before.map(([name, count]) => {
+        if (name === GROCERIES) {
+          return [name, '1'];
+        }
+        return [name, name === SHOPPING ? '2' : count];
+      }),
+    );
+  },
+};
+
+// Cancel closes the form and stores nothing: the table and the title are as
+// they were, though every field was changed.
+export const CancellingTheForm: Story = {
+  render: renderEditable,
+  play: async ({ canvasElement }) => {
+    const before = copyRows(await findTable(canvasElement));
+
+    const form = await openEdit(canvasElement, DB_VERTRIEB);
+    await fillEdited(form);
+    await press(form, CANCEL);
+
+    await expectNoForm(canvasElement);
+    await waitTwoFrames();
+    await expect(countRequests('rules:update'), 'no rules:update').toBe(0);
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(rows, 'as many rows').toHaveLength(before.length);
+    for (const [index, copy] of before.entries()) {
+      await expect(
+        rows[index]?.row.isEqualNode(copy),
+        `row ${String(index)} as it was`,
+      ).toBe(true);
+    }
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title as it was',
+    ).toBeVisible();
+  },
+};
+
+// A form cancelled while its save is pending is gone for good: the save, once
+// finished, changes its row and leaves the form of another rule open with what
+// was typed in it.
+export const LateSaveKeepsTheNextForm: Story = {
+  render: renderEditable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:update'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const saved = await openEdit(canvasElement, DB_VERTRIEB);
+    await fillEdited(saved);
+    await press(saved, SAVE_RULE);
+    await waitFor(async () => {
+      await expect(countRequests('rules:update'), 'the save sent').toBe(1);
+    });
+    await press(saved, CANCEL);
+    await expectNoForm(canvasElement);
+
+    const next = await openEdit(canvasElement, AMAZON);
+    const pattern = await typePattern(next, LATER_PATTERN);
+    bridge?.release('rules:update');
+    // A save reads the categories again last, and only then is it finished.
+    await waitFor(async () => {
+      await expect(countRequests('categories:list'), 'read again').toBe(2);
+    });
+    await waitTwoFrames();
+
+    await expect(
+      rowsOf(await findTable(canvasElement)).map(
+        (row) => readTexts(row.pattern)[0],
+      ),
+      'the late save in the table',
+    ).toContain(EDITED[1]);
+    await expect(next, 'the next form still open').toBeInTheDocument();
+    await expect(pattern, 'the typed pattern').toHaveValue(LATER_PATTERN);
   },
 };

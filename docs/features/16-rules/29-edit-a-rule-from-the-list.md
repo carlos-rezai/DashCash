@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Edit a rule from the list
 

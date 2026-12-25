@@ -217,6 +217,13 @@ const RULE_DRAFT_IS_TYPED: Exactly<
 const RULE_DRAFT_IS_EXPORTED: Exactly<contractByName.RuleDraft, RuleDraft> =
   true;
 
+// Typecheck fails when the rules:create Channel differs from the Contract of 16
+// (design log Q16): a RuleDraft as request and no response.
+const RULES_CREATE_IS_TYPED: Exactly<
+  ChannelMap['rules:create'],
+  { request: RuleDraft; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -232,7 +239,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge and rules:list', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list and rules:create', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -246,7 +253,14 @@ describe('CHANNELS', () => {
       'categories:update',
       'categories:merge',
       'rules:list',
+      'rules:create',
     ]);
+  });
+
+  it('types rules:create as the Rule draft as request and no response', () => {
+    expect(RULE_DRAFT_IS_TYPED).toBe(true);
+    expect(RULES_CREATE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:create')).toBe(true);
   });
 
   it('types rules:list as no request and the Rules as response', () => {

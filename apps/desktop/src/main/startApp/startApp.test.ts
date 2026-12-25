@@ -23,7 +23,10 @@ import {
   readCategoryRows,
   storeCategory,
 } from '../db/test-support/categoryRows/categoryRows.ts';
-import { storeRule } from '../db/test-support/ruleRows/ruleRows.ts';
+import {
+  readRuleRows,
+  storeRule,
+} from '../db/test-support/ruleRows/ruleRows.ts';
 import {
   watchConnections,
   type ConnectionWatch,
@@ -218,7 +221,53 @@ describe('startApp', () => {
       { channel: 'categories:update', when: 'after-ready' },
       { channel: 'categories:merge', when: 'after-ready' },
       { channel: 'rules:list', when: 'after-ready' },
+      { channel: 'rules:create', when: 'after-ready' },
     ]);
+  });
+
+  describe('rules:create', () => {
+    const MACHINE_DRAFT = {
+      match: 'contains',
+      pattern: 'Invented Cash Machine',
+      field: 'merchantAndPurpose',
+      categoryId: 'cash',
+    };
+
+    it('stores the rule in the Database it opened, so that rules:list answers with it, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('rules:create', MACHINE_DRAFT),
+      ).resolves.toBeUndefined();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        {
+          ...MACHINE_DRAFT,
+          id: expect.any(String) as unknown,
+          builtIn: false,
+          hits: 0,
+        },
+      ]);
+      expect(readRuleRows(openedDatabase())).toHaveLength(1);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('rules:create', MACHINE_DRAFT),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('rules:create', { ...MACHINE_DRAFT, pattern: '' }),
+      ).rejects.toThrow();
+
+      expect(
+        readRuleRows(openedDatabase()).map(({ pattern }) => pattern),
+      ).toStrictEqual(['Invented Cash Machine']);
+    });
   });
 
   describe('rules:list', () => {
@@ -1167,7 +1216,8 @@ describe('startApp', () => {
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
     // accounts:delete, categories:list, categories:create,
-    // categories:update, categories:merge and rules:list), then the window.
+    // categories:update, categories:merge, rules:list and rules:create), then
+    // the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1181,6 +1231,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

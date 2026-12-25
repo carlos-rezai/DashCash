@@ -28,6 +28,7 @@ const OTHER_HANDLERS = {
   'categories:update': () => undefined,
   'categories:merge': () => undefined,
   'rules:list': () => [],
+  'rules:create': () => undefined,
 };
 const DEV_URL = 'http://localhost:5173';
 

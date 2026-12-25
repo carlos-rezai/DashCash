@@ -3,6 +3,7 @@ import type {
   Category,
   CategoryDraft,
   DashCashBridge,
+  Rule,
 } from '@dashcash/contract';
 import { CATEGORY_COLOURS } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -11,6 +12,7 @@ import {
   ALL_COLOURS_TAKEN,
   installFakeCategories,
   SAMPLE_CATEGORIES,
+  SAMPLE_RULES,
 } from './fakeCategories.ts';
 
 // The proof of the fake categories helper: it renders nothing, and its Play
@@ -48,6 +50,51 @@ function inventedCategories(): Category[] {
       builtIn: true,
       transactionCount: 3,
       ruleCount: 1,
+    },
+  ];
+}
+
+// Invented rules on the invented categories, in an order no sort would give,
+// written out afresh by each call. Invented Books has two of them, one built
+// in; Invented Wages has one, though its ruleCount is 0, so a helper that
+// counts its rules shows.
+function inventedRules(): Rule[] {
+  return [
+    {
+      id: 'rule-c',
+      match: 'contains',
+      pattern: 'invented novels',
+      field: 'paypalPurpose',
+      categoryId: 'story-b',
+      builtIn: false,
+      hits: 5,
+    },
+    {
+      id: 'rule-a',
+      match: 'exact',
+      pattern: 'invented employer',
+      field: 'merchant',
+      categoryId: 'story-c',
+      builtIn: false,
+      hits: 12,
+    },
+    {
+      id: 'rule-d',
+      match: 'contains',
+      pattern: 'Invented Comics',
+      field: 'merchantAndPurpose',
+      categoryId: 'story-b',
+      builtIn: true,
+      hits: 2,
+    },
+    {
+      id: 'rule-b',
+      match: 'exact',
+      pattern: 'invented mint',
+      field: 'klarnaPurpose',
+      categoryId: 'story-a',
+      builtIn: false,
+      hits: 3,
     },
   ];
 }
@@ -124,6 +171,50 @@ const EXPECTED_SAMPLES: Category[] = SAMPLE_TABLE.map(
     builtIn: id === 'cash',
     transactionCount,
     ruleCount,
+  }),
+);
+
+// store.js's 13 rules, in its order: id, match, pattern, field, category, hits.
+const SAMPLE_RULES_TABLE: [
+  string,
+  Rule['match'],
+  string,
+  Rule['field'],
+  string,
+  number,
+][] = [
+  [
+    'u0',
+    'contains',
+    'Bargeld · Geldautomat · ATM',
+    'merchantAndPurpose',
+    'cash',
+    21,
+  ],
+  ['u1', 'exact', 'rewe markt', 'merchant', 'groceries', 96],
+  ['u2', 'contains', 'LIDL', 'merchant', 'groceries', 71],
+  ['u3', 'contains', 'AMAZON', 'merchant', 'shopping', 64],
+  ['u4', 'exact', 'zooplus', 'merchant', 'pets', 31],
+  ['u5', 'contains', 'DB VERTRIEB', 'merchant', 'transport', 28],
+  ['u6', 'contains', 'ARAL', 'merchant', 'transport', 19],
+  ['u7', 'contains', 'spotify', 'paypalPurpose', 'subscriptions', 27],
+  ['u8', 'contains', 'lieferando', 'klarnaPurpose', 'dining', 22],
+  ['u9', 'exact', 'kickstarter', 'merchant', 'hobbies', 9],
+  ['u10', 'exact', 'stadtwerke nord', 'merchant', 'utilities', 34],
+  ['u11', 'exact', 'telefonica germany', 'merchant', 'phone', 34],
+  ['u12', 'exact', 'petprotect', 'merchant', 'insurance', 34],
+];
+
+// The table as Rules, u0 alone built in.
+const EXPECTED_SAMPLE_RULES: Rule[] = SAMPLE_RULES_TABLE.map(
+  ([id, match, pattern, field, categoryId, hits]) => ({
+    id,
+    match,
+    pattern,
+    field,
+    categoryId,
+    builtIn: id === 'u0',
+    hits,
   }),
 );
 
@@ -497,5 +588,527 @@ export const TakesEveryColourOnce: Story = {
     await expect(colours.sort((a, b) => a - b)).toEqual(CATEGORY_COLOURS);
     await expect(categories.slice(0, 17)).toEqual(EXPECTED_SAMPLES);
     await expect(fewest.map((category) => category.id)).toEqual(['gifts']);
+  },
+};
+
+export const AnswersNoRulesWithoutTheOption: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories());
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([]);
+  },
+};
+
+export const AnswersTheSampleRulesInOrder: Story = {
+  play: async () => {
+    installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      EXPECTED_SAMPLE_RULES,
+    );
+  },
+};
+
+export const AnswersACopyOfTheRules: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    const call = bridge().invoke('rules:list', undefined);
+    await expect(call).resolves.toEqual(inventedRules());
+    const first = await call;
+    const [rule] = first;
+    if (rule === undefined) {
+      throw new Error('the first answer holds no rule');
+    }
+    rule.pattern = 'Changed by the story';
+    first.reverse();
+    first.pop();
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+  },
+};
+
+// The helper keeps a copy of its own: a change to the rules passed in does not
+// reach the next answer.
+export const KeepsItsOwnCopyOfTheRules: Story = {
+  play: async () => {
+    const passed = inventedRules();
+    installFakeCategories(inventedCategories(), { rules: passed });
+
+    for (const rule of passed) {
+      rule.pattern = 'Changed by the story';
+    }
+    passed.pop();
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+  },
+};
+
+// A pending rules:list leaves categories:list ready, and answers with the
+// rules once it is released.
+export const KeepsAPendingRulesList: Story = {
+  play: async () => {
+    const fake = installFakeCategories(inventedCategories(), {
+      rules: inventedRules(),
+      pending: ['rules:list'],
+    });
+
+    const call = bridge().invoke('rules:list', undefined);
+
+    await expect(await settles(call)).toBe(false);
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+
+    fake.release('rules:list');
+    await expect(call).resolves.toEqual(inventedRules());
+  },
+};
+
+// The same read answers without the option and rejects with it, so the
+// rejection comes from the option and not from a Channel left unanswered.
+export const RejectsAFailingRulesList: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+
+    installFakeCategories(inventedCategories(), {
+      rules: inventedRules(),
+      failing: ['rules:list'],
+    });
+
+    await expect(bridge().invoke('rules:list', undefined)).rejects.toThrow();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// categories:merge gives the category's rules, a built-in one included, to the
+// Replacement category, each in its place. The ruleCounts stay the ones the
+// Story gave, added up: Invented Wages keeps its 0 beside its one rule.
+export const MergesTheRulesIntoTheReplacement: Story = {
+  play: async () => {
+    const [novels, employer, comics, mint] = inventedRules();
+    const [, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      { ...novels, categoryId: 'story-a' },
+      employer,
+      { ...comics, categoryId: 'story-a' },
+      mint,
+    ]);
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      wages,
+      { ...coins, transactionCount: 10, ruleCount: 3 },
+    ]);
+  },
+};
+
+// A rule on the unknown id would show a move the helper makes without looking
+// for the category.
+export const MovesNoRuleInAMergeOfAnUnknownId: Story = {
+  play: async () => {
+    const rules = inventedRules().map((rule) =>
+      rule.id === 'rule-a' ? { ...rule, categoryId: 'story-unknown' } : rule,
+    );
+    installFakeCategories(inventedCategories(), { rules });
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-unknown',
+        replacementId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      rules,
+    );
+  },
+};
+
+export const MovesNoRuleInAMergeIntoAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-unknown',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+  },
+};
+
+// A merge through one install leaves the rules passed in unchanged: the next
+// install answers with them.
+export const LeavesThePassedRulesUnchangedByAMerge: Story = {
+  play: async () => {
+    const passed = inventedRules();
+    installFakeCategories(inventedCategories(), { rules: passed });
+    await expect(
+      bridge().invoke('categories:merge', {
+        id: 'story-b',
+        replacementId: 'story-c',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(passed).toEqual(inventedRules());
+
+    installFakeCategories(inventedCategories(), { rules: passed });
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+  },
+};
+
+// rules:update replaces the match, the pattern, the field and the category of
+// the rule in its place, a built-in one included, and the next rules:list
+// answers with them; its hits and builtIn stay, as do the other rules.
+export const UpdatesARuleInItsPlace: Story = {
+  play: async () => {
+    const [novels, employer, comics, mint] = inventedRules();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:update', {
+        id: 'rule-a',
+        match: 'contains',
+        pattern: 'Invented Office',
+        field: 'klarnaPurpose',
+        categoryId: 'story-b',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      novels,
+      {
+        ...employer,
+        match: 'contains',
+        pattern: 'Invented Office',
+        field: 'klarnaPurpose',
+        categoryId: 'story-b',
+      },
+      comics,
+      mint,
+    ]);
+
+    await expect(
+      bridge().invoke('rules:update', {
+        id: 'rule-d',
+        match: 'exact',
+        pattern: 'invented mangas',
+        field: 'merchant',
+        categoryId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      novels,
+      {
+        ...employer,
+        match: 'contains',
+        pattern: 'Invented Office',
+        field: 'klarnaPurpose',
+        categoryId: 'story-b',
+      },
+      {
+        ...comics,
+        match: 'exact',
+        pattern: 'invented mangas',
+        field: 'merchant',
+        categoryId: 'story-a',
+      },
+      mint,
+    ]);
+  },
+};
+
+// A change of category takes one off the ruleCount of the old category and
+// adds one to the new one's. Invented Wages keeps its 0 beside its one rule, so
+// a helper that counts the rules shows.
+export const MovesARuleCountWithAChangeOfCategory: Story = {
+  play: async () => {
+    const [books, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:update', {
+        id: 'rule-c',
+        match: 'contains',
+        pattern: 'invented novels',
+        field: 'paypalPurpose',
+        categoryId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      { ...books, ruleCount: 1 },
+      wages,
+      { ...coins, ruleCount: 2 },
+    ]);
+  },
+};
+
+export const KeepsTheRuleCountsWithoutAChangeOfCategory: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:update', {
+        id: 'rule-c',
+        match: 'exact',
+        pattern: 'invented poems',
+        field: 'merchant',
+        categoryId: 'story-b',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// The same update answers for a rule that exists and rejects for an id that
+// names none, so the rejection comes from the id and not from a Channel left
+// unanswered. Neither list changes.
+export const RefusesARuleUpdateOfAnUnknownId: Story = {
+  play: async () => {
+    const values = {
+      match: 'exact',
+      pattern: 'invented poems',
+      field: 'merchant',
+      categoryId: 'story-a',
+    } as const;
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+    await expect(
+      bridge().invoke('rules:update', { id: 'rule-c', ...values }),
+    ).resolves.toBeUndefined();
+
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:update', { id: 'rule-unknown', ...values }),
+    ).rejects.toThrow();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// The same update answers for a category that exists and rejects for one that
+// does not, so the rejection comes from the category and not from a Channel
+// left unanswered. Neither list changes.
+export const RefusesARuleUpdateToAnUnknownCategory: Story = {
+  play: async () => {
+    const values = {
+      id: 'rule-c',
+      match: 'exact',
+      pattern: 'invented poems',
+      field: 'merchant',
+    } as const;
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+    await expect(
+      bridge().invoke('rules:update', { ...values, categoryId: 'story-a' }),
+    ).resolves.toBeUndefined();
+
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:update', {
+        ...values,
+        categoryId: 'story-unknown',
+      }),
+    ).rejects.toThrow();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// An update through one install leaves the rules and the categories passed in
+// unchanged.
+export const LeavesThePassedRulesUnchangedByAnUpdate: Story = {
+  play: async () => {
+    const passedCategories = inventedCategories();
+    const passedRules = inventedRules();
+    installFakeCategories(passedCategories, { rules: passedRules });
+
+    await expect(
+      bridge().invoke('rules:update', {
+        id: 'rule-c',
+        match: 'exact',
+        pattern: 'invented poems',
+        field: 'merchant',
+        categoryId: 'story-a',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(passedRules).toEqual(inventedRules());
+    await expect(passedCategories).toEqual(inventedCategories());
+  },
+};
+
+// rules:delete removes the rule the id names, the first or the last alike, and
+// the next rules:list answers without it, the others in order; the second rule
+// of Invented Books stays when the first goes.
+export const RemovesADeletedRule: Story = {
+  play: async () => {
+    const [, employer, comics, mint] = inventedRules();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      employer,
+      comics,
+      mint,
+    ]);
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-b' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      employer,
+      comics,
+    ]);
+  },
+};
+
+// A delete takes one off the ruleCount of the rule's own category. Invented
+// Wages keeps its 0 beside its one rule, so a helper that counts the rules
+// shows.
+export const TakesADeletedRuleOffItsCategorysCount: Story = {
+  play: async () => {
+    const [books, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-b' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([books, wages, { ...coins, ruleCount: 0 }]);
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      { ...books, ruleCount: 1 },
+      wages,
+      { ...coins, ruleCount: 0 },
+    ]);
+  },
+};
+
+// The same delete answers for the same rule when it is not built in, so the
+// rejection comes from builtIn alone and not from the rule's place, its values
+// or a Channel left unanswered. Neither list changes.
+export const RefusesADeleteOfTheBuiltInRule: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), {
+      rules: inventedRules().map((rule) => ({ ...rule, builtIn: false })),
+    });
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-d' }),
+    ).resolves.toBeUndefined();
+
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-d' }),
+    ).rejects.toThrow();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// An unknown id succeeds, as in main, and neither list changes.
+export const IgnoresARuleDeleteOfAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-unknown' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// A delete through one install leaves the rules and the categories passed in
+// unchanged.
+export const LeavesThePassedRulesUnchangedByADelete: Story = {
+  play: async () => {
+    const passedCategories = inventedCategories();
+    const passedRules = inventedRules();
+    installFakeCategories(passedCategories, { rules: passedRules });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+
+    await expect(passedRules).toEqual(inventedRules());
+    await expect(passedCategories).toEqual(inventedCategories());
+  },
+};
+
+export const HoldsTheSampleRules: Story = {
+  play: async () => {
+    await expect(SAMPLE_RULES).toEqual(EXPECTED_SAMPLE_RULES);
+  },
+};
+
+// Counted per category, the sample rules give the sample categories'
+// ruleCounts.
+export const MatchesTheRuleCountsOfTheSampleCategories: Story = {
+  play: async () => {
+    const rules: Rule[] = SAMPLE_RULES;
+    const counted = SAMPLE_CATEGORIES.map(({ id }) => [
+      id,
+      rules.filter((rule) => rule.categoryId === id).length,
+    ]);
+
+    await expect(counted).toEqual(
+      SAMPLE_CATEGORIES.map(({ id, ruleCount }) => [id, ruleCount]),
+    );
   },
 };

@@ -24,6 +24,10 @@ import {
   storeCategory,
 } from '../db/test-support/categoryRows/categoryRows.ts';
 import {
+  readRuleRows,
+  storeRule,
+} from '../db/test-support/ruleRows/ruleRows.ts';
+import {
   watchConnections,
   type ConnectionWatch,
 } from '../db/test-support/watchConnections/watchConnections.ts';
@@ -216,7 +220,220 @@ describe('startApp', () => {
       { channel: 'categories:create', when: 'after-ready' },
       { channel: 'categories:update', when: 'after-ready' },
       { channel: 'categories:merge', when: 'after-ready' },
+      { channel: 'rules:list', when: 'after-ready' },
+      { channel: 'rules:create', when: 'after-ready' },
+      { channel: 'rules:update', when: 'after-ready' },
+      { channel: 'rules:delete', when: 'after-ready' },
     ]);
+  });
+
+  describe('rules:delete', () => {
+    // Starts the app and stores two rules on Cash through its own connection:
+    // the Built-in rule and, after it, one that is not built in.
+    async function startWithTwoRules() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const database = openedDatabase();
+      storeRule(
+        database,
+        'rule-invented-machine',
+        'Invented Cash Machine',
+        'cash',
+        'contains',
+        'merchantAndPurpose',
+        1,
+      );
+      storeRule(database, 'rule-invented-kiosk', 'Invented Kiosk', 'cash');
+      return fake;
+    }
+
+    it('deletes the rule in the Database it opened, so that rules:list answers without it, through no other connection', async () => {
+      const fake = await startWithTwoRules();
+
+      await expect(
+        fake.invoke('rules:delete', { id: 'rule-invented-kiosk' }),
+      ).resolves.toBeUndefined();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        {
+          id: 'rule-invented-machine',
+          match: 'contains',
+          pattern: 'Invented Cash Machine',
+          field: 'merchantAndPurpose',
+          categoryId: 'cash',
+          builtIn: true,
+          hits: 0,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = await startWithTwoRules();
+      await expect(
+        fake.invoke('rules:delete', { id: 'rule-invented-unknown' }),
+      ).resolves.toBeUndefined();
+      const before = readRuleRows(openedDatabase());
+      expect(before).toHaveLength(2);
+
+      await expect(
+        fake.invoke('rules:delete', { id: 'rule-invented-machine' }),
+      ).rejects.toThrow();
+      await expect(
+        fake.invoke('rules:delete', {
+          id: 'rule-invented-kiosk',
+          pattern: 'Invented Kiosk',
+        }),
+      ).rejects.toThrow();
+
+      expect(readRuleRows(openedDatabase())).toStrictEqual(before);
+    });
+  });
+
+  describe('rules:update', () => {
+    // Starts the app and stores an invented category and a rule on Cash
+    // through its own connection.
+    async function startWithMachineRule() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const database = openedDatabase();
+      storeCategory(
+        database,
+        'cat-invented-books',
+        'Invented Books',
+        21,
+        'fixed',
+      );
+      storeRule(
+        database,
+        'rule-invented-machine',
+        'Invented Cash Machine',
+        'cash',
+      );
+      return fake;
+    }
+
+    const BOOKSHOP_UPDATE = {
+      id: 'rule-invented-machine',
+      match: 'contains',
+      pattern: 'Invented Bookshop',
+      field: 'merchantAndPurpose',
+      categoryId: 'cat-invented-books',
+    };
+
+    it('stores the four values in the Database it opened, so that rules:list answers with them, through no other connection', async () => {
+      const fake = await startWithMachineRule();
+
+      await expect(
+        fake.invoke('rules:update', BOOKSHOP_UPDATE),
+      ).resolves.toBeUndefined();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        { ...BOOKSHOP_UPDATE, builtIn: false, hits: 0 },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = await startWithMachineRule();
+
+      await expect(
+        fake.invoke('rules:update', BOOKSHOP_UPDATE),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('rules:update', {
+          ...BOOKSHOP_UPDATE,
+          match: 'exact',
+          pattern: '',
+        }),
+      ).rejects.toThrow();
+
+      expect(readRuleRows(openedDatabase())).toStrictEqual([
+        {
+          id: 'rule-invented-machine',
+          match_type: 'contains',
+          pattern: 'Invented Bookshop',
+          field: 'merchantAndPurpose',
+          category_id: 'cat-invented-books',
+          built_in: 0,
+        },
+      ]);
+    });
+  });
+
+  describe('rules:create', () => {
+    const MACHINE_DRAFT = {
+      match: 'contains',
+      pattern: 'Invented Cash Machine',
+      field: 'merchantAndPurpose',
+      categoryId: 'cash',
+    };
+
+    it('stores the rule in the Database it opened, so that rules:list answers with it, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('rules:create', MACHINE_DRAFT),
+      ).resolves.toBeUndefined();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        {
+          ...MACHINE_DRAFT,
+          id: expect.any(String) as unknown,
+          builtIn: false,
+          hits: 0,
+        },
+      ]);
+      expect(readRuleRows(openedDatabase())).toHaveLength(1);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(
+        fake.invoke('rules:create', MACHINE_DRAFT),
+      ).resolves.toBeUndefined();
+      await expect(
+        fake.invoke('rules:create', { ...MACHINE_DRAFT, pattern: '' }),
+      ).rejects.toThrow();
+
+      expect(
+        readRuleRows(openedDatabase()).map(({ pattern }) => pattern),
+      ).toStrictEqual(['Invented Cash Machine']);
+    });
+  });
+
+  describe('rules:list', () => {
+    it('answers with the Rules of the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([]);
+
+      storeRule(
+        openedDatabase(),
+        'rule-invented-machine',
+        'Invented Cash Machine',
+        'cash',
+        'contains',
+      );
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        {
+          id: 'rule-invented-machine',
+          match: 'contains',
+          pattern: 'Invented Cash Machine',
+          field: 'merchant',
+          categoryId: 'cash',
+          builtIn: false,
+          hits: 0,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
   });
 
   describe('categories:merge', () => {
@@ -1135,7 +1352,8 @@ describe('startApp', () => {
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
     // accounts:delete, categories:list, categories:create,
-    // categories:update and categories:merge), then the window.
+    // categories:update, categories:merge, rules:list, rules:create,
+    // rules:update and rules:delete), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1149,6 +1367,10 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
+      'ipcMain.handle',
+      'ipcMain.handle',
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

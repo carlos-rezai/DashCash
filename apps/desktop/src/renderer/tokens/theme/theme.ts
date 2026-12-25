@@ -384,11 +384,16 @@ export const theme = {
     // AccountFormModal.dc.html: the gap between the delete confirmation's
     // alert icon and its warning
     accountFormAlertGap: '10px',
-    // CategoryList.dc.html: the gap between a swatch and its name, between a
-    // row's tags, and between its buttons
+    // CategoryList.dc.html: the gap between a swatch and its name, and between
+    // a row's tags
     categoryListSwatchGap: '10px',
     categoryListTagGap: '4px',
-    categoryListActionsGap: '2px',
+    // RuleList.dc.html: the gap between a swatch and its name, and between a
+    // pattern and its Built-in tag
+    ruleListSwatchGap: '8px',
+    ruleListTagGap: '6px',
+    // CategoryList.dc.html: the gap between a table row's icon buttons
+    tableActionsGap: '2px',
     // CategoryList.dc.html: the gap between the Colour picker's buttons
     colourPickerGap: '6px',
   },
@@ -468,13 +473,20 @@ export const theme = {
     accountListTileMinHeight: '330px',
     // LoadingOverlay.dc.html: the least width of the overlay's panel
     loadingOverlayMinWidth: '280px',
-    // CategoryList.dc.html: the width of the column of a row's buttons
-    categoryListActionsWidth: '72px',
+    // CategoryList.dc.html: the width of the column of a table row's icon
+    // buttons
+    tableActionsWidth: '72px',
     // CategoryList.dc.html: a colour's button in the Colour picker, the square
     // in it, and half the width of the diagonal over a used one
     colourPickerButton: '30px',
     colourPickerSquare: '16px',
     colourPickerCrossHalfLine: '0.75px',
+    // RuleList.dc.html: the width of the Match column
+    ruleListMatchWidth: '90px',
+    // RuleList.dc.html: the least width of the search beside the filter
+    ruleListSearchMinWidth: '200px',
+    // CategoriesPage.dc.html: the least width of a column of the grid
+    categoriesPageColumnMin: '520px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

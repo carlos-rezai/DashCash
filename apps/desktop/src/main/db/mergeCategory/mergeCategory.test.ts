@@ -11,6 +11,15 @@ import {
   storeInventedCategories,
   WAGES_ROW,
 } from '../test-support/categoryRows/categoryRows.ts';
+import {
+  BOOKSHOP_RULE_ROW,
+  CASH_RULE_ROW,
+  PLANTS_RULE_ROW,
+  readRuleRows,
+  SEEDS_RULE_ROW,
+  storeInventedRules,
+  storeRule,
+} from '../test-support/ruleRows/ruleRows.ts';
 import { updateCategory } from '../updateCategory/updateCategory.ts';
 import { mergeCategory } from './mergeCategory.ts';
 
@@ -34,6 +43,13 @@ afterEach(() => {
 });
 
 const ALL_ROWS = [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW];
+
+const ALL_RULE_ROWS = [
+  BOOKSHOP_RULE_ROW,
+  CASH_RULE_ROW,
+  SEEDS_RULE_ROW,
+  PLANTS_RULE_ROW,
+];
 
 const BOOKS_INTO_GARDEN = {
   id: 'cat-invented-b',
@@ -176,5 +192,153 @@ describe('mergeCategory', () => {
       WAGES_ROW,
       GARDEN_ROW,
     ]);
+  });
+});
+
+// The rules of the merged category go to the Replacement category (16 design
+// log Q20). Beside the categories, these tests start from the four invented
+// rules: one on Books, the built-in one on Cash and two on Garden. A merge that
+// moves nothing is given a rule that would move if the rules went before the
+// request and the ids are checked.
+describe('mergeCategory with rules', () => {
+  beforeEach(() => {
+    storeInventedRules(db);
+  });
+
+  it('moves every rule of the category, unchanged and in order, and deletes the category', () => {
+    expect(() => {
+      mergeCategory(db, {
+        id: 'cat-invented-a',
+        replacementId: 'cat-invented-c',
+      });
+    }).not.toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual([
+      BOOKSHOP_RULE_ROW,
+      CASH_RULE_ROW,
+      { ...SEEDS_RULE_ROW, category_id: 'cat-invented-c' },
+      { ...PLANTS_RULE_ROW, category_id: 'cat-invented-c' },
+    ]);
+    expect(readCategoryRows(db)).toStrictEqual([
+      CASH_ROW,
+      WAGES_ROW,
+      BOOKS_ROW,
+    ]);
+  });
+
+  it("keeps the replacement's own rules and every other category's, between the moved ones", () => {
+    storeRule(db, 'rule-invented-e', 'invented print', 'cat-invented-c');
+    storeRule(db, 'rule-invented-f', 'invented library', 'cat-invented-b');
+
+    expect(() => {
+      mergeCategory(db, BOOKS_INTO_GARDEN);
+    }).not.toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual([
+      { ...BOOKSHOP_RULE_ROW, category_id: 'cat-invented-a' },
+      CASH_RULE_ROW,
+      SEEDS_RULE_ROW,
+      PLANTS_RULE_ROW,
+      {
+        id: 'rule-invented-e',
+        match_type: 'exact',
+        pattern: 'invented print',
+        field: 'merchant',
+        category_id: 'cat-invented-c',
+        built_in: 0,
+      },
+      {
+        id: 'rule-invented-f',
+        match_type: 'exact',
+        pattern: 'invented library',
+        field: 'merchant',
+        category_id: 'cat-invented-a',
+        built_in: 0,
+      },
+    ]);
+  });
+
+  // An edit can give the Built-in rule a category other than Cash.
+  it('moves a Built-in rule, which stays built in', () => {
+    storeRule(
+      db,
+      'rule-invented-e',
+      'Invented Teller',
+      'cat-invented-c',
+      'contains',
+      'merchantAndPurpose',
+      1,
+    );
+
+    expect(() => {
+      mergeCategory(db, {
+        id: 'cat-invented-c',
+        replacementId: 'cat-invented-a',
+      });
+    }).not.toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual([
+      ...ALL_RULE_ROWS,
+      {
+        id: 'rule-invented-e',
+        match_type: 'contains',
+        pattern: 'Invented Teller',
+        field: 'merchantAndPurpose',
+        category_id: 'cat-invented-a',
+        built_in: 1,
+      },
+    ]);
+  });
+
+  it('moves no rule when it refuses the Built-in category', () => {
+    expect(() => {
+      mergeCategory(db, { id: 'cash', replacementId: 'cat-invented-a' });
+    }).toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual(ALL_RULE_ROWS);
+  });
+
+  // Both ids are stored ones, so only the guard keeps the rule where it is.
+  it('moves no rule when the request fails the guard', () => {
+    expect(() => {
+      mergeCategory(db, { ...BOOKS_INTO_GARDEN, name: 'Invented Books' });
+    }).toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual(ALL_RULE_ROWS);
+  });
+
+  // The Database refuses a rule on an unknown category, so this one is stored
+  // with foreign keys off: without it, no rule could move at all.
+  it('moves no rule for an unknown id, not even one stored on that id', () => {
+    db.exec('PRAGMA foreign_keys = OFF');
+    storeRule(db, 'rule-invented-e', 'invented stray', 'cat-invented-unknown');
+    db.exec('PRAGMA foreign_keys = ON');
+
+    expect(() => {
+      mergeCategory(db, { ...BOOKS_INTO_GARDEN, id: 'cat-invented-unknown' });
+    }).not.toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual([
+      ...ALL_RULE_ROWS,
+      {
+        id: 'rule-invented-e',
+        match_type: 'exact',
+        pattern: 'invented stray',
+        field: 'merchant',
+        category_id: 'cat-invented-unknown',
+        built_in: 0,
+      },
+    ]);
+  });
+
+  it('moves no rule for an unknown replacement, and succeeds', () => {
+    expect(() => {
+      mergeCategory(db, {
+        ...BOOKS_INTO_GARDEN,
+        replacementId: 'cat-invented-unknown',
+      });
+    }).not.toThrow();
+
+    expect(readRuleRows(db)).toStrictEqual(ALL_RULE_ROWS);
   });
 });

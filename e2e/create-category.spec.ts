@@ -14,9 +14,21 @@ import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 const NAME = 'Invented Books';
 const BUILT_IN_NAME = 'Cash';
 
-// The table shows its header row, then Cash, then the created category.
+// A column only the categories' table has: the rules' table is on the page too.
+const CATEGORIES_COLUMN = 'Kind';
+
+// The categories' table shows its header row, then Cash, then the created
+// category.
 async function expectTheRowAfterCash(window: Page): Promise<void> {
-  const rows = window.getByRole('table').getByRole('row');
+  const rows = window
+    .getByRole('table')
+    .filter({
+      has: window.getByRole('columnheader', {
+        name: CATEGORIES_COLUMN,
+        exact: true,
+      }),
+    })
+    .getByRole('row');
   await expect(rows, 'the header row and two categories').toHaveCount(3);
   await expect(
     rows.nth(1).getByRole('cell', { name: BUILT_IN_NAME, exact: true }),

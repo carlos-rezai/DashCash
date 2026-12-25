@@ -1,6 +1,7 @@
 // The Contract: every Channel the page may send on, with its request and
 // response. It imports only from the domain, for its types and for the guards
-// isAccountType, isCategoryColour, isCategoryKind and isCents.
+// isAccountType, isCategoryColour, isCategoryKind, isCents, isRuleField and
+// isRuleMatch.
 
 import {
   isAccountType,
@@ -15,6 +16,14 @@ import {
   type CategoryKind,
 } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
+import {
+  isRuleField,
+  type RuleField,
+} from '@dashcash/domain/rules/ruleFields/ruleFields';
+import {
+  isRuleMatch,
+  type RuleMatch,
+} from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 
 export type AppInfo = { version: string };
 
@@ -77,6 +86,31 @@ export type CategoryUpdate = {
 // id of its Replacement category.
 export type CategoryMerge = { id: string; replacementId: string };
 
+// A Rule as the page reads it, with its Hits.
+export type Rule = {
+  id: string;
+  match: RuleMatch;
+  pattern: string;
+  field: RuleField;
+  categoryId: string;
+  builtIn: boolean;
+  hits: number;
+};
+
+// A Rule the page asks to create: what the page chooses of a Rule.
+export type RuleDraft = {
+  match: RuleMatch;
+  pattern: string;
+  field: RuleField;
+  categoryId: string;
+};
+
+// A Rule the page asks to change: a Rule draft with the id of the rule.
+export type RuleUpdate = RuleDraft & { id: string };
+
+// A rule the page asks to delete: the id of the rule alone.
+export type RuleDelete = { id: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -89,6 +123,10 @@ export type ChannelMap = {
   'categories:create': { request: CategoryDraft; response: undefined };
   'categories:update': { request: CategoryUpdate; response: undefined };
   'categories:merge': { request: CategoryMerge; response: undefined };
+  'rules:list': { request: undefined; response: Rule[] };
+  'rules:create': { request: RuleDraft; response: undefined };
+  'rules:update': { request: RuleUpdate; response: undefined };
+  'rules:delete': { request: RuleDelete; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -106,6 +144,10 @@ const CHANNEL_SET = {
   'categories:create': true,
   'categories:update': true,
   'categories:merge': true,
+  'rules:list': true,
+  'rules:create': true,
+  'rules:update': true,
+  'rules:delete': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -303,6 +345,46 @@ export function isCategoryMerge(value: unknown): value is CategoryMerge {
     typeof id === 'string' &&
     typeof replacementId === 'string' &&
     id !== replacementId
+  );
+}
+
+// The request that creates a Rule: an object with one of the Rule matches, a
+// Pattern that is not empty and equals its trim, one of the Rule fields and a
+// category id (a string).
+export function isRuleDraft(value: unknown): value is RuleDraft {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { match, pattern, field, categoryId } = value as Record<
+    string,
+    unknown
+  >;
+  return (
+    isRuleMatch(match) &&
+    typeof pattern === 'string' &&
+    pattern !== '' &&
+    pattern === pattern.trim() &&
+    isRuleField(field) &&
+    typeof categoryId === 'string'
+  );
+}
+
+// A rules:update request: a Rule draft that also has an id (a string).
+export function isRuleUpdate(value: unknown): value is RuleUpdate {
+  return isRuleDraft(value) && 'id' in value && typeof value.id === 'string';
+}
+
+// A rules:delete request: an object with exactly one own key, an id that is a
+// string.
+export function isRuleDelete(value: unknown): value is RuleDelete {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 1 &&
+    keys[0] === 'id' &&
+    typeof (value as { id: unknown }).id === 'string'
   );
 }
 

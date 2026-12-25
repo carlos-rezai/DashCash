@@ -249,6 +249,63 @@ async function deleteOnceReady(canvasElement: HTMLElement): Promise<void> {
   await userEvent.click(canvas.getByRole('button', { name: DELETE_BUTTON }));
 }
 
+// The provider's three writes, by name.
+const FUNCTION_NAMES = [
+  'createAccount',
+  'updateAccount',
+  'deleteAccount',
+] as const;
+
+const KEEP = 'Keep the functions';
+
+const FUNCTIONS_NAME = 'Functions';
+
+// What the keeper lists while each of the three is still the function it kept.
+const ALL_THE_SAME = [
+  'createAccount: the same',
+  'updateAccount: the same',
+  'deleteAccount: the same',
+];
+
+// Keeps the provider's state at the press of its button, then says with every
+// render whether each of the three writes is still the function it kept. It
+// renders together with the consumer, so what it says is as new as the status
+// and the list on screen.
+function FunctionsKeeper() {
+  const state = useAccounts();
+  const [kept, setKept] = useState<ReturnType<typeof useAccounts> | null>(null);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setKept(state);
+        }}
+      >
+        {KEEP}
+      </button>
+      <ul aria-label={FUNCTIONS_NAME}>
+        {kept !== null &&
+          FUNCTION_NAMES.map((name) => (
+            <li key={name}>
+              {`${name}: ${state[name] === kept[name] ? 'the same' : 'another'}`}
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}
+
+// What the keeper lists, one line for each of the three writes.
+function functionLines(canvasElement: HTMLElement): (string | null)[] {
+  const list = within(canvasElement).getByRole('list', {
+    name: FUNCTIONS_NAME,
+  });
+  return within(list)
+    .queryAllByRole('listitem')
+    .map((item) => item.textContent);
+}
+
 // A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
 // later one, the re-read after a write, answers as given; accounts:create,
 // accounts:update and accounts:delete succeed.
@@ -609,5 +666,29 @@ export const RejectedDeleteRejects: Story = {
     });
     await expect(canvas.getByText('Status: ready')).toBeVisible();
     await expect(listedNames(canvasElement)).toEqual(EXPECTED_NAMES);
+  },
+};
+
+// createAccount, updateAccount and deleteAccount are the same functions before
+// and after a write that changed the list.
+export const FunctionsKeptWhenTheListChanges: Story = {
+  render: () => (
+    <AccountsProvider>
+      <AccountsReader />
+      <AccountsUpdater />
+      <FunctionsKeeper />
+    </AccountsProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Status: ready')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: KEEP }));
+    await updateOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(listedNames(canvasElement), 'the list changed').toEqual(
+      UPDATED_NAMES,
+    );
+    await expect(functionLines(canvasElement)).toEqual(ALL_THE_SAME);
   },
 };

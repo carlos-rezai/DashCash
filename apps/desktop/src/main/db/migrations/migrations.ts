@@ -60,4 +60,20 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    name: 'create the rules table',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE rules (
+          id TEXT PRIMARY KEY,
+          match_type TEXT NOT NULL,
+          pattern TEXT NOT NULL,
+          field TEXT NOT NULL,
+          category_id TEXT NOT NULL REFERENCES categories(id),
+          built_in INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];

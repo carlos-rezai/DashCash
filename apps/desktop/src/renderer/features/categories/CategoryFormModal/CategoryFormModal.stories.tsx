@@ -470,6 +470,7 @@ async function expectClosedOnce(
   await expect(onClose, 'onClose').toHaveBeenCalledTimes(1);
   await expect(channelsAsked(), 'no request but the list').toEqual([
     'categories:list',
+    'rules:list',
   ]);
 }
 
@@ -1088,6 +1089,7 @@ export const RenameSave: Story = {
     await expect(draftsSent(), 'no create').toEqual([]);
     await expect(channelsAsked(), 'the update between two reads').toEqual([
       'categories:list',
+      'rules:list',
       'categories:update',
       'categories:list',
     ]);

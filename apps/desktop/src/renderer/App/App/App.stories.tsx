@@ -6,6 +6,7 @@ import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.t
 import { SnackbarHost } from '../../components/SnackbarHost/SnackbarHost.tsx';
 import { AccountsProvider } from '../../features/accounts/index.ts';
 import { CategoriesProvider } from '../../features/categories/index.ts';
+import { SnackbarsProvider } from '../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
@@ -23,9 +24,13 @@ import type {
   FakeBridge,
   FakeBridgeHandlers,
 } from '../../test-support/fakeBridge/fakeBridge.ts';
-import { SAMPLE_CATEGORIES } from '../../test-support/fakeCategories/fakeCategories.ts';
+import {
+  SAMPLE_CATEGORIES,
+  SAMPLE_RULES,
+} from '../../test-support/fakeCategories/fakeCategories.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
+import { readTexts } from '../../test-support/readTexts/readTexts.ts';
 import { App } from './App.tsx';
 
 // Today in Stories: 26 Oct 2026 at local midnight.
@@ -105,26 +110,27 @@ function noop(): void {
 
 // The Fake bridge of the running story: the meta installs one that answers
 // app:info with VERSION, settings:read with no User settings, accounts:list
-// with the sample accounts and categories:list with the sample categories
-// before every story; a story may replace it.
+// with the sample accounts, categories:list with the sample categories and
+// rules:list with the sample rules before every story; a story may replace it.
 let bridge: FakeBridge | undefined;
 
 // A Fake bridge that answers accounts:list with the sample accounts,
-// categories:list with the sample categories and the other Channels from
-// these handlers.
+// categories:list with the sample categories, rules:list with the sample rules
+// and the other Channels from these handlers.
 function answerSamplesAnd(handlers: FakeBridgeHandlers): FakeBridge {
   return installFakeAccounts(SAMPLE_ACCOUNTS, {
     handlers: {
       ...handlers,
       'categories:list': () =>
         SAMPLE_CATEGORIES.map((category) => ({ ...category })),
+      'rules:list': () => SAMPLE_RULES.map((rule) => ({ ...rule })),
     },
   });
 }
 
 // A Fake bridge that answers app:info with VERSION, settings:read with these
 // User settings, settings:write by storing nothing and resolving, and
-// accounts:list and categories:list with the samples.
+// accounts:list, categories:list and rules:list with the samples.
 function answerVersionAnd(settings: UserSettings): FakeBridge {
   return answerSamplesAnd({
     'app:info': () => ({ version: VERSION }),
@@ -146,14 +152,18 @@ function appInfoRequests(): { channel: string; request: unknown }[] {
 }
 
 // The Accounts Page reads its accounts from a provider and the Categories
-// Page its categories; the other Pages need none, and their references ask the
-// Bridge for nothing.
+// Page its categories, inside a provider for the Snackbars it shows; the other
+// Pages need none, and their references ask the Bridge for nothing.
 function withPageProviders(page: PageId, content: ReactNode): ReactNode {
   if (page === 'accounts') {
     return <AccountsProvider>{content}</AccountsProvider>;
   }
   if (page === 'categories') {
-    return <CategoriesProvider>{content}</CategoriesProvider>;
+    return (
+      <SnackbarsProvider>
+        <CategoriesProvider>{content}</CategoriesProvider>
+      </SnackbarsProvider>
+    );
   }
   return content;
 }
@@ -570,27 +580,57 @@ export const AccountsPageShowsCards: Story = {
   },
 };
 
-// The Categories Page shows the stored categories' rows in order. The App
-// reads categories:list once, when the shell mounts, with no request value,
-// already on the Dashboard, and not again when the Categories Page comes back.
+// The Categories Page shows the stored categories' rows in order and, in the
+// second column, the stored rules' rows in order. The App reads
+// categories:list and rules:list once each, when the shell mounts, with no
+// request value, already on the Dashboard, and not again when the Categories
+// Page comes back.
 export const CategoriesPageShowsList: Story = {
   play: async ({ canvasElement }) => {
     await waitOutSplash(canvasElement);
-    await waitFor(async () => {
-      await expect(
-        requestsOn('categories:list'),
-        'one read of categories:list at mount, with no request value',
-      ).toEqual([{ channel: 'categories:list', request: undefined }]);
-    });
+    for (const channel of ['categories:list', 'rules:list']) {
+      await waitFor(async () => {
+        await expect(
+          requestsOn(channel),
+          `one read of ${channel} at mount, with no request value`,
+        ).toEqual([{ channel, request: undefined }]);
+      });
+    }
+
+    // The table with this column, which only that one has.
+    const findTableWith = async (column: string): Promise<HTMLElement> => {
+      const heading = await within(theMain(canvasElement)).findByRole(
+        'columnheader',
+        { name: column },
+      );
+      const table = heading.closest('table');
+      if (table === null) {
+        throw new Error(`no table with the column ${column}`);
+      }
+      return table;
+    };
 
     const expectRows = async (): Promise<void> => {
-      const [, ...rows] = await within(theMain(canvasElement)).findAllByRole(
-        'row',
-      );
+      const categories = await findTableWith('Kind');
+      const [, ...rows] = within(categories).getAllByRole('row');
       await expect(
         rows.map((row) => row.firstElementChild?.textContent),
         'one row per category, in order',
       ).toEqual(SAMPLE_CATEGORIES.map((category) => category.name));
+
+      const rules = await findTableWith('Pattern');
+      const [, ...ruleRows] = within(rules).getAllByRole('row');
+      await expect(
+        ruleRows.map((row) => {
+          const pattern = row.children[1];
+          return pattern === undefined ? undefined : readTexts(pattern)[0];
+        }),
+        'one row per rule, in order',
+      ).toEqual(SAMPLE_RULES.map((rule) => rule.pattern));
+      await expect(
+        rules.getBoundingClientRect().left,
+        'the rules beside the categories',
+      ).toBeGreaterThan(categories.getBoundingClientRect().right);
     };
 
     await userEvent.click(theLink(canvasElement, 'categories'));
@@ -598,10 +638,12 @@ export const CategoriesPageShowsList: Story = {
     await userEvent.click(theLink(canvasElement, 'dashboard'));
     await userEvent.click(theLink(canvasElement, 'categories'));
     await expectRows();
-    await expect(
-      requestsOn('categories:list'),
-      'categories:list not read again on navigation',
-    ).toHaveLength(1);
+    for (const channel of ['categories:list', 'rules:list']) {
+      await expect(
+        requestsOn(channel),
+        `${channel} not read again on navigation`,
+      ).toHaveLength(1);
+    }
   },
 };
 

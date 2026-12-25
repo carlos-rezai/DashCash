@@ -5,6 +5,8 @@ import type { AccountType } from '@dashcash/domain/accounts/accountTypes/account
 import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import type { Cents } from '@dashcash/domain/money/cents/cents';
+import type { RuleField } from '@dashcash/domain/rules/ruleFields/ruleFields';
+import type { RuleMatch } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import {
   CHANNELS,
   PAGE_IDS,
@@ -18,6 +20,9 @@ import {
   isIsoDay,
   isPageId,
   isRoute,
+  isRuleDelete,
+  isRuleDraft,
+  isRuleUpdate,
   isUserSettingKey,
   isUserSettings,
   USER_SETTING_GUARDS,
@@ -30,6 +35,10 @@ import {
   type ChannelMap,
   type PageId,
   type Route,
+  type Rule,
+  type RuleDelete,
+  type RuleDraft,
+  type RuleUpdate,
   type UserSettings,
 } from './channels.ts';
 
@@ -184,6 +193,64 @@ const CATEGORIES_MERGE_IS_TYPED: Exactly<
   { request: CategoryMerge; response: undefined }
 > = true;
 
+// Typecheck fails when Rule or the rules:list Channel differ from the Contract
+// of 16 (design log Q16): the match and the field come from the domain.
+const RULE_IS_TYPED: Exactly<
+  Rule,
+  {
+    id: string;
+    match: RuleMatch;
+    pattern: string;
+    field: RuleField;
+    categoryId: string;
+    builtIn: boolean;
+    hits: number;
+  }
+> = true;
+const RULES_LIST_IS_TYPED: Exactly<
+  ChannelMap['rules:list'],
+  { request: undefined; response: Rule[] }
+> = true;
+
+// Typecheck fails when RuleDraft, by its package name too, differs from the
+// Contract of 16 (design log Q16): a Rule without its id, builtIn and hits.
+const RULE_DRAFT_IS_TYPED: Exactly<
+  RuleDraft,
+  { match: RuleMatch; pattern: string; field: RuleField; categoryId: string }
+> = true;
+const RULE_DRAFT_IS_EXPORTED: Exactly<contractByName.RuleDraft, RuleDraft> =
+  true;
+
+// Typecheck fails when the rules:create Channel differs from the Contract of 16
+// (design log Q16): a RuleDraft as request and no response.
+const RULES_CREATE_IS_TYPED: Exactly<
+  ChannelMap['rules:create'],
+  { request: RuleDraft; response: undefined }
+> = true;
+
+// Typecheck fails when RuleUpdate, by its package name too, or the rules:update
+// Channel differ from the Contract of 16 (design log Q16): a RuleDraft with the
+// id of the rule.
+const RULE_UPDATE_IS_TYPED: Exactly<RuleUpdate, RuleDraft & { id: string }> =
+  true;
+const RULE_UPDATE_IS_EXPORTED: Exactly<contractByName.RuleUpdate, RuleUpdate> =
+  true;
+const RULES_UPDATE_IS_TYPED: Exactly<
+  ChannelMap['rules:update'],
+  { request: RuleUpdate; response: undefined }
+> = true;
+
+// Typecheck fails when RuleDelete, by its package name too, or the rules:delete
+// Channel differ from the Contract of 16 (design log Q16): the id of the rule
+// alone.
+const RULE_DELETE_IS_TYPED: Exactly<RuleDelete, { id: string }> = true;
+const RULE_DELETE_IS_EXPORTED: Exactly<contractByName.RuleDelete, RuleDelete> =
+  true;
+const RULES_DELETE_IS_TYPED: Exactly<
+  ChannelMap['rules:delete'],
+  { request: RuleDelete; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -199,7 +266,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update and categories:merge', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update and rules:delete', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -212,7 +279,35 @@ describe('CHANNELS', () => {
       'categories:create',
       'categories:update',
       'categories:merge',
+      'rules:list',
+      'rules:create',
+      'rules:update',
+      'rules:delete',
     ]);
+  });
+
+  it('types rules:delete as the Rule delete as request and no response', () => {
+    expect(RULE_DELETE_IS_TYPED).toBe(true);
+    expect(RULES_DELETE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:delete')).toBe(true);
+  });
+
+  it('types rules:update as the Rule update as request and no response', () => {
+    expect(RULE_UPDATE_IS_TYPED).toBe(true);
+    expect(RULES_UPDATE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:update')).toBe(true);
+  });
+
+  it('types rules:create as the Rule draft as request and no response', () => {
+    expect(RULE_DRAFT_IS_TYPED).toBe(true);
+    expect(RULES_CREATE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:create')).toBe(true);
+  });
+
+  it('types rules:list as no request and the Rules as response', () => {
+    expect(RULE_IS_TYPED).toBe(true);
+    expect(RULES_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('rules:list')).toBe(true);
   });
 
   it('types categories:merge as the Category merge as request and no response', () => {
@@ -1132,6 +1227,252 @@ describe('isCategoryMerge', () => {
   });
 });
 
+// A rules:create request (16 design log Q16, I1): one of the two Rule matches,
+// a trimmed Pattern that is not empty, one of the four Rule fields and the id
+// of a category as a string.
+const VALID_RULE_DRAFT = {
+  match: 'exact',
+  pattern: 'invented',
+  field: 'merchant',
+  categoryId: 'c101',
+};
+
+// Each change to one of the four values that makes a valid draft fail
+// isRuleDraft, and a valid update fail isRuleUpdate.
+const RULE_FAILURES: { case: string; change: Record<string, unknown> }[] = [
+  { case: 'an unknown match', change: { match: 'startsWith' } },
+  { case: 'a match in another case', change: { match: 'Exact' } },
+  { case: 'a null match', change: { match: null } },
+  { case: 'an unknown field', change: { field: 'iban' } },
+  {
+    case: 'a field label instead of its key',
+    change: { field: 'Merchant + purpose' },
+  },
+  { case: 'a null field', change: { field: null } },
+  { case: 'an empty pattern', change: { pattern: '' } },
+  { case: 'a pattern of spaces only', change: { pattern: '   ' } },
+  { case: 'a pattern with a leading space', change: { pattern: ' invented' } },
+  { case: 'a pattern with a trailing space', change: { pattern: 'invented ' } },
+  { case: 'a pattern that is no string', change: { pattern: 42 } },
+  { case: 'a null pattern', change: { pattern: null } },
+  { case: 'a category id that is no string', change: { categoryId: 101 } },
+  { case: 'a null category id', change: { categoryId: null } },
+];
+
+describe('isRuleDraft', () => {
+  it('accepts a valid draft', () => {
+    expect(isRuleDraft(VALID_RULE_DRAFT)).toBe(true);
+  });
+
+  it.each([
+    { case: 'the match contains', change: { match: 'contains' } },
+    { case: 'the field merchant', change: { field: 'merchant' } },
+    { case: 'the field paypalPurpose', change: { field: 'paypalPurpose' } },
+    { case: 'the field klarnaPurpose', change: { field: 'klarnaPurpose' } },
+    {
+      case: 'the field merchantAndPurpose',
+      change: { field: 'merchantAndPurpose' },
+    },
+    { case: 'a pattern with capitals', change: { pattern: 'INVENTED Books' } },
+    {
+      case: 'a pattern with inner spaces',
+      change: { pattern: 'invented  books' },
+    },
+  ])('accepts $case', ({ change }) => {
+    expect(isRuleDraft({ ...VALID_RULE_DRAFT, ...change })).toBe(true);
+  });
+
+  it.each(RULE_FAILURES)('refuses $case', ({ change }) => {
+    expect(isRuleDraft({ ...VALID_RULE_DRAFT, ...change })).toBe(false);
+  });
+
+  it.each([
+    {
+      case: 'no match',
+      value: { pattern: 'invented', field: 'merchant', categoryId: 'c101' },
+    },
+    {
+      case: 'no pattern',
+      value: { match: 'exact', field: 'merchant', categoryId: 'c101' },
+    },
+    {
+      case: 'no field',
+      value: { match: 'exact', pattern: 'invented', categoryId: 'c101' },
+    },
+    {
+      case: 'no category id',
+      value: { match: 'exact', pattern: 'invented', field: 'merchant' },
+    },
+    { case: 'none of the four keys', value: {} },
+  ])('refuses a draft with $case', ({ value }) => {
+    expect(isRuleDraft(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'invented' },
+    { case: 'an array holding a draft', value: [VALID_RULE_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_RULE_DRAFT),
+    },
+  ])('refuses $case, which is no draft', ({ value }) => {
+    expect(isRuleDraft(value)).toBe(false);
+  });
+});
+
+// A rules:update request (16 design log Q16): the id of the rule as a string,
+// with four values that pass the checks of a draft.
+const VALID_RULE_UPDATE = { id: 'r101', ...VALID_RULE_DRAFT };
+
+describe('isRuleUpdate', () => {
+  it('accepts a valid update', () => {
+    expect(isRuleUpdate(VALID_RULE_UPDATE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', change: { id: 'rule-invented-4' } },
+    { case: 'an empty id', change: { id: '' } },
+    { case: 'the match contains', change: { match: 'contains' } },
+    {
+      case: 'the field merchantAndPurpose',
+      change: { field: 'merchantAndPurpose' },
+    },
+    { case: 'a pattern with capitals', change: { pattern: 'INVENTED Books' } },
+    { case: 'a builtIn beside the five fields', change: { builtIn: true } },
+  ])('accepts $case', ({ change }) => {
+    expect(isRuleUpdate({ ...VALID_RULE_UPDATE, ...change })).toBe(true);
+  });
+
+  it.each([
+    ...RULE_FAILURES,
+    { case: 'an undefined id', change: { id: undefined } },
+    { case: 'a null id', change: { id: null } },
+    { case: 'a numeric id', change: { id: 101 } },
+    { case: 'a String object as id', change: { id: new String('r101') } },
+    { case: 'an array holding an id', change: { id: ['r101'] } },
+  ])('refuses $case', ({ change }) => {
+    expect(isRuleUpdate({ ...VALID_RULE_UPDATE, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'no id', value: VALID_RULE_DRAFT },
+    {
+      case: 'no match',
+      value: {
+        id: 'r101',
+        pattern: 'invented',
+        field: 'merchant',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no pattern',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        field: 'merchant',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no field',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        pattern: 'invented',
+        categoryId: 'c101',
+      },
+    },
+    {
+      case: 'no category id',
+      value: {
+        id: 'r101',
+        match: 'exact',
+        pattern: 'invented',
+        field: 'merchant',
+      },
+    },
+    { case: 'no field at all', value: {} },
+  ])('refuses an update with $case', ({ value }) => {
+    expect(isRuleUpdate(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'r101' },
+    { case: 'an array holding an update', value: [VALID_RULE_UPDATE] },
+    {
+      case: 'an array carrying the update fields',
+      value: Object.assign([], VALID_RULE_UPDATE),
+    },
+  ])('refuses $case, which is no update', ({ value }) => {
+    expect(isRuleUpdate(value)).toBe(false);
+  });
+});
+
+// A rules:delete request (16 design log Q16): an object with exactly one key,
+// an id that is a string, naming the rule to delete.
+const VALID_RULE_DELETE = { id: 'r101' };
+
+describe('isRuleDelete', () => {
+  it('accepts a valid delete', () => {
+    expect(isRuleDelete(VALID_RULE_DELETE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', id: 'rule-invented-4' },
+    { case: 'an empty id', id: '' },
+  ])('accepts $case', ({ id }) => {
+    expect(isRuleDelete({ id })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an empty object', value: {} },
+    { case: 'another key instead of the id', value: { ruleId: 'r101' } },
+    { case: 'an undefined id', value: { id: undefined } },
+    { case: 'a null id', value: { id: null } },
+    { case: 'a numeric id', value: { id: 101 } },
+    { case: 'a String object as id', value: { id: new String('r101') } },
+    { case: 'an array holding an id', value: { id: ['r101'] } },
+    {
+      case: 'an id it only inherits',
+      value: Object.create(VALID_RULE_DELETE) as unknown,
+    },
+    {
+      case: 'an id it only inherits beside another own key',
+      value: Object.assign(Object.create(VALID_RULE_DELETE) as object, {
+        pattern: 'invented',
+      }),
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'a pattern', value: { ...VALID_RULE_DELETE, pattern: 'invented' } },
+    {
+      case: 'an undefined key',
+      value: { ...VALID_RULE_DELETE, builtIn: undefined },
+    },
+    { case: 'every field of an update', value: VALID_RULE_UPDATE },
+  ])('refuses an id with $case beside it', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'r101' },
+    { case: 'an array holding a delete', value: [VALID_RULE_DELETE] },
+    {
+      case: 'an array carrying the id',
+      value: Object.assign([], VALID_RULE_DELETE),
+    },
+  ])('refuses $case, which is no delete', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -1219,6 +1560,25 @@ describe('the @dashcash/contract package', () => {
   it('exports the guard isCategoryMerge', () => {
     expect(typeof contractByName.isCategoryMerge).toBe('function');
     expect(contractByName.isCategoryMerge).toBe(isCategoryMerge);
+  });
+
+  it('exports the type RuleDraft and the guard isRuleDraft', () => {
+    expect(RULE_DRAFT_IS_TYPED).toBe(true);
+    expect(RULE_DRAFT_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleDraft).toBe('function');
+    expect(contractByName.isRuleDraft).toBe(isRuleDraft);
+  });
+
+  it('exports the type RuleUpdate and the guard isRuleUpdate', () => {
+    expect(RULE_UPDATE_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleUpdate).toBe('function');
+    expect(contractByName.isRuleUpdate).toBe(isRuleUpdate);
+  });
+
+  it('exports the type RuleDelete and the guard isRuleDelete', () => {
+    expect(RULE_DELETE_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleDelete).toBe('function');
+    expect(contractByName.isRuleDelete).toBe(isRuleDelete);
   });
 
   it('is private and an ES module package', () => {

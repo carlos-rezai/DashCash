@@ -1,4 +1,10 @@
 import {
+  isRuleField,
+  RULE_FIELD_LABELS,
+  RULE_FIELDS,
+  type RuleField,
+} from '@dashcash/domain/rules/ruleFields/ruleFields';
+import {
   isRuleMatch,
   RULE_MATCH_LABELS,
   RULE_MATCHES,
@@ -6,13 +12,17 @@ import {
 } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import type { Rule } from '@dashcash/contract';
 import { useState } from 'react';
+import { useTheme } from 'styled-components';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Modal } from '../../../components/Modal/Modal.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
+import { Select } from '../../../primitives/Select/Select.tsx';
 import { ModalActions } from '../../../styles/modalActions/modalActions.ts';
+import { useCategories } from '../useCategories/useCategories.tsx';
 import { useRules } from '../useRules/useRules.tsx';
+import { Grid } from './RuleFormModal.styles.ts';
 
 type RuleFormModalProps = {
   open: boolean;
@@ -42,6 +52,21 @@ const MATCH_HINTS: Readonly<Record<RuleMatch, string>> = {
 function RuleForm({ rule, onClose }: RuleFormProps) {
   const [match, setMatch] = useState<RuleMatch>(rule.match);
   const [pattern, setPattern] = useState(rule.pattern);
+  const [field, setField] = useState<RuleField>(rule.field);
+  const [categoryId, setCategoryId] = useState(rule.categoryId);
+  const { categories } = useCategories();
+  const { color } = useTheme();
+
+  // "Merchant + purpose" is offered only to a rule stored with it, and stays
+  // offered while another field is chosen.
+  const fieldOptions = RULE_FIELDS.filter(
+    (each) => each !== 'merchantAndPurpose' || rule.field === each,
+  ).map((each) => ({ value: each, label: RULE_FIELD_LABELS[each] }));
+  const categoryOptions = categories.map((each) => ({
+    value: each.id,
+    label: each.name,
+    color: color.category[each.colour],
+  }));
 
   return (
     <Modal
@@ -68,6 +93,27 @@ function RuleForm({ rule, onClose }: RuleFormProps) {
       <FormField label="Pattern">
         <Input value={pattern} onChange={setPattern} />
       </FormField>
+      <Grid>
+        <FormField label="Field">
+          <Select
+            value={field}
+            options={fieldOptions}
+            onChange={(value) => {
+              if (isRuleField(value)) {
+                setField(value);
+              }
+            }}
+          />
+        </FormField>
+        <FormField label="Category">
+          <Select
+            value={categoryId}
+            options={categoryOptions}
+            showSwatch
+            onChange={setCategoryId}
+          />
+        </FormField>
+      </Grid>
       <ModalActions>
         <Button variant="secondary" label="Cancel" onClick={onClose} />
         <Button variant="primary" icon="check" label="Save rule" />
@@ -76,7 +122,7 @@ function RuleForm({ rule, onClose }: RuleFormProps) {
   );
 }
 
-// The Modal that edits a rule: its match type and its pattern.
+// The Modal that edits a rule: its match type, pattern, field and category.
 export function RuleFormModal({ open, ruleId, onClose }: RuleFormModalProps) {
   const { rules } = useRules();
   const rule = rules.find((each) => each.id === ruleId);

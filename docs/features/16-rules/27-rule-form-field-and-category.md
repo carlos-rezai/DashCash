@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleFormModal, field and category
 
@@ -55,17 +55,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: an ordinary rule's field and category filled in, with exactly
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: an ordinary rule's field and category filled in, with exactly
       three fields; the **Built-in rule** with four, "Merchant + purpose"
       selected and still offered after another one is chosen; every category in
       list order; the chosen category's colour shown, following the choice; a
       second opening after a change, and another `ruleId`, from the stored
       values.
-- [ ] The two equal columns and their gap are checked by position; every style
+- [x] The two equal columns and their gap are checked by position; every style
       rule has a **Story** that fails without it; the **Accessibility check**
       passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -75,3 +75,56 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 23, 26, 27, 33, 40, 69, 70
+
+## Notes
+
+**Prototype rule left out**: `minmax(0, …)` around both columns. It changes
+nothing visible: `TwoColumns` passes with `1fr 1fr`, also with a very long
+category name (checked with a 400-character name; the columns stay equal).
+
+**Correction of a Story** (`aeee69b`, approved by the human): the helper `choose`
+of `RuleFormModal.stories.tsx` selects the option element, not its name.
+`selectOptions` compares a string with the option's value or its HTML, where `&`
+is `&amp;`, so "Phone & internet" matched no option.
+
+**Other Stories that select an option by a name containing `&`**: none today.
+
+- Those that could, because they pass a name of the sample categories, which
+  include "Phone & internet", all in
+  `features/categories/CategoryList/CategoryList.stories.tsx`: the helper
+  `mergeInto` (line 394), `CancellingMerge` (1402), `MergingKeepsRename` (1512),
+  `SavingKeepsMerge` (1538), `LateMergeKeepsTheNextMerge` (1619, 1630); they
+  pass "Groceries" or "Cash".
+- By a fixed text without `&`, not from the categories:
+  `DeleteNeedsAReplacement` in `CategoryMergeModal.stories.tsx`, the account
+  types and "Postbank Giro" in `AccountFormModal.stories.tsx`, `Choosing` in
+  `Select.stories.tsx`.
+
+Left unchanged in this ticket by the human's decision.
+
+**Each style rule removed once**:
+
+| Removed | Stories that fail |
+| --- | --- |
+| `display: grid` | `Layout`, `TwoColumns` |
+| `grid-template-columns` | `Layout`, `TwoColumns` |
+| `gap` | `TwoColumns` |
+
+**Each wrong version tried once**:
+
+| Wrong version | Stories that fail |
+| --- | --- |
+| field not filled in | `StoredField`, `BuiltInRule`, `SwitchingRuleShowsItsField` |
+| category not filled in | `StoredCategory`, `StoredCategoryColour`, `SwitchingRuleShowsItsCategory` |
+| fourth field always offered | `ChoosingEachField`, `BuiltInRuleWithAnotherField`, `StoredField`, `ExactRule`, `ContainsRule`, `ChoosingEachMatch` |
+| fourth field never offered | `BuiltInRule`, `FourthFieldStaysOffered`, `OrdinaryRuleWithTheFourthField` |
+| offered by `builtIn` | `OrdinaryRuleWithTheFourthField`, `BuiltInRuleWithAnotherField` |
+| offered only while selected | `FourthFieldStaysOffered` |
+| fourth field not last | `BuiltInRule`, `FourthFieldStaysOffered`, `OrdinaryRuleWithTheFourthField` |
+| a field missing ("Purpose · PayPal") | `ChoosingEachField`, `BuiltInRule`, `StoredField` and seven more |
+| categories sorted | `CategoriesInListOrder`, `StoredCategory`, `ExactRule`, `ContainsRule`, `ChoosingEachMatch` |
+| colours missing | `StoredCategoryColour`, `ColourFollowsTheChoice`, `StoredCategory` |
+| colour not shown (no `showSwatch`) | `StoredCategoryColour`, `ColourFollowsTheChoice`, `StoredCategory` |
+| the two columns swapped | `TwoColumns`, `ExactRule`, `ContainsRule`, `ChoosingEachMatch` |
+| field not editable | `ChoosingEachField`, `FourthFieldStaysOffered`, `ReopeningRestoresTheField`, `SwitchingRuleShowsItsField` |
+| category not editable | `ColourFollowsTheChoice`, `ReopeningRestoresTheCategory`, `SwitchingRuleShowsItsCategory` |

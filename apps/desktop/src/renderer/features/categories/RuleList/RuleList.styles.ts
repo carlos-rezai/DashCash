@@ -1,6 +1,20 @@
 import { styled } from 'styled-components';
 import { Cell, CountCell, HeadCell } from '../../../styles/table/table.ts';
 
+// The search and the filter, which wraps below when both do not fit.
+export const Toolbar = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.space3};
+  flex-wrap: wrap;
+`;
+
+// The search takes what the filter leaves of the row.
+export const Search = styled.div`
+  flex: 1;
+  min-width: ${({ theme }) => theme.size.ruleListSearchMinWidth};
+`;
+
 // The line above the table.
 export const Line = styled.span`
   font-size: ${({ theme }) => theme.fontSize.sm};

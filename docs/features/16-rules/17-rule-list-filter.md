@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleList, filter
 
@@ -52,17 +52,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the three options in order with "All" selected; "Exact" alone,
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the three options in order with "All" selected; "Exact" alone,
       "Contains" alone, and back to "All"; filter and search together, with a row
       and without one (the line); a filter without a row and without a query, the
       head alone; the title unchanged in each.
-- [ ] Checked by position: the gap between Input and Segmented, the Input taking
+- [x] Checked by position: the gap between Input and Segmented, the Input taking
       the rest of the row, both centred on one line, the Input's 200 px at least
       and the Segmented below it in a narrow card.
-- [ ] Every style rule has a **Story** that fails without it; ticket 16's
+- [x] Every style rule has a **Story** that fails without it; ticket 16's
       **Stories** change only where they pin the Input at the card's full width.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -71,3 +71,31 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 19, 20, 22, 69, 70
+
+## Notes
+
+No prototype rule of the row or of the search's wrapper is left out.
+
+`align-items: center` on the row fails no **Story**: the Input and the Segmented
+are both 28 px high, so no state tells them apart. It stays, because this ticket
+names the centring (`CLAUDE.md`, Design).
+
+Each other rule, removed once, and the **Stories** that fail:
+
+| Removed | Fails |
+| --- | --- |
+| `display: flex` | `EmptySearch`, `FilterAtFirst`, `FilterInANarrowCard` |
+| the row gap | `FilterInANarrowCard` |
+| the column gap | `EmptySearch`, `FilterInANarrowCard` |
+| `flex-wrap: wrap` | `FilterInANarrowCard` |
+| `flex: 1` | `EmptySearch`, `FilterInANarrowCard` |
+| `min-width` | `FilterInANarrowCard` |
+
+Each condition, broken once:
+
+| Broken | Fails |
+| --- | --- |
+| "All" shows every rule | 29 of 35, `FilterAtFirst` and `FilterBackToAll` among them |
+| the rule's match is the filter's | `FilterExact`, `FilterContains`, `FilterBackToAll`, `FilterAndSearch`, `FilterAndSearchWithoutMatch`, `FilterWithoutRow`, `FilterWithoutRowForSpaces` |
+| the line needs a table without a row | `SearchByPattern`, `SearchByCategory`, `SearchInAnotherCase`, `FilterAndSearch`, `FilterAndSearchWithoutMatch` |
+| the line needs a query | `FilterWithoutRow`, `FilterWithoutRowForSpaces`, `NoRules`, `SearchForSpacesWithoutRules` |

@@ -1,11 +1,15 @@
 import { RULE_FIELD_LABELS } from '@dashcash/domain/rules/ruleFields/ruleFields';
-import { RULE_MATCH_LABELS } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
+import {
+  RULE_MATCH_LABELS,
+  RULE_MATCHES,
+} from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
+import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Swatch } from '../../../primitives/Swatch/Swatch.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import {
@@ -29,16 +33,29 @@ import {
   NoMatch,
   PatternCell,
   PatternLine,
+  Search,
+  Toolbar,
 } from './RuleList.styles.ts';
 
+// The filter's options: every rule, or those with one Rule match.
+const FILTER_OPTIONS = [
+  { value: 'all', label: 'All' },
+  ...RULE_MATCHES.map((match) => ({
+    value: match,
+    label: RULE_MATCH_LABELS[match],
+  })),
+];
+
 // The rules in list order in a table inside a Card, under a search by pattern
-// or category name. It needs the rules and the categories: the read error alone
-// when either cannot be read, else nothing while either loads.
+// or category name and a filter by Rule match. It needs the rules and the
+// categories: the read error alone when either cannot be read, else nothing
+// while either loads.
 export function RuleList() {
   const { status: rulesStatus, rules } = useRules();
   const { status: categoriesStatus, categories } = useCategories();
   const { color } = useTheme();
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   if (rulesStatus === 'failed' || categoriesStatus === 'failed') {
     return <Snackbar tone="error" title="Couldn't load your rules" />;
   }
@@ -52,10 +69,12 @@ export function RuleList() {
       rule,
       category: categories.find((each) => each.id === rule.categoryId),
     }))
-    .filter(({ rule, category }) =>
-      [rule.pattern, category?.name ?? ''].some((text) =>
-        text.toLowerCase().includes(needle),
-      ),
+    .filter(
+      ({ rule, category }) =>
+        (filter === 'all' || rule.match === filter) &&
+        [rule.pattern, category?.name ?? ''].some((text) =>
+          text.toLowerCase().includes(needle),
+        ),
     );
 
   return (
@@ -64,13 +83,22 @@ export function RuleList() {
       title={`${describeCount(rules.length, 'rule', 'rules')} · one list`}
       padding="lg"
     >
-      <Input
-        value={query}
-        onChange={setQuery}
-        placeholder="Search pattern or category"
-        icon="search"
-        size="sm"
-      />
+      <Toolbar>
+        <Search>
+          <Input
+            value={query}
+            onChange={setQuery}
+            placeholder="Search pattern or category"
+            icon="search"
+            size="sm"
+          />
+        </Search>
+        <Segmented
+          value={filter}
+          options={FILTER_OPTIONS}
+          onChange={setFilter}
+        />
+      </Toolbar>
       <Line>
         Matching runs on the normalised merchant name (lower case, legal
         suffixes and reference numbers removed). For PayPal and Klarna it uses

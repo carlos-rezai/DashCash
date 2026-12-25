@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The fake answers a rule's delete
 
@@ -42,14 +42,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the helper's **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the helper's **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: the next `rules:list` without the rule, the others in order, the
+- [x] **Stories**: the next `rules:list` without the rule, the others in order, the
       passed rules unchanged; one less in its category's count in the next
       `categories:list`, no other count changed; the rejection for the **Built-in
       rule** and the unknown id each changing nothing.
-- [ ] The helper's existing **Stories** are unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] The helper's existing **Stories** are unchanged and green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -59,3 +59,24 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 37 (the helper), 69, 70
+
+## Notes
+
+Each wrong version tried once during GREEN in `fakeCategories.ts`, then
+restored, with the 41 **Stories** of `fakeCategories.stories.tsx`.
+
+| Wrong version | Failing **Story** |
+| --- | --- |
+| the **Built-in rule** never refused | `RefusesADeleteOfTheBuiltInRule` |
+| the **Built-in rule** recognised by its pattern | `RefusesADeleteOfTheBuiltInRule` |
+| the **Built-in rule** kept silently | `RefusesADeleteOfTheBuiltInRule` |
+| the **Built-in rule** removed before the rejection | `RefusesADeleteOfTheBuiltInRule` |
+| every rule of the category removed | `RemovesADeletedRule` |
+| the order changed | `RemovesADeletedRule` |
+| no count changed | `TakesADeletedRuleOffItsCategorysCount` |
+| another category's count changed | `TakesADeletedRuleOffItsCategorysCount` |
+| an unknown id rejecting | `IgnoresARuleDeleteOfAnUnknownId` |
+| an unknown id removing a rule | `IgnoresARuleDeleteOfAnUnknownId` |
+| the passed rules not copied | `LeavesThePassedRulesUnchangedByADelete`, `LeavesThePassedRulesUnchangedByAnUpdate`, `LeavesThePassedRulesUnchangedByAMerge`, `KeepsItsOwnCopyOfTheRules` |
+
+The count's step is shared with `rules:update`.

@@ -132,8 +132,10 @@ const FIRST_CREATED_ID = 101;
 // match, the pattern, the field and the category of the rule in its place; a
 // change of category takes one off the old category's ruleCount and adds one to
 // the new one's (it rejects for an id that names no rule and for a category that
-// does not exist, as main refuses them). The ruleCounts are never counted from
-// the rules.
+// does not exist, as main refuses them), and rules:delete by removing the rule
+// and taking one off its category's ruleCount (it rejects for the Built-in rule,
+// as main refuses it; an unknown id changes nothing). The ruleCounts are never
+// counted from the rules.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
@@ -141,6 +143,12 @@ export function installFakeCategories(
   const store = categories.map((category) => ({ ...category }));
   const rules = (options.rules ?? []).map((rule) => ({ ...rule }));
   let nextId = FIRST_CREATED_ID;
+  const takeOffRuleCount = (categoryId: string): void => {
+    const category = store.find(({ id }) => id === categoryId);
+    if (category !== undefined) {
+      category.ruleCount -= 1;
+    }
+  };
   const handlers: FakeBridgeHandlers = {
     ...options.handlers,
     'categories:list': () => store.map((category) => ({ ...category })),
@@ -193,15 +201,25 @@ export function installFakeCategories(
         throw new Error('Refused rules:update: no such category');
       }
       // Without a change of category the two steps cancel out.
-      const previous = store.find(({ id }) => id === rule.categoryId);
-      if (previous !== undefined) {
-        previous.ruleCount -= 1;
-      }
+      takeOffRuleCount(rule.categoryId);
       category.ruleCount += 1;
       rule.match = request.match;
       rule.pattern = request.pattern;
       rule.field = request.field;
       rule.categoryId = request.categoryId;
+      return undefined;
+    },
+    'rules:delete': (request) => {
+      const index = rules.findIndex(({ id }) => id === request.id);
+      const rule = rules[index];
+      if (rule === undefined) {
+        return undefined;
+      }
+      if (rule.builtIn) {
+        throw new Error('Refused rules:delete: the Built-in rule');
+      }
+      takeOffRuleCount(rule.categoryId);
+      rules.splice(index, 1);
       return undefined;
     },
   };

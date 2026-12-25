@@ -1,6 +1,7 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, test } from './test-support/appFixture/appFixture.ts';
 import { createRule } from './test-support/createRule/createRule.ts';
+import { findRuleRows } from './test-support/findRuleRows/findRuleRows.ts';
 import { openCategories } from './test-support/openCategories/openCategories.ts';
 import { waitOutSplash } from './test-support/waitOutSplash/waitOutSplash.ts';
 
@@ -17,15 +18,6 @@ const NO_RULES = '0 rules · one list';
 
 // The invented pattern of the stored rule.
 const PATTERN = 'Invented Kiosk';
-
-// The rows whose pattern cell reads exactly this. A rule's row is found by its
-// pattern: a cell "Cash" stands in the categories' table too.
-function findRuleRows(window: Page, pattern: string): Locator {
-  return window
-    .getByRole('table')
-    .getByRole('row')
-    .filter({ has: window.getByRole('cell', { name: pattern, exact: true }) });
-}
 
 // The title comes first: a list that is still loading has no row either.
 async function expectRuleGone(window: Page, when: string): Promise<void> {

@@ -56,7 +56,7 @@ step changes code that Stryker mutates (`packages/domain`, `scripts/`, `gates/`)
 so no step needs a **Mutation run**.
 
 - [x] 01 import styled by name in the rule form
-- [ ] 02 share the rule row lookup in e2e tests
+- [x] 02 share the rule row lookup in e2e tests
 - [ ] 03 share the muted count cell of both lists
 - [ ] 04 drop the old token names from table stories
 - [ ] 05 check the list stays unchanged during a save

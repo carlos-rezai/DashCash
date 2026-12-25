@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The two columns of the Categories page
 
@@ -62,19 +62,29 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the **Stories** of CategoriesPage and the App and
+- [x] A RED commit changes the **Stories** of CategoriesPage and the App and
       fails on them; the RED checks pass.
-- [ ] CategoriesPage **Stories**: a wide window with two columns of equal width,
+- [x] CategoriesPage **Stories**: a wide window with two columns of equal width,
       both cards starting at the same height and each keeping its own; a narrow
       one with RuleList below CategoryList, both at full width; still no props.
-- [ ] A **Category** renamed and recoloured in CategoryList shows its new name
+- [x] A **Category** renamed and recoloured in CategoryList shows its new name
       and colour in its rules' rows without a new `rules:list`.
-- [ ] App: `CategoriesPageShowsList` finds the rules beside the categories, one
+- [x] App: `CategoriesPageShowsList` finds the rules beside the categories, one
       `rules:list` at mount and none on navigation. Every other App **Story** is
       unchanged and green.
-- [ ] `e2e/create-category.spec.ts` still expects the head and exactly two
+- [x] `e2e/create-category.spec.ts` still expects the head and exactly two
       categories, Cash first.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
+
+## Notes
+
+Prototype rules left out, from `CategoriesPage.dc.html`:
+
+- `display: grid` and `min-width: 0` on the element around each list. A plain
+  element stays around each, since a Card takes its parent's height. With and
+  without the two rules every element on the page had the same box and scroll
+  width: grids of 300 to 2600 px, tall and short windows, sample names and
+  120-character unbreakable category names and patterns.
 
 ## Blocked by
 

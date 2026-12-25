@@ -483,6 +483,8 @@ export const theme = {
     colourPickerCrossHalfLine: '0.75px',
     // RuleList.dc.html: the width of the Match column
     ruleListMatchWidth: '90px',
+    // CategoriesPage.dc.html: the least width of a column of the grid
+    categoriesPageColumnMin: '520px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

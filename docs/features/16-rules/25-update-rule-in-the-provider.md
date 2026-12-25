@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # updateRule in the provider
 
@@ -49,16 +49,16 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/updateRule` unit test and the `useRules`
+- [x] A RED commit adds the `api/updateRule` unit test and the `useRules`
       **Stories** and fails on them; the RED checks pass.
-- [ ] `updateRule` in `api/` sends one request on `rules:update` with the update
+- [x] `updateRule` in `api/` sends one request on `rules:update` with the update
       it is given and returns the **Bridge**'s promise itself.
-- [ ] **Stories**: the write, then `rules:list`, then `categories:list`; the
+- [x] **Stories**: the write, then `rules:list`, then `categories:list`; the
       changed rule in its place and both categories' counts; the promise pending
       until both re-reads have settled; a rejected write rejecting without a
       re-read, the rules kept; `updateRule` the same function after the lists
       change.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -68,3 +68,23 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 46, 69, 70
+
+## Notes
+
+Wrong versions of `updateRule`, each tried once on the GREEN code and reverted.
+Story names are from `useRules.stories.tsx`.
+
+| Wrong version | Fails |
+| --- | --- |
+| Both re-reads in parallel | `UpdateRuleReReadsTheRulesFirst` |
+| The categories first | `UpdateRuleReReads`, `UpdateRuleReReadsTheRulesFirst`, `UpdateRuleWaitsForBothReReads`, `FailedRulesReReadAfterUpdateRule` |
+| Neither re-read awaited (order kept) | `UpdateRuleWaitsForBothReReads` |
+| Only the rules re-read awaited | `UpdateRuleWaitsForBothReReads` |
+| The categories skipped after a failed rules re-read | `FailedRulesReReadAfterUpdateRule` |
+| A rejected write re-reading | `RejectedUpdateRuleDoesNotReRead` |
+| The rejection swallowed | `RejectedUpdateRuleDoesNotReRead` |
+| A new function on each render | `UpdateRuleKeptWhenTheListsChange` |
+| The draft sent without its id | `updateRule.test.ts` "sends one request on rules:update, with the update it is given", `UpdateRuleReReads`, `UpdateRuleKeptWhenTheListsChange` |
+
+The re-read in `useStoredList` never rejects, so for the fifth row it was also
+made to rethrow for that one trial; without that the version cannot be written.

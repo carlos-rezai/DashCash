@@ -4,6 +4,7 @@ import type {
   CategoryMerge,
   CategoryUpdate,
   Rule,
+  RuleUpdate,
 } from '@dashcash/contract';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
@@ -12,6 +13,7 @@ import { listCategories } from '../api/listCategories/listCategories.ts';
 import { listRules } from '../api/listRules/listRules.ts';
 import { mergeCategory as sendMerge } from '../api/mergeCategory/mergeCategory.ts';
 import { updateCategory as sendUpdate } from '../api/updateCategory/updateCategory.ts';
+import { updateRule as sendRuleUpdate } from '../api/updateRule/updateRule.ts';
 
 type CategoriesRead = {
   status: 'loading' | 'ready' | 'failed';
@@ -37,6 +39,8 @@ const CategoriesContext = createContext<CategoriesState | null>(null);
 type RulesState = {
   status: 'loading' | 'ready' | 'failed';
   rules: Rule[];
+  // Stores the changed rule, then re-reads and settles as mergeCategory does.
+  updateRule: (update: RuleUpdate) => Promise<void>;
 };
 
 // What useRules hands out: a context of its own, so that the categories' state
@@ -47,8 +51,8 @@ type CategoriesProviderProps = { children: ReactNode };
 
 // Reads the categories at mount and again after each write: loading until the
 // first read settles, then ready with the list, or failed. Also reads the rules
-// at mount, without waiting for the categories, and again after a merge, which
-// moves rules.
+// at mount, without waiting for the categories, and again after a merge or a
+// rule's update, which can move rules.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
   const { status, items, reRead } = useStoredList(listCategories);
   const {
@@ -57,8 +61,8 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     reRead: reReadRules,
   } = useStoredList(listRules);
 
-  // The three writes, apart from the read state, so that they keep their
-  // identity when the list changes.
+  // The writes, apart from the read state, so that they keep their identity
+  // when a list changes.
   const writes = useMemo(() => {
     // A rejected write rejects here, without a re-read.
     async function storeThenReRead(send: () => Promise<void>): Promise<void> {
@@ -66,29 +70,39 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
       await reRead();
     }
 
+    // For a write that changes rules: the rules before the categories, so that
+    // every rule's category is in the list at every moment.
+    function storeThenReReadBoth(send: () => Promise<void>): Promise<void> {
+      return storeThenReRead(async () => {
+        await send();
+        await reReadRules();
+      });
+    }
+
     return {
-      createCategory: (draft: CategoryDraft) =>
-        storeThenReRead(() => sendCreate(draft)),
-      updateCategory: (update: CategoryUpdate) =>
-        storeThenReRead(() => sendUpdate(update)),
-      // The rules before the categories, so that every rule's category is in
-      // the list at every moment.
-      mergeCategory: (merge: CategoryMerge) =>
-        storeThenReRead(async () => {
-          await sendMerge(merge);
-          await reReadRules();
-        }),
+      categoryWrites: {
+        createCategory: (draft: CategoryDraft) =>
+          storeThenReRead(() => sendCreate(draft)),
+        updateCategory: (update: CategoryUpdate) =>
+          storeThenReRead(() => sendUpdate(update)),
+        mergeCategory: (merge: CategoryMerge) =>
+          storeThenReReadBoth(() => sendMerge(merge)),
+      },
+      ruleWrites: {
+        updateRule: (update: RuleUpdate) =>
+          storeThenReReadBoth(() => sendRuleUpdate(update)),
+      },
     };
   }, [reRead, reReadRules]);
 
   const state = useMemo(
-    () => ({ status, categories: items, ...writes }),
+    () => ({ status, categories: items, ...writes.categoryWrites }),
     [status, items, writes],
   );
 
   const rulesState = useMemo(
-    () => ({ status: rulesStatus, rules }),
-    [rulesStatus, rules],
+    () => ({ status: rulesStatus, rules, ...writes.ruleWrites }),
+    [rulesStatus, rules, writes],
   );
 
   return (

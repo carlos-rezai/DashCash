@@ -593,3 +593,15 @@ Until 18 and 20 land, the button each wires does nothing.
   component went over 100k tokens in ticket 12. In between, the form is always
   open and closing it does nothing; no page shows it before ticket 29. Overturn
   by merging 37 into 26.
+
+### Input for the refactor
+
+Decided by the human during the build, for `refactor-plan.md`:
+
+- **R1. The hidden page copies of the App's Stories share the App's providers.**
+  `App.stories.tsx` renders each page a second time, hidden, to compare the App
+  with, and its `withPageProviders` lists that copy's providers by hand. The
+  copies should use the same provider list as the real App (`App.tsx`), so that
+  a new provider can't be missing there again. Reason: in ticket 33 RuleList
+  began to need a `SnackbarsProvider`; the App had one, the hidden copy did not,
+  and `NavigateToCategories` failed only in the full story run.

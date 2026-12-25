@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleFormModal, match type and pattern
 
@@ -63,14 +63,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: title, subtitle, labels, hint and buttons in order; an exact and
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: title, subtitle, labels, hint and buttons in order; an exact and
       a contains rule each with its match and pattern filled in; each hint after
       its choice; the Segmented 36 px high and at its own width, by position; an
       unknown id and an empty id each rendering nothing.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -79,3 +79,41 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 23 (match and pattern), 24, 28, 69, 70
+
+## Notes
+
+The issue-loop's agents wrote both the code and its tests.
+
+Each wrong version, tried once on the finished component, and the **Stories** that
+fail on it (all of `Features/RuleFormModal`):
+
+| Wrong version | Failing **Stories** |
+| --- | --- |
+| title wrong | all seven |
+| subtitle wrong | ExactRule, ContainsRule, ChoosingEachMatch |
+| exact hint wrong | ExactRule, ChoosingEachMatch, TypingAPattern |
+| contains hint wrong | ContainsRule, ChoosingEachMatch |
+| label "Match type" wrong | ExactRule, ContainsRule, Layout, ChoosingEachMatch, TypingAPattern |
+| label "Exact" wrong | ExactRule, ContainsRule, ChoosingEachMatch, TypingAPattern |
+| label "Contains" wrong | ExactRule, ContainsRule, ChoosingEachMatch, TypingAPattern |
+| label "Pattern" wrong | ExactRule, ContainsRule, Layout, ChoosingEachMatch, TypingAPattern |
+| label "Cancel" wrong | ExactRule, ContainsRule, Layout, ChoosingEachMatch |
+| label "Save rule" wrong | ExactRule, ContainsRule, Layout, ChoosingEachMatch |
+| hint fixed to the stored match | ChoosingEachMatch |
+| options reversed | ExactRule, ContainsRule, ChoosingEachMatch, TypingAPattern |
+| Segmented as wide as the field | Layout |
+| Segmented size sm | ExactRule, ContainsRule, Layout, ChoosingEachMatch, TypingAPattern |
+| pattern not filled in | ExactRule, ContainsRule, ChoosingEachMatch |
+| pattern not editable | TypingAPattern |
+| match not filled in | ContainsRule |
+| *Cancel* and *Save rule* swapped | ExactRule, ContainsRule, Layout, ChoosingEachMatch |
+| `check` icon missing | ExactRule |
+| an unknown id renders a form | UnknownRule |
+| an empty id renders a form | EmptyRuleId |
+
+Prototype rules of this ticket's part of the Modal left out: none. Its Field and
+Category row is `27-rule-form-field-and-category.md`'s.
+
+No **Story** can fail without *Cancel*'s `variant="secondary"`, the Button's
+default; the ticket names it, so it stays. The radio group has no name: the
+**Accessibility check** passes without one.

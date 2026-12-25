@@ -34,7 +34,7 @@ describe('pickRuleField', () => {
     expect(pickRuleField(merchant)).toBe('klarnaPurpose');
   });
 
-  // Never both texts together, and never the provider that comes first.
+  // Never both texts together, and PayPal whichever comes first in the name.
   it.each(['PayPal Klarna', 'Klarna PayPal'])(
     'reads the PayPal purpose for a merchant naming both: %s',
     (merchant) => {

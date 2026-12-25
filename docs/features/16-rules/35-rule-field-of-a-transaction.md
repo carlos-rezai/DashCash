@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The rule field of a transaction
 

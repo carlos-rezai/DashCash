@@ -18,7 +18,9 @@ merges; write `merged` to continue. It also pauses after the planning when
 a ticket names a gate file, since that ticket is the approval to change it,
 or anything under `.claude/`, which the human builds: read those tickets
 and the design log's assumptions, then write `go`.
-`/feature-pipeline <name> build` skips that pause. Until a CI workflow runs
+`/feature-pipeline <name> build` skips that pause. A run also pauses when a
+reviewer answers `STORYBOOK UNREACHABLE`: restart Storybook, reconnect it
+with `/mcp` and say so, and the review is repeated. Until a CI workflow runs
 on pull requests, the pipeline builds the tickets and stops before the
 feature PR.
 

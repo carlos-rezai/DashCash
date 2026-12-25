@@ -5,10 +5,6 @@ import { readAppInfo } from '../../api/readAppInfo/readAppInfo.ts';
 import { readSettings } from '../../api/readSettings/readSettings.ts';
 import { writeSettings } from '../../api/writeSettings/writeSettings.ts';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
-import { AccountsProvider } from '../../features/accounts/index.ts';
-import { CategoriesProvider } from '../../features/categories/index.ts';
-import { SnackbarsProvider } from '../../hooks/useSnackbars/useSnackbars.tsx';
-import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { AppShell } from '../../layouts/AppShell/AppShell.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
 import { CategoriesPage } from '../../pages/CategoriesPage/CategoriesPage.tsx';
@@ -19,6 +15,7 @@ import { SettingsPage } from '../../pages/SettingsPage/SettingsPage.tsx';
 import { UncategorisedPage } from '../../pages/UncategorisedPage/UncategorisedPage.tsx';
 import { GlobalStyle } from '../../styles/GlobalStyle/GlobalStyle.ts';
 import { theme } from '../../tokens/index.ts';
+import { AppProviders } from '../AppProviders/AppProviders.tsx';
 import { AppSnackbars } from '../AppSnackbars/AppSnackbars.tsx';
 import '../../types/styledTheme/styledTheme.ts';
 
@@ -44,8 +41,8 @@ function storeSettings(settings: UserSettings): void {
   });
 }
 
-// The app: the Theme, the global style and Today around the shell, which
-// shows the Page of the Route.
+// The app: the Theme, the global style and the Splash, and the providers
+// around the shell, which shows the Page of the Route.
 export function App({ today }: { today: Date }) {
   const [route, setRoute] = useState<Route>(START);
   const [version, setVersion] = useState<string>();
@@ -94,37 +91,28 @@ export function App({ today }: { today: Date }) {
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
-      <SnackbarsProvider>
-        <LoadingOverlay
-          open={!(timerRun && settingsSettled)}
-          variant="splash"
-        />
-        <AppSnackbars />
-        {settingsSettled ? (
-          <TodayProvider today={today}>
-            <AccountsProvider>
-              <CategoriesProvider>
-                <AppShell
-                  active={route.page}
-                  version={version}
-                  uncategorised={0}
-                  onNavigate={(page, accountId) => {
-                    const next: Route = { page, accountId: accountId ?? '' };
-                    setRoute(next);
-                    storeSettings({ route: next });
-                  }}
-                  sidebarCompact={sidebarCompact}
-                  onSidebarCompactChange={(compact) => {
-                    storeSettings({ sidebarCompact: compact });
-                  }}
-                >
-                  {PAGES[route.page]}
-                </AppShell>
-              </CategoriesProvider>
-            </AccountsProvider>
-          </TodayProvider>
-        ) : null}
-      </SnackbarsProvider>
+      <LoadingOverlay open={!(timerRun && settingsSettled)} variant="splash" />
+      {settingsSettled ? (
+        <AppProviders today={today}>
+          <AppSnackbars />
+          <AppShell
+            active={route.page}
+            version={version}
+            uncategorised={0}
+            onNavigate={(page, accountId) => {
+              const next: Route = { page, accountId: accountId ?? '' };
+              setRoute(next);
+              storeSettings({ route: next });
+            }}
+            sidebarCompact={sidebarCompact}
+            onSidebarCompactChange={(compact) => {
+              storeSettings({ sidebarCompact: compact });
+            }}
+          >
+            {PAGES[route.page]}
+          </AppShell>
+        </AppProviders>
+      ) : null}
     </ThemeProvider>
   );
 }

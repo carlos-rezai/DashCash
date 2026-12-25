@@ -1,10 +1,13 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { Rule } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import styled from 'styled-components';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
+import { Select } from '../../../primitives/Select/Select.tsx';
 import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -13,6 +16,7 @@ import {
   SAMPLE_RULES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
@@ -25,10 +29,12 @@ const PREVIEW = { width: 720, height: 800 };
 
 // The Modal of RuleList.dc.html, at the Modal's default width: 460 px with a
 // 1 px outline and --space-6 inside it (20.4 px at 0.85x density), --space-4
-// between its rows, and --space-2 between its two actions.
+// between its rows, --space-3 between its two columns, and --space-2 between
+// its two actions.
 const WIDTH = 460;
 const INSET = 1 + 20.4;
 const ROW_GAP = 13.6;
+const COLUMN_GAP = 10.2;
 const ACTIONS_GAP = 6.8;
 // Segmented.dc.html at its md size, inside a 1 px border.
 const SEGMENTED_HEIGHT = 36;
@@ -47,6 +53,11 @@ const CONTAINS = 'Contains';
 const EXACT_HINT = 'A merchant you approved once.';
 const CONTAINS_HINT = 'A keyword anywhere in the field, e.g. AMAZON.';
 const PATTERN = 'Pattern';
+const FIELD = 'Field';
+const MERCHANT = 'Merchant';
+const PAYPAL_PURPOSE = 'Purpose · PayPal';
+const KLARNA_PURPOSE = 'Purpose · Klarna';
+const CATEGORY = 'Category';
 const CANCEL = 'Cancel';
 const SAVE_RULE = 'Save rule';
 // The accessible name of the Modal's close button.
@@ -57,12 +68,85 @@ const MATCH_OPTIONS = [
   { value: 'contains', label: CONTAINS },
 ];
 
+// The three fields every rule can have, and the fourth, which only a rule
+// stored with it can.
+const THREE_FIELDS = [MERCHANT, PAYPAL_PURPOSE, KLARNA_PURPOSE];
+const MERCHANT_AND_PURPOSE = 'Merchant + purpose';
+const FOUR_FIELDS = [...THREE_FIELDS, MERCHANT_AND_PURPOSE];
+
+// The sample categories in list order, written out from store.js and
+// --sb-cat-1 to --sb-cat-17: id, name, colour.
+const SHOWN_CATEGORIES: [string, string, string][] = [
+  ['groceries', 'Groceries', '#f08f87'],
+  ['dining', 'Dining out', '#5cc697'],
+  ['shopping', 'Shopping', '#ba9cef'],
+  ['leisure', 'Leisure', '#d8a44e'],
+  ['pets', 'Pets', '#36c1dd'],
+  ['transport', 'Transport', '#e88db5'],
+  ['hobbies', 'Hobbies', '#95bd6a'],
+  ['health', 'Health', '#8dabfa'],
+  ['gifts', 'Gifts', '#ed946c'],
+  ['cash', 'Cash', '#39c6b4'],
+  ['rent', 'Rent', '#d094dd'],
+  ['utilities', 'Utilities', '#c3ae4c'],
+  ['phone', 'Phone & internet', '#57baef'],
+  ['insurance', 'Insurance', '#ef8d99'],
+  ['subscriptions', 'Subscriptions', '#72c385'],
+  ['salary', 'Salary', '#aaa1f6'],
+  ['wohngeld', 'Wohngeld', '#e29d56'],
+];
+const CATEGORY_NAMES = SHOWN_CATEGORIES.map(([, name]) => name);
+const CASH = 'Cash';
+
+const FIELD_OPTIONS = [
+  { value: 'merchant', label: MERCHANT },
+  { value: 'paypalPurpose', label: PAYPAL_PURPOSE },
+  { value: 'klarnaPurpose', label: KLARNA_PURPOSE },
+];
+const CATEGORY_OPTIONS = SHOWN_CATEGORIES.map(([value, label, color]) => ({
+  value,
+  label,
+  color,
+}));
+
 // Two of the sample rules, one of each match.
 const EXACT_RULE = { id: 'u1', pattern: 'rewe markt' };
 const CONTAINS_RULE = { id: 'u3', pattern: 'AMAZON' };
 const UNKNOWN_ID = 'invented-unknown';
 // Another exact rule.
 const OTHER_EXACT_RULE = { id: 'u4', pattern: 'zooplus' };
+// An ordinary rule whose field and category are not the first of their lists.
+const KLARNA_RULE = {
+  id: 'u8',
+  field: KLARNA_PURPOSE,
+  category: 'Dining out',
+  colour: '#5cc697',
+};
+// The Built-in rule, stored with the fourth field.
+const BUILT_IN_RULE = { id: 'u0' };
+
+// An ordinary rule stored with the fourth field, and the Built-in rule stored
+// with another one: the field decides, not the Built-in rule.
+const FIELDS_SWAPPED: Rule[] = [
+  {
+    id: BUILT_IN_RULE.id,
+    match: 'contains',
+    pattern: 'Invented Cash',
+    field: 'merchant',
+    categoryId: 'cash',
+    builtIn: true,
+    hits: 0,
+  },
+  {
+    id: EXACT_RULE.id,
+    match: 'exact',
+    pattern: 'invented books',
+    field: 'merchantAndPurpose',
+    categoryId: 'hobbies',
+    builtIn: false,
+    hits: 0,
+  },
+];
 
 const TYPED_PATTERN = 'Invented Books';
 
@@ -124,6 +208,23 @@ function References() {
         <Input value={CONTAINS_RULE.pattern} onChange={noop} />
       </FormField>,
     ],
+    [
+      'field-klarna',
+      <FormField label={FIELD}>
+        <Select value="klarnaPurpose" options={FIELD_OPTIONS} onChange={noop} />
+      </FormField>,
+    ],
+    [
+      'category-dining',
+      <FormField label={CATEGORY}>
+        <Select
+          value="dining"
+          options={CATEGORY_OPTIONS}
+          showSwatch
+          onChange={noop}
+        />
+      </FormField>,
+    ],
     ['cancel', <Button variant="secondary" label={CANCEL} />],
     ['save-rule', <Button variant="primary" icon="check" label={SAVE_RULE} />],
   ];
@@ -144,6 +245,12 @@ function WhenReady({ children }: { children: ReactNode }) {
   const { status } = useRules();
   return status === 'ready' ? children : null;
 }
+
+// Holds the form out of the pointer's reach, for the resting colours: Chromium
+// on Linux can apply :hover without pointer movement.
+const Resting = styled.div`
+  pointer-events: none;
+`;
 
 function renderInProvider(content: ReactNode) {
   return (
@@ -236,7 +343,8 @@ function boxOf(element: Element): DOMRect {
   return element.getBoundingClientRect();
 }
 
-// Every text of the form, in order, with the hint of the chosen match.
+// Every text of the form of an ordinary rule, the options of its two Selects
+// included, in order, with the hint of the chosen match.
 function textsWith(hint: string): string[] {
   return [
     TITLE,
@@ -246,6 +354,10 @@ function textsWith(hint: string): string[] {
     CONTAINS,
     hint,
     PATTERN,
+    FIELD,
+    ...THREE_FIELDS,
+    CATEGORY,
+    ...CATEGORY_NAMES,
     CANCEL,
     SAVE_RULE,
   ];
@@ -277,17 +389,26 @@ async function expectMatch(
   ).toBe(true);
 }
 
+async function expectField(
+  canvasElement: HTMLElement,
+  dialog: HTMLElement,
+  label: string,
+  testId: string,
+): Promise<void> {
+  await expect(
+    cloneWithoutLinks(fieldOf(dialog, label)).isEqualNode(
+      cloneWithoutLinks(findReference(canvasElement, testId)),
+    ),
+    `${testId} as RuleList.dc.html draws it`,
+  ).toBe(true);
+}
+
 async function expectPattern(
   canvasElement: HTMLElement,
   dialog: HTMLElement,
   testId: string,
 ): Promise<void> {
-  await expect(
-    cloneWithoutLinks(fieldOf(dialog, PATTERN)).isEqualNode(
-      cloneWithoutLinks(findReference(canvasElement, testId)),
-    ),
-    `${testId} as RuleList.dc.html draws it`,
-  ).toBe(true);
+  await expectField(canvasElement, dialog, PATTERN, testId);
 }
 
 async function expectButton(
@@ -313,6 +434,57 @@ async function typePattern(dialog: HTMLElement): Promise<void> {
   await userEvent.clear(input);
   await userEvent.type(input, TYPED_PATTERN);
   await expect(input, 'the pattern typed').toHaveValue(TYPED_PATTERN);
+}
+
+// The Select the label names.
+async function findSelect(
+  dialog: HTMLElement,
+  label: string,
+): Promise<HTMLSelectElement> {
+  const select = within(dialog).queryByRole<HTMLSelectElement>('combobox', {
+    name: label,
+  });
+  await expect(select, `the ${label} select`).not.toBeNull();
+  if (select === null) {
+    throw new Error(`no select ${label}`);
+  }
+  return select;
+}
+
+function optionsOf(select: HTMLSelectElement): string[] {
+  return [...select.options].map((option) => option.label);
+}
+
+// Chooses the option and checks that the Select then shows it.
+async function choose(
+  dialog: HTMLElement,
+  label: string,
+  option: string,
+): Promise<void> {
+  const select = await findSelect(dialog, label);
+  await expect(optionsOf(select), `${option} offered`).toContain(option);
+  await userEvent.selectOptions(select, option);
+  await expect(select, `${option} chosen`).toHaveDisplayValue(option);
+}
+
+// The Category field shows the colour as its swatch, read at rest.
+async function expectCategoryColour(
+  dialog: HTMLElement,
+  category: string,
+  colour: string,
+): Promise<void> {
+  const swatch = fieldOf(dialog, CATEGORY).querySelector(
+    'span[aria-hidden="true"]',
+  );
+  await expect(swatch, `${category}: a swatch`).not.toBeNull();
+  if (swatch === null) {
+    throw new Error(`no swatch for ${category}`);
+  }
+  await expect(swatch.matches(':hover'), 'hovered').toBe(false);
+  await expect(
+    getComputedStyle(swatch).backgroundColor,
+    `the colour of ${category}`,
+  ).toBe(readComputedColour(colour));
 }
 
 async function clickOpener(
@@ -394,9 +566,9 @@ export const ContainsRule: Story = {
   },
 };
 
-// The panel at the Modal's default width, its rows --space-4 apart: the two
-// fields over the full width, then the actions, --space-2 apart at the right.
-// The match control is 36 px high and as wide as its options, not as its
+// The panel at the Modal's default width, its rows --space-4 apart: the match
+// and the pattern over the full width, the row of the two Selects, then the
+// actions, --space-2 apart at the right. The match control is 36 px high and as wide as its options, not as its
 // field.
 export const Layout: Story = {
   play: async ({ canvasElement }) => {
@@ -436,9 +608,16 @@ export const Layout: Story = {
       'only the border after the last option',
     ).toBeCloseTo(SEGMENTED_BORDER, 1);
 
+    await findSelect(dialog, FIELD);
+    const field = boxOf(fieldOf(dialog, FIELD));
+    await expect(field.top - pattern.bottom, 'pattern to field').toBeCloseTo(
+      ROW_GAP,
+      1,
+    );
+
     const cancel = boxOf(buttonOf(dialog, CANCEL));
     const save = boxOf(buttonOf(dialog, SAVE_RULE));
-    await expect(save.top - pattern.bottom, 'pattern to actions').toBeCloseTo(
+    await expect(save.top - field.bottom, 'field to actions').toBeCloseTo(
       ROW_GAP,
       1,
     );
@@ -485,6 +664,188 @@ export const TypingAPattern: Story = {
     await userEvent.type(input, TYPED_PATTERN);
     await expect(input).toHaveValue(TYPED_PATTERN);
     await expectMatch(canvasElement, dialog, 'match-exact');
+  },
+};
+
+// Field and Category side by side: two columns of equal width over the full
+// width, --space-3 apart.
+export const TwoColumns: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await findSelect(dialog, FIELD);
+    await findSelect(dialog, CATEGORY);
+    const panel = boxOf(dialog);
+    const field = boxOf(fieldOf(dialog, FIELD));
+    const category = boxOf(fieldOf(dialog, CATEGORY));
+    await expect(category.top, 'side by side').toBeCloseTo(field.top, 1);
+    await expect(category.left - field.right, 'column gap').toBeCloseTo(
+      COLUMN_GAP,
+      1,
+    );
+    await expect(category.width, 'equal columns').toBeCloseTo(field.width, 1);
+    await expect(field.left - panel.left, 'field at the left').toBeCloseTo(
+      INSET,
+      1,
+    );
+    await expect(
+      panel.right - category.right,
+      'category at the right',
+    ).toBeCloseTo(INSET, 1);
+  },
+};
+
+// An ordinary rule: Field filled in with the stored one.
+export const StoredField: Story = {
+  args: { ruleId: KLARNA_RULE.id },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await expect(
+      await findSelect(dialog, FIELD),
+      'the stored field',
+    ).toHaveDisplayValue(KLARNA_RULE.field);
+    await expectField(canvasElement, dialog, FIELD, 'field-klarna');
+  },
+};
+
+// An ordinary rule: Category filled in with the stored one.
+export const StoredCategory: Story = {
+  args: { ruleId: KLARNA_RULE.id },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await expect(
+      await findSelect(dialog, CATEGORY),
+      'the stored category',
+    ).toHaveDisplayValue(KLARNA_RULE.category);
+    await expectField(canvasElement, dialog, CATEGORY, 'category-dining');
+  },
+};
+
+// An ordinary rule is offered exactly three fields, and each can be chosen.
+export const ChoosingEachField: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    const select = await findSelect(dialog, FIELD);
+    await expect(optionsOf(select), 'three fields').toEqual(THREE_FIELDS);
+    for (const field of [PAYPAL_PURPOSE, KLARNA_PURPOSE, MERCHANT]) {
+      await choose(dialog, FIELD, field);
+      await expect(optionsOf(select), `three fields at ${field}`).toEqual(
+        THREE_FIELDS,
+      );
+    }
+  },
+};
+
+// The Built-in rule is offered "Merchant + purpose" as a fourth, last field,
+// which is its stored one.
+export const BuiltInRule: Story = {
+  args: { ruleId: BUILT_IN_RULE.id },
+  play: async ({ canvasElement }) => {
+    const select = await findSelect(await findDialog(canvasElement), FIELD);
+    await expect(optionsOf(select), 'four fields').toEqual(FOUR_FIELDS);
+    await expect(select, 'the stored field').toHaveDisplayValue(
+      MERCHANT_AND_PURPOSE,
+    );
+  },
+};
+
+// The fourth field stays offered while another one is chosen, and can be
+// chosen again.
+export const FourthFieldStaysOffered: Story = {
+  args: { ruleId: BUILT_IN_RULE.id },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await choose(dialog, FIELD, MERCHANT);
+    await expect(
+      optionsOf(await findSelect(dialog, FIELD)),
+      'still four fields',
+    ).toEqual(FOUR_FIELDS);
+    await choose(dialog, FIELD, MERCHANT_AND_PURPOSE);
+  },
+};
+
+// An ordinary rule stored with the fourth field is offered it too.
+export const OrdinaryRuleWithTheFourthField: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: FIELDS_SWAPPED,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const select = await findSelect(await findDialog(canvasElement), FIELD);
+    await expect(optionsOf(select), 'four fields').toEqual(FOUR_FIELDS);
+  },
+};
+
+// The Built-in rule stored with another field is not offered the fourth.
+export const BuiltInRuleWithAnotherField: Story = {
+  args: { ruleId: BUILT_IN_RULE.id },
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: FIELDS_SWAPPED,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const select = await findSelect(await findDialog(canvasElement), FIELD);
+    await expect(optionsOf(select), 'three fields').toEqual(THREE_FIELDS);
+  },
+};
+
+// Every category is offered in the order of the list, here the samples
+// reversed, which is neither the order of their names nor of their colours.
+export const CategoriesInListOrder: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES.toReversed(), {
+      rules: SAMPLE_RULES,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const select = await findSelect(await findDialog(canvasElement), CATEGORY);
+    await expect(optionsOf(select), 'every category, in order').toEqual(
+      CATEGORY_NAMES.toReversed(),
+    );
+  },
+};
+
+// The stored category's colour is shown as a swatch.
+export const StoredCategoryColour: Story = {
+  args: { ruleId: KLARNA_RULE.id },
+  render: (args) =>
+    renderInProvider(
+      <Resting>
+        <RuleFormModal {...args} />
+      </Resting>,
+    ),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await findSelect(dialog, CATEGORY);
+    await expectCategoryColour(
+      dialog,
+      KLARNA_RULE.category,
+      KLARNA_RULE.colour,
+    );
+  },
+};
+
+// The colour follows the choice, for every category. The list is reversed, so
+// that no category's place in it gives its colour away.
+export const ColourFollowsTheChoice: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES.toReversed(), {
+      rules: SAMPLE_RULES,
+    });
+  },
+  render: (args) =>
+    renderInProvider(
+      <Resting>
+        <RuleFormModal {...args} />
+      </Resting>,
+    ),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    for (const [, name, colour] of SHOWN_CATEGORIES) {
+      await choose(dialog, CATEGORY, name);
+      await expectCategoryColour(dialog, name, colour);
+    }
   },
 };
 
@@ -611,6 +972,64 @@ export const ReopeningRestoresThePattern: Story = {
       patternInputOf(await findDialog(canvasElement)),
       'the stored pattern',
     ).toHaveValue(EXACT_RULE.pattern);
+  },
+};
+
+// A second opening of the same rule starts from its stored field.
+export const ReopeningRestoresTheField: Story = {
+  render: () => renderInProvider(<Reopening />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await choose(dialog, FIELD, KLARNA_PURPOSE);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await clickOpener(canvasElement, OPEN_THE_FORM);
+    await expect(
+      await findSelect(await findDialog(canvasElement), FIELD),
+      'the stored field',
+    ).toHaveDisplayValue(MERCHANT);
+  },
+};
+
+// A second opening of the same rule starts from its stored category.
+export const ReopeningRestoresTheCategory: Story = {
+  render: () => renderInProvider(<Reopening />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await choose(dialog, CATEGORY, CASH);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await clickOpener(canvasElement, OPEN_THE_FORM);
+    await expect(
+      await findSelect(await findDialog(canvasElement), CATEGORY),
+      'the stored category',
+    ).toHaveDisplayValue('Groceries');
+  },
+};
+
+// Another ruleId while the form is open drops the field chosen and shows that
+// rule's stored one.
+export const SwitchingRuleShowsItsField: Story = {
+  render: () => renderInProvider(<Switching otherId={KLARNA_RULE.id} />),
+  play: async ({ canvasElement }) => {
+    await choose(await findDialog(canvasElement), FIELD, PAYPAL_PURPOSE);
+    await clickOpener(canvasElement, EDIT_THE_OTHER);
+    await expect(
+      await findSelect(await findDialog(canvasElement), FIELD),
+      'the field of the other rule',
+    ).toHaveDisplayValue(KLARNA_RULE.field);
+  },
+};
+
+// Another ruleId while the form is open drops the category chosen and shows
+// that rule's stored one.
+export const SwitchingRuleShowsItsCategory: Story = {
+  render: () => renderInProvider(<Switching otherId={KLARNA_RULE.id} />),
+  play: async ({ canvasElement }) => {
+    await choose(await findDialog(canvasElement), CATEGORY, CASH);
+    await clickOpener(canvasElement, EDIT_THE_OTHER);
+    await expect(
+      await findSelect(await findDialog(canvasElement), CATEGORY),
+      'the category of the other rule',
+    ).toHaveDisplayValue(KLARNA_RULE.category);
   },
 };
 

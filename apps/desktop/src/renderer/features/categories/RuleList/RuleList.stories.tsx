@@ -11,6 +11,7 @@ import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -718,10 +719,7 @@ async function choose(
   option: string,
 ): Promise<void> {
   const select = within(form).getByRole('combobox', { name: label });
-  await userEvent.selectOptions(
-    select,
-    within(select).getByRole('option', { name: option }),
-  );
+  await chooseOption(select, option);
 }
 
 // Fills the form with the four values of EDITED.

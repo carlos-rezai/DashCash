@@ -27,6 +27,7 @@ import { updateCategory } from '../db/updateCategory/updateCategory.ts';
 import { mergeCategory } from '../db/mergeCategory/mergeCategory.ts';
 import { listRules } from '../db/listRules/listRules.ts';
 import { createRule } from '../db/createRule/createRule.ts';
+import { updateRule } from '../db/updateRule/updateRule.ts';
 import { readUserSettings } from '../db/readUserSettings/readUserSettings.ts';
 import { writeUserSettings } from '../db/writeUserSettings/writeUserSettings.ts';
 import { getAppInfo } from '../ipc/getAppInfo/getAppInfo.ts';
@@ -87,9 +88,9 @@ export type ElectronParts<Window extends MainWindow & FocusableWindow> = {
 // Database is open, serves the App protocol, hardens the session, registers
 // the IPC handlers (app:info, settings:read, settings:write, accounts:list,
 // accounts:create, accounts:update, accounts:delete, categories:list,
-// categories:create, categories:update, categories:merge, rules:list and
-// rules:create, on the opened Database) and opens the main window. Quits when
-// the last window closes. Electron's default menu stays.
+// categories:create, categories:update, categories:merge, rules:list,
+// rules:create and rules:update, on the opened Database) and opens the main
+// window. Quits when the last window closes. Electron's default menu stays.
 export function startApp<Window extends MainWindow & FocusableWindow>(
   {
     app,
@@ -191,6 +192,9 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
         'rules:list': () => listRules(database),
         'rules:create': (request) => {
           createRule(database, request);
+        },
+        'rules:update': (request) => {
+          updateRule(database, request);
         },
       },
       origins,

@@ -105,6 +105,9 @@ export type RuleDraft = {
   categoryId: string;
 };
 
+// A Rule the page asks to change: a Rule draft with the id of the rule.
+export type RuleUpdate = RuleDraft & { id: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -119,6 +122,7 @@ export type ChannelMap = {
   'categories:merge': { request: CategoryMerge; response: undefined };
   'rules:list': { request: undefined; response: Rule[] };
   'rules:create': { request: RuleDraft; response: undefined };
+  'rules:update': { request: RuleUpdate; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -138,6 +142,7 @@ const CHANNEL_SET = {
   'categories:merge': true,
   'rules:list': true,
   'rules:create': true,
+  'rules:update': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -357,6 +362,11 @@ export function isRuleDraft(value: unknown): value is RuleDraft {
     isRuleField(field) &&
     typeof categoryId === 'string'
   );
+}
+
+// A rules:update request: a Rule draft that also has an id (a string).
+export function isRuleUpdate(value: unknown): value is RuleUpdate {
+  return isRuleDraft(value) && 'id' in value && typeof value.id === 'string';
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

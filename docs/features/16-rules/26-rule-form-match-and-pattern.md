@@ -9,14 +9,15 @@ status: open
 
 ## What to build
 
-The edit modal of RuleList with its first two fields, and how it opens and
-closes, 1:1 with the Modal of `RuleList.dc.html` (plan Phase 22, first half; PRD
-Implementation Decisions "Renderer components"; design log Q26, I1).
+The edit modal of RuleList with its first two fields, 1:1 with the Modal of
+`RuleList.dc.html` (plan Phase 22, first half; PRD Implementation Decisions
+"Renderer components"; design log Q26, I1, I5). How it opens and closes follows
+in `37-rule-form-opening-and-closing.md`, built right after this ticket.
 
 `apps/desktop/src/renderer/features/categories/RuleFormModal/` with
 `RuleFormModal.tsx` and `RuleFormModal.stories.tsx` (titled
-`Features/RuleFormModal`). Props: `open: boolean`, `ruleId: string`,
-`onClose: () => void`. It reads `useRules()`.
+`Features/RuleFormModal`). Its one prop is `ruleId: string`; until ticket 37 it
+is always open and closing it does nothing. It reads `useRules()`.
 
 - A Modal of the default width titled "Edit rule", subtitle "Applies to future
   imports; past transactions keep their category."
@@ -28,10 +29,8 @@ Implementation Decisions "Renderer components"; design log Q26, I1).
 - `ModalActions`: *Cancel* (secondary) and *Save rule* (primary, `check`). *Save
   rule* does nothing until `28-rule-form-save.md`; `27-rule-form-field-and-category.md`
   puts Field and Category between the pattern and the actions.
-- *Cancel*, the Modal's close button, Esc and a click on the backdrop call
-  `onClose`.
-- Each opening, and another `ruleId`, starts from the stored values. An id that
-  names no rule, and an empty one, render nothing.
+- The form starts from the stored values. An id that names no rule, and an empty
+  one, render nothing.
 
 Every value is a **Theme** token. A name for the radio group is added only if the
 **Accessibility check** asks for one.
@@ -42,9 +41,7 @@ file, and opens the modal once the rules are ready, as the app does.
 
 **Read**: `CategoryFormModal.tsx`. Follow, named parts only since the file is
 over 1.000 lines long, `CategoryFormModal.stories.tsx`'s `WhenReady`,
-`renderInProvider`, `Reopening`, `Switching`, `Rename`, `Layout`, `Cancel`,
-`CloseButton`, `Escape`, `BackdropClick`, `UnknownCategory` and
-`SwitchingCategoryStartsAfresh`.
+`renderInProvider`, `Rename`, `Layout` and `UnknownCategory`.
 
 Touches no gate file and nothing under `.claude/`; a step that seems to need
 one stops and reports it. The issue-loop's agents write both the code and its
@@ -67,14 +64,10 @@ RED report lists the ones left.
 ## Acceptance criteria
 
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, the form: title, subtitle, labels, hint and buttons in order; an
-      exact and a contains rule each with its match and pattern filled in; each
-      hint after its choice; the Segmented 36 px high and at its own width, by
-      position.
-- [ ] **Stories**, opening and closing: *Cancel*, the close button, Esc and the
-      backdrop each calling `onClose` once and sending no request; a second
-      opening after an edit, and another `ruleId`, from the stored values; an
-      unknown id, an empty id and `open` false each rendering nothing.
+- [ ] **Stories**: title, subtitle, labels, hint and buttons in order; an exact and
+      a contains rule each with its match and pattern filled in; each hint after
+      its choice; the Segmented 36 px high and at its own width, by position; an
+      unknown id and an empty id each rendering nothing.
 - [ ] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
 - [ ] `npm run verify` is green.
@@ -85,4 +78,4 @@ RED report lists the ones left.
 
 ## User stories addressed
 
-- User stories 23 (match and pattern), 24, 28, 32, 33, 69, 70
+- User stories 23 (match and pattern), 24, 28, 69, 70

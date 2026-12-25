@@ -70,6 +70,7 @@ RED report lists the ones left.
 ## Blocked by
 
 - Blocked by `26-rule-form-match-and-pattern.md`
+- Blocked by `37-rule-form-opening-and-closing.md`
 
 ## User stories addressed
 

@@ -585,3 +585,11 @@ Until 18 and 20 land, the button each wires does nothing.
   chosen, since the stored rule still has it. Reason: otherwise a wrong click
   could be undone only by *Cancel*. Overturn by offering it only while it is
   selected.
+- **I5. Ticket 26 is split during the build, so 36 tickets become 37.**
+  **Assumption:** 26 keeps the edit form with match type and pattern; its opening
+  and closing move to ticket 37, which is built between 26 and 27. The new ticket
+  takes the next free number, since the later ones are already named in tickets.
+  Nothing is added or dropped. Reason: the first **Stories** of a new visible
+  component went over 100k tokens in ticket 12. In between, the form is always
+  open and closing it does nothing; no page shows it before ticket 29. Overturn
+  by merging 37 into 26.

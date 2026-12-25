@@ -8,6 +8,7 @@ import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { useDialog } from '../../../hooks/useDialog/useDialog.ts';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -47,6 +48,40 @@ const FILTER_OPTIONS = [
     label: RULE_MATCH_LABELS[match],
   })),
 ];
+
+// What a rejected delete shows, in place of an earlier error under its key.
+const DELETE_ERROR = {
+  key: 'rules-delete',
+  title: "Couldn't delete the rule",
+};
+
+type DeleteRuleButtonProps = { id: string; builtIn: boolean };
+
+// A row's Delete rule, which deletes the rule without a question. Each row
+// settles its own delete, so a pending one blocks only itself. The Built-in
+// rule's button is disabled.
+function DeleteRuleButton({ id, builtIn }: DeleteRuleButtonProps) {
+  const { deleteRule } = useRules();
+  const settle = useSettleWrite();
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon="trash"
+      title={builtIn ? 'Built-in cash rule, cannot be deleted' : 'Delete rule'}
+      disabled={builtIn}
+      onClick={() => {
+        // The row leaves with the next read: nothing more to do on success.
+        settle(
+          () => deleteRule(id),
+          DELETE_ERROR,
+          () => undefined,
+        );
+      }}
+    />
+  );
+}
 
 // The rules in list order in a table inside a Card, under a search by pattern
 // or category name and a filter by Rule match. It needs the rules and the
@@ -165,17 +200,7 @@ export function RuleList() {
                         form.open(rule.id);
                       }}
                     />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      icon="trash"
-                      title={
-                        rule.builtIn
-                          ? 'Built-in cash rule, cannot be deleted'
-                          : 'Delete rule'
-                      }
-                      disabled={rule.builtIn}
-                    />
+                    <DeleteRuleButton id={rule.id} builtIn={rule.builtIn} />
                   </Actions>
                 </Cell>
               </BodyRow>

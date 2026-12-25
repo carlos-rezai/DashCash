@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Delete a rule from the list
 
@@ -52,18 +52,18 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the RuleList **Stories** and `e2e/delete-rule.spec.ts`, and
+- [x] A RED commit adds the RuleList **Stories** and `e2e/delete-rule.spec.ts`, and
       fails on them; the RED checks pass.
-- [ ] RuleList **Stories**, deleted: *Delete rule* removes the row, counts one less
+- [x] RuleList **Stories**, deleted: *Delete rule* removes the row, counts one less
       in the title and in CategoryList beside it, and opens no dialog; a press on
       the built-in row's button sends nothing; a second press while pending sends
       no second request; a second rule deleted while the first is pending, both
       gone once it settles.
-- [ ] RuleList **Stories**, not deleted: a rejected delete keeps the row and shows
+- [x] RuleList **Stories**, not deleted: a rejected delete keeps the row and shows
       the error; the retry that succeeds removes row and error.
-- [ ] End-to-end test for deleting a rule in `e2e/` (`e2e/delete-rule.spec.ts`)
+- [x] End-to-end test for deleting a rule in `e2e/` (`e2e/delete-rule.spec.ts`)
       against the **App build**.
-- [ ] `npm run verify:full` is green, the account, category and rule flows
+- [x] `npm run verify:full` is green, the account, category and rule flows
       included.
 
 ## Blocked by
@@ -74,3 +74,38 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 35, 36, 37, 56, 57, 58, 59, 60, 69, 70
+
+## Notes
+
+- A row's button is `DeleteRuleButton`, a part inside `RuleList.tsx`: a folder
+  of its own would need a stories file, which the RED commit has not.
+- The code and its tests are both written by the issue-loop's agents.
+- Each wrong version was tried once and put back. RuleList **Stories** that
+  fail:
+  - the first rule deleted whatever the row: `DeletingARule`,
+    `SecondDeletePressWhilePending`, `TwoDeletesAtOnce`,
+    `BuiltInRuleIsNotDeleted`, `RejectedDelete`, `DeleteAfterRejectedDelete`;
+  - a question asked first, in a dialog: the same six;
+  - the row hidden at once and put back after a rejection:
+    `SecondDeletePressWhilePending`, `TwoDeletesAtOnce`;
+  - one pending flag for the whole list: `TwoDeletesAtOnce`;
+  - no pending guard: `SecondDeletePressWhilePending`, `TwoDeletesAtOnce`;
+  - the built-in button enabled and wired: `BuiltInRuleIsNotDeleted`,
+    `RowButtons`;
+  - a rejection swallowed: `RejectedDelete`, `DeleteAfterRejectedDelete`;
+  - another snackbar key: `DeleteAfterRejectedDelete`;
+  - another title: `RejectedDelete`, `DeleteAfterRejectedDelete`.
+- End-to-end: with main answering `rules:delete` without deleting the rule and
+  the **App build** rebuilt, `e2e/delete-rule.spec.ts` fails after the delete.
+- `aac0427`, after the RED commit and approved by the human, corrects the
+  **Story** `NavigateToCategories` in `App.stories.tsx`: `withPageProviders`
+  now wraps its hidden copy of the Categories page in a `SnackbarsProvider`
+  (import and comment updated, no check changed). A row's delete settles
+  through `useSnackbars`, which throws outside that provider, so the copy
+  could not render.
+- Known gap, not fixed here by the human's decision: when the search or the
+  filter hides a row while its delete is pending and shows it again, the row is
+  mounted anew and has lost its pending guard, so a second press sends a second
+  `rules:delete`. It does no harm, since an unknown id succeeds without a
+  change. Found by reading the code and confirmed by a trial in the review; no
+  **Story** covers it.

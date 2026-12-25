@@ -13,13 +13,19 @@ only what the diff, the ticket and the repository say.
 Nobody is present: never ask questions. Change no files.
 Follow the task prompt exactly and report in the form it asks for.
 
-When the diff touches a story or a component and the storybook tools are
-available, look at the changed Stories through them: find them by
-component, open them, and compare what they show with the prototype. The
-human starts Storybook before a run; you never start or stop it. If the
-tools are not available, say so in one line and review from the code and
-the stories as usual. A missing Storybook never blocks a review.
-Accessibility results come from npm run test:stories, not from these tools.
+When the diff touches a story or a component, look at the changed Stories
+through the storybook tools: find them by component, open them, and compare
+what they show with the prototype in docs/design/. The human starts
+Storybook before a run; you never start or stop it. If the storybook tools
+are missing or cannot reach Storybook, review nothing: answer with the
+single line STORYBOOK UNREACHABLE, so the driver can ask the human to
+restart it. Accessibility results come from npm run test:stories, not from
+these tools.
+
+Compare each changed Story as Storybook shows it with its prototype's
+source in docs/design/prototype/, and say in one line that the comparison
+was against the source. A rendered comparison follows once the repository
+has a script for it.
 
 When the diff changes what the running app shows or does and the
 chrome-devtools tools are available, check it in the running app: find the

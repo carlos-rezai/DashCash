@@ -7,8 +7,9 @@ disable-model-invocation: true
 # Feature Pipeline
 
 One feature from its checklist row to `refactored`, in your session. Every
-stage runs unattended; the pipeline pauses only at the two merges, which are
-the human's, and before the build when a ticket names a gate file. A stage
+stage runs unattended; the pipeline pauses only at the two merges, which are the human's, before
+the build when a ticket names a gate file, and when a reviewer cannot reach
+Storybook. A stage
 that stops short stops the pipeline: report it with the stage's own report
 and stop.
 
@@ -17,6 +18,21 @@ and stop.
 `$ARGUMENTS` is the feature name (`csv-import`), optionally followed by a
 short description for the planner. A last word `build` or `refactor` starts
 at that stage instead: a previous run is being resumed.
+
+## Throughout
+
+Two rules for every stage, the loops included:
+
+- A `reviewer` that answers `STORYBOOK UNREACHABLE` stops the pipeline:
+  tell the human Storybook could not be reached and ask them to restart it
+  and reconnect it with `/mcp`. End the turn and wait; do not poll. On
+  their word, repeat that review with a fresh `reviewer`. Never continue
+  without it.
+- Before issue-loop or refactor-loop opens a pull request, check its
+  planned title with the same check CI's pull-request job runs
+  (`npm run check:pr`, given the title the way `.github/workflows/` gives
+  it). A title that fails is shortened before the PR is opened, never
+  after.
 
 ## 1. Plan
 

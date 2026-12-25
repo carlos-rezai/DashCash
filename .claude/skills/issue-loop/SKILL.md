@@ -70,6 +70,10 @@ ticket path and the range from the commit before RED to `HEAD`.
   reviewer's list, verify `git log -1` reads
   `fix: [<feature>] <nn> address review` and the tree is clean, then review
   again. A second **CHANGES** stops the loop with both reviews verbatim.
+- **STORYBOOK UNREACHABLE**: tell the human Storybook could not be reached
+  and ask them to restart it and reconnect it with `/mcp`. End the turn and
+  wait; do not poll. On their word, repeat this review with a fresh
+  `reviewer`. It does not count as a review round.
 
 ### 5. Push
 
@@ -89,8 +93,14 @@ Back to 1.
 When every ticket in the folder is `done`, set the feature's status in
 `docs/feature-checklist.md` to `done`, commit it
 (`docs: [<feature>] mark feature done`) and push, then open the pull request
-into `main`. Write the body into a file outside the repository with the
-Write tool, never with a heredoc or other Bash command, then:
+into `main`.
+
+First check the title with the same check CI's pull-request job runs
+(`npm run check:pr`, given the title the way `.github/workflows/` gives
+it). A title that fails is shortened before the PR is opened, never after.
+
+Write the body into a file outside the repository with the Write tool,
+never with a heredoc or other Bash command, then:
 
 ```
 gh pr create --base main --title "feat: [<feature>] <description>" --body-file <file>
@@ -191,16 +201,17 @@ Fill `<path>`, `<feature>`, `<nn>`, `<description>` and `<range>`.
 > - `docs/conventions.md` and CLAUDE.md: layers, filing, naming, `Cents`
 >   for money, stories for new components
 > - UI matches `docs/design/` 1:1
-> - when the diff touches a story or a component and the storybook tools
->   are available, the changed Stories as Storybook shows them; otherwise
->   say so in one line
+> - when the diff touches a story or a component, the changed Stories as
+>   Storybook shows them, each compared against its prototype as
+>   your agent instructions describe
 > - nothing was built that no test or acceptance criterion asks for
 > - when the diff changes what the running app shows or does and the
 >   chrome-devtools tools are available, the change in the running app;
 >   otherwise say so in one line
 >
 > Change no files. Answer with `APPROVE`, or `CHANGES` followed by a numbered
-> list of what must change and why. Style preferences are not changes.
+> list of what must change and why, or `STORYBOOK UNREACHABLE` as your agent
+> instructions describe. Style preferences are not changes.
 
 ### FIX
 

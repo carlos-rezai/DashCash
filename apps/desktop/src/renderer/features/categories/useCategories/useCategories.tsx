@@ -8,6 +8,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
 import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
+import { listRules } from '../api/listRules/listRules.ts';
 import { mergeCategory as sendMerge } from '../api/mergeCategory/mergeCategory.ts';
 import { updateCategory as sendUpdate } from '../api/updateCategory/updateCategory.ts';
 
@@ -33,9 +34,11 @@ const CategoriesContext = createContext<CategoriesState | null>(null);
 type CategoriesProviderProps = { children: ReactNode };
 
 // Reads the categories at mount and again after each write: loading until the
-// first read settles, then ready with the list, or failed.
+// first read settles, then ready with the list, or failed. Also reads the rules
+// once at mount, without waiting for the categories.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
   const { status, items, reRead } = useStoredList(listCategories);
+  useStoredList(listRules);
 
   // The three writes, apart from the read state, so that they keep their
   // identity when the list changes.

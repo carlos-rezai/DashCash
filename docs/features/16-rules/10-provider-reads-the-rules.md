@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The provider reads the rules
 
@@ -61,14 +61,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/listRules` unit test, one **Story** and the
+- [x] A RED commit adds the `api/listRules` unit test, one **Story** and the
       changed requests above, and fails on them; the RED checks pass.
-- [ ] `listRules` sends one request on `rules:list` and returns the **Bridge**'s
+- [x] `listRules` sends one request on `rules:list` and returns the **Bridge**'s
       promise itself.
-- [ ] A **Story** of `useCategories`: while `categories:list` is still pending,
+- [x] A **Story** of `useCategories`: while `categories:list` is still pending,
       `rules:list` has been asked for, once and after it.
-- [ ] Every other **Story** of the three files is unchanged and green.
-- [ ] `npm run verify:full` is green.
+- [x] Every other **Story** of the three files is unchanged and green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

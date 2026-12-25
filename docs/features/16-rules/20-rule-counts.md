@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rule counts
 
@@ -39,13 +39,13 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] `listCategories`: a category with several rules, one with one and one with
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] `listCategories`: a category with several rules, one with one and one with
       none; the **Built-in rule** counted; the counts right again after a stored
       rule was moved to another category; the order and every other value
       unchanged.
-- [ ] The existing tests of `listCategories` are unchanged and green.
-- [ ] `npm run verify:full` is green.
+- [x] The existing tests of `listCategories` are unchanged and green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -54,3 +54,19 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 42, 46 (main), 69, 70
+
+## Notes
+
+Wrong versions of `listCategories`, each tried once after GREEN, with the tests
+of `listCategories.test.ts` that fail ("the counts" and "the move" are the first
+and third test under "the rule counts"):
+
+- The **Built-in rule** not counted: the counts, "counts the Built-in rule like
+  any other Rule of its Category" and the move.
+- Every rule counted for every category: the counts and the move.
+- Categories without a rule missing: the counts, the move and seven of the
+  existing tests, among them "reads a new Database as the Built-in category Cash
+  alone".
+- The order lost (ordered by id): the counts, the move and "returns Cash first,
+  then the others in full in creation order, not by id or name, with builtIn
+  true for Cash alone and both counts 0".

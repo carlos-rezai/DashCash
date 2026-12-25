@@ -20,6 +20,7 @@ import {
   isIsoDay,
   isPageId,
   isRoute,
+  isRuleDelete,
   isRuleDraft,
   isRuleUpdate,
   isUserSettingKey,
@@ -35,6 +36,7 @@ import {
   type PageId,
   type Route,
   type Rule,
+  type RuleDelete,
   type RuleDraft,
   type RuleUpdate,
   type UserSettings,
@@ -238,6 +240,17 @@ const RULES_UPDATE_IS_TYPED: Exactly<
   { request: RuleUpdate; response: undefined }
 > = true;
 
+// Typecheck fails when RuleDelete, by its package name too, or the rules:delete
+// Channel differ from the Contract of 16 (design log Q16): the id of the rule
+// alone.
+const RULE_DELETE_IS_TYPED: Exactly<RuleDelete, { id: string }> = true;
+const RULE_DELETE_IS_EXPORTED: Exactly<contractByName.RuleDelete, RuleDelete> =
+  true;
+const RULES_DELETE_IS_TYPED: Exactly<
+  ChannelMap['rules:delete'],
+  { request: RuleDelete; response: undefined }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -253,7 +266,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create and rules:update', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update and rules:delete', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -269,7 +282,14 @@ describe('CHANNELS', () => {
       'rules:list',
       'rules:create',
       'rules:update',
+      'rules:delete',
     ]);
+  });
+
+  it('types rules:delete as the Rule delete as request and no response', () => {
+    expect(RULE_DELETE_IS_TYPED).toBe(true);
+    expect(RULES_DELETE_IS_TYPED).toBe(true);
+    expect(isChannel('rules:delete')).toBe(true);
   });
 
   it('types rules:update as the Rule update as request and no response', () => {
@@ -1391,6 +1411,68 @@ describe('isRuleUpdate', () => {
   });
 });
 
+// A rules:delete request (16 design log Q16): an object with exactly one key,
+// an id that is a string, naming the rule to delete.
+const VALID_RULE_DELETE = { id: 'r101' };
+
+describe('isRuleDelete', () => {
+  it('accepts a valid delete', () => {
+    expect(isRuleDelete(VALID_RULE_DELETE)).toBe(true);
+  });
+
+  it.each([
+    { case: 'an id of any text', id: 'rule-invented-4' },
+    { case: 'an empty id', id: '' },
+  ])('accepts $case', ({ id }) => {
+    expect(isRuleDelete({ id })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an empty object', value: {} },
+    { case: 'another key instead of the id', value: { ruleId: 'r101' } },
+    { case: 'an undefined id', value: { id: undefined } },
+    { case: 'a null id', value: { id: null } },
+    { case: 'a numeric id', value: { id: 101 } },
+    { case: 'a String object as id', value: { id: new String('r101') } },
+    { case: 'an array holding an id', value: { id: ['r101'] } },
+    {
+      case: 'an id it only inherits',
+      value: Object.create(VALID_RULE_DELETE) as unknown,
+    },
+    {
+      case: 'an id it only inherits beside another own key',
+      value: Object.assign(Object.create(VALID_RULE_DELETE) as object, {
+        pattern: 'invented',
+      }),
+    },
+  ])('refuses $case', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+
+  it.each([
+    { case: 'a pattern', value: { ...VALID_RULE_DELETE, pattern: 'invented' } },
+    {
+      case: 'an undefined key',
+      value: { ...VALID_RULE_DELETE, builtIn: undefined },
+    },
+    { case: 'every field of an update', value: VALID_RULE_UPDATE },
+  ])('refuses an id with $case beside it', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'r101' },
+    { case: 'an array holding a delete', value: [VALID_RULE_DELETE] },
+    {
+      case: 'an array carrying the id',
+      value: Object.assign([], VALID_RULE_DELETE),
+    },
+  ])('refuses $case, which is no delete', ({ value }) => {
+    expect(isRuleDelete(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -1491,6 +1573,12 @@ describe('the @dashcash/contract package', () => {
     expect(RULE_UPDATE_IS_EXPORTED).toBe(true);
     expect(typeof contractByName.isRuleUpdate).toBe('function');
     expect(contractByName.isRuleUpdate).toBe(isRuleUpdate);
+  });
+
+  it('exports the type RuleDelete and the guard isRuleDelete', () => {
+    expect(RULE_DELETE_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleDelete).toBe('function');
+    expect(contractByName.isRuleDelete).toBe(isRuleDelete);
   });
 
   it('is private and an ES module package', () => {

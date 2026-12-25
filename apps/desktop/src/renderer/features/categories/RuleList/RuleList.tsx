@@ -20,6 +20,7 @@ import {
   BodyRow,
   Cell,
   HeadCell,
+  MutedCountCell,
   Table,
 } from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
@@ -30,7 +31,6 @@ import { useRules } from '../useRules/useRules.tsx';
 import {
   CategoryName,
   FieldCell,
-  HitsCell,
   Line,
   MatchHeadCell,
   NoMatch,
@@ -188,7 +188,7 @@ export function RuleList() {
                     <span>{category?.name ?? 'None'}</span>
                   </CategoryName>
                 </Cell>
-                <HitsCell>{formatCount(rule.hits)}</HitsCell>
+                <MutedCountCell>{formatCount(rule.hits)}</MutedCountCell>
                 <Cell>
                   <Actions>
                     <Button

@@ -57,7 +57,7 @@ so no step needs a **Mutation run**.
 
 - [x] 01 import styled by name in the rule form
 - [x] 02 share the rule row lookup in e2e tests
-- [ ] 03 share the muted count cell of both lists
+- [x] 03 share the muted count cell of both lists
 - [ ] 04 drop the old token names from table stories
 - [ ] 05 check the list stays unchanged during a save
 - [ ] 06 share the choice of an option in stories

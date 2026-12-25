@@ -1,5 +1,5 @@
 import { styled } from 'styled-components';
-import { Cell, CountCell, HeadCell } from '../../../styles/table/table.ts';
+import { Cell, HeadCell } from '../../../styles/table/table.ts';
 
 // The search and the filter, which wraps below when both do not fit.
 export const Toolbar = styled.div`
@@ -47,10 +47,6 @@ export const CategoryName = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.space.ruleListSwatchGap};
-`;
-
-export const HitsCell = styled(CountCell)`
-  color: ${({ theme }) => theme.color.textMuted};
 `;
 
 // The line of a search that finds nothing, below the table.

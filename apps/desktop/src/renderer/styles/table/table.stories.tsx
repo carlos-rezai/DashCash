@@ -12,6 +12,7 @@ import {
   Cell,
   CountCell,
   HeadCell,
+  MutedCountCell,
   Table,
 } from './table.ts';
 
@@ -27,6 +28,8 @@ const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
 const CELL_LINE = 'color-mix(in srgb, #e9f1fa 8%, transparent)';
 // styles.css, .table tbody tr:hover: the text colour at 4 %
 const ROW_HOVER = 'color-mix(in srgb, #e9f1fa 4%, transparent)';
+// --sb-text-muted: a muted count
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
 const TRANSPARENT = 'transparent';
 
 // styles.css: .table 14 px; .table th 11 px, 0.08em; both padded --space-2.
@@ -133,6 +136,22 @@ function ActionsSample() {
               </Cell>
             </BodyRow>
           ))}
+        </tbody>
+      </Table>
+    </RestingFrame>
+  );
+}
+
+// An invented row with a muted count.
+function MutedCountSample() {
+  return (
+    <RestingFrame style={{ width: `${String(FRAME_WIDTH)}px` }}>
+      <Table>
+        <tbody>
+          <BodyRow>
+            <Cell>Groceries</Cell>
+            <MutedCountCell>{ONES}</MutedCountCell>
+          </BodyRow>
         </tbody>
       </Table>
     </RestingFrame>
@@ -313,6 +332,19 @@ export const CountCells: Story = {
       textOf(ones).getBoundingClientRect().width,
       'tabular figures',
     ).toBeCloseTo(textOf(eights).getBoundingClientRect().width, 1);
+  },
+};
+
+// A muted count cell is a count cell in the muted text colour.
+export const MutedCountCells: Story = {
+  render: () => <MutedCountSample />,
+  play: async ({ canvas }) => {
+    const cell = canvas.getByRole('cell', { name: ONES });
+    await expectTextAt(cell, 'right');
+    await expect(cell.matches(':hover'), 'hovered').toBe(false);
+    await expect(getComputedStyle(cell).color, 'muted').toBe(
+      readComputedColour(TEXT_MUTED),
+    );
   },
 };
 

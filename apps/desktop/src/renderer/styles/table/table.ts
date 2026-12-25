@@ -41,6 +41,10 @@ export const CountCell = styled(Cell).attrs({ $align: 'right' })`
   font-variant-numeric: tabular-nums;
 `;
 
+export const MutedCountCell = styled(CountCell)`
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
 // The column of a row's icon buttons: its head cell, and the row of buttons at
 // the right of a cell.
 export const ActionsHeadCell = styled(HeadCell)`

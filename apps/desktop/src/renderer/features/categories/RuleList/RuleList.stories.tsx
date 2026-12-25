@@ -1151,6 +1151,35 @@ export const SearchForSpaces: Story = {
   },
 };
 
+// With no rule, as in a fresh app, a query of spaces alone is still no query:
+// the head alone, and no line.
+export const SearchForSpacesWithoutRules: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: [] });
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      await expect(
+        (bridge?.requests ?? []).map((request) => request.channel),
+        'the rules asked for',
+      ).toContain('rules:list');
+    });
+    await waitTwoFrames();
+
+    const query = '   ';
+    const field = await findSearch(canvasElement);
+    await userEvent.type(field, query, { pointerEventsCheck: 0 });
+    await expect(field, 'the query as typed').toHaveValue(query);
+
+    const holder = within(theHolder(canvasElement));
+    await expect(
+      within(holder.getByRole('table')).getAllByRole('row'),
+      'the head',
+    ).toHaveLength(1);
+    await expect(holder.queryByText(NO_MATCH), 'no line').toBeNull();
+  },
+};
+
 // The word "None" of a category the list does not hold is no category's name:
 // the search does not find its rule by it.
 export const SearchForNone: Story = {

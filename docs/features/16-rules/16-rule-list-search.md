@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleList, search
 
@@ -74,6 +74,11 @@ Style rules, each removed once:
 
 The Input's `size`, `icon`, `placeholder` and full width are held by
 `EmptySearch`.
+
+Review fix, the Story written by the GREEN step: `SearchForSpacesWithoutRules`
+(no rule, a query of spaces) holds "once trimmed" for the line. With
+`needle !== ''` replaced by `query !== ''` it alone fails, at "no line":
+"No rules match “   ”." is shown. The other 25 RuleList Stories pass.
 
 Prototype rules left out, from `RuleList.dc.html`:
 

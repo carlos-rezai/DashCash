@@ -54,16 +54,33 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the empty Input above the line, with its icon, placeholder and
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the empty Input above the line, with its icon, placeholder and
       width; a query found in a pattern; one found in a category's name; one in
       another case with spaces around it; a query without a row, the head and the
       line with the query as typed, its size and colour; a query of spaces alone
       showing every rule and no line; "none" not finding a rule whose category is
       unknown.
-- [ ] The title reads "13 rules · one list" in each search of the samples.
-- [ ] Every style rule has a **Story** that fails without it.
-- [ ] `npm run verify` is green.
+- [x] The title reads "13 rules · one list" in each search of the samples.
+- [x] Every style rule has a **Story** that fails without it.
+- [x] `npm run verify` is green.
+
+## Notes
+
+Style rules, each removed once:
+
+- The "No rules match" line's `font-size` (14 px): `SearchWithoutMatch` fails.
+- Its `color` (muted): `SearchWithoutMatch` fails.
+
+The Input's `size`, `icon`, `placeholder` and full width are held by
+`EmptySearch`.
+
+Prototype rules left out, from `RuleList.dc.html`:
+
+- `display: flex`, `align-items: center`, `gap: var(--space-3)` and
+  `flex-wrap: wrap` on the row around the search and the filter, and `flex: 1`
+  and `min-width: 200px` on the element around the Input: until
+  `17-rule-list-filter.md` the Input stands alone, without the row.
 
 ## Blocked by
 

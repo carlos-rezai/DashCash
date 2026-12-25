@@ -38,3 +38,9 @@ export const CategoryName = styled.div`
 export const HitsCell = styled(CountCell)`
   color: ${({ theme }) => theme.color.textMuted};
 `;
+
+// The line of a search that finds nothing, below the table.
+export const NoMatch = styled.span`
+  font-size: ${({ theme }) => theme.fontSize.md};
+  color: ${({ theme }) => theme.color.textMuted};
+`;

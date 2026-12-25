@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Delete a rule in main
 
@@ -55,16 +55,16 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Guard tests: exactly one string id passes; a missing id, a non-string id, an
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Guard tests: exactly one string id passes; a missing id, a non-string id, an
       extra key and a value that is no object each fail. The **Channel** list
       holds `rules:delete`.
-- [ ] `deleteRule`: the rule gone, the others kept in order; the **Built-in rule**
+- [x] `deleteRule`: the rule gone, the others kept in order; the **Built-in rule**
       refused and kept; an unknown id succeeding without a change; a refused
       request writing nothing.
-- [ ] `startApp` answers `rules:delete` on the **Database** it opened, and a
+- [x] `startApp` answers `rules:delete` on the **Database** it opened, and a
       refused one rejects.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -73,3 +73,44 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 41, 60 (deleting), 69, 70
+
+## Notes
+
+The builder wrote the code and the issue-loop's RED step its tests, both
+agents.
+
+Wrong versions, each tried once and put back, with the tests that fail
+("guard" is `channels.test.ts`, "db" is `deleteRule.test.ts`, "app" is
+`startApp.test.ts` under `rules:delete`):
+
+- `isRuleDelete` without its string check: guard "refuses an undefined id", "a
+  null id", "a numeric id", "a String object as id" and "an array holding an
+  id"; db "refuses a null id" and "a numeric id".
+- `isRuleDelete` without its one-key check (the length): guard "refuses an id
+  with a pattern beside it", "with an undefined key beside it" and "with every
+  field of an update beside it"; db "refuses an id with a key beside it" and "a
+  Rule update"; app "rejects the page's promise for a refused request".
+- `isRuleDelete` letting an array through: guard and db "refuses an array
+  carrying the id".
+- The guard not called in `deleteRule`: db "refuses a null id", "a numeric id",
+  "an id with a key beside it", "a Rule update" and "an array carrying the id";
+  app "rejects the page's promise".
+- The Built-in rule not refused: db "refuses the Built-in rule" and "a Built-in
+  rule with the values of an ordinary rule"; app "rejects the page's promise".
+- The Built-in rule recognised by its pattern: db "refuses a Built-in rule with
+  the values of an ordinary rule" and "deletes a rule with the values of the
+  Built-in rule that is not built in".
+- The Built-in rule kept silently: db "refuses the Built-in rule" and "a
+  Built-in rule with the values of an ordinary rule"; app "rejects the page's
+  promise".
+- A delete by category: db "deletes a rule between others", "deletes the newest
+  rule", "lets listRules return the others" and "deletes a rule with the values
+  of the Built-in rule"; app "deletes the rule in the Database it opened".
+- An unknown id throwing: the four db "changes nothing and succeeds" cases; app
+  "rejects the page's promise".
+- The handler doing nothing: app "deletes the rule in the Database it opened"
+  and "rejects the page's promise".
+- The handler swallowing a refusal: app "rejects the page's promise".
+
+The fake bridge's handlers are optional per **Channel**, so it typechecks
+without `rules:delete` (ticket 31).

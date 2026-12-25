@@ -108,6 +108,9 @@ export type RuleDraft = {
 // A Rule the page asks to change: a Rule draft with the id of the rule.
 export type RuleUpdate = RuleDraft & { id: string };
 
+// A rule the page asks to delete: the id of the rule alone.
+export type RuleDelete = { id: string };
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -123,6 +126,7 @@ export type ChannelMap = {
   'rules:list': { request: undefined; response: Rule[] };
   'rules:create': { request: RuleDraft; response: undefined };
   'rules:update': { request: RuleUpdate; response: undefined };
+  'rules:delete': { request: RuleDelete; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -143,6 +147,7 @@ const CHANNEL_SET = {
   'rules:list': true,
   'rules:create': true,
   'rules:update': true,
+  'rules:delete': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -367,6 +372,20 @@ export function isRuleDraft(value: unknown): value is RuleDraft {
 // A rules:update request: a Rule draft that also has an id (a string).
 export function isRuleUpdate(value: unknown): value is RuleUpdate {
   return isRuleDraft(value) && 'id' in value && typeof value.id === 'string';
+}
+
+// A rules:delete request: an object with exactly one own key, an id that is a
+// string.
+export function isRuleDelete(value: unknown): value is RuleDelete {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  return (
+    keys.length === 1 &&
+    keys[0] === 'id' &&
+    typeof (value as { id: unknown }).id === 'string'
+  );
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

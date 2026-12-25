@@ -15,6 +15,8 @@ import {
   type CategoryKind,
 } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
+import type { RuleField } from '@dashcash/domain/rules/ruleFields/ruleFields';
+import type { RuleMatch } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 
 export type AppInfo = { version: string };
 
@@ -77,6 +79,17 @@ export type CategoryUpdate = {
 // id of its Replacement category.
 export type CategoryMerge = { id: string; replacementId: string };
 
+// A Rule as the page reads it, with its Hits.
+export type Rule = {
+  id: string;
+  match: RuleMatch;
+  pattern: string;
+  field: RuleField;
+  categoryId: string;
+  builtIn: boolean;
+  hits: number;
+};
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -89,6 +102,7 @@ export type ChannelMap = {
   'categories:create': { request: CategoryDraft; response: undefined };
   'categories:update': { request: CategoryUpdate; response: undefined };
   'categories:merge': { request: CategoryMerge; response: undefined };
+  'rules:list': { request: undefined; response: Rule[] };
 };
 
 export type Channel = keyof ChannelMap;
@@ -106,6 +120,7 @@ const CHANNEL_SET = {
   'categories:create': true,
   'categories:update': true,
   'categories:merge': true,
+  'rules:list': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

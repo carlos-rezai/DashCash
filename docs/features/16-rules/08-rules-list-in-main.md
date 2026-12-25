@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rules list in main
 
@@ -64,15 +64,15 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] The **Channel** list holds `rules:list`; `Rule` and the **Channel** are
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] The **Channel** list holds `rules:list`; `Rule` and the **Channel** are
       typed as above.
-- [ ] `listRules`: none for a new **Database**; several, newest first; the match,
+- [x] `listRules`: none for a new **Database**; several, newest first; the match,
       the pattern, the field and the category id as stored; `builtIn` true for
       the built-in row alone; `hits` 0; an unknown match and an unknown field
       each throw.
-- [ ] `startApp` answers `rules:list` from the **Database** it opened.
-- [ ] `npm run verify` is green.
+- [x] `startApp` answers `rules:list` from the **Database** it opened.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

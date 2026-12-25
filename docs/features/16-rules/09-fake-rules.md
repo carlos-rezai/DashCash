@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rules in the fake categories
 
@@ -49,17 +49,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the helper's **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the helper's **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: `rules:list` empty without the option; the samples in order, as
+- [x] **Stories**: `rules:list` empty without the option; the samples in order, as
       a copy; a pending and a failing `rules:list`; after a merge the rules
       naming the replacement; a merge with an unknown id on either side moving
       none.
-- [ ] `SAMPLE_RULES` holds store.js's 13 exactly, `u0` alone built in; counted per
+- [x] `SAMPLE_RULES` holds store.js's 13 exactly, `u0` alone built in; counted per
       category they give the `ruleCount`s of `SAMPLE_CATEGORIES`.
-- [ ] The helper's existing **Stories** and every **Story** that uses it are
+- [x] The helper's existing **Stories** and every **Story** that uses it are
       unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

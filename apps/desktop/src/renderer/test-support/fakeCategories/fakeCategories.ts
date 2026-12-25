@@ -1,4 +1,4 @@
-import type { Category } from '@dashcash/contract';
+import type { Category, Rule } from '@dashcash/contract';
 import { CATEGORY_COLOURS } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import {
   installFakeBridge,
@@ -10,6 +10,8 @@ import {
 export type FakeCategoriesOptions = FakeBridgeOptions & {
   // The answers of every other Channel.
   handlers?: FakeBridgeHandlers;
+  // The rules rules:list answers with, none by default.
+  rules?: Rule[];
 };
 
 // store.js's 17 categories, with store.js's ids: id, name, colour, kind,
@@ -53,6 +55,50 @@ export const SAMPLE_CATEGORIES: Category[] = SAMPLE_ROWS.map(
   }),
 );
 
+// store.js's 13 rules, with store.js's ids: id, match, pattern, field, category,
+// hits.
+const SAMPLE_RULE_ROWS: [
+  string,
+  Rule['match'],
+  string,
+  Rule['field'],
+  string,
+  number,
+][] = [
+  [
+    'u0',
+    'contains',
+    'Bargeld · Geldautomat · ATM',
+    'merchantAndPurpose',
+    'cash',
+    21,
+  ],
+  ['u1', 'exact', 'rewe markt', 'merchant', 'groceries', 96],
+  ['u2', 'contains', 'LIDL', 'merchant', 'groceries', 71],
+  ['u3', 'contains', 'AMAZON', 'merchant', 'shopping', 64],
+  ['u4', 'exact', 'zooplus', 'merchant', 'pets', 31],
+  ['u5', 'contains', 'DB VERTRIEB', 'merchant', 'transport', 28],
+  ['u6', 'contains', 'ARAL', 'merchant', 'transport', 19],
+  ['u7', 'contains', 'spotify', 'paypalPurpose', 'subscriptions', 27],
+  ['u8', 'contains', 'lieferando', 'klarnaPurpose', 'dining', 22],
+  ['u9', 'exact', 'kickstarter', 'merchant', 'hobbies', 9],
+  ['u10', 'exact', 'stadtwerke nord', 'merchant', 'utilities', 34],
+  ['u11', 'exact', 'telefonica germany', 'merchant', 'phone', 34],
+  ['u12', 'exact', 'petprotect', 'merchant', 'insurance', 34],
+];
+
+export const SAMPLE_RULES: Rule[] = SAMPLE_RULE_ROWS.map(
+  ([id, match, pattern, field, categoryId, hits]) => ({
+    id,
+    match,
+    pattern,
+    field,
+    categoryId,
+    builtIn: id === 'u0',
+    hits,
+  }),
+);
+
 // The samples and one invented category for each Category colour they leave
 // free, each with more transactions than Gifts.
 export const ALL_COLOURS_TAKEN: Category[] = [
@@ -78,14 +124,18 @@ const FIRST_CREATED_ID = 101;
 // appending the category (not built in, both counts 0) with the ids c101, c102
 // and so on, categories:update by replacing the name and the colour of the
 // category in its place (it rejects for an id that names no category, as main
-// refuses it), and categories:merge by removing the category and adding its two
-// counts to the Replacement category (an unknown id on either side changes
-// nothing). The next categories:list returns the changes.
+// refuses it), and categories:merge by removing the category, adding its two
+// counts to the Replacement category and giving it the category's rules (an
+// unknown id on either side changes nothing). The next categories:list returns
+// the changes. It also keeps a copy of the rules of the option and answers
+// rules:list with a copy of them, in order; the ruleCounts are never counted
+// from them.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
 ): FakeBridge {
   const store = categories.map((category) => ({ ...category }));
+  const rules = (options.rules ?? []).map((rule) => ({ ...rule }));
   let nextId = FIRST_CREATED_ID;
   const handlers: FakeBridgeHandlers = {
     ...options.handlers,
@@ -120,9 +170,15 @@ export function installFakeCategories(
         replacement.transactionCount += category.transactionCount;
         replacement.ruleCount += category.ruleCount;
         store.splice(index, 1);
+        for (const rule of rules) {
+          if (rule.categoryId === category.id) {
+            rule.categoryId = replacement.id;
+          }
+        }
       }
       return undefined;
     },
+    'rules:list': () => rules.map((rule) => ({ ...rule })),
   };
   return installFakeBridge(handlers, options);
 }

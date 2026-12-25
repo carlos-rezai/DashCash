@@ -7,8 +7,9 @@ disable-model-invocation: true
 # Feature Pipeline
 
 One feature from its checklist row to `refactored`, in your session. Every
-stage runs unattended; the pipeline pauses only at the two merges, which are
-the human's, and before the build when a ticket names a gate file. A stage
+stage runs unattended; the pipeline pauses only at the two merges, which are the human's, before
+the build when a ticket names a gate file, and when a reviewer cannot reach
+Storybook. A stage
 that stops short stops the pipeline: report it with the stage's own report
 and stop.
 

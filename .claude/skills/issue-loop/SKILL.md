@@ -202,7 +202,7 @@ Fill `<path>`, `<feature>`, `<nn>`, `<description>` and `<range>`.
 >   for money, stories for new components
 > - UI matches `docs/design/` 1:1
 > - when the diff touches a story or a component, the changed Stories as
->   Storybook shows them, each compared rendered against its prototype as
+>   Storybook shows them, each compared against its prototype as
 >   your agent instructions describe
 > - nothing was built that no test or acceptance criterion asks for
 > - when the diff changes what the running app shows or does and the

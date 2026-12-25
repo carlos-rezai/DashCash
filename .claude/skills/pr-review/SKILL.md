@@ -108,7 +108,7 @@ Both prompts ask for this format, so every comment reads the same:
 > - the screens the feature touches, together: consistent with each other
 >   and with `docs/design/`
 > - when the feature touches Stories, the changed Stories as Storybook
->   shows them, each screen compared rendered against its prototype as
+>   shows them, each screen compared against its prototype as
 >   your agent instructions describe
 > - when the feature changes what the running app shows or does and the
 >   chrome-devtools tools are available, the change in the running app;
@@ -133,7 +133,7 @@ Both prompts ask for this format, so every comment reads the same:
 > - `docs/conventions.md` and CLAUDE.md: layers, filing, naming, `Cents`
 >   for money
 > - UI still matches `docs/design/` 1:1: every screen the diff touches,
->   compared rendered against its prototype as your agent instructions
+>   compared against its prototype as your agent instructions
 >   describe
 >
 > Change no files. Answer in the verdict format of

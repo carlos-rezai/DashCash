@@ -10,6 +10,7 @@ import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
+import { expectTextAtRight } from '../../../test-support/expectTextAtRight/expectTextAtRight.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -19,6 +20,7 @@ import { findReference } from '../../../test-support/findReference/findReference
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
@@ -291,27 +293,6 @@ function box(element: Element): DOMRect {
 
 function middleY(rect: DOMRect): number {
   return (rect.top + rect.bottom) / 2;
-}
-
-// Where an element's text stands, apart from the element's own box.
-function textBox(element: Element): DOMRect {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return range.getBoundingClientRect();
-}
-
-// The cell's text ends at its right padding, with room on its left.
-async function expectTextAtRight(cell: HTMLElement): Promise<void> {
-  const name = cell.textContent;
-  const text = textBox(cell);
-  await expect(
-    text.left - box(cell).left,
-    `${name}: room beside the text`,
-  ).toBeGreaterThan(CELL_PADDING + 10);
-  await expect(text.right, `${name} at the right`).toBeCloseTo(
-    box(cell).right - CELL_PADDING,
-    1,
-  );
 }
 
 // The form with this title, once the button pressed has opened it.
@@ -813,7 +794,7 @@ export const CardAndButton: Story = {
       'the secondary sm Button with the plus',
     ).toBe(true);
 
-    await expect(textBox(line).left, 'the line at the left').toBeCloseTo(
+    await expect(readTextBox(line).left, 'the line at the left').toBeCloseTo(
       box(card).left + CARD_INSET,
       1,
     );
@@ -920,8 +901,8 @@ export const Columns: Story = {
     ) {
       throw new Error('fewer than five columns');
     }
-    await expectTextAtRight(transactionsHead);
-    await expectTextAtRight(rulesHead);
+    await expectTextAtRight(transactionsHead, CELL_PADDING);
+    await expectTextAtRight(rulesHead, CELL_PADDING);
     await expect(box(actionsHead).width, 'the actions column').toBeCloseTo(
       ACTIONS_WIDTH,
       1,
@@ -930,7 +911,7 @@ export const Columns: Story = {
     for (const row of rowsOf(table)) {
       const name = row.name.textContent;
       const swatchBox = box(swatchOf(row.name));
-      const nameBox = textBox(within(row.name).getByText(name));
+      const nameBox = readTextBox(within(row.name).getByText(name));
       await expect(swatchBox.left, `${name}: swatch at the left`).toBeCloseTo(
         box(row.name).left + CELL_PADDING,
         1,
@@ -951,8 +932,8 @@ export const Columns: Story = {
         `${name}: kind at the left`,
       ).toBeCloseTo(box(row.kind).left + CELL_PADDING, 1);
 
-      await expectTextAtRight(row.transactions);
-      await expectTextAtRight(row.rules);
+      await expectTextAtRight(row.transactions, CELL_PADDING);
+      await expectTextAtRight(row.rules, CELL_PADDING);
 
       const [rename, merge] = within(row.actions).getAllByRole('button');
       if (rename === undefined || merge === undefined) {
@@ -1056,9 +1037,9 @@ export const LargeCounts: Story = {
     }
     for (const column of ['transactions', 'rules'] as const) {
       await expect(
-        textBox(ones[column]).width,
+        readTextBox(ones[column]).width,
         `${column}: tabular figures`,
-      ).toBeCloseTo(textBox(eights[column]).width, 1);
+      ).toBeCloseTo(readTextBox(eights[column]).width, 1);
     }
   },
 };

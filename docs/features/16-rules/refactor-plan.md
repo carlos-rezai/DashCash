@@ -67,7 +67,7 @@ so no step needs a **Mutation run**.
 - [x] 10 share the held answer in provider stories
 - [x] 11 share the two frame wait in the stories
 - [x] 12 share the resting colour check in stories
-- [ ] 13 share the check of text at the right
+- [x] 13 share the check of text at the right
 - [ ] 14 put the app's providers in one component
 - [ ] 15 give the page copies the app's providers
 

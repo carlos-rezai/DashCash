@@ -13,6 +13,7 @@ import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
+import { expectTextAtRight } from '../../../test-support/expectTextAtRight/expectTextAtRight.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -31,6 +32,7 @@ import {
 } from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
@@ -521,27 +523,6 @@ function middleY(rect: DOMRect): number {
   return (rect.top + rect.bottom) / 2;
 }
 
-// Where an element's text stands, apart from the element's own box.
-function textBox(element: Element): DOMRect {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return range.getBoundingClientRect();
-}
-
-// The cell's text ends at its right padding, with room on its left.
-async function expectTextAtRight(cell: HTMLElement): Promise<void> {
-  const name = cell.textContent;
-  const text = textBox(cell);
-  await expect(
-    text.left - box(cell).left,
-    `${name}: room beside the text`,
-  ).toBeGreaterThan(CELL_PADDING + 10);
-  await expect(text.right, `${name} at the right`).toBeCloseTo(
-    box(cell).right - CELL_PADDING,
-    1,
-  );
-}
-
 // The category cell holds a 10 px swatch of this colour at the left, and the
 // name 8 px after it, centred on each other.
 async function expectSwatchAndName(
@@ -551,7 +532,7 @@ async function expectSwatchAndName(
 ): Promise<void> {
   const swatch = swatchOf(cell);
   const swatchBox = box(swatch);
-  const nameBox = textBox(within(cell).getByText(name));
+  const nameBox = readTextBox(within(cell).getByText(name));
   await expect(
     getComputedStyle(swatch).backgroundColor,
     `${name}: swatch colour`,
@@ -1132,7 +1113,7 @@ export const CardAndLine: Story = {
     const line = within(holder).getByText(LINE);
     await expect(getComputedStyle(line).fontSize, 'line size').toBe(LINE_SIZE);
     await expectRestingColour(holder, LINE, TEXT_MUTED);
-    await expect(textBox(line).left, 'the line at the left').toBeCloseTo(
+    await expect(readTextBox(line).left, 'the line at the left').toBeCloseTo(
       box(card).left + CARD_INSET,
       1,
     );
@@ -1211,7 +1192,7 @@ export const Columns: Story = {
       MATCH_WIDTH,
       1,
     );
-    await expectTextAtRight(hitsHead);
+    await expectTextAtRight(hitsHead, CELL_PADDING);
     await expect(box(actionsHead).width, 'the buttons column').toBeCloseTo(
       ACTIONS_WIDTH,
       1,
@@ -1229,7 +1210,7 @@ export const Columns: Story = {
         throw new Error(`no row ${pattern}`);
       }
       await expectSwatchAndName(row.category, category, colour);
-      await expectTextAtRight(row.hits);
+      await expectTextAtRight(row.hits, CELL_PADDING);
 
       const { edit, remove } = await findButtons(row.row);
       await expect(
@@ -1315,11 +1296,11 @@ export const BuiltInRule: Story = {
       'an outline Tag',
     ).toBe(true);
     await expect(
-      box(tag).left - textBox(patternText).right,
+      box(tag).left - readTextBox(patternText).right,
       'pattern to Built-in',
     ).toBeCloseTo(TAG_GAP, 1);
     await expect(
-      Math.abs(middleY(box(tag)) - middleY(textBox(patternText))),
+      Math.abs(middleY(box(tag)) - middleY(readTextBox(patternText))),
       'the Tag centred on the pattern',
     ).toBeLessThan(1);
   },
@@ -1397,9 +1378,9 @@ export const LargeHits: Story = {
     }
     for (const column of ['pattern', 'hits'] as const) {
       await expect(
-        textBox(ones[column]).width,
+        readTextBox(ones[column]).width,
         `${column}: tabular figures`,
-      ).toBeCloseTo(textBox(eights[column]).width, 1);
+      ).toBeCloseTo(readTextBox(eights[column]).width, 1);
     }
   },
 };

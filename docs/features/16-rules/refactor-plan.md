@@ -55,7 +55,7 @@ green. Steps 02, 03 and 14 change an **End-to-end test** or the code behind a
 step changes code that Stryker mutates (`packages/domain`, `scripts/`, `gates/`),
 so no step needs a **Mutation run**.
 
-- [ ] 01 import styled by name in the rule form
+- [x] 01 import styled by name in the rule form
 - [ ] 02 share the rule row lookup in e2e tests
 - [ ] 03 share the muted count cell of both lists
 - [ ] 04 drop the old token names from table stories

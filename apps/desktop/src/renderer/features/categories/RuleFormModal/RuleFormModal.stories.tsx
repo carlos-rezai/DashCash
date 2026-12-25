@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { FormField } from '../../../components/FormField/FormField.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
+import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
   SAMPLE_CATEGORIES,
@@ -33,6 +34,9 @@ const ACTIONS_GAP = 6.8;
 const SEGMENTED_HEIGHT = 36;
 const SEGMENTED_BORDER = 1;
 
+// A point of the backdrop, in the frame's corner outside the panel.
+const CORNER = 4;
+
 // The copy of RuleList.dc.html, verbatim.
 const TITLE = 'Edit rule';
 const SUBTITLE =
@@ -45,6 +49,8 @@ const CONTAINS_HINT = 'A keyword anywhere in the field, e.g. AMAZON.';
 const PATTERN = 'Pattern';
 const CANCEL = 'Cancel';
 const SAVE_RULE = 'Save rule';
+// The accessible name of the Modal's close button.
+const CLOSE = 'Close';
 
 const MATCH_OPTIONS = [
   { value: 'exact', label: EXACT },
@@ -55,6 +61,8 @@ const MATCH_OPTIONS = [
 const EXACT_RULE = { id: 'u1', pattern: 'rewe markt' };
 const CONTAINS_RULE = { id: 'u3', pattern: 'AMAZON' };
 const UNKNOWN_ID = 'invented-unknown';
+// Another exact rule.
+const OTHER_EXACT_RULE = { id: 'u4', pattern: 'zooplus' };
 
 const TYPED_PATTERN = 'Invented Books';
 
@@ -62,8 +70,21 @@ const TYPED_PATTERN = 'Invented Books';
 const HOLDER = 'holder';
 const KNOWN_HOLDER = 'known-holder';
 
+// The openers the reopening and the switching Stories render beside the form.
+const OPEN_THE_FORM = 'Open the form';
+const EDIT_THE_OTHER = 'Edit the other rule instead';
+
+type RuleFormModalProps = ComponentProps<typeof RuleFormModal>;
+
 function noop(): void {
-  // The reference controls are never used.
+  // The reference controls are never used, and no Story closes these forms.
+}
+
+// The Fake bridge of the running Story.
+let bridge: FakeBridge | undefined;
+
+function channelsAsked(): string[] {
+  return (bridge?.requests ?? []).map((request) => request.channel);
 }
 
 // What RuleList.dc.html draws the form from, for the comparison; never shown.
@@ -133,6 +154,48 @@ function renderInProvider(content: ReactNode) {
   );
 }
 
+// A form that the opener beside it opens again once Cancel has closed it.
+function Reopening() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {OPEN_THE_FORM}
+      </button>
+      <RuleFormModal
+        open={open}
+        ruleId={EXACT_RULE.id}
+        onClose={() => {
+          setOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
+// An open form of the exact rule, whose ruleId the opener beside it changes.
+function Switching({ otherId }: { otherId: string }) {
+  const [ruleId, setRuleId] = useState(EXACT_RULE.id);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setRuleId(otherId);
+        }}
+      >
+        {EDIT_THE_OTHER}
+      </button>
+      <RuleFormModal open ruleId={ruleId} onClose={noop} />
+    </>
+  );
+}
+
 // The open form, named by its title.
 async function findDialog(canvasElement: HTMLElement): Promise<HTMLElement> {
   return within(canvasElement).findByRole('dialog', { name: TITLE });
@@ -155,6 +218,10 @@ function patternInputOf(dialog: HTMLElement): HTMLInputElement {
 
 function buttonOf(dialog: HTMLElement, name: string): HTMLButtonElement {
   return within(dialog).getByRole<HTMLButtonElement>('button', { name });
+}
+
+function radioOf(dialog: HTMLElement, name: string): HTMLElement {
+  return within(dialog).getByRole('radio', { name });
 }
 
 function groupOf(dialog: HTMLElement): HTMLElement {
@@ -235,6 +302,37 @@ async function expectButton(
   ).toBe(true);
 }
 
+// Chooses Contains, which the exact rule does not have.
+async function chooseContains(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(radioOf(dialog, CONTAINS));
+  await expect(radioOf(dialog, CONTAINS), 'the match chosen').toBeChecked();
+}
+
+async function typePattern(dialog: HTMLElement): Promise<void> {
+  const input = patternInputOf(dialog);
+  await userEvent.clear(input);
+  await userEvent.type(input, TYPED_PATTERN);
+  await expect(input, 'the pattern typed').toHaveValue(TYPED_PATTERN);
+}
+
+async function clickOpener(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<void> {
+  await userEvent.click(within(canvasElement).getByRole('button', { name }));
+}
+
+// One call of onClose, and no request but the reads.
+async function expectClosedOnce(
+  onClose: RuleFormModalProps['onClose'],
+): Promise<void> {
+  await expect(onClose, 'onClose').toHaveBeenCalledTimes(1);
+  await expect(channelsAsked(), 'no request but the reads').toEqual([
+    'categories:list',
+    'rules:list',
+  ]);
+}
+
 // The Story's id renders nothing, while a known rule's form beside it, read
 // from the same rules, is there.
 async function expectNothing(canvasElement: HTMLElement): Promise<void> {
@@ -254,9 +352,9 @@ const meta = {
   component: RuleFormModal,
   parameters: { layout: 'fullscreen' },
   render: (args) => renderInProvider(<RuleFormModal {...args} />),
-  args: { ruleId: EXACT_RULE.id },
+  args: { open: true, ruleId: EXACT_RULE.id, onClose: fn() },
   beforeEach: async () => {
-    installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
     await setViewport(PREVIEW.width, PREVIEW.height);
   },
 } satisfies Meta<typeof RuleFormModal>;
@@ -395,10 +493,10 @@ function renderBesideKnown(ruleId: string) {
   return renderInProvider(
     <>
       <div data-testid={KNOWN_HOLDER}>
-        <RuleFormModal ruleId={EXACT_RULE.id} />
+        <RuleFormModal open ruleId={EXACT_RULE.id} onClose={noop} />
       </div>
       <div data-testid={HOLDER}>
-        <RuleFormModal ruleId={ruleId} />
+        <RuleFormModal open ruleId={ruleId} onClose={noop} />
       </div>
     </>,
   );
@@ -419,5 +517,126 @@ export const EmptyRuleId: Story = {
   render: ({ ruleId }) => renderBesideKnown(ruleId),
   play: async ({ canvasElement }) => {
     await expectNothing(canvasElement);
+  },
+};
+
+// Closed, the form of a known rule renders nothing.
+export const Closed: Story = {
+  args: { open: false },
+  render: (args) =>
+    renderInProvider(
+      <div data-testid={HOLDER}>
+        <RuleFormModal {...args} />
+      </div>,
+    ),
+  play: async ({ canvasElement }) => {
+    const holder = await within(canvasElement).findByTestId(HOLDER);
+    await expect(holder.childNodes.length, 'nothing').toBe(0);
+  },
+};
+
+// Cancel calls onClose and saves nothing.
+export const Cancel: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await chooseContains(dialog);
+    await typePattern(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// The Modal's close button calls onClose and saves nothing.
+export const CloseButton: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await chooseContains(dialog);
+    await typePattern(dialog);
+    await userEvent.click(buttonOf(dialog, CLOSE));
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// Esc calls onClose and saves nothing.
+export const Escape: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await chooseContains(dialog);
+    await typePattern(dialog);
+    await userEvent.keyboard('{Escape}');
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// A click on the backdrop, outside the panel, calls onClose and saves nothing.
+export const BackdropClick: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await chooseContains(dialog);
+    await typePattern(dialog);
+    const backdrop = document.elementFromPoint(CORNER, CORNER);
+    if (backdrop === null) {
+      throw new Error('nothing under the pointer');
+    }
+    await expect(backdrop.contains(dialog), 'behind the panel').toBe(true);
+    await userEvent.click(backdrop);
+    await expectClosedOnce(args.onClose);
+  },
+};
+
+// A second opening of the same rule starts from its stored match.
+export const ReopeningRestoresTheMatch: Story = {
+  render: () => renderInProvider(<Reopening />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await chooseContains(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await clickOpener(canvasElement, OPEN_THE_FORM);
+    await expect(
+      radioOf(await findDialog(canvasElement), EXACT),
+      'the stored match',
+    ).toBeChecked();
+  },
+};
+
+// A second opening of the same rule starts from its stored pattern.
+export const ReopeningRestoresThePattern: Story = {
+  render: () => renderInProvider(<Reopening />),
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await typePattern(dialog);
+    await userEvent.click(buttonOf(dialog, CANCEL));
+    await clickOpener(canvasElement, OPEN_THE_FORM);
+    await expect(
+      patternInputOf(await findDialog(canvasElement)),
+      'the stored pattern',
+    ).toHaveValue(EXACT_RULE.pattern);
+  },
+};
+
+// Another ruleId while the form is open shows that rule's stored match.
+export const SwitchingRuleShowsItsMatch: Story = {
+  render: () => renderInProvider(<Switching otherId={CONTAINS_RULE.id} />),
+  play: async ({ canvasElement }) => {
+    await findDialog(canvasElement);
+    await clickOpener(canvasElement, EDIT_THE_OTHER);
+    await expect(
+      radioOf(await findDialog(canvasElement), CONTAINS),
+      'the match of the other rule',
+    ).toBeChecked();
+  },
+};
+
+// Another ruleId while the form is open drops the pattern typed and shows that
+// rule's stored one, also when both rules have the same match.
+export const SwitchingRuleShowsItsPattern: Story = {
+  render: () => renderInProvider(<Switching otherId={OTHER_EXACT_RULE.id} />),
+  play: async ({ canvasElement }) => {
+    await typePattern(await findDialog(canvasElement));
+    await clickOpener(canvasElement, EDIT_THE_OTHER);
+    await expect(
+      patternInputOf(await findDialog(canvasElement)),
+      'the pattern of the other rule',
+    ).toHaveValue(OTHER_EXACT_RULE.pattern);
   },
 };

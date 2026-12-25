@@ -58,7 +58,7 @@ so no step needs a **Mutation run**.
 - [x] 01 import styled by name in the rule form
 - [x] 02 share the rule row lookup in e2e tests
 - [x] 03 share the muted count cell of both lists
-- [ ] 04 drop the old token names from table stories
+- [x] 04 drop the old token names from table stories
 - [ ] 05 check the list stays unchanged during a save
 - [ ] 06 share the choice of an option in stories
 - [ ] 07 choose options by element in category stories
@@ -317,3 +317,7 @@ For the human. None of these is a step.
   rules in both styles files; `box`, `middleY`, `swatchOf`, `pause` and
   `countRequests` are a few lines each, as 13 left such helpers. The
   **Contract**'s guards each begin with the same check for a plain object.
+- **Story tests can time out on a machine short on memory.** In step 04 the first
+  `npm run verify` run failed 14 **Stories** in 12 files; the failures read in the
+  end of its output were 15 s timeouts in the categories feature. A second run of
+  the same tree passed all 883.

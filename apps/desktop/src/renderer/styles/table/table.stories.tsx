@@ -363,9 +363,6 @@ export const ActionsHead: Story = {
       'the divider of a header cell',
     ).toBe(readComputedColour(DIVIDER));
     await expect(theme.size.tableActionsWidth, 'the Token').toBe(ACTIONS_WIDTH);
-    await expect(theme.size, 'the old name').not.toHaveProperty(
-      'categoryListActionsWidth',
-    );
   },
 };
 
@@ -391,9 +388,6 @@ export const ActionsRow: Story = {
       ).toBeCloseTo(Number.parseFloat(ACTIONS_GAP), 1);
     }
     await expect(theme.space.tableActionsGap, 'the Token').toBe(ACTIONS_GAP);
-    await expect(theme.space, 'the old name').not.toHaveProperty(
-      'categoryListActionsGap',
-    );
   },
 };
 

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The fake answers a rule's update
 
@@ -46,14 +46,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the helper's **Stories** and fails on them; the RED checks
+- [x] A RED commit adds the helper's **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Stories**: the next `rules:list` with the four values in the rule's place,
+- [x] **Stories**: the next `rules:list` with the four values in the rule's place,
       its hits and `builtIn` kept, the other rules and the passed ones unchanged;
       the two counts in the next `categories:list` after a change of category; no
       count changed without one; the two rejections, each changing nothing.
-- [ ] The helper's existing **Stories** are unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] The helper's existing **Stories** are unchanged and green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -63,3 +63,29 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 46 (the helper), 69, 70
+
+## Notes
+
+Each wrong version tried once during GREEN in `fakeCategories.ts`, then
+restored, with the 36 **Stories** of `fakeCategories.stories.tsx`.
+
+| Wrong version | Failing **Story** |
+| --- | --- |
+| match, pattern, field or category not stored (each alone) | `UpdatesARuleInItsPlace` |
+| the rule moved to the end | `UpdatesARuleInItsPlace` |
+| hits reset | `UpdatesARuleInItsPlace` |
+| `builtIn` reset | `UpdatesARuleInItsPlace` |
+| the old count not lowered | `MovesARuleCountWithAChangeOfCategory`, `KeepsTheRuleCountsWithoutAChangeOfCategory` |
+| the new count not raised | `MovesARuleCountWithAChangeOfCategory`, `KeepsTheRuleCountsWithoutAChangeOfCategory` |
+| the new count raised without a change of category | `KeepsTheRuleCountsWithoutAChangeOfCategory` |
+| the old count lowered without a change of category | `KeepsTheRuleCountsWithoutAChangeOfCategory` |
+| no rejection of an unknown id | `RefusesARuleUpdateOfAnUnknownId` |
+| no rejection of an unknown category | `RefusesARuleUpdateToAnUnknownCategory` |
+| the pattern stored before the category's rejection | `RefusesARuleUpdateToAnUnknownCategory` |
+| a count raised before the id's rejection | `RefusesARuleUpdateOfAnUnknownId` |
+| the passed rules not copied | `KeepsItsOwnCopyOfTheRules`, `LeavesThePassedRulesUnchangedByAMerge`, `LeavesThePassedRulesUnchangedByAnUpdate` |
+| the passed categories not copied | `KeepsItsOwnCopy`, `LeavesThePassedCategoriesUnchanged`, `LeavesThePassedCategoriesUnchangedByAnUpdate`, `LeavesThePassedCategoriesUnchangedByAMerge`, `LeavesThePassedRulesUnchangedByAnUpdate` |
+
+The counts carry no guard for an unchanged category: one off and one back on the
+same category is the same result, so no **Story** could fail without it. No
+floor at 0.

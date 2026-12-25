@@ -128,8 +128,12 @@ const FIRST_CREATED_ID = 101;
 // counts to the Replacement category and giving it the category's rules (an
 // unknown id on either side changes nothing). The next categories:list returns
 // the changes. It also keeps a copy of the rules of the option and answers
-// rules:list with a copy of them, in order; the ruleCounts are never counted
-// from them.
+// rules:list with a copy of them, in order, and rules:update by replacing the
+// match, the pattern, the field and the category of the rule in its place; a
+// change of category takes one off the old category's ruleCount and adds one to
+// the new one's (it rejects for an id that names no rule and for a category that
+// does not exist, as main refuses them). The ruleCounts are never counted from
+// the rules.
 export function installFakeCategories(
   categories: Category[],
   options: FakeCategoriesOptions = {},
@@ -179,6 +183,27 @@ export function installFakeCategories(
       return undefined;
     },
     'rules:list': () => rules.map((rule) => ({ ...rule })),
+    'rules:update': (request) => {
+      const rule = rules.find(({ id }) => id === request.id);
+      if (rule === undefined) {
+        throw new Error('Refused rules:update: no such rule');
+      }
+      const category = store.find(({ id }) => id === request.categoryId);
+      if (category === undefined) {
+        throw new Error('Refused rules:update: no such category');
+      }
+      // Without a change of category the two steps cancel out.
+      const previous = store.find(({ id }) => id === rule.categoryId);
+      if (previous !== undefined) {
+        previous.ruleCount -= 1;
+      }
+      category.ruleCount += 1;
+      rule.match = request.match;
+      rule.pattern = request.pattern;
+      rule.field = request.field;
+      rule.categoryId = request.categoryId;
+      return undefined;
+    },
   };
   return installFakeBridge(handlers, options);
 }

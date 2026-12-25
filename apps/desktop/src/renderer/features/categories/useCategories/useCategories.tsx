@@ -9,6 +9,7 @@ import type {
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
 import { createCategory as sendCreate } from '../api/createCategory/createCategory.ts';
+import { deleteRule as sendRuleDelete } from '../api/deleteRule/deleteRule.ts';
 import { listCategories } from '../api/listCategories/listCategories.ts';
 import { listRules } from '../api/listRules/listRules.ts';
 import { mergeCategory as sendMerge } from '../api/mergeCategory/mergeCategory.ts';
@@ -41,6 +42,8 @@ type RulesState = {
   rules: Rule[];
   // Stores the changed rule, then re-reads and settles as mergeCategory does.
   updateRule: (update: RuleUpdate) => Promise<void>;
+  // Deletes the rule, then re-reads and settles as mergeCategory does.
+  deleteRule: (id: string) => Promise<void>;
 };
 
 // What useRules hands out: a context of its own, so that the categories' state
@@ -51,8 +54,8 @@ type CategoriesProviderProps = { children: ReactNode };
 
 // Reads the categories at mount and again after each write: loading until the
 // first read settles, then ready with the list, or failed. Also reads the rules
-// at mount, without waiting for the categories, and again after a merge or a
-// rule's update, which can move rules.
+// at mount, without waiting for the categories, and again after a merge, which
+// moves rules, and after a rule's update or delete.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
   const { status, items, reRead } = useStoredList(listCategories);
   const {
@@ -91,6 +94,8 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
       ruleWrites: {
         updateRule: (update: RuleUpdate) =>
           storeThenReReadBoth(() => sendRuleUpdate(update)),
+        deleteRule: (id: string) =>
+          storeThenReReadBoth(() => sendRuleDelete(id)),
       },
     };
   }, [reRead, reReadRules]);

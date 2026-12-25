@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # deleteRule in the provider
 
@@ -45,15 +45,15 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `api/deleteRule` unit test and the `useRules`
+- [x] A RED commit adds the `api/deleteRule` unit test and the `useRules`
       **Stories** and fails on them; the RED checks pass.
-- [ ] `deleteRule` in `api/` sends one request on `rules:delete` with the id alone
+- [x] `deleteRule` in `api/` sends one request on `rules:delete` with the id alone
       and returns the **Bridge**'s promise itself.
-- [ ] **Stories**: the write, then `rules:list`, then `categories:list`; the rule
+- [x] **Stories**: the write, then `rules:list`, then `categories:list`; the rule
       gone and its category's count one less; the promise pending until both
       re-reads have settled; a rejected write rejecting without a re-read, the
       rule kept; `deleteRule` the same function after the lists change.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -63,3 +63,30 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 37, 69, 70
+
+## Notes
+
+The builder and the RED step are both issue-loop agents, so the code and its
+tests come from the loop.
+
+Wrong versions, each tried once against the green state and put back. Names are
+the **Stories** of `useRules.stories.tsx` that fail.
+
+| Wrong version | Fails |
+| --- | --- |
+| Rule removed from the list on screen before the write is stored | `RejectedDeleteRuleDoesNotReRead` |
+| No `rules:list` | `DeleteRuleReReads`, `DeleteRuleReReadsTheRulesFirst`, `DeleteRuleWaitsForBothReReads`, `FailedRulesReReadAfterDeleteRule`, `FailedCategoriesReReadAfterDeleteRule`, `DeleteRuleKeptWhenTheListsChange` |
+| No `categories:list` | the same six |
+| The two in the other order | `DeleteRuleReReads`, `DeleteRuleReReadsTheRulesFirst`, `DeleteRuleWaitsForBothReReads`, `FailedRulesReReadAfterDeleteRule` |
+| The second not awaited | `DeleteRuleWaitsForBothReReads` |
+| A rejection swallowed | `RejectedDeleteRuleDoesNotReRead` |
+| A re-read after a rejection | `RejectedDeleteRuleDoesNotReRead` |
+| A new function when the lists change | `DeleteRuleKeptWhenTheListsChange` |
+| An extra field in the request | `DeleteRuleReReads`, and the unit test "sends one request on rules:delete, with the id alone" |
+
+One gap, found by a further variant of the first row: with the rule removed
+before the write is stored and **put back when the write rejects**, all 22
+**Stories** pass. The first row fails only because the plain removal does not
+put the rule back. No **Story** holds `rules:delete` and looks at the list while
+it is pending, so none pins that the list is unchanged until the write is
+stored. The code does not remove the rule early.

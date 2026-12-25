@@ -69,10 +69,17 @@ Back to **Grab**.
 
 Set the feature's status in `docs/feature-checklist.md` to `refactored`,
 commit it (`docs: [<feature>] mark feature refactored`) and push, then open the
-pull request into `main`:
+pull request into `main`.
+
+First check the title with the same check CI's pull-request job runs
+(`npm run check:pr`, given the title the way `.github/workflows/` gives
+it). A title that fails is shortened before the PR is opened, never after.
+
+Write the body into a file outside the repository with the Write tool,
+never with a heredoc or other Bash command, then:
 
 ```
-gh pr create --base main --title "refactor: [<feature>] <description>" --body-file <tmp>
+gh pr create --base main --title "refactor: [<feature>] <description>" --body-file <file>
 ```
 
 The body: the feature folder, one line per plan step, and that the agents

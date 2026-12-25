@@ -18,6 +18,21 @@ and stop.
 short description for the planner. A last word `build` or `refactor` starts
 at that stage instead: a previous run is being resumed.
 
+## Throughout
+
+Two rules for every stage, the loops included:
+
+- A `reviewer` that answers `STORYBOOK UNREACHABLE` stops the pipeline:
+  tell the human Storybook could not be reached and ask them to restart it
+  and reconnect it with `/mcp`. End the turn and wait; do not poll. On
+  their word, repeat that review with a fresh `reviewer`. Never continue
+  without it.
+- Before issue-loop or refactor-loop opens a pull request, check its
+  planned title with the same check CI's pull-request job runs
+  (`npm run check:pr`, given the title the way `.github/workflows/` gives
+  it). A title that fails is shortened before the PR is opened, never
+  after.
+
 ## 1. Plan
 
 Dispatch a fresh `planner` agent per planning skill, in this order, each

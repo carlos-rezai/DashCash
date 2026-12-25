@@ -41,6 +41,10 @@ no table, no quote markers and no other wrapping.
 - **CHANGES** on round 1: go to **3**.
 - **CHANGES** on round 2: stop with both reviews verbatim. The PR stays
   open for the human.
+- **STORYBOOK UNREACHABLE**: post nothing. Tell the human Storybook could
+  not be reached and ask them to restart it and reconnect it with `/mcp`.
+  End the turn and wait; do not poll. On their word, repeat this round with
+  a fresh `reviewer`. It does not count as a review round.
 
 ## 3. Fix
 
@@ -103,9 +107,9 @@ Both prompts ask for this format, so every comment reads the same:
 >   glossary, quality-gates) must match the code.
 > - the screens the feature touches, together: consistent with each other
 >   and with `docs/design/`
-> - when the feature touches Stories and the storybook tools are available,
->   the changed Stories as Storybook shows them; otherwise say so in one
->   line
+> - when the feature touches Stories, the changed Stories as Storybook
+>   shows them, each screen compared rendered against its prototype as
+>   your agent instructions describe
 > - when the feature changes what the running app shows or does and the
 >   chrome-devtools tools are available, the change in the running app;
 >   otherwise say so in one line
@@ -128,7 +132,9 @@ Both prompts ask for this format, so every comment reads the same:
 >   does not ask for
 > - `docs/conventions.md` and CLAUDE.md: layers, filing, naming, `Cents`
 >   for money
-> - UI still matches `docs/design/` 1:1
+> - UI still matches `docs/design/` 1:1: every screen the diff touches,
+>   compared rendered against its prototype as your agent instructions
+>   describe
 >
 > Change no files. Answer in the verdict format of
 > `.claude/skills/pr-review/SKILL.md`. Style preferences are not changes.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleFormModal, opening and closing
 
@@ -55,13 +55,13 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: *Cancel*, the close button, Esc and the backdrop each calling
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: *Cancel*, the close button, Esc and the backdrop each calling
       `onClose` once and sending no request; a second opening after an edit, and
       another `ruleId`, from the stored values; `open` false rendering nothing.
-- [ ] Every prop has a **Story** that fails without it; the **Accessibility
+- [x] Every prop has a **Story** that fails without it; the **Accessibility
       check** passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -70,3 +70,24 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 32, 33, 69, 70
+
+## Notes
+
+Each wrong version was tried once against the **Stories** of
+`RuleFormModal.stories.tsx`, then taken back.
+
+- *Cancel* without `onClose`: `Cancel`, `ReopeningRestoresTheMatch`,
+  `ReopeningRestoresThePattern` fail.
+- The Modal without it: `CloseButton`, `Escape`, `BackdropClick` fail.
+- `onClose` called twice: `Cancel`, `CloseButton`, `Escape`, `BackdropClick`
+  fail.
+- *Save rule* closing too: no **Story** fails. It is ticket 28's, which gives
+  *Save rule* its behaviour.
+- `open` ignored: `Closed`, `ReopeningRestoresTheMatch`,
+  `ReopeningRestoresThePattern` fail.
+- The form kept mounted while closed: `ReopeningRestoresTheMatch`,
+  `ReopeningRestoresThePattern` fail.
+- No key: `SwitchingRuleShowsItsMatch`, `SwitchingRuleShowsItsPattern` fail.
+- A request sent on closing: `Cancel`, `CloseButton`, `Escape`,
+  `BackdropClick` fail on the check that only `categories:list` and
+  `rules:list` were sent.

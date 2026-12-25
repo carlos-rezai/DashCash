@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The two columns of the Categories page
 

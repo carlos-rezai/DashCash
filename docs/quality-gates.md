@@ -36,7 +36,7 @@ Gates are features in [feature-checklist.md](feature-checklist.md), built in the
 - **11 accounts:** the `Cents` lint rule, with the first money.
 - **12 maintenance:** a rule that fails on an import nothing resolves, and an allowlist of the packages that may run an install script.
 - **14 maintenance-2:** a rule that refuses import cycles, type-only imports included.
-- **27 release-pipeline:** release from a tag, SBOM, installer smoke test, visual regression.
+- **28 release-pipeline:** release from a tag, SBOM, installer smoke test, visual regression.
 
 Each new gate starts informative where it could block existing work, then blocks. Thresholds only go up: a monthly ten-minute review (lead time, failed runs, open exceptions, flaky tests, coverage and mutation score) raises them, and lowering one needs a written decision.
 

@@ -22,21 +22,22 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 14 | maintenance-2 | Main refuses to change an account or a category that no longer exists, and an edit form closes once its account is gone; Buttons without an icon at the prototype's width; the formatting tree test, a second run of `format:check`, removed; `lint:deps` covers `gates/` and refuses import cycles; the coverage gate leaves out thin entry blocks; the advisory-fix logic a mutated module; Renovate's npm group split in four; shared readers and finders in the gates; stories for what the category provider and the Fake bridge keep; copied story helpers and table styles shared | done |
 | 15 | hook-speed | The dangerous-git hook matches with bash's own `[[ =~ ]]` instead of a pipe into `grep` per pattern, so its tests stay under their time limit; it lets through a single file whose name starts with a dot, blocks `:/` as the whole tree, and wants `git commit` as its own command (built by the human) | done |
 | 16 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | refactored |
-| 17 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
-| 18 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
-| 19 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
-| 20 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
-| 21 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
-| 22 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
-| 23 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
-| 24 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
-| 25 | compare | CompareTable with months and years, like-for-like comparison | planned |
-| 26 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
-| 27 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
-| 28 | auto-update | UpdateSettings, update check, update snackbars | planned |
-| 29 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
+| 17 | review-prompts | Story reviews require Storybook: without it the reviewer answers STORYBOOK UNREACHABLE instead of reviewing from the code; it compares the rendered prototype with the rendered Story, each in a new page; the title of a pull request is checked before it is opened (built by the human) | in-progress |
+| 18 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
+| 19 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
+| 20 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
+| 21 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |
+| 22 | imported-files | Archive of original CSVs: download, edit and move, delete file only or file and transactions | planned |
+| 23 | projection | Typical spending (median), mortgage plan, credit card reset, AccountDetail with YearTable and projection assumptions, sparkline | planned |
+| 24 | dashboard | BalanceChart with ranges, toggles and payoff, BalanceTable with edit mode, both persisted; projected values marked by a cue other than colour strength, since contrast blocks (06 design log, D2; the chart's dashed projection line is one) | planned |
+| 25 | saving | Streak rule, goals, StreakStrip, HeadroomMeter, SavingPanel, goal card | planned |
+| 26 | compare | CompareTable with months and years, like-for-like comparison | planned |
+| 27 | import-reminders | Last import per account, stale state, reminder snackbar, Settings page, ReminderSettings | planned |
+| 28 | release-pipeline | electron-builder NSIS installer, release from a version tag, SBOM, installer smoke test, visual regression | planned |
+| 29 | auto-update | UpdateSettings, update check, update snackbars | planned |
+| 30 | data-settings | Database folder move, backup and restore, export, start page, BankProfiles | planned |
 
-**Release 1.0:** every feature through 29 merged.
+**Release 1.0:** every feature through 30 merged.
 
 ## Later
 

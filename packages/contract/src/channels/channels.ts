@@ -1,6 +1,7 @@
 // The Contract: every Channel the page may send on, with its request and
 // response. It imports only from the domain, for its types and for the guards
-// isAccountType, isCategoryColour, isCategoryKind and isCents.
+// isAccountType, isCategoryColour, isCategoryKind, isCents, isRuleField and
+// isRuleMatch.
 
 import {
   isAccountType,
@@ -15,8 +16,14 @@ import {
   type CategoryKind,
 } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
-import type { RuleField } from '@dashcash/domain/rules/ruleFields/ruleFields';
-import type { RuleMatch } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
+import {
+  isRuleField,
+  type RuleField,
+} from '@dashcash/domain/rules/ruleFields/ruleFields';
+import {
+  isRuleMatch,
+  type RuleMatch,
+} from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 
 export type AppInfo = { version: string };
 
@@ -88,6 +95,14 @@ export type Rule = {
   categoryId: string;
   builtIn: boolean;
   hits: number;
+};
+
+// A Rule the page asks to create: what the page chooses of a Rule.
+export type RuleDraft = {
+  match: RuleMatch;
+  pattern: string;
+  field: RuleField;
+  categoryId: string;
 };
 
 export type ChannelMap = {
@@ -318,6 +333,27 @@ export function isCategoryMerge(value: unknown): value is CategoryMerge {
     typeof id === 'string' &&
     typeof replacementId === 'string' &&
     id !== replacementId
+  );
+}
+
+// The request that creates a Rule: an object with one of the Rule matches, a
+// Pattern that is not empty and equals its trim, one of the Rule fields and a
+// category id (a string).
+export function isRuleDraft(value: unknown): value is RuleDraft {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { match, pattern, field, categoryId } = value as Record<
+    string,
+    unknown
+  >;
+  return (
+    isRuleMatch(match) &&
+    typeof pattern === 'string' &&
+    pattern !== '' &&
+    pattern === pattern.trim() &&
+    isRuleField(field) &&
+    typeof categoryId === 'string'
   );
 }
 

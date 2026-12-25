@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Rule draft and its guard
 
@@ -57,15 +57,15 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the guard's tests and fails on them; the RED checks pass.
-- [ ] Accepted: a valid draft; the other match; each of the four fields; a pattern
+- [x] A RED commit adds the guard's tests and fails on them; the RED checks pass.
+- [x] Accepted: a valid draft; the other match; each of the four fields; a pattern
       with capitals and inner spaces.
-- [ ] Refused, one test each: an unknown match and one in another case; an unknown
+- [x] Refused, one test each: an unknown match and one in another case; an unknown
       field and a label instead of a key; an empty pattern, one of spaces, one
       with a space before and one after; a pattern and a `categoryId` that are no
       strings; each of the four keys missing; a value that is no object.
-- [ ] `RuleDraft` is typed as above, and the package exports type and guard.
-- [ ] `npm run verify` is green.
+- [x] `RuleDraft` is typed as above, and the package exports type and guard.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -74,3 +74,22 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 62 (the request), 68 (the request), 69, 70
+
+## Notes
+
+- The guard asks only for a string `categoryId`, so an empty one is accepted: it
+  leaves it to main to check which category the id names.
+- Each condition of `isRuleDraft` was broken once; the tests of
+  `describe('isRuleDraft')` that then failed:
+
+  | Condition removed | Failing tests |
+  | --- | --- |
+  | `typeof value !== 'object'` | refuses undefined |
+  | `value === null` | refuses null |
+  | `Array.isArray(value)` | refuses an array carrying the draft fields |
+  | `isRuleMatch(match)` | refuses an unknown match, a match in another case, a null match, a draft with no match |
+  | `typeof pattern === 'string'` | refuses a pattern that is no string, a null pattern, a draft with no pattern |
+  | `pattern !== ''` | refuses an empty pattern |
+  | `pattern === pattern.trim()` | refuses a pattern of spaces only, with a leading space, with a trailing space |
+  | `isRuleField(field)` | refuses an unknown field, a field label instead of its key, a null field, a draft with no field |
+  | `typeof categoryId === 'string'` | refuses a category id that is no string, a null category id, a draft with no category id |

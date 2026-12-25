@@ -1,5 +1,5 @@
 ---
-status: open
+status: done
 ---
 # Stricter review prompts
 
@@ -45,21 +45,27 @@ five files.
 
 ## Acceptance criteria
 
-- [ ] The human's commit touches exactly the five files above.
-- [ ] Story reviews require Storybook, with the answer `STORYBOOK UNREACHABLE`
+- [x] The human's commit touches exactly the five files above.
+- [x] Story reviews require Storybook, with the answer `STORYBOOK UNREACHABLE`
       when it cannot be reached.
-- [ ] On that answer the issue-loop and the refactor-loop, the latter also
+- [x] On that answer the issue-loop and the refactor-loop, the latter also
       through pr-review, stop, ask for a Storybook restart and repeat the
       review.
-- [ ] The reviewer compares the rendered prototype with the rendered **Story**
+- [x] The reviewer compares the rendered prototype with the rendered **Story**
       in new pages, and every reviewer prompt asks for it.
-- [ ] The issue-loop and the refactor-loop check the title of a pull request
+- [x] The issue-loop and the refactor-loop check the title of a pull request
       before they open it.
-- [ ] The planned features from csv-import on are 18 to 30 in
+- [x] The planned features from csv-import on are 18 to 30 in
       `docs/feature-checklist.md`, `README.md`, `docs/quality-gates.md` and
       `docs/ubiquitous-language.md`.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
 None — can start immediately.
+
+## Notes
+
+- When `new_page` is refused, the reviewer says so in one line and compares the
+  **Story** with the prototype's source instead. Whether the app's **Debug
+  port** allows new pages has not been tried in this ticket.

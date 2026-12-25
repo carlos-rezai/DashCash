@@ -61,7 +61,7 @@ so no step needs a **Mutation run**.
 - [x] 04 drop the old token names from table stories
 - [x] 05 check the list stays unchanged during a save
 - [x] 06 share the choice of an option in stories
-- [ ] 07 choose options by element in category stories
+- [x] 07 choose options by element in category stories
 - [ ] 08 choose options by element in account form
 - [ ] 09 choose options by element in older stories
 - [ ] 10 share the held answer in provider stories

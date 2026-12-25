@@ -8,6 +8,7 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -391,10 +392,7 @@ async function mergeInto(
   replacement: string,
 ): Promise<void> {
   const dialog = await openMerge(canvasElement, name);
-  await userEvent.selectOptions(
-    within(dialog).getByLabelText(REPLACEMENT),
-    replacement,
-  );
+  await chooseOption(within(dialog).getByLabelText(REPLACEMENT), replacement);
   await userEvent.click(
     within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
   );
@@ -1399,10 +1397,7 @@ export const CancellingMerge: Story = {
     const before = table.cloneNode(true);
 
     const dialog = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(dialog).getByLabelText(REPLACEMENT),
-      GROCERIES,
-    );
+    await chooseOption(within(dialog).getByLabelText(REPLACEMENT), GROCERIES);
     await userEvent.click(within(dialog).getByRole('button', { name: CANCEL }));
 
     await expectNoForm(canvasElement);
@@ -1509,10 +1504,7 @@ export const MergingKeepsRename: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, NEW_NAME);
     const merge = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(merge).getByLabelText(REPLACEMENT),
-      GROCERIES,
-    );
+    await chooseOption(within(merge).getByLabelText(REPLACEMENT), GROCERIES);
     await userEvent.click(
       within(merge).getByRole('button', { name: DELETE_AND_MERGE }),
     );
@@ -1535,7 +1527,7 @@ export const SavingKeepsMerge: Story = {
 
     const merge = await openMerge(canvasElement, PETS);
     const replacement = within(merge).getByLabelText(REPLACEMENT);
-    await userEvent.selectOptions(replacement, GROCERIES);
+    await chooseOption(replacement, GROCERIES);
     const rename = await openRename(canvasElement, RENT);
     const name = within(rename).getByLabelText(NAME_LABEL);
     await userEvent.clear(name);
@@ -1616,10 +1608,7 @@ export const LateMergeKeepsTheNextMerge: Story = {
     await findTable(canvasElement);
     release(canvasElement);
     const dialog = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(dialog).getByLabelText(REPLACEMENT),
-      CASH,
-    );
+    await chooseOption(within(dialog).getByLabelText(REPLACEMENT), CASH);
     await userEvent.click(
       within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
     );
@@ -1627,7 +1616,7 @@ export const LateMergeKeepsTheNextMerge: Story = {
 
     const next = await openMerge(canvasElement, RENT);
     const replacement = within(next).getByLabelText(REPLACEMENT);
-    await userEvent.selectOptions(replacement, GROCERIES);
+    await chooseOption(replacement, GROCERIES);
     await finishWrite('categories:merge');
 
     await expect(next, 'the next dialog still open').toBeInTheDocument();

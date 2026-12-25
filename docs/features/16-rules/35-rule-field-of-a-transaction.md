@@ -41,14 +41,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the domain tests and fails on them; the RED checks pass.
-- [ ] Tests: PayPal and Klarna each in several cases and inside a longer name;
+- [x] A RED commit adds the domain tests and fails on them; the RED checks pass.
+- [x] Tests: PayPal and Klarna each in several cases and inside a longer name;
       neither; both in one name, in either order, as `paypalPurpose`; an empty
       merchant as `merchant`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**, shown by
+- [x] The **Mutation score** stays at or above the **Break threshold**, shown by
       a **Mutation run** narrowed to the module
       (`npm run test:mutation -- --mutate "<file>"`).
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -57,3 +57,21 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 50 (the field), 67, 69, 70
+
+## Notes
+
+Wrong versions, each tried once against the 33 tests and put back:
+
+| Wrong version | Failing tests |
+| --- | --- |
+| Klarna checked first | 2: both "a merchant naming both" |
+| Case regarded | 18: every PayPal and Klarna case but "small letters", both "naming both" |
+| Equal to the name, not contained in it | 14: every longer name of either, both "naming both" |
+| Only at the start | 9: "the middle", "the end", "no space before", "no space around" of either, "naming both: Klarna PayPal" |
+| Merchant normalised first | 2: "PayPal with a digit inside", "Klarna with a digit inside" |
+| `merchantAndPurpose` when both are named | 2: both "a merchant naming both" |
+| PayPal missing | 11: every PayPal case, both "naming both" |
+| Klarna missing | 9: every Klarna case |
+
+**Mutation run** on `pickRuleField.ts`: score 100 (10 of 10 killed), break
+threshold 83.

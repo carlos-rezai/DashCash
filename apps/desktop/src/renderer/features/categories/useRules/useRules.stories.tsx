@@ -186,6 +186,21 @@ const UPDATED_COUNT_LINES = [
   'Invented Coins: 1',
 ];
 
+// The rule the deleting stories delete: the one in the middle, of Invented
+// Books.
+const DELETED_ID = 'u102';
+
+const RULE_LINES_AFTER_DELETE = [
+  'exact, invented reader, merchant, c101',
+  'contains, INVENTED MINT, merchant, c103',
+];
+
+const COUNT_LINES_AFTER_DELETE = [
+  'Invented Books: 1',
+  'Invented Bread: 0',
+  'Invented Coins: 1',
+];
+
 // A consumer for the writes: both statuses, each rule with everything an update
 // changes, and each category with its count of rules.
 function RulesAndCountsReader() {
@@ -211,16 +226,22 @@ function RulesAndCountsReader() {
 
 const UPDATE_BUTTON = 'Update the rule';
 
-// A small writer: a button that sends UPDATE through the provider, and the
-// outcome of that write's promise.
-function RuleWriter({ onResolved }: { onResolved?: () => void }) {
-  const { updateRule } = useRules();
+const DELETE_BUTTON = 'Delete the rule';
+
+type WriteButtonProps = {
+  label: string;
+  write: () => Promise<void>;
+  onResolved?: (() => void) | undefined;
+};
+
+// A button that sends a write, and the outcome of that write's promise.
+function WriteButton({ label, write, onResolved }: WriteButtonProps) {
   const [outcome, setOutcome] = useState('none');
 
   async function send(): Promise<void> {
     setOutcome('pending');
     try {
-      await updateRule(UPDATE);
+      await write();
       onResolved?.();
       setOutcome('resolved');
     } catch {
@@ -236,10 +257,34 @@ function RuleWriter({ onResolved }: { onResolved?: () => void }) {
           void send();
         }}
       >
-        {UPDATE_BUTTON}
+        {label}
       </button>
       <p>{`Write: ${outcome}`}</p>
     </div>
+  );
+}
+
+// A small writer: sends UPDATE through the provider.
+function RuleWriter({ onResolved }: { onResolved?: () => void }) {
+  const { updateRule } = useRules();
+  return (
+    <WriteButton
+      label={UPDATE_BUTTON}
+      write={() => updateRule(UPDATE)}
+      onResolved={onResolved}
+    />
+  );
+}
+
+// A small writer: deletes the rule of DELETED_ID through the provider.
+function RuleDeleter({ onResolved }: { onResolved?: () => void }) {
+  const { deleteRule } = useRules();
+  return (
+    <WriteButton
+      label={DELETE_BUTTON}
+      write={() => deleteRule(DELETED_ID)}
+      onResolved={onResolved}
+    />
   );
 }
 
@@ -252,13 +297,33 @@ function ReaderAndWriter() {
   );
 }
 
+function ReaderAndDeleter() {
+  return (
+    <CategoriesProvider>
+      <RulesAndCountsReader />
+      <RuleDeleter />
+    </CategoriesProvider>
+  );
+}
+
 // Waits until both first reads have made the provider ready, then presses the
-// writer's button.
-async function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
+// button with this name.
+async function pressOnceReady(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<void> {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText('Rules: ready')).toBeVisible();
   await expect(await canvas.findByText('Categories: ready')).toBeVisible();
-  await userEvent.click(canvas.getByRole('button', { name: UPDATE_BUTTON }));
+  await userEvent.click(canvas.getByRole('button', { name }));
+}
+
+function updateOnceReady(canvasElement: HTMLElement): Promise<void> {
+  return pressOnceReady(canvasElement, UPDATE_BUTTON);
+}
+
+function deleteOnceReady(canvasElement: HTMLElement): Promise<void> {
+  return pressOnceReady(canvasElement, DELETE_BUTTON);
 }
 
 // The Channels the Fake bridge was asked on, in order.
@@ -287,12 +352,12 @@ function holdAnswer(): Hold {
   return { released, release };
 }
 
-// The two re-reads after an update, held before the story renders.
+// The two re-reads after a write, held before the story renders.
 let rulesHold: Hold;
 let categoriesHold: Hold;
 
-// What happened after the update, in order: each answer the story released, and
-// the update's promise resolving.
+// What happened after the write, in order: each answer the story released, and
+// the write's promise resolving.
 let events: string[];
 
 // What the two re-reads answer after UPDATE.
@@ -310,9 +375,23 @@ function updatedCategories(): Category[] {
   }));
 }
 
+// What the two re-reads answer after the delete of DELETED_ID.
+function rulesAfterDelete(): Rule[] {
+  return RULES.filter(({ id }) => id !== DELETED_ID).map((rule) => ({
+    ...rule,
+  }));
+}
+
+function categoriesAfterDelete(): Category[] {
+  return CATEGORIES.map((category) => ({
+    ...category,
+    ruleCount: category.id === 'c101' ? 1 : category.ruleCount,
+  }));
+}
+
 // A Fake bridge whose first rules:list and categories:list answer RULES and
 // CATEGORIES and whose every later one, the re-read after a write, answers as
-// given; rules:update succeeds.
+// given; rules:update and rules:delete succeed.
 function installWithReReads(
   reReadRules: () => Rule[] | Promise<Rule[]>,
   reReadCategories: () => Category[] | Promise<Category[]>,
@@ -333,14 +412,15 @@ function installWithReReads(
         : reReadCategories();
     },
     'rules:update': () => undefined,
+    'rules:delete': () => undefined,
   });
 }
 
 const KEEP = 'Keep the function';
 
-// Keeps updateRule at the press of its button, then says with every render
-// whether it is still the function it kept. It renders together with the
-// consumer, so what it says is as new as the lists on screen.
+// Keeps updateRule and deleteRule at the press of its button, then says with
+// every render whether each is still the function it kept. It renders together
+// with the consumer, so what it says is as new as the lists on screen.
 function FunctionKeeper() {
   const state = useRules();
   const [kept, setKept] = useState<ReturnType<typeof useRules> | null>(null);
@@ -355,9 +435,14 @@ function FunctionKeeper() {
         {KEEP}
       </button>
       {kept !== null && (
-        <p>
-          {`updateRule: ${state.updateRule === kept.updateRule ? 'the same' : 'another'}`}
-        </p>
+        <>
+          <p>
+            {`updateRule: ${state.updateRule === kept.updateRule ? 'the same' : 'another'}`}
+          </p>
+          <p>
+            {`deleteRule: ${state.deleteRule === kept.deleteRule ? 'the same' : 'another'}`}
+          </p>
+        </>
       )}
     </div>
   );
@@ -752,5 +837,234 @@ export const UpdateRuleKeptWhenTheListsChange: Story = {
       'the counts changed',
     ).toEqual(UPDATED_COUNT_LINES);
     await expect(canvas.getByText('updateRule: the same')).toBeVisible();
+  },
+};
+
+// deleteRule sends the id it is given, then re-reads the rules and the
+// categories: once it resolves, the rule is gone and its category counts one
+// less.
+export const DeleteRuleReReads: Story = {
+  render: ReaderAndDeleter,
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, { rules: RULES });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(listed(canvasElement, RULES_NAME), 'the rule is gone').toEqual(
+      RULE_LINES_AFTER_DELETE,
+    );
+    await expect(
+      listed(canvasElement, CATEGORIES_NAME),
+      'its category counts one less',
+    ).toEqual(COUNT_LINES_AFTER_DELETE);
+    await expect(canvas.getByText('Rules: ready')).toBeVisible();
+    await expect(canvas.getByText('Categories: ready')).toBeVisible();
+    await expect(
+      bridge.requests,
+      'the write, then the rules, then the categories',
+    ).toEqual([
+      { channel: 'categories:list', request: undefined },
+      { channel: 'rules:list', request: undefined },
+      { channel: 'rules:delete', request: { id: DELETED_ID } },
+      { channel: 'rules:list', request: undefined },
+      { channel: 'categories:list', request: undefined },
+    ]);
+  },
+};
+
+// After a delete categories:list is asked for only once the re-read of the
+// rules has settled: while the story holds that answer, rules:list is the last
+// request.
+export const DeleteRuleReReadsTheRulesFirst: Story = {
+  render: ReaderAndDeleter,
+  beforeEach: () => {
+    rulesHold = holdAnswer();
+    bridge = installWithReReads(
+      () => rulesHold.released.then(rulesAfterDelete),
+      categoriesAfterDelete,
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await deleteOnceReady(canvasElement);
+
+    await waitForReReadOf('rules:list');
+    await expect(channelsAsked(), 'while the rules are held').toEqual([
+      'categories:list',
+      'rules:list',
+      'rules:delete',
+      'rules:list',
+    ]);
+
+    rulesHold.release();
+
+    await waitForReReadOf('categories:list');
+    await expect(channelsAsked(), 'once the rules have settled').toEqual([
+      'categories:list',
+      'rules:list',
+      'rules:delete',
+      'rules:list',
+      'categories:list',
+    ]);
+  },
+};
+
+// deleteRule resolves only once both re-reads have settled: the story releases
+// the rules, then the categories, and the delete resolves after both.
+export const DeleteRuleWaitsForBothReReads: Story = {
+  render: () => (
+    <CategoriesProvider>
+      <RulesAndCountsReader />
+      <RuleDeleter
+        onResolved={() => {
+          events.push('the delete resolved');
+        }}
+      />
+    </CategoriesProvider>
+  ),
+  beforeEach: () => {
+    events = [];
+    rulesHold = holdAnswer();
+    categoriesHold = holdAnswer();
+    bridge = installWithReReads(
+      () => rulesHold.released.then(rulesAfterDelete),
+      () => categoriesHold.released.then(categoriesAfterDelete),
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await waitForReReadOf('rules:list');
+    events.push('the rules answered');
+    rulesHold.release();
+
+    await waitForReReadOf('categories:list');
+    events.push('the categories answered');
+    categoriesHold.release();
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(events, 'the delete resolved last').toEqual([
+      'the rules answered',
+      'the categories answered',
+      'the delete resolved',
+    ]);
+  },
+};
+
+// A re-read of the rules that rejects after a delete has settled too: the
+// categories are re-read all the same, with their new counts, and deleteRule
+// still resolves.
+export const FailedRulesReReadAfterDeleteRule: Story = {
+  render: ReaderAndDeleter,
+  beforeEach: () => {
+    bridge = installWithReReads(() => {
+      throw new Error('the re-read of the rules fails');
+    }, categoriesAfterDelete);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Rules: failed')).toBeVisible();
+    await expect(canvas.getByText('Categories: ready')).toBeVisible();
+    await expect(listed(canvasElement, CATEGORIES_NAME)).toEqual(
+      COUNT_LINES_AFTER_DELETE,
+    );
+    await expect(
+      channelsAsked(),
+      'the categories after the failed rules',
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'rules:delete',
+      'rules:list',
+      'categories:list',
+    ]);
+  },
+};
+
+// A re-read of the categories that rejects after a delete has settled too: the
+// rule is gone and deleteRule still resolves.
+export const FailedCategoriesReReadAfterDeleteRule: Story = {
+  render: ReaderAndDeleter,
+  beforeEach: () => {
+    bridge = installWithReReads(rulesAfterDelete, () => {
+      throw new Error('the re-read of the categories fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Categories: failed')).toBeVisible();
+    await expect(canvas.getByText('Rules: ready')).toBeVisible();
+    await expect(listed(canvasElement, RULES_NAME)).toEqual(
+      RULE_LINES_AFTER_DELETE,
+    );
+  },
+};
+
+// A rejected rules:delete rejects deleteRule, is followed by no re-read, and
+// keeps the rule and the counts on screen.
+export const RejectedDeleteRuleDoesNotReRead: Story = {
+  render: ReaderAndDeleter,
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, {
+      rules: RULES,
+      failing: ['rules:delete'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: rejected')).toBeVisible();
+    await expect(
+      channelsAsked(),
+      'the write asked for, and no read after it',
+    ).toEqual(['categories:list', 'rules:list', 'rules:delete']);
+    await expect(canvas.getByText('Rules: ready')).toBeVisible();
+    await expect(listed(canvasElement, RULES_NAME), 'the rule kept').toEqual(
+      RULE_LINES,
+    );
+    await expect(listed(canvasElement, CATEGORIES_NAME)).toEqual(COUNT_LINES);
+  },
+};
+
+// deleteRule is the same function before and after a delete that changed both
+// lists.
+export const DeleteRuleKeptWhenTheListsChange: Story = {
+  render: () => (
+    <CategoriesProvider>
+      <RulesAndCountsReader />
+      <RuleDeleter />
+      <FunctionKeeper />
+    </CategoriesProvider>
+  ),
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, { rules: RULES });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Rules: ready')).toBeVisible();
+    await expect(await canvas.findByText('Categories: ready')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: KEEP }));
+    await deleteOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(
+      listed(canvasElement, RULES_NAME),
+      'the rules changed',
+    ).toEqual(RULE_LINES_AFTER_DELETE);
+    await expect(
+      listed(canvasElement, CATEGORIES_NAME),
+      'the counts changed',
+    ).toEqual(COUNT_LINES_AFTER_DELETE);
+    await expect(canvas.getByText('deleteRule: the same')).toBeVisible();
   },
 };

@@ -33,6 +33,7 @@ import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHov
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
+import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { CategoryList } from '../CategoryList/CategoryList.tsx';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { RuleList } from './RuleList.tsx';
@@ -289,15 +290,6 @@ async function findTable(canvasElement: HTMLElement): Promise<HTMLElement> {
   const holder = within(theHolder(canvasElement));
   await holder.findAllByText(GROCERIES);
   return holder.getByRole('table');
-}
-
-// Two animation frames: a render React scheduled at the time has painted.
-async function waitTwoFrames(): Promise<void> {
-  for (let frame = 0; frame < 2; frame += 1) {
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-  }
 }
 
 function headCellsOf(table: HTMLElement): HTMLElement[] {

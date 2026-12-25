@@ -21,6 +21,7 @@ import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHov
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
+import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { CategoryList } from './CategoryList.tsx';
 
@@ -323,15 +324,6 @@ async function expectTextAtRight(cell: HTMLElement): Promise<void> {
     box(cell).right - CELL_PADDING,
     1,
   );
-}
-
-// Two animation frames: a render React scheduled at the time has painted.
-async function waitTwoFrames(): Promise<void> {
-  for (let frame = 0; frame < 2; frame += 1) {
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-  }
 }
 
 // The form with this title, once the button pressed has opened it.

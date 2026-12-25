@@ -65,7 +65,7 @@ so no step needs a **Mutation run**.
 - [x] 08 choose options by element in account form
 - [x] 09 choose options by element in older stories
 - [x] 10 share the held answer in provider stories
-- [ ] 11 share the two frame wait in the stories
+- [x] 11 share the two frame wait in the stories
 - [ ] 12 share the resting colour check in stories
 - [ ] 13 share the check of text at the right
 - [ ] 14 put the app's providers in one component

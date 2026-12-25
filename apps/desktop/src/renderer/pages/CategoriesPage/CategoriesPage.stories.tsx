@@ -19,6 +19,7 @@ import {
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
+import { waitTwoFrames } from '../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { theme } from '../../tokens/index.ts';
 import { CategoriesPage } from './CategoriesPage.tsx';
 
@@ -155,15 +156,6 @@ async function findGrid(canvasElement: HTMLElement): Promise<{
     categories: { table: categories, card: categoriesCard },
     rules: { table: rules, card: rulesCard },
   };
-}
-
-// Two animation frames: a render React scheduled at the time has painted.
-async function waitTwoFrames(): Promise<void> {
-  for (let frame = 0; frame < 2; frame += 1) {
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-  }
 }
 
 // Sizes the window so the grid is this wide: the window first at the width,

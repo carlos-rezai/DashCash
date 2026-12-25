@@ -605,3 +605,21 @@ Decided by the human during the build, for `refactor-plan.md`:
   a new provider can't be missing there again. Reason: in ticket 33 RuleList
   began to need a `SnackbarsProvider`; the App had one, the hidden copy did not,
   and `NavigateToCategories` failed only in the full story run.
+
+## Implementation Results
+
+- **D1. normaliseMerchant composes its text, and a combining mark is part of a
+  word** (review of ticket 34). Q7, Q8, `prd.md` ("Domain") and `plan.md`
+  (Phase 29) name no composing, and Q8, the PRD and the plan take a word to be
+  letters and digits of any alphabet. The code composes (NFC) after lower case
+  and the digits and before the suffixes, and takes no suffix from beside a
+  combining mark. Composing is one more place where it departs from store.js.
+  Reason: bank data can spell an umlaut as a letter and a combining mark, and
+  both spellings are one text. Composing comes after lower case and the digits,
+  since each of these can leave a mark beside a letter it composes with ("J"
+  with U+030C composes only in lower case, "Mu24" with U+0308 and "ller" only
+  without its digits); composed earlier, normalising twice would change such a
+  text. A mark is part of a word, so "se" after a lower-cased "İ", which is "i"
+  and a mark, stays. Without that, and with the composing, "normalising twice
+  changes nothing" breaks: "kg" taken from between U+0307 and U+0323 leaves two
+  marks that the next call puts in the other order.

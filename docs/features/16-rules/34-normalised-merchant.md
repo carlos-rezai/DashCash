@@ -18,14 +18,18 @@ test: `normaliseMerchant(text: string): string`, in this order:
 
 1. lower case;
 2. without digits;
-3. without the legal suffixes `gmbh`, `ag`, `s.a.r.l.`, `se`, `e.k.`, `kg`, `inc`
-   and `pbc` as whole words, a word being letters and digits of any alphabet;
-4. runs of spaces as one, none at the ends.
+3. composed (NFC), so that a letter and a combining mark are the one letter
+   where Unicode has it;
+4. without the legal suffixes `gmbh`, `ag`, `s.a.r.l.`, `se`, `e.k.`, `kg`, `inc`
+   and `pbc` as whole words, a word being letters of any alphabet with their
+   combining marks (the digits are gone by then);
+5. runs of spaces as one, none at the ends.
 
 It takes a **Purpose** or a **Pattern** too. It departs from store.js's
-`normalise` in three places, on purpose (Q8): a suffix that ends in a full stop
-is removed, also at the end; an umlaut does not end a word; digits go before the
-suffixes, so that normalising twice changes nothing.
+`normalise` on purpose. By Q8, a suffix that ends in a full stop is removed, also
+at the end; an umlaut does not end a word; digits go before the suffixes, so that
+normalising twice changes nothing. And it composes, which store.js does not
+(design log, Implementation Results D1).
 
 **Read**: `normalise`, the merchants and the purposes in
 `docs/design/prototype/lib/store.js` (grep `normalise`, `merchant:`); follow
@@ -75,7 +79,7 @@ RED report lists the ones left.
 
 ## Notes
 
-What the function does where the ticket leaves a case open:
+What the function does in detail, where the steps above do not say it all:
 
 - **A letter straight after a dotted suffix**: the suffix is no whole word and
   stays: "e.K.Nord" gives "e.k.nord", "S.A.R.L.Nord" gives "s.a.r.l.nord".

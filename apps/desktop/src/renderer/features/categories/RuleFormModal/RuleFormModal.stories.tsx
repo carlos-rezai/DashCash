@@ -463,7 +463,10 @@ async function choose(
 ): Promise<void> {
   const select = await findSelect(dialog, label);
   await expect(optionsOf(select), `${option} offered`).toContain(option);
-  await userEvent.selectOptions(select, option);
+  await userEvent.selectOptions(
+    select,
+    within(select).getByRole('option', { name: option }),
+  );
   await expect(select, `${option} chosen`).toHaveDisplayValue(option);
 }
 

@@ -1,9 +1,11 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import type { Rule } from '@dashcash/contract';
+import type { Rule, RuleUpdate } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import styled from 'styled-components';
 import { FormField } from '../../../components/FormField/FormField.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -15,11 +17,21 @@ import {
   SAMPLE_CATEGORIES,
   SAMPLE_RULES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { takeElementAt } from '../../../test-support/takeElementAt/takeElementAt.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { useRules } from '../useRules/useRules.tsx';
 import { RuleFormModal } from './RuleFormModal.tsx';
@@ -149,6 +161,30 @@ const FIELDS_SWAPPED: Rule[] = [
 ];
 
 const TYPED_PATTERN = 'Invented Books';
+const BLANK_PATTERN = '   ';
+// Only its outer spaces are dropped: the two inside stay.
+const SPACED_PATTERN = '  Invented  Books ';
+const TRIMMED_PATTERN = 'Invented  Books';
+
+// The snackbar of a rejected save, and the key it is shown under.
+const SAVE_ERROR = "Couldn't save the rule";
+const SAVE_ERROR_KEY = 'rules-update';
+
+// The exact rule with all four values changed: what the form then shows, and
+// the request that stores it.
+const EDITED_VALUES = {
+  match: CONTAINS,
+  pattern: SPACED_PATTERN,
+  field: KLARNA_PURPOSE,
+  category: CASH,
+};
+const EDITED_UPDATE: RuleUpdate = {
+  id: EXACT_RULE.id,
+  match: 'contains',
+  pattern: TRIMMED_PATTERN,
+  field: 'klarnaPurpose',
+  categoryId: 'cash',
+};
 
 // What holds the form of the Story, and the form of a known rule beside it.
 const HOLDER = 'holder';
@@ -169,6 +205,12 @@ let bridge: FakeBridge | undefined;
 
 function channelsAsked(): string[] {
   return (bridge?.requests ?? []).map((request) => request.channel);
+}
+
+function updatesSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter(({ channel }) => channel === 'rules:update')
+    .map(({ request }) => request);
 }
 
 // What RuleList.dc.html draws the form from, for the comparison; never shown.
@@ -227,6 +269,17 @@ function References() {
     ],
     ['cancel', <Button variant="secondary" label={CANCEL} />],
     ['save-rule', <Button variant="primary" icon="check" label={SAVE_RULE} />],
+    [
+      'save-rule-disabled',
+      <Button variant="primary" icon="check" label={SAVE_RULE} disabled />,
+    ],
+    [
+      'save-error',
+      <SnackbarHost
+        items={[{ id: 'save-error', tone: 'error', title: SAVE_ERROR }]}
+        onDismiss={noop}
+      />,
+    ],
   ];
   return (
     <>
@@ -254,10 +307,13 @@ const Resting = styled.div`
 
 function renderInProvider(content: ReactNode) {
   return (
-    <CategoriesProvider>
-      <WhenReady>{content}</WhenReady>
-      <References />
-    </CategoriesProvider>
+    <SnackbarsProvider>
+      <CategoriesProvider>
+        <WhenReady>{content}</WhenReady>
+        <References />
+      </CategoriesProvider>
+      <Notifications />
+    </SnackbarsProvider>
   );
 }
 
@@ -429,11 +485,14 @@ async function chooseContains(dialog: HTMLElement): Promise<void> {
   await expect(radioOf(dialog, CONTAINS), 'the match chosen').toBeChecked();
 }
 
-async function typePattern(dialog: HTMLElement): Promise<void> {
+async function typePattern(
+  dialog: HTMLElement,
+  pattern = TYPED_PATTERN,
+): Promise<void> {
   const input = patternInputOf(dialog);
   await userEvent.clear(input);
-  await userEvent.type(input, TYPED_PATTERN);
-  await expect(input, 'the pattern typed').toHaveValue(TYPED_PATTERN);
+  await userEvent.type(input, pattern);
+  await expect(input, 'the pattern typed').toHaveValue(pattern);
 }
 
 // The Select the label names.
@@ -506,6 +565,71 @@ async function expectClosedOnce(
     'categories:list',
     'rules:list',
   ]);
+}
+
+// The four values the open form shows.
+async function expectValues(
+  dialog: HTMLElement,
+  values: typeof EDITED_VALUES,
+  when: string,
+): Promise<void> {
+  await expect(radioOf(dialog, values.match), `${when}: match`).toBeChecked();
+  await expect(patternInputOf(dialog), `${when}: pattern`).toHaveValue(
+    values.pattern,
+  );
+  await expect(
+    await findSelect(dialog, FIELD),
+    `${when}: field`,
+  ).toHaveDisplayValue(values.field);
+  await expect(
+    await findSelect(dialog, CATEGORY),
+    `${when}: category`,
+  ).toHaveDisplayValue(values.category);
+}
+
+// Changes all four values of the exact rule, from the top of the form to its
+// end.
+async function editAll(dialog: HTMLElement): Promise<void> {
+  await chooseContains(dialog);
+  await typePattern(dialog, SPACED_PATTERN);
+  await choose(dialog, FIELD, KLARNA_PURPOSE);
+  await choose(dialog, CATEGORY, CASH);
+}
+
+async function pressSave(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(buttonOf(dialog, SAVE_RULE));
+}
+
+// Waits until the request, the only one on its Channel, is sent. Strict, so a
+// further property fails too, also an undefined one.
+async function waitForUpdate(update: RuleUpdate): Promise<void> {
+  await waitFor(async () => {
+    await expect(updatesSent(), 'one rules:update').toStrictEqual([update]);
+  });
+}
+
+// One update, one call of onClose after it, no other write and no snackbar.
+async function expectSavedOnce(
+  canvasElement: HTMLElement,
+  onClose: RuleFormModalProps['onClose'],
+  update: RuleUpdate,
+): Promise<void> {
+  await waitForUpdate(update);
+  await waitFor(async () => {
+    await expect(onClose, 'onClose').toHaveBeenCalledTimes(1);
+  });
+  await expect(channelsAsked(), 'one update between the reads').toEqual([
+    'categories:list',
+    'rules:list',
+    'rules:update',
+    'rules:list',
+    'categories:list',
+  ]);
+  await expect(
+    readTexts(findNotifications(canvasElement)),
+    'no snackbar',
+  ).toEqual([]);
+  await expect(onClose, 'still only once').toHaveBeenCalledTimes(1);
 }
 
 // The Story's id renders nothing, while a known rule's form beside it, read
@@ -1060,5 +1184,242 @@ export const SwitchingRuleShowsItsPattern: Story = {
       patternInputOf(await findDialog(canvasElement)),
       'the pattern of the other rule',
     ).toHaveValue(OTHER_EXACT_RULE.pattern);
+  },
+};
+
+// Save rule is disabled while the pattern is empty or only spaces, and enabled
+// for a text.
+export const SaveNeedsAPattern: Story = {
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    const pattern = patternInputOf(dialog);
+    const save = buttonOf(dialog, SAVE_RULE);
+    await expect(save, 'the stored pattern').toBeEnabled();
+
+    await userEvent.clear(pattern);
+    await expect(save, 'no pattern').toBeDisabled();
+    await expectButton(canvasElement, dialog, SAVE_RULE, 'save-rule-disabled');
+
+    await typePattern(dialog, BLANK_PATTERN);
+    await expect(save, 'only spaces').toBeDisabled();
+
+    await typePattern(dialog);
+    await expect(save, 'a pattern').toBeEnabled();
+  },
+};
+
+// Save rule sends one rules:update with all four changed values, the pattern
+// without its outer spaces, then calls onClose once. The values are changed
+// from the first to the last, so a later choice that resets an earlier one
+// fails here, and the other way round in the next Story.
+export const Save: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await editAll(dialog);
+    await pressSave(dialog);
+    await expectSavedOnce(canvasElement, args.onClose, EDITED_UPDATE);
+  },
+};
+
+// The same with the values of another rule changed from the last to the first.
+export const SaveEditedInReverse: Story = {
+  args: { ruleId: KLARNA_RULE.id },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await choose(dialog, CATEGORY, CASH);
+    await choose(dialog, FIELD, PAYPAL_PURPOSE);
+    await typePattern(dialog, SPACED_PATTERN);
+    await userEvent.click(radioOf(dialog, EXACT));
+    await pressSave(dialog);
+    await expectSavedOnce(canvasElement, args.onClose, {
+      id: KLARNA_RULE.id,
+      match: 'exact',
+      pattern: TRIMMED_PATTERN,
+      field: 'paypalPurpose',
+      categoryId: 'cash',
+    });
+  },
+};
+
+// The Built-in rule saved unchanged sends its stored values, the fourth field
+// included.
+export const SaveBuiltInRuleUnchanged: Story = {
+  args: { ruleId: BUILT_IN_RULE.id },
+  play: async ({ args, canvasElement }) => {
+    await pressSave(await findDialog(canvasElement));
+    await expectSavedOnce(canvasElement, args.onClose, {
+      id: BUILT_IN_RULE.id,
+      match: 'contains',
+      pattern: 'Bargeld · Geldautomat · ATM',
+      field: 'merchantAndPurpose',
+      categoryId: 'cash',
+    });
+  },
+};
+
+// A rule made equal to another one, in its pattern and every other value, is
+// stored like any other.
+export const SaveAPatternOfAnotherRule: Story = {
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await typePattern(dialog, OTHER_EXACT_RULE.pattern);
+    await choose(dialog, CATEGORY, 'Pets');
+    await pressSave(dialog);
+    await expectSavedOnce(canvasElement, args.onClose, {
+      id: EXACT_RULE.id,
+      match: 'exact',
+      pattern: OTHER_EXACT_RULE.pattern,
+      field: 'merchant',
+      categoryId: 'pets',
+    });
+  },
+};
+
+// onClose waits for the answer: not called while the update is pending, and
+// called once it is stored.
+export const SaveClosesOnceStored: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await editAll(dialog);
+    await pressSave(dialog);
+    await waitForUpdate(EDITED_UPDATE);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    bridge?.release('rules:update');
+    await expectSavedOnce(canvasElement, args.onClose, EDITED_UPDATE);
+  },
+};
+
+// A second press while the update is pending sends no second request, neither
+// at once nor after the answer.
+export const SecondPressWhilePending: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await editAll(dialog);
+    await pressSave(dialog);
+    await waitForUpdate(EDITED_UPDATE);
+
+    await pressSave(dialog);
+    await expect(updatesSent(), 'no second request').toHaveLength(1);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    bridge?.release('rules:update');
+    await expectSavedOnce(canvasElement, args.onClose, EDITED_UPDATE);
+  },
+};
+
+// Nothing on screen, the snackbars included, changes while the update is
+// pending, neither after the first press nor after a second one.
+export const UnchangedWhilePending: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:update'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await editAll(dialog);
+    const before = canvasElement.cloneNode(true);
+
+    for (const press of ['first press', 'second press']) {
+      await pressSave(dialog);
+      await waitFor(async () => {
+        await expect(updatesSent().length, 'an update sent').toBeGreaterThan(0);
+      });
+      await expect(
+        canvasElement.isEqualNode(before),
+        `${press}: nothing on screen changed`,
+      ).toBe(true);
+      await expectValues(dialog, EDITED_VALUES, press);
+    }
+  },
+};
+
+// A rejected update keeps the form open as entered, the outer spaces of the
+// pattern included, and shows the error snackbar in the Notifications region:
+// tone error, "Couldn't save the rule" and the close button only.
+export const RejectedSave: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await editAll(dialog);
+    await pressSave(dialog);
+
+    await waitForSnackbars(canvasElement, [SAVE_ERROR]);
+    await expect(
+      findNotifications(canvasElement).isEqualNode(
+        findReference(canvasElement, 'save-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await waitForUpdate(EDITED_UPDATE);
+    await expect(await findDialog(canvasElement), 'the same form').toBe(dialog);
+    await expectValues(dialog, EDITED_VALUES, 'as entered');
+    await expect(buttonOf(dialog, SAVE_RULE), 'a retry').toBeEnabled();
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+  },
+};
+
+// A rejected update, then a successful one: the error takes the place of an
+// earlier one under its key, the success removes it, and the other snackbars
+// shown beside it stay.
+export const SaveAfterRejectedSave: Story = {
+  render: (args) =>
+    renderInProvider(
+      <>
+        <OtherSnackbars earlierKey={SAVE_ERROR_KEY} />
+        <RuleFormModal {...args} />
+      </>,
+    ),
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:update'],
+    });
+  },
+  play: async ({ args, canvasElement }) => {
+    const dialog = await findDialog(canvasElement);
+    await clickOpener(canvasElement, SHOW_OTHERS);
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    await editAll(dialog);
+    await pressSave(dialog);
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      SAVE_ERROR,
+    ]);
+    await expect(args.onClose, 'still open').not.toHaveBeenCalled();
+
+    // The next update succeeds.
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
+    await pressSave(dialog);
+
+    await waitForUpdate(EDITED_UPDATE);
+    await waitFor(async () => {
+      await expect(args.onClose, 'onClose').toHaveBeenCalledTimes(1);
+    });
+    await waitForSnackbars(canvasElement, [OTHER_TITLE, OTHER_KEYED_TITLE]);
   },
 };

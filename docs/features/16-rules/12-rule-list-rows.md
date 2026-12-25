@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleList, the card and its rows
 
@@ -73,18 +73,18 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the 13 samples in order under "13 rules · one list", with the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the 13 samples in order under "13 rules · one list", with the
       line, the five column names and, per row, every text, tag tone and swatch
       colour; one rule under "1 rule · one list"; none, "0 rules · one list"
       above the head alone; hits of 1.234; a rule whose category the list does
       not hold.
-- [ ] The 90 px Match column, the 8 px between swatch and name and the hits' right
+- [x] The 90 px Match column, the 8 px between swatch and name and the hits' right
       edge are checked by position; the row's tint by its `:hover` rule.
-- [ ] RuleList takes no props; every value comes from the **Theme**; every style
+- [x] RuleList takes no props; every value comes from the **Theme**; every style
       rule has a **Story** that fails without it; the **Accessibility check**
       passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -94,3 +94,13 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 69, 70
+
+## Notes
+
+Prototype rules of `RuleList.dc.html` left out because they change nothing
+visible:
+
+- `font-size: 14px` on the table: the base table style already sets it.
+- The box around the pattern (`display: flex`, `align-items: center`,
+  `gap: 6px`, `flex-wrap: wrap`): with the pattern alone in it, nothing moves.
+  It holds the **Built-in rule**'s Tag, so it comes with ticket 13.

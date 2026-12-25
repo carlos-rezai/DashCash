@@ -388,6 +388,8 @@ export const theme = {
     // a row's tags
     categoryListSwatchGap: '10px',
     categoryListTagGap: '4px',
+    // RuleList.dc.html: the gap between a swatch and its name
+    ruleListSwatchGap: '8px',
     // CategoryList.dc.html: the gap between a table row's icon buttons
     tableActionsGap: '2px',
     // CategoryList.dc.html: the gap between the Colour picker's buttons
@@ -477,6 +479,8 @@ export const theme = {
     colourPickerButton: '30px',
     colourPickerSquare: '16px',
     colourPickerCrossHalfLine: '0.75px',
+    // RuleList.dc.html: the width of the Match column
+    ruleListMatchWidth: '90px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

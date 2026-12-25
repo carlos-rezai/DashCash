@@ -1,0 +1,31 @@
+import { styled } from 'styled-components';
+import { Cell, CountCell, HeadCell } from '../../../styles/table/table.ts';
+
+// The line above the table.
+export const Line = styled.span`
+  font-size: ${({ theme }) => theme.fontSize.sm};
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+export const MatchHeadCell = styled(HeadCell)`
+  width: ${({ theme }) => theme.size.ruleListMatchWidth};
+`;
+
+export const PatternCell = styled(Cell)`
+  font-variant-numeric: tabular-nums;
+`;
+
+export const FieldCell = styled(Cell)`
+  color: ${({ theme }) => theme.color.textMuted};
+`;
+
+// The swatch before the name.
+export const CategoryName = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.ruleListSwatchGap};
+`;
+
+export const HitsCell = styled(CountCell)`
+  color: ${({ theme }) => theme.color.textMuted};
+`;

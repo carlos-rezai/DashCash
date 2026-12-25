@@ -388,8 +388,10 @@ export const theme = {
     // a row's tags
     categoryListSwatchGap: '10px',
     categoryListTagGap: '4px',
-    // RuleList.dc.html: the gap between a swatch and its name
+    // RuleList.dc.html: the gap between a swatch and its name, and between a
+    // pattern and its Built-in tag
     ruleListSwatchGap: '8px',
+    ruleListTagGap: '6px',
     // CategoryList.dc.html: the gap between a table row's icon buttons
     tableActionsGap: '2px',
     // CategoryList.dc.html: the gap between the Colour picker's buttons

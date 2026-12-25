@@ -15,6 +15,15 @@ export const PatternCell = styled(Cell)`
   font-variant-numeric: tabular-nums;
 `;
 
+// The Built-in rule's pattern and its tag, which wraps below when both do not
+// fit.
+export const PatternLine = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.space.ruleListTagGap};
+  flex-wrap: wrap;
+`;
+
 export const FieldCell = styled(Cell)`
   color: ${({ theme }) => theme.color.textMuted};
 `;

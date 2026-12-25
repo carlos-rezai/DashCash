@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleList, the row's buttons and the built-in rule
 
@@ -59,16 +59,16 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the two buttons of an ordinary row, enabled, with their icons
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the two buttons of an ordinary row, enabled, with their icons
       and titles; the built-in row's Tag, its disabled button with its title and
       its enabled *Edit rule*; no other row with the Tag.
-- [ ] Checked by position: the 72 px column, the buttons at the right edge of
+- [x] Checked by position: the 72 px column, the buttons at the right edge of
       their cell and 2 px apart, the Tag 6 px after the pattern, and the Tag below
       a long pattern in a narrow card.
-- [ ] Every style rule has a **Story** that fails without it; the **Accessibility
+- [x] Every style rule has a **Story** that fails without it; the **Accessibility
       check** passes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -77,3 +77,27 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 38, 39, 69, 70
+
+## Notes
+
+One new **Theme** token, `space.ruleListTagGap` (6 px). The column and the row
+of buttons are the shared `ActionsHeadCell` and `Actions`.
+
+Each style rule, removed alone, fails these **Stories**:
+
+| Rule | Fails |
+| --- | --- |
+| pattern row `display: flex` | `BuiltInRule`, `BuiltInRuleInANarrowCard` |
+| pattern row `align-items: center` | none |
+| pattern row `gap` | `BuiltInRule`, `BuiltInRuleInANarrowCard` |
+| pattern row `flex-wrap: wrap` | `BuiltInRuleInANarrowCard` |
+| pattern `font-variant-numeric: tabular-nums` | `BuiltInFigures`, `LargeHits` |
+| `ActionsHeadCell` (a plain `td` instead) | `TableStyles`, `Columns` |
+| `Actions` (a plain `div` instead) | `Columns` |
+
+`align-items: center` moves the pattern's text by only about 0.15 px. It stays
+because this ticket names the centring (`CLAUDE.md`, Design).
+
+Left out of the prototype: the `div` around the pattern, and its `span`, on a
+row without the Tag. The pattern alone looks the same without them, so only the
+**Built-in rule** has them.

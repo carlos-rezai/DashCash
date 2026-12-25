@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { isCategoryMerge } from '@dashcash/contract';
 import { runInTransaction } from '../runInTransaction/runInTransaction.ts';
 
-// Deletes the category the id names, as a Category merge: throws, writing
+// Deletes the category the id names, as a Category merge, and gives its rules,
+// a Built-in rule included, to the Replacement category: throws, writing
 // nothing, unless the request passes isCategoryMerge, and then when the id
 // names the Built-in category, whatever the replacement. An unknown id on
 // either side changes nothing and succeeds.
@@ -22,6 +23,12 @@ export function mergeCategory(db: DatabaseSync, request: unknown): void {
     ) {
       return;
     }
+    // The rules move first: the Database refuses to delete a category that
+    // a rule still names.
+    db.prepare('UPDATE rules SET category_id = ? WHERE category_id = ?').run(
+      request.replacementId,
+      request.id,
+    );
     db.prepare('DELETE FROM categories WHERE id = ?').run(request.id);
   });
 }

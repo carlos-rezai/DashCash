@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A merge moves the rules
 
@@ -40,14 +40,30 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] `mergeCategory`: several rules moved, their ids, values and order kept, the
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] `mergeCategory`: several rules moved, their ids, values and order kept, the
       category gone; the replacement's own rules and every other category's
       untouched; a **Built-in rule** moved and still built in.
-- [ ] A merge of the **Built-in category**, one that fails the guard, and one with
+- [x] A merge of the **Built-in category**, one that fails the guard, and one with
       an unknown id on either side each move no rule.
-- [ ] The existing tests of `mergeCategory` are unchanged and green.
-- [ ] `npm run verify:full` is green.
+- [x] The existing tests of `mergeCategory` are unchanged and green.
+- [x] `npm run verify:full` is green.
+
+## Notes
+
+- No test covers that the rules move "in the same transaction" as the delete.
+  The code does both inside the one `runInTransaction` of `mergeCategory`.
+- Wrong versions, each tried once, with the tests of `mergeCategory with rules`
+  that fail on it:
+  - Every rule moved whatever its category: "moves every rule of the category,
+    unchanged and in order, and deletes the category", "keeps the replacement's
+    own rules and every other category's, between the moved ones" and "moves a
+    Built-in rule, which stays built in".
+  - The Built-in rule left out: "moves a Built-in rule, which stays built in".
+  - The rules deleted instead of moved: the same three as for every rule moved.
+  - The move before the id checks: "moves no rule for an unknown id, not even
+    one stored on that id" and "moves no rule for an unknown replacement, and
+    succeeds".
 
 ## Blocked by
 

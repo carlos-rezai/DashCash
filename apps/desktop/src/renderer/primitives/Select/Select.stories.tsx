@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { chooseOption } from '../../test-support/chooseOption/chooseOption.ts';
 import { copyContents } from '../../test-support/copyContents/copyContents.ts';
 import { findReference } from '../../test-support/findReference/findReference.ts';
 import { readComputedColour } from '../../test-support/readComputedColour/readComputedColour.ts';
@@ -533,7 +534,7 @@ export const Choosing: Story = {
   play: async ({ args, canvasElement }) => {
     const select = theSelect(canvasElement, 'Category');
 
-    await userEvent.selectOptions(select, 'Transport');
+    await chooseOption(select, 'Transport');
     await expect(args.onChange).toHaveBeenCalledTimes(1);
     await expect(args.onChange).toHaveBeenCalledWith('transport');
     await expect(select.value).toBe('transport');

@@ -10,6 +10,7 @@ import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -522,10 +523,7 @@ async function choose(
 ): Promise<void> {
   const select = await findSelect(dialog, label);
   await expect(optionsOf(select), `${option} offered`).toContain(option);
-  await userEvent.selectOptions(
-    select,
-    within(select).getByRole('option', { name: option }),
-  );
+  await chooseOption(select, option);
   await expect(select, `${option} chosen`).toHaveDisplayValue(option);
 }
 

@@ -8,6 +8,9 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
+import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
+import { expectTextAtRight } from '../../../test-support/expectTextAtRight/expectTextAtRight.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -17,9 +20,11 @@ import { findReference } from '../../../test-support/findReference/findReference
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
+import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { CategoryList } from './CategoryList.tsx';
 
@@ -290,49 +295,6 @@ function middleY(rect: DOMRect): number {
   return (rect.top + rect.bottom) / 2;
 }
 
-// Where an element's text stands, apart from the element's own box.
-function textBox(element: Element): DOMRect {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return range.getBoundingClientRect();
-}
-
-// The colour of the element that holds this text, held at rest.
-async function expectRestingColour(
-  cell: HTMLElement,
-  text: string,
-  colour: string,
-): Promise<void> {
-  const element = within(cell).getByText(text);
-  await expect(element.matches(':hover'), `${text} hovered`).toBe(false);
-  await expect(getComputedStyle(element).color, `${text} colour`).toBe(
-    readComputedColour(colour),
-  );
-}
-
-// The cell's text ends at its right padding, with room on its left.
-async function expectTextAtRight(cell: HTMLElement): Promise<void> {
-  const name = cell.textContent;
-  const text = textBox(cell);
-  await expect(
-    text.left - box(cell).left,
-    `${name}: room beside the text`,
-  ).toBeGreaterThan(CELL_PADDING + 10);
-  await expect(text.right, `${name} at the right`).toBeCloseTo(
-    box(cell).right - CELL_PADDING,
-    1,
-  );
-}
-
-// Two animation frames: a render React scheduled at the time has painted.
-async function waitTwoFrames(): Promise<void> {
-  for (let frame = 0; frame < 2; frame += 1) {
-    await new Promise((resolve) => {
-      requestAnimationFrame(resolve);
-    });
-  }
-}
-
 // The form with this title, once the button pressed has opened it.
 async function findForm(
   canvasElement: HTMLElement,
@@ -391,10 +353,7 @@ async function mergeInto(
   replacement: string,
 ): Promise<void> {
   const dialog = await openMerge(canvasElement, name);
-  await userEvent.selectOptions(
-    within(dialog).getByLabelText(REPLACEMENT),
-    replacement,
-  );
+  await chooseOption(within(dialog).getByLabelText(REPLACEMENT), replacement);
   await userEvent.click(
     within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
   );
@@ -835,7 +794,7 @@ export const CardAndButton: Story = {
       'the secondary sm Button with the plus',
     ).toBe(true);
 
-    await expect(textBox(line).left, 'the line at the left').toBeCloseTo(
+    await expect(readTextBox(line).left, 'the line at the left').toBeCloseTo(
       box(card).left + CARD_INSET,
       1,
     );
@@ -942,8 +901,8 @@ export const Columns: Story = {
     ) {
       throw new Error('fewer than five columns');
     }
-    await expectTextAtRight(transactionsHead);
-    await expectTextAtRight(rulesHead);
+    await expectTextAtRight(transactionsHead, CELL_PADDING);
+    await expectTextAtRight(rulesHead, CELL_PADDING);
     await expect(box(actionsHead).width, 'the actions column').toBeCloseTo(
       ACTIONS_WIDTH,
       1,
@@ -952,7 +911,7 @@ export const Columns: Story = {
     for (const row of rowsOf(table)) {
       const name = row.name.textContent;
       const swatchBox = box(swatchOf(row.name));
-      const nameBox = textBox(within(row.name).getByText(name));
+      const nameBox = readTextBox(within(row.name).getByText(name));
       await expect(swatchBox.left, `${name}: swatch at the left`).toBeCloseTo(
         box(row.name).left + CELL_PADDING,
         1,
@@ -973,8 +932,8 @@ export const Columns: Story = {
         `${name}: kind at the left`,
       ).toBeCloseTo(box(row.kind).left + CELL_PADDING, 1);
 
-      await expectTextAtRight(row.transactions);
-      await expectTextAtRight(row.rules);
+      await expectTextAtRight(row.transactions, CELL_PADDING);
+      await expectTextAtRight(row.rules, CELL_PADDING);
 
       const [rename, merge] = within(row.actions).getAllByRole('button');
       if (rename === undefined || merge === undefined) {
@@ -1078,9 +1037,9 @@ export const LargeCounts: Story = {
     }
     for (const column of ['transactions', 'rules'] as const) {
       await expect(
-        textBox(ones[column]).width,
+        readTextBox(ones[column]).width,
         `${column}: tabular figures`,
-      ).toBeCloseTo(textBox(eights[column]).width, 1);
+      ).toBeCloseTo(readTextBox(eights[column]).width, 1);
     }
   },
 };
@@ -1399,10 +1358,7 @@ export const CancellingMerge: Story = {
     const before = table.cloneNode(true);
 
     const dialog = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(dialog).getByLabelText(REPLACEMENT),
-      GROCERIES,
-    );
+    await chooseOption(within(dialog).getByLabelText(REPLACEMENT), GROCERIES);
     await userEvent.click(within(dialog).getByRole('button', { name: CANCEL }));
 
     await expectNoForm(canvasElement);
@@ -1509,10 +1465,7 @@ export const MergingKeepsRename: Story = {
     await userEvent.clear(name);
     await userEvent.type(name, NEW_NAME);
     const merge = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(merge).getByLabelText(REPLACEMENT),
-      GROCERIES,
-    );
+    await chooseOption(within(merge).getByLabelText(REPLACEMENT), GROCERIES);
     await userEvent.click(
       within(merge).getByRole('button', { name: DELETE_AND_MERGE }),
     );
@@ -1535,7 +1488,7 @@ export const SavingKeepsMerge: Story = {
 
     const merge = await openMerge(canvasElement, PETS);
     const replacement = within(merge).getByLabelText(REPLACEMENT);
-    await userEvent.selectOptions(replacement, GROCERIES);
+    await chooseOption(replacement, GROCERIES);
     const rename = await openRename(canvasElement, RENT);
     const name = within(rename).getByLabelText(NAME_LABEL);
     await userEvent.clear(name);
@@ -1616,10 +1569,7 @@ export const LateMergeKeepsTheNextMerge: Story = {
     await findTable(canvasElement);
     release(canvasElement);
     const dialog = await openMerge(canvasElement, PETS);
-    await userEvent.selectOptions(
-      within(dialog).getByLabelText(REPLACEMENT),
-      CASH,
-    );
+    await chooseOption(within(dialog).getByLabelText(REPLACEMENT), CASH);
     await userEvent.click(
       within(dialog).getByRole('button', { name: DELETE_AND_MERGE }),
     );
@@ -1627,7 +1577,7 @@ export const LateMergeKeepsTheNextMerge: Story = {
 
     const next = await openMerge(canvasElement, RENT);
     const replacement = within(next).getByLabelText(REPLACEMENT);
-    await userEvent.selectOptions(replacement, GROCERIES);
+    await chooseOption(replacement, GROCERIES);
     await finishWrite('categories:merge');
 
     await expect(next, 'the next dialog still open').toBeInTheDocument();

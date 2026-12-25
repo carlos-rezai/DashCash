@@ -1,13 +1,14 @@
-import type { ComponentProps, ReactNode } from 'react';
+import {
+  useEffect,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { PageId, Route, UserSettings } from '@dashcash/contract';
 import { LoadingOverlay } from '../../components/LoadingOverlay/LoadingOverlay.tsx';
 import { SnackbarHost } from '../../components/SnackbarHost/SnackbarHost.tsx';
-import { AccountsProvider } from '../../features/accounts/index.ts';
-import { CategoriesProvider } from '../../features/categories/index.ts';
-import { SnackbarsProvider } from '../../hooks/useSnackbars/useSnackbars.tsx';
-import { TodayProvider } from '../../hooks/useToday/useToday.ts';
 import { Sidebar } from '../../layouts/Sidebar/Sidebar.tsx';
 import { AccountsPage } from '../../pages/AccountsPage/AccountsPage.tsx';
 import { CategoriesPage } from '../../pages/CategoriesPage/CategoriesPage.tsx';
@@ -31,6 +32,7 @@ import {
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { readTexts } from '../../test-support/readTexts/readTexts.ts';
+import { AppProviders } from '../AppProviders/AppProviders.tsx';
 import { App } from './App.tsx';
 
 // Today in Stories: 26 Oct 2026 at local midnight.
@@ -151,21 +153,24 @@ function appInfoRequests(): { channel: string; request: unknown }[] {
   return requestsOn('app:info');
 }
 
-// The Accounts Page reads its accounts from a provider and the Categories
-// Page its categories, inside a provider for the Snackbars it shows; the other
-// Pages need none, and their references ask the Bridge for nothing.
-function withPageProviders(page: PageId, content: ReactNode): ReactNode {
-  if (page === 'accounts') {
-    return <AccountsProvider>{content}</AccountsProvider>;
-  }
-  if (page === 'categories') {
-    return (
-      <SnackbarsProvider>
-        <CategoriesProvider>{content}</CategoriesProvider>
-      </SnackbarsProvider>
-    );
-  }
-  return content;
+// Mounts the reference Page of the running story.
+let showReferencePage: () => void = () => {
+  // Replaced once the story's ReferencePage has mounted.
+};
+
+// The Page as it should look, inside the App's own providers. They read through
+// the Bridge at mount, and stories count the App's own requests exactly, so it
+// renders nothing until expectShows asks for it.
+function ReferencePage({ page }: { page: PageId }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    showReferencePage = () => {
+      setShown(true);
+    };
+  }, []);
+  return shown ? (
+    <AppProviders today={TODAY}>{PAGES[page]}</AppProviders>
+  ) : null;
 }
 
 // The App on TODAY and beside it, never shown, what it should show on this
@@ -187,9 +192,7 @@ function renderApp(page: PageId, version: string | undefined) {
         />
       </div>
       <div hidden data-testid="reference-page">
-        <TodayProvider today={TODAY}>
-          {withPageProviders(page, PAGES[page])}
-        </TodayProvider>
+        <ReferencePage page={page} />
       </div>
       <div hidden data-testid="reference-splash">
         <LoadingOverlay open variant="splash" />
@@ -292,12 +295,16 @@ async function expectShows(
     'one Page heading',
   ).toEqual([title]);
   const reference = within(canvasElement).getByTestId('reference-page');
+  showReferencePage();
   // The Page sits in the one content column AppShell puts in the main column.
   const column = main.firstElementChild;
-  await expect(
-    column !== null && holdsInRow(column, reference),
-    `the ${title} Page in the main column`,
-  ).toBe(true);
+  // The reference has its own reads to wait for.
+  await waitFor(async () => {
+    await expect(
+      column !== null && holdsInRow(column, reference),
+      `the ${title} Page in the main column`,
+    ).toBe(true);
+  });
 
   const nav = theNav(canvasElement);
   await expect(theLink(canvasElement, page), 'the link marked').toHaveAttribute(

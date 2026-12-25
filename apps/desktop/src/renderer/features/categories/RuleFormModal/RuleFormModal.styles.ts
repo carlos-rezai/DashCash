@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import { styled } from 'styled-components';
 
 // Field and Category, side by side in two equal columns.
 export const Grid = styled.div`

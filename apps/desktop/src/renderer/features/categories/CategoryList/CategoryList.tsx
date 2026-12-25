@@ -13,6 +13,7 @@ import {
   Cell,
   CountCell,
   HeadCell,
+  MutedCountCell,
   Table,
 } from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
@@ -20,7 +21,7 @@ import { formatCount } from '../../../utils/formatCount/formatCount.ts';
 import { CategoryFormModal } from '../CategoryFormModal/CategoryFormModal.tsx';
 import { CategoryMergeModal } from '../CategoryMergeModal/CategoryMergeModal.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
-import { Bar, Line, Name, RuleCountCell, Tags } from './CategoryList.styles.ts';
+import { Bar, Line, Name, Tags } from './CategoryList.styles.ts';
 
 // The categories in list order in a table inside a Card. Nothing while they
 // load; the read error alone when they cannot be read.
@@ -98,7 +99,9 @@ export function CategoryList() {
                   </Tags>
                 </Cell>
                 <CountCell>{formatCount(category.transactionCount)}</CountCell>
-                <RuleCountCell>{formatCount(category.ruleCount)}</RuleCountCell>
+                <MutedCountCell>
+                  {formatCount(category.ruleCount)}
+                </MutedCountCell>
                 <Cell>
                   <Actions>
                     <Button

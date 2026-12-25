@@ -14,6 +14,7 @@ import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
@@ -858,7 +859,7 @@ export const Mortgage: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Mortgage');
+    await chooseOption(selectOf(dialog, TYPE), 'Mortgage');
 
     await expect(selectOf(dialog, TYPE).value, 'type').toBe('mortgage');
     await expectField(canvasElement, dialog, TYPE, 'type-mortgage');
@@ -886,7 +887,7 @@ export const CreditCard: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Credit card');
+    await chooseOption(selectOf(dialog, TYPE), 'Credit card');
 
     await expect(selectOf(dialog, TYPE).value, 'type').toBe('card');
     await expectField(canvasElement, dialog, TYPE, 'type-card');
@@ -911,10 +912,7 @@ export const CreditCard: Story = {
     await expectField(canvasElement, dialog, SETTLED_FROM, 'settled-two');
     await expect(within(dialog).getByText(SETTLED_HINT)).toBeVisible();
 
-    await userEvent.selectOptions(
-      selectOf(dialog, SETTLED_FROM),
-      'Postbank Giro',
-    );
+    await chooseOption(selectOf(dialog, SETTLED_FROM), 'Postbank Giro');
     await expect(
       selectOf(dialog, SETTLED_FROM).value,
       'the account chosen to settle from',
@@ -944,7 +942,7 @@ export const CreditCardWithNothingToSettleFrom: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Credit card');
+    await chooseOption(selectOf(dialog, TYPE), 'Credit card');
 
     const settled = selectOf(dialog, SETTLED_FROM);
     await expect(optionsOf(settled), 'no option').toEqual([]);
@@ -1125,7 +1123,7 @@ export const EditLiveSubtitle: Story = {
     const dialog = await findDialog(canvasElement, EDIT_TITLE);
     await expect(within(dialog).getByText(SPENDING_SUBTITLE)).toBeVisible();
 
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Mortgage');
+    await chooseOption(selectOf(dialog, TYPE), 'Mortgage');
     await expect(
       within(dialog).getByText(MORTGAGE_SUBTITLE),
       'the mortgage subtitle',
@@ -1142,7 +1140,7 @@ export const EditLiveSubtitle: Story = {
     );
     await expectField(canvasElement, dialog, GOAL_REDUCE, 'goal-reduce');
 
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
     await expect(
       within(dialog).getByText(SAVINGS_SUBTITLE),
       'the savings subtitle',
@@ -1291,7 +1289,7 @@ export const EditReopeningRefills: Story = {
     await userEvent.type(inputOf(dialog, NAME), TYPED_NAME);
     await userEvent.clear(inputOf(dialog, BALANCE_TODAY));
     await userEvent.type(inputOf(dialog, BALANCE_TODAY), TYPED_BALANCE);
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
 
     await userEvent.click(theButton(dialog, CANCEL));
     await expect(
@@ -1370,7 +1368,7 @@ export const ReopeningResets: Story = {
     await userEvent.type(inputOf(dialog, NAME), TYPED_NAME);
     await userEvent.type(inputOf(dialog, BALANCE_TODAY), TYPED_BALANCE);
     await userEvent.type(inputOf(dialog, GOAL_GROW), TYPED_GOAL);
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
     await expectValues(dialog, {
       name: TYPED_NAME,
       type: 'savings',
@@ -1491,7 +1489,7 @@ export const SaveUnparseableGoal: Story = {
 
 // The credit card a user enters in the stories that save one.
 async function enterCard(dialog: HTMLElement): Promise<void> {
-  await userEvent.selectOptions(selectOf(dialog, TYPE), 'Credit card');
+  await chooseOption(selectOf(dialog, TYPE), 'Credit card');
   await enter(dialog, {
     name: CARD_NAME,
     balance: CARD_BALANCE,
@@ -1520,10 +1518,7 @@ export const SaveCreditCard: Story = {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
     await enterCard(dialog);
-    await userEvent.selectOptions(
-      selectOf(dialog, SETTLED_FROM),
-      'Postbank Giro',
-    );
+    await chooseOption(selectOf(dialog, SETTLED_FROM), 'Postbank Giro');
     await userEvent.click(theButton(dialog, CREATE));
 
     await waitFor(async () => {
@@ -1590,11 +1585,8 @@ export const SaveOtherTypeAfterCard: Story = {
     const dialog = await findDialog(canvasElement);
     await waitForTheAccounts();
     await enterCard(dialog);
-    await userEvent.selectOptions(
-      selectOf(dialog, SETTLED_FROM),
-      'Postbank Giro',
-    );
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, SETTLED_FROM), 'Postbank Giro');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
     await userEvent.click(theButton(dialog, CREATE));
 
     await waitFor(async () => {
@@ -1623,7 +1615,7 @@ export const RejectedSave: Story = {
       readTexts(findNotifications(canvasElement)),
       'no snackbar yet',
     ).toEqual([]);
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
     await enterAndCreate(dialog);
 
     await waitForSnackbars(canvasElement, [CREATE_ERROR]);
@@ -1894,7 +1886,7 @@ export const EditRejectedSave: Story = {
       readTexts(findNotifications(canvasElement)),
       'no snackbar yet',
     ).toEqual([]);
-    await userEvent.selectOptions(selectOf(dialog, TYPE), 'Savings');
+    await chooseOption(selectOf(dialog, TYPE), 'Savings');
     await editSparkasse(dialog);
     await userEvent.click(theButton(dialog, SAVE_CHANGES));
 
@@ -2259,7 +2251,7 @@ export const KeepAccountRestoresTheForm: Story = {
   render: renderWhenReady,
   play: async ({ args, canvasElement }) => {
     const form = await findDialog(canvasElement, EDIT_TITLE);
-    await userEvent.selectOptions(selectOf(form, TYPE), 'Savings');
+    await chooseOption(selectOf(form, TYPE), 'Savings');
     await editSparkasse(form);
     await userEvent.click(theButton(form, DELETE));
 

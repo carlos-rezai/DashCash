@@ -7,6 +7,7 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import {
   installFakeAccounts,
@@ -100,7 +101,7 @@ const BALANCE_LABEL = 'Balance today';
 // The account the user creates: invented, with the Fake bridge's first id.
 const CREATED_ID = 'a101';
 const CREATED_NAME = 'Invented Tagesgeld';
-const CREATED_TYPE = 'savings';
+const CREATED_TYPE = 'Savings';
 const CREATED_BALANCE = '1.529,60';
 
 // AccountFormModal.dc.html: the edit form's title, its primary and the Goal's
@@ -848,10 +849,7 @@ export const CreatingAnAccount: Story = {
     await userEvent.click(tile);
     const form = await findForm(canvasElement);
     await userEvent.type(within(form).getByLabelText(NAME_LABEL), CREATED_NAME);
-    await userEvent.selectOptions(
-      within(form).getByLabelText(TYPE_LABEL),
-      CREATED_TYPE,
-    );
+    await chooseOption(within(form).getByLabelText(TYPE_LABEL), CREATED_TYPE);
     await userEvent.type(
       within(form).getByLabelText(BALANCE_LABEL),
       CREATED_BALANCE,

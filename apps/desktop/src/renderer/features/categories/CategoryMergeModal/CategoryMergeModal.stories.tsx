@@ -8,6 +8,7 @@ import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx'
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Select } from '../../../primitives/Select/Select.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { cloneWithoutLinks } from '../../../test-support/cloneWithoutLinks/cloneWithoutLinks.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -657,7 +658,7 @@ export const DeleteNeedsAReplacement: Story = {
       'delete-enabled',
     );
 
-    await userEvent.selectOptions(selectOf(dialog), PLACEHOLDER);
+    await chooseOption(selectOf(dialog), PLACEHOLDER);
     await expect(selectOf(dialog).value, 'the placeholder picked').toBe('');
     await expect(merge, 'none picked again').toBeDisabled();
     await expectField(canvasElement, dialog, 'none-picked');

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The fake answers a rule's update
 

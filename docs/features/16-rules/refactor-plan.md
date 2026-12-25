@@ -69,7 +69,7 @@ so no step needs a **Mutation run**.
 - [x] 12 share the resting colour check in stories
 - [x] 13 share the check of text at the right
 - [x] 14 put the app's providers in one component
-- [ ] 15 give the page copies the app's providers
+- [x] 15 give the page copies the app's providers
 
 ### What each step does
 

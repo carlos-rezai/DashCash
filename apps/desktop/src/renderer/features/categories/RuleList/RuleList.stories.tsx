@@ -2011,6 +2011,38 @@ export const ChangingTheCategoryOfARule: Story = {
   },
 };
 
+// While a save is pending the list shows the rule as it was: every row, the
+// title and the counts of CategoryList. The row changes once the save is stored.
+export const ListUnchangedWhileSaving: Story = {
+  render: renderEditable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:update'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+
+    const form = await openEdit(canvasElement, DB_VERTRIEB);
+    await fillEdited(form);
+    await press(form, SAVE_RULE);
+    await waitFor(async () => {
+      await expect(countRequests('rules:update'), 'the save sent').toBe(1);
+    });
+    await waitTwoFrames();
+    await expectUnchanged(canvasElement, before, 'while the save is pending');
+
+    bridge?.release('rules:update');
+    await expectNoForm(canvasElement);
+    await expectEditedInPlace(
+      await findTable(canvasElement),
+      before.rows,
+      placeOf(DB_VERTRIEB),
+    );
+  },
+};
+
 // Cancel closes the form and stores nothing: the table and the title are as
 // they were, though every field was changed.
 export const CancellingTheForm: Story = {

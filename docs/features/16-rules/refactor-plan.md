@@ -59,7 +59,7 @@ so no step needs a **Mutation run**.
 - [x] 02 share the rule row lookup in e2e tests
 - [x] 03 share the muted count cell of both lists
 - [x] 04 drop the old token names from table stories
-- [ ] 05 check the list stays unchanged during a save
+- [x] 05 check the list stays unchanged during a save
 - [ ] 06 share the choice of an option in stories
 - [ ] 07 choose options by element in category stories
 - [ ] 08 choose options by element in account form

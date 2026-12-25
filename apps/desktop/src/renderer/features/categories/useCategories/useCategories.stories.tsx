@@ -3,15 +3,17 @@ import type {
   CategoryDraft,
   CategoryMerge,
   CategoryUpdate,
+  Rule,
 } from '@dashcash/contract';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   installFakeBridge,
   type FakeBridge,
 } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { installFakeCategories } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { useRules } from '../useRules/useRules.tsx';
 import { CategoriesProvider, useCategories } from './useCategories.tsx';
 
 // The proof of the categories provider: a small consumer inside the provider
@@ -185,13 +187,121 @@ function renderWithWriter(write: Write) {
   };
 }
 
+// Two invented rules: MERGE moves the first to its replacement and leaves the
+// second.
+const RULES: Rule[] = [
+  {
+    id: 'r1',
+    match: 'contains',
+    pattern: 'Invented Payroll',
+    field: 'merchant',
+    categoryId: 'c101',
+    builtIn: false,
+    hits: 12,
+  },
+  {
+    id: 'r2',
+    match: 'exact',
+    pattern: 'Invented Mint',
+    field: 'merchant',
+    categoryId: 'c102',
+    builtIn: false,
+    hits: 3,
+  },
+];
+
+const RULES_NAME = 'Rules';
+
+// A consumer of the rules: their status, then each pattern with the name of
+// its category, or None when the categories do not hold it.
+function RulesReader() {
+  const { status, rules } = useRules();
+  const { categories } = useCategories();
+  return (
+    <div>
+      <p>{`Rules: ${status}`}</p>
+      <ul aria-label={RULES_NAME}>
+        {rules.map((rule) => (
+          <li key={rule.id}>
+            {`${rule.pattern}: ${
+              categories.find(({ id }) => id === rule.categoryId)?.name ??
+              'None'
+            }`}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// The rules the consumer lists, in order.
+function listedRules(canvasElement: HTMLElement): (string | null)[] {
+  const list = within(canvasElement).getByRole('list', { name: RULES_NAME });
+  return within(list)
+    .queryAllByRole('listitem')
+    .map((item) => item.textContent);
+}
+
+// Both consumers, and a writer that merges.
+function ReadersAndMergeWriter() {
+  return (
+    <CategoriesProvider>
+      <CategoriesReader />
+      <RulesReader />
+      <CategoriesWriter write={MERGE_WRITE} />
+    </CategoriesProvider>
+  );
+}
+
+// The Channels the Fake bridge was asked on, in order.
+function channelsAsked(): string[] {
+  return bridge.requests.map((request) => request.channel);
+}
+
+// Waits until this Channel has been asked twice: at mount and after the write.
+async function waitForReReadOf(channel: string): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      channelsAsked().filter((asked) => asked === channel),
+      `${channel} asked for again`,
+    ).toHaveLength(2);
+  });
+}
+
+type Hold = { released: Promise<void>; release: () => void };
+
+// Keeps an answer of the Fake bridge back until the story releases it.
+function holdAnswer(): Hold {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { released, release };
+}
+
+// The two re-reads after a merge, held before the story renders.
+let rulesHold: Hold;
+let categoriesHold: Hold;
+
+// What happened after the merge, in order: each answer the story released, and
+// the merge's promise resolving.
+let events: string[];
+
+// The categories left after MERGE, as the re-read answers them.
+function mergedCategories(): Category[] {
+  return CATEGORIES.filter(({ id }) => id !== MERGE.id);
+}
+
 // A Fake bridge whose first categories:list answers CATEGORIES and whose every
-// later one, the re-read after a write, answers as given; rules:list answers
-// with none; categories:create, categories:update and categories:merge succeed.
+// later one, the re-read after a write, answers as given; the first rules:list
+// answers with none and every later one as given, by default with none;
+// categories:create, categories:update and categories:merge succeed.
 function installWithReRead(
   reRead: () => Category[] | Promise<Category[]>,
+  reReadRules: () => Rule[] | Promise<Rule[]> = () => [],
 ): FakeBridge {
   let reads = 0;
+  let ruleReads = 0;
   return installFakeBridge({
     'categories:list': () => {
       reads += 1;
@@ -199,7 +309,10 @@ function installWithReRead(
         ? CATEGORIES.map((category) => ({ ...category }))
         : reRead();
     },
-    'rules:list': () => [],
+    'rules:list': () => {
+      ruleReads += 1;
+      return ruleReads === 1 ? [] : reReadRules();
+    },
     'categories:create': () => undefined,
     'categories:update': () => undefined,
     'categories:merge': () => undefined,
@@ -638,9 +751,9 @@ export const FailedReReadAfterUpdateSetsFailed: Story = {
   },
 };
 
-// mergeCategory sends the merge on categories:merge, then re-reads
-// categories:list; it resolves with the provider ready and the merged category
-// gone.
+// mergeCategory sends the merge on categories:merge, then re-reads rules:list
+// and categories:list; it resolves with the provider ready and the merged
+// category gone.
 export const MergeReReads: Story = {
   render: renderWithWriter(MERGE_WRITE),
   play: async ({ canvasElement }) => {
@@ -652,6 +765,7 @@ export const MergeReReads: Story = {
       { channel: 'categories:list', request: undefined },
       { channel: 'rules:list', request: undefined },
       { channel: 'categories:merge', request: MERGE },
+      { channel: 'rules:list', request: undefined },
       { channel: 'categories:list', request: undefined },
     ]);
     await expect(canvas.getByText('Status: ready')).toBeVisible();
@@ -659,8 +773,8 @@ export const MergeReReads: Story = {
   },
 };
 
-// mergeCategory resolves only once the re-read has settled: while the re-read
-// is pending, so is the write.
+// mergeCategory resolves only once the re-read of the categories has settled:
+// while that re-read is pending, so is the write.
 export const MergeWaitsForTheReRead: Story = {
   render: renderWithWriter(MERGE_WRITE),
   beforeEach: () => {
@@ -680,6 +794,7 @@ export const MergeWaitsForTheReRead: Story = {
       'categories:list',
       'rules:list',
       'categories:merge',
+      'rules:list',
       'categories:list',
     ]);
     await expect(canvas.getByText('Write: pending')).toBeVisible();
@@ -757,6 +872,148 @@ export const FailedReReadAfterMergeSetsFailed: Story = {
       'categories:list',
       'rules:list',
       'categories:merge',
+      'rules:list',
+      'categories:list',
+    ]);
+  },
+};
+
+// After a merge the moved rule names the replacement at once; the other rule
+// keeps its category.
+export const MergedRulesNameTheReplacement: Story = {
+  render: ReadersAndMergeWriter,
+  beforeEach: () => {
+    bridge = installFakeCategories(CATEGORIES, { rules: RULES });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Rules: ready')).toBeVisible();
+    await expect(await canvas.findByText('Status: ready')).toBeVisible();
+    await expect(listedRules(canvasElement), 'before the merge').toEqual([
+      'Invented Payroll: Invented Wages',
+      'Invented Mint: Invented Coins',
+    ]);
+    await pressOnceReady(canvasElement, MERGE_WRITE);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(listedRules(canvasElement), 'after the merge').toEqual([
+      'Invented Payroll: Invented Books',
+      'Invented Mint: Invented Coins',
+    ]);
+    await expect(canvas.getByText('Rules: ready')).toBeVisible();
+  },
+};
+
+// After a merge categories:list is asked for only once the re-read of the
+// rules has settled: while the story holds that answer, rules:list is the last
+// request.
+export const MergeReReadsTheRulesFirst: Story = {
+  render: ReadersAndMergeWriter,
+  beforeEach: () => {
+    rulesHold = holdAnswer();
+    bridge = installWithReRead(mergedCategories, () =>
+      rulesHold.released.then(() => []),
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await pressOnceReady(canvasElement, MERGE_WRITE);
+
+    await waitForReReadOf('rules:list');
+    await expect(channelsAsked(), 'while the rules are held').toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:merge',
+      'rules:list',
+    ]);
+
+    rulesHold.release();
+
+    await waitForReReadOf('categories:list');
+    await expect(channelsAsked(), 'once the rules have settled').toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:merge',
+      'rules:list',
+      'categories:list',
+    ]);
+  },
+};
+
+// mergeCategory resolves only once both re-reads have settled: the story
+// releases the rules, then the categories, and the merge resolves after both.
+export const MergeWaitsForBothReReads: Story = {
+  render: function ReaderAndRecordingWriter() {
+    return (
+      <CategoriesProvider>
+        <CategoriesReader />
+        <CategoriesWriter
+          write={{
+            label: MERGE_BUTTON,
+            send: async (state) => {
+              await MERGE_WRITE.send(state);
+              events.push('the merge resolved');
+            },
+          }}
+        />
+      </CategoriesProvider>
+    );
+  },
+  beforeEach: () => {
+    events = [];
+    rulesHold = holdAnswer();
+    categoriesHold = holdAnswer();
+    bridge = installWithReRead(
+      () => categoriesHold.released.then(mergedCategories),
+      () => rulesHold.released.then(() => []),
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pressOnceReady(canvasElement, MERGE_WRITE);
+
+    await waitForReReadOf('rules:list');
+    events.push('the rules answered');
+    rulesHold.release();
+
+    await waitForReReadOf('categories:list');
+    events.push('the categories answered');
+    categoriesHold.release();
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(events, 'the merge resolved last').toEqual([
+      'the rules answered',
+      'the categories answered',
+      'the merge resolved',
+    ]);
+  },
+};
+
+// A re-read of the rules that rejects after a merge leaves only the rules
+// failed: the categories are re-read all the same and stay ready, without the
+// merged one, and mergeCategory still resolves.
+export const FailedRulesReReadAfterMerge: Story = {
+  render: ReadersAndMergeWriter,
+  beforeEach: () => {
+    bridge = installWithReRead(mergedCategories, () => {
+      throw new Error('the re-read of the rules fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pressOnceReady(canvasElement, MERGE_WRITE);
+
+    await expect(await canvas.findByText('Write: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Rules: failed')).toBeVisible();
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(MERGED_NAMES);
+    await expect(
+      channelsAsked(),
+      'the categories after the failed rules',
+    ).toEqual([
+      'categories:list',
+      'rules:list',
+      'categories:merge',
+      'rules:list',
       'categories:list',
     ]);
   },

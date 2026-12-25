@@ -770,6 +770,7 @@ export const Merge: Story = {
       'categories:list',
       'rules:list',
       'categories:merge',
+      'rules:list',
       'categories:list',
     ]);
     await expect(

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { useDialog } from '../../../hooks/useDialog/useDialog.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
@@ -22,6 +23,7 @@ import {
 } from '../../../styles/table/table.ts';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
+import { RuleFormModal } from '../RuleFormModal/RuleFormModal.tsx';
 import { useCategories } from '../useCategories/useCategories.tsx';
 import { useRules } from '../useRules/useRules.tsx';
 import {
@@ -56,6 +58,8 @@ export function RuleList() {
   const { color } = useTheme();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  // The form is open for the rule it edits.
+  const form = useDialog();
   if (rulesStatus === 'failed' || categoriesStatus === 'failed') {
     return <Snackbar tone="error" title="Couldn't load your rules" />;
   }
@@ -78,105 +82,115 @@ export function RuleList() {
     );
 
   return (
-    <Card
-      kicker="Rules"
-      title={`${describeCount(rules.length, 'rule', 'rules')} · one list`}
-      padding="lg"
-    >
-      <Toolbar>
-        <Search>
-          <Input
-            value={query}
-            onChange={setQuery}
-            placeholder="Search pattern or category"
-            icon="search"
-            size="sm"
+    <>
+      <Card
+        kicker="Rules"
+        title={`${describeCount(rules.length, 'rule', 'rules')} · one list`}
+        padding="lg"
+      >
+        <Toolbar>
+          <Search>
+            <Input
+              value={query}
+              onChange={setQuery}
+              placeholder="Search pattern or category"
+              icon="search"
+              size="sm"
+            />
+          </Search>
+          <Segmented
+            value={filter}
+            options={FILTER_OPTIONS}
+            onChange={setFilter}
           />
-        </Search>
-        <Segmented
-          value={filter}
-          options={FILTER_OPTIONS}
-          onChange={setFilter}
-        />
-      </Toolbar>
-      <Line>
-        Matching runs on the normalised merchant name (lower case, legal
-        suffixes and reference numbers removed). For PayPal and Klarna it uses
-        the purpose text.
-      </Line>
-      <Table>
-        <thead>
-          <tr>
-            <MatchHeadCell>Match</MatchHeadCell>
-            <HeadCell>Pattern</HeadCell>
-            <HeadCell>Field</HeadCell>
-            <HeadCell>Category</HeadCell>
-            <HeadCell $align="right">Hits</HeadCell>
-            {/* A td: an empty cell heads nothing, so it needs no name. */}
-            <ActionsHeadCell as="td" />
-          </tr>
-        </thead>
-        <tbody>
-          {found.map(({ rule, category }) => (
-            <BodyRow key={rule.id}>
-              <Cell>
-                <Tag
-                  label={RULE_MATCH_LABELS[rule.match]}
-                  tone={rule.match === 'exact' ? 'accent' : 'outline'}
-                />
-              </Cell>
-              <PatternCell>
-                {rule.builtIn ? (
-                  <PatternLine>
-                    <span>{rule.pattern}</span>
-                    <Tag label="Built-in" tone="outline" />
-                  </PatternLine>
-                ) : (
-                  rule.pattern
-                )}
-              </PatternCell>
-              <FieldCell>{RULE_FIELD_LABELS[rule.field]}</FieldCell>
-              <Cell>
-                <CategoryName>
-                  <Swatch
-                    color={
-                      category === undefined
-                        ? 'transparent'
-                        : color.category[category.colour]
-                    }
+        </Toolbar>
+        <Line>
+          Matching runs on the normalised merchant name (lower case, legal
+          suffixes and reference numbers removed). For PayPal and Klarna it uses
+          the purpose text.
+        </Line>
+        <Table>
+          <thead>
+            <tr>
+              <MatchHeadCell>Match</MatchHeadCell>
+              <HeadCell>Pattern</HeadCell>
+              <HeadCell>Field</HeadCell>
+              <HeadCell>Category</HeadCell>
+              <HeadCell $align="right">Hits</HeadCell>
+              {/* A td: an empty cell heads nothing, so it needs no name. */}
+              <ActionsHeadCell as="td" />
+            </tr>
+          </thead>
+          <tbody>
+            {found.map(({ rule, category }) => (
+              <BodyRow key={rule.id}>
+                <Cell>
+                  <Tag
+                    label={RULE_MATCH_LABELS[rule.match]}
+                    tone={rule.match === 'exact' ? 'accent' : 'outline'}
                   />
-                  <span>{category?.name ?? 'None'}</span>
-                </CategoryName>
-              </Cell>
-              <HitsCell>{formatCount(rule.hits)}</HitsCell>
-              <Cell>
-                <Actions>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="pencil"
-                    title="Edit rule"
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    icon="trash"
-                    title={
-                      rule.builtIn
-                        ? 'Built-in cash rule, cannot be deleted'
-                        : 'Delete rule'
-                    }
-                    disabled={rule.builtIn}
-                  />
-                </Actions>
-              </Cell>
-            </BodyRow>
-          ))}
-        </tbody>
-      </Table>
-      {found.length === 0 && needle !== '' ? (
-        <NoMatch>No rules match “{query}”.</NoMatch>
-      ) : null}
-    </Card>
+                </Cell>
+                <PatternCell>
+                  {rule.builtIn ? (
+                    <PatternLine>
+                      <span>{rule.pattern}</span>
+                      <Tag label="Built-in" tone="outline" />
+                    </PatternLine>
+                  ) : (
+                    rule.pattern
+                  )}
+                </PatternCell>
+                <FieldCell>{RULE_FIELD_LABELS[rule.field]}</FieldCell>
+                <Cell>
+                  <CategoryName>
+                    <Swatch
+                      color={
+                        category === undefined
+                          ? 'transparent'
+                          : color.category[category.colour]
+                      }
+                    />
+                    <span>{category?.name ?? 'None'}</span>
+                  </CategoryName>
+                </Cell>
+                <HitsCell>{formatCount(rule.hits)}</HitsCell>
+                <Cell>
+                  <Actions>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="pencil"
+                      title="Edit rule"
+                      onClick={() => {
+                        form.open(rule.id);
+                      }}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon="trash"
+                      title={
+                        rule.builtIn
+                          ? 'Built-in cash rule, cannot be deleted'
+                          : 'Delete rule'
+                      }
+                      disabled={rule.builtIn}
+                    />
+                  </Actions>
+                </Cell>
+              </BodyRow>
+            ))}
+          </tbody>
+        </Table>
+        {found.length === 0 && needle !== '' ? (
+          <NoMatch>No rules match “{query}”.</NoMatch>
+        ) : null}
+      </Card>
+      <RuleFormModal
+        open={form.openFor !== null}
+        ruleId={form.openFor ?? ''}
+        onClose={form.close}
+      />
+    </>
   );
 }

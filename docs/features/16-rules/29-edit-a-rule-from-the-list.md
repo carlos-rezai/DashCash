@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Edit a rule from the list
 
@@ -56,16 +56,16 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the RuleList **Stories** and `e2e/edit-rule.spec.ts` with
+- [x] A RED commit adds the RuleList **Stories** and `e2e/edit-rule.spec.ts` with
       its helper, and fails on them; the RED checks pass.
-- [ ] RuleList **Stories**: *Edit rule* on a row, and on the built-in one, opens the
+- [x] RuleList **Stories**: *Edit rule* on a row, and on the built-in one, opens the
       form filled with that rule; *Save rule* changes the row in its place, keeps
       the title and closes the form; a change of category changes both counts in
       CategoryList beside it; *Cancel* leaves the table unchanged; a save that
       finishes after another rule's form was opened leaves that form open.
-- [ ] End-to-end test for editing a rule in `e2e/` (`e2e/edit-rule.spec.ts`)
+- [x] End-to-end test for editing a rule in `e2e/` (`e2e/edit-rule.spec.ts`)
       against the **App build**.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -76,3 +76,24 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 23, 31, 32, 46, 60, 69, 70
+
+## Notes
+
+Each wrong version was tried once against the RuleList **Stories** and put
+back. Every one fails at least one of them.
+
+- The form opened for the first rule whatever the row: "Opening The Form",
+  "Saving A Rule" and "Changing The Category Of A Rule" fail.
+- The built-in rule's button doing nothing: "Opening The Form Of The Built In
+  Rule" fails.
+- The form not closed after the save: "Saving A Rule" and "Changing The
+  Category Of A Rule" fail.
+- A late save closing the form open now (`useDialog`'s `close` closing any
+  opening): "Late Save Keeps The Next Form" fails.
+- *Cancel* not closing: "Opening The Form", "Cancelling The Form" and "Late
+  Save Keeps The Next Form" fail.
+
+For the end-to-end test, main not storing the pattern, with the **App build**
+rebuilt: "Edit a rule" fails. It already fails after the save, not only after
+the relaunch: the renderer reads the rules again after a write, so the row
+does not change on screen either.

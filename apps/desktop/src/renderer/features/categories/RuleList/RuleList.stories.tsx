@@ -8,6 +8,7 @@ import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
+import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
@@ -48,6 +49,8 @@ const LINE_SIZE = '13px';
 // RuleList.dc.html: the line of a search that finds nothing.
 const NO_MATCH_SIZE = '14px';
 const SPACE_3 = 10.2;
+// RuleList.dc.html: the least width of the search beside the filter.
+const SEARCH_MIN_WIDTH = 200;
 const MATCH_WIDTH = 90;
 const SWATCH_SIZE = 10;
 const SWATCH_GAP = 8;
@@ -72,6 +75,7 @@ const TITLE = '13 rules · one list';
 const LINE =
   'Matching runs on the normalised merchant name (lower case, legal suffixes and reference numbers removed). For PayPal and Klarna it uses the purpose text.';
 const SEARCH = 'Search pattern or category';
+const FILTERS = ['All', 'Exact', 'Contains'];
 const NO_MATCH = /^No rules match/;
 const HEADERS = ['Match', 'Pattern', 'Field', 'Category', 'Hits'];
 const NO_CATEGORY = 'None';
@@ -201,6 +205,11 @@ const BUILT_IN_FIGURES: Rule[] = ['1111', '8888'].map((pattern) => ({
   builtIn: true,
   hits: 3,
 }));
+
+// The seven samples that match by "Contains", LIDL on Groceries among them.
+const CONTAINS_ONLY: Rule[] = SAMPLE_RULES.filter(
+  (rule) => rule.match === 'contains',
+);
 
 // The list takes no props. Typecheck fails when one is added.
 type RuleListProps = ComponentProps<typeof RuleList>;
@@ -389,6 +398,69 @@ async function expectNoneFound(
   return line;
 }
 
+// The search's Input, the box around its text field.
+async function findSearchInput(
+  canvasElement: HTMLElement,
+): Promise<HTMLElement> {
+  const input = (await findSearch(canvasElement)).parentElement;
+  if (input === null) {
+    throw new Error('no input');
+  }
+  return input;
+}
+
+// The filter, the list's one group of options.
+async function findFilter(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const groups = within(theHolder(canvasElement)).queryAllByRole('radiogroup');
+  await expect(groups, 'the filter alone').toHaveLength(1);
+  const [group] = groups;
+  if (group === undefined) {
+    throw new Error('no filter');
+  }
+  return group;
+}
+
+function selectedIn(filter: HTMLElement): string[] {
+  return within(filter)
+    .queryAllByRole('radio', { checked: true })
+    .map((option) => option.textContent);
+}
+
+// Clicks the option once the rules are on screen; it alone is selected then.
+async function chooseFilter(
+  canvasElement: HTMLElement,
+  label: string,
+): Promise<void> {
+  const filter = await findFilter(canvasElement);
+  await userEvent.click(within(filter).getByRole('radio', { name: label }), {
+    pointerEventsCheck: 0,
+  });
+  await expect(selectedIn(filter), 'the option selected').toEqual([label]);
+}
+
+// The patterns of the samples with one of these matches, in list order.
+function patternsOf(...matches: string[]): string[] {
+  return SHOWN_SAMPLES.filter(([match]) => matches.includes(match)).map(
+    ([, pattern]) => pattern,
+  );
+}
+
+// Of CONTAINS_ONLY the table shows its head alone, with no line below it, under
+// the title that counts them all.
+async function expectHeadWithoutLine(
+  canvasElement: HTMLElement,
+  table: HTMLElement,
+): Promise<void> {
+  await expect(within(table).getAllByRole('row'), 'the head').toHaveLength(1);
+  await expect(
+    headCellsOf(table).map((cell) => cell.textContent),
+    'the column headers',
+  ).toEqual([...HEADERS, '']);
+  const holder = within(theHolder(canvasElement));
+  await expect(holder.queryByText(NO_MATCH), 'no line').toBeNull();
+  await expect(holder.getByText('7 rules · one list')).toBeVisible();
+}
+
 function swatchOf(cell: HTMLElement): HTMLElement {
   const swatch = cell.querySelector('[aria-hidden="true"]');
   if (!(swatch instanceof HTMLElement)) {
@@ -574,6 +646,13 @@ const meta = {
           placeholder={SEARCH}
           icon="search"
           size="sm"
+        />
+      </div>
+      <div hidden data-testid="filter-reference">
+        <Segmented
+          value="All"
+          options={FILTERS.map((label) => ({ value: label, label }))}
+          onChange={() => undefined}
         />
       </div>
       <div hidden data-testid="tag-Exact">
@@ -974,6 +1053,7 @@ export const OneRule: Story = {
     await expect(readTexts(theHolder(canvasElement)), 'every text').toEqual([
       KICKER,
       '1 rule · one list',
+      ...FILTERS,
       LINE,
       ...HEADERS,
       'Exact',
@@ -1005,6 +1085,7 @@ export const NoRules: Story = {
     await expect(readTexts(holder), 'every text').toEqual([
       KICKER,
       '0 rules · one list',
+      ...FILTERS,
       LINE,
       ...HEADERS,
     ]);
@@ -1041,8 +1122,10 @@ export const UnknownCategory: Story = {
   },
 };
 
-// The empty search between the Card's title and the line, as wide as the Card
-// inside its padding: an sm Input with the search icon and its placeholder.
+// The empty search between the Card's title and the line: an sm Input with the
+// search icon and its placeholder. It takes the row the filter leaves it, from
+// the Card's padding at the left to --space-3 before the filter, which ends at
+// the padding at the right.
 export const EmptySearch: Story = {
   play: async ({ canvasElement }) => {
     await findTable(canvasElement);
@@ -1062,8 +1145,13 @@ export const EmptySearch: Story = {
       box(card).left + CARD_INSET,
       1,
     );
-    await expect(box(input).width, 'as wide as the card').toBeCloseTo(
-      box(card).width - 2 * CARD_INSET,
+    const filter = await findFilter(canvasElement);
+    await expect(
+      box(filter).left - box(input).right,
+      'the search to the filter',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(box(filter).right, 'the filter at the right').toBeCloseTo(
+      box(card).right - CARD_INSET,
       1,
     );
     await expect(
@@ -1192,6 +1280,164 @@ export const SearchForNone: Story = {
     const query = 'none';
     const table = await searchFor(canvasElement, query);
     await expectNoneFound(canvasElement, table, query);
+  },
+};
+
+// The filter at first: an sm Segmented with "All", "Exact" and "Contains" in
+// order, "All" selected, over every rule. It and the search are centred on one
+// line.
+export const FilterAtFirst: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    const filter = await findFilter(canvasElement);
+    await expect(readTexts(filter), 'the options in order').toEqual(FILTERS);
+    await expect(selectedIn(filter), 'the option selected').toEqual(['All']);
+    await expect(
+      filter.isEqualNode(findReference(canvasElement, 'filter-reference')),
+      'an sm Segmented on "All"',
+    ).toBe(true);
+    await expectFound(canvasElement, table, patternsOf('Exact', 'Contains'));
+
+    const input = await findSearchInput(canvasElement);
+    await expect(
+      middleY(box(filter)),
+      'the filter centred on the search',
+    ).toBeCloseTo(middleY(box(input)), 1);
+  },
+};
+
+// "Exact" shows the rules with that match alone.
+export const FilterExact: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await chooseFilter(canvasElement, 'Exact');
+    await expectFound(canvasElement, table, patternsOf('Exact'));
+  },
+};
+
+// "Contains" shows the rules with that match alone, the built-in one included.
+export const FilterContains: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await chooseFilter(canvasElement, 'Contains');
+    await expectFound(canvasElement, table, patternsOf('Contains'));
+  },
+};
+
+// Back on "All", every rule is there again.
+export const FilterBackToAll: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await chooseFilter(canvasElement, 'Exact');
+    await expectFound(canvasElement, table, patternsOf('Exact'));
+    await chooseFilter(canvasElement, 'All');
+    await expectFound(canvasElement, table, patternsOf('Exact', 'Contains'));
+  },
+};
+
+// The filter and the search narrow the list together, whichever comes first.
+// "groc" finds a category's name, "ar" patterns; each finds rules of both
+// matches.
+export const FilterAndSearch: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, 'groc');
+    await expectFound(canvasElement, table, ['rewe markt', 'LIDL']);
+    await chooseFilter(canvasElement, 'Exact');
+    await expectFound(canvasElement, table, ['rewe markt']);
+
+    const field = await findSearch(canvasElement);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'ar', { pointerEventsCheck: 0 });
+    await expectFound(canvasElement, table, ['rewe markt', 'kickstarter']);
+    await chooseFilter(canvasElement, 'Contains');
+    await expectFound(canvasElement, table, [BUILT_IN_PATTERN, 'ARAL']);
+  },
+};
+
+// A query that finds rules, none of them with the filter's match: the head and
+// the line with the query. With the other match they are there and the line is
+// gone.
+export const FilterAndSearchWithoutMatch: Story = {
+  play: async ({ canvasElement }) => {
+    const query = 'port';
+    const table = await searchFor(canvasElement, query);
+    await chooseFilter(canvasElement, 'Exact');
+    await expectNoneFound(canvasElement, table, query);
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+      'the title',
+    ).toBeVisible();
+
+    await chooseFilter(canvasElement, 'Contains');
+    await expectFound(canvasElement, table, ['DB VERTRIEB', 'ARAL']);
+  },
+};
+
+// A filter no rule has, with the search left empty: the head alone, no line,
+// and the title still counts all rules.
+export const FilterWithoutRow: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: CONTAINS_ONLY });
+  },
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await chooseFilter(canvasElement, 'Exact');
+    await expect(await findSearch(canvasElement), 'no query').toHaveValue('');
+    await expectHeadWithoutLine(canvasElement, table);
+  },
+};
+
+// The same with a query of spaces alone, which is no query either.
+export const FilterWithoutRowForSpaces: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: CONTAINS_ONLY });
+  },
+  play: async ({ canvasElement }) => {
+    const table = await searchFor(canvasElement, '   ');
+    await chooseFilter(canvasElement, 'Exact');
+    await expectHeadWithoutLine(canvasElement, table);
+  },
+};
+
+// The card narrows until the search has its 200 px and no more: the filter
+// still stands beside it. One pixel less and the filter wraps below, --space-3
+// under the search and at the left, and the search takes the whole row.
+export const FilterInANarrowCard: Story = {
+  play: async ({ canvasElement }) => {
+    await findTable(canvasElement);
+    const holder = theHolder(canvasElement);
+    const filter = await findFilter(canvasElement);
+    const input = await findSearchInput(canvasElement);
+    const narrowest =
+      2 * CARD_INSET + SEARCH_MIN_WIDTH + SPACE_3 + box(filter).width;
+
+    holder.style.width = `${String(narrowest + 0.5)}px`;
+    await expect(box(input).width, 'the search at its least').toBeCloseTo(
+      SEARCH_MIN_WIDTH + 0.5,
+      1,
+    );
+    await expect(
+      box(filter).left - box(input).right,
+      'the search to the filter beside it',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(box(filter).top, 'the filter on the line').toBeCloseTo(
+      box(input).top,
+      1,
+    );
+
+    holder.style.width = `${String(narrowest - 0.5)}px`;
+    await expect(
+      box(filter).top - box(input).bottom,
+      'the search to the filter below it',
+    ).toBeCloseTo(SPACE_3, 1);
+    await expect(box(filter).left, 'the filter at the left').toBeCloseTo(
+      box(holder).left + CARD_INSET,
+      1,
+    );
+    await expect(box(input).width, 'the search on the whole row').toBeCloseTo(
+      box(holder).width - 2 * CARD_INSET,
+      1,
+    );
   },
 };
 

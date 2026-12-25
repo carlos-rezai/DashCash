@@ -13,6 +13,10 @@ import {
   type FakeBridge,
 } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import { installFakeCategories } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import {
+  holdAnswer,
+  type Hold,
+} from '../../../test-support/holdAnswer/holdAnswer.ts';
 import { useRules } from '../useRules/useRules.tsx';
 import { CategoriesProvider, useCategories } from './useCategories.tsx';
 
@@ -266,17 +270,6 @@ async function waitForReReadOf(channel: string): Promise<void> {
       `${channel} asked for again`,
     ).toHaveLength(2);
   });
-}
-
-type Hold = { released: Promise<void>; release: () => void };
-
-// Keeps an answer of the Fake bridge back until the story releases it.
-function holdAnswer(): Hold {
-  let release: () => void = () => undefined;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  return { released, release };
 }
 
 // The two re-reads after a merge, held before the story renders.

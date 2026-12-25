@@ -64,7 +64,7 @@ so no step needs a **Mutation run**.
 - [x] 07 choose options by element in category stories
 - [x] 08 choose options by element in account form
 - [x] 09 choose options by element in older stories
-- [ ] 10 share the held answer in provider stories
+- [x] 10 share the held answer in provider stories
 - [ ] 11 share the two frame wait in the stories
 - [ ] 12 share the resting colour check in stories
 - [ ] 13 share the check of text at the right

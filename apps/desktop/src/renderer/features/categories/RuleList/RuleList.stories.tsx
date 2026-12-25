@@ -12,6 +12,7 @@ import { Input } from '../../../primitives/Input/Input.tsx';
 import { Segmented } from '../../../primitives/Segmented/Segmented.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
+import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   installFakeCategories,
@@ -525,19 +526,6 @@ function textBox(element: Element): DOMRect {
   const range = document.createRange();
   range.selectNodeContents(element);
   return range.getBoundingClientRect();
-}
-
-// The colour of the element that holds this text, held at rest.
-async function expectRestingColour(
-  container: HTMLElement,
-  text: string,
-  colour: string,
-): Promise<void> {
-  const element = within(container).getByText(text);
-  await expect(element.matches(':hover'), `${text} hovered`).toBe(false);
-  await expect(getComputedStyle(element).color, `${text} colour`).toBe(
-    readComputedColour(colour),
-  );
 }
 
 // The cell's text ends at its right padding, with room on its left.

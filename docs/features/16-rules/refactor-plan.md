@@ -66,7 +66,7 @@ so no step needs a **Mutation run**.
 - [x] 09 choose options by element in older stories
 - [x] 10 share the held answer in provider stories
 - [x] 11 share the two frame wait in the stories
-- [ ] 12 share the resting colour check in stories
+- [x] 12 share the resting colour check in stories
 - [ ] 13 share the check of text at the right
 - [ ] 14 put the app's providers in one component
 - [ ] 15 give the page copies the app's providers
@@ -321,3 +321,6 @@ For the human. None of these is a step.
   `npm run verify` run failed 14 **Stories** in 12 files; the failures read in the
   end of its output were 15 s timeouts in the categories feature. A second run of
   the same tree passed all 883.
+- **No Story keeps the hover check of `expectRestingColour`.** Its **Stories**
+  cover the colour check, as step 12 asks. A temporary real hover showed in step 12
+  that the hover check fails on a hovered element.

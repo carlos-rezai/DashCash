@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Create a rule in main
 
@@ -55,14 +55,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] The **Channel** list holds `rules:create`, typed as above.
-- [ ] `createRule`: the row stored as sent under a new id, not built in, capitals
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] The **Channel** list holds `rules:create`, typed as above.
+- [x] `createRule`: the row stored as sent under a new id, not built in, capitals
       kept, and `listRules` returning it first; two equal drafts under two ids;
       a refused request and an unknown category each throwing and writing nothing.
-- [ ] `startApp` answers `rules:create` on the **Database** it opened, so that
+- [x] `startApp` answers `rules:create` on the **Database** it opened, so that
       `rules:list` returns the rule, and a refused one rejects.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -71,3 +71,19 @@ RED report lists the ones left.
 ## User stories addressed
 
 - User stories 34, 60 (storing), 62, 68, 69, 70
+
+## Notes
+
+- The issue-loop's agents wrote both the code and its tests.
+- Each part of `createRule` was broken once; the tests that then failed, those
+  of `describe('createRule')` unless named otherwise:
+
+  | Part broken | Failing tests |
+  | --- | --- |
+  | guard removed | refuses an unknown match, an empty pattern, an untrimmed pattern, an unknown field; `startApp.test.ts`: rejects the page's promise for a refused request |
+  | new id (a fixed one) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest; stores the same draft twice |
+  | not built in (1 stored) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest |
+  | match (always `exact`) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest; stores the same draft twice |
+  | pattern (lower-cased) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest; stores the same draft twice |
+  | field (always `merchant`) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest; stores the same draft twice |
+  | category (always `cash`) | stores the match, the pattern (...) after the stored rules; adds the rule as the newest; stores the same draft twice; refuses an unknown category, both cases |

@@ -118,6 +118,7 @@ export type ChannelMap = {
   'categories:update': { request: CategoryUpdate; response: undefined };
   'categories:merge': { request: CategoryMerge; response: undefined };
   'rules:list': { request: undefined; response: Rule[] };
+  'rules:create': { request: RuleDraft; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -136,6 +137,7 @@ const CHANNEL_SET = {
   'categories:update': true,
   'categories:merge': true,
   'rules:list': true,
+  'rules:create': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

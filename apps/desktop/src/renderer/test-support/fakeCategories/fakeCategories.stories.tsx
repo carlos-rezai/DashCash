@@ -976,6 +976,121 @@ export const LeavesThePassedRulesUnchangedByAnUpdate: Story = {
   },
 };
 
+// rules:delete removes the rule the id names, the first or the last alike, and
+// the next rules:list answers without it, the others in order; the second rule
+// of Invented Books stays when the first goes.
+export const RemovesADeletedRule: Story = {
+  play: async () => {
+    const [, employer, comics, mint] = inventedRules();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      employer,
+      comics,
+      mint,
+    ]);
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-b' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual([
+      employer,
+      comics,
+    ]);
+  },
+};
+
+// A delete takes one off the ruleCount of the rule's own category. Invented
+// Wages keeps its 0 beside its one rule, so a helper that counts the rules
+// shows.
+export const TakesADeletedRuleOffItsCategorysCount: Story = {
+  play: async () => {
+    const [books, wages, coins] = inventedCategories();
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-b' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([books, wages, { ...coins, ruleCount: 0 }]);
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual([
+      { ...books, ruleCount: 1 },
+      wages,
+      { ...coins, ruleCount: 0 },
+    ]);
+  },
+};
+
+// The same delete answers for the same rule when it is not built in, so the
+// rejection comes from builtIn alone and not from the rule's place, its values
+// or a Channel left unanswered. Neither list changes.
+export const RefusesADeleteOfTheBuiltInRule: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), {
+      rules: inventedRules().map((rule) => ({ ...rule, builtIn: false })),
+    });
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-d' }),
+    ).resolves.toBeUndefined();
+
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-d' }),
+    ).rejects.toThrow();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// An unknown id succeeds, as in main, and neither list changes.
+export const IgnoresARuleDeleteOfAnUnknownId: Story = {
+  play: async () => {
+    installFakeCategories(inventedCategories(), { rules: inventedRules() });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-unknown' }),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('rules:list', undefined)).resolves.toEqual(
+      inventedRules(),
+    );
+    await expect(
+      bridge().invoke('categories:list', undefined),
+    ).resolves.toEqual(inventedCategories());
+  },
+};
+
+// A delete through one install leaves the rules and the categories passed in
+// unchanged.
+export const LeavesThePassedRulesUnchangedByADelete: Story = {
+  play: async () => {
+    const passedCategories = inventedCategories();
+    const passedRules = inventedRules();
+    installFakeCategories(passedCategories, { rules: passedRules });
+
+    await expect(
+      bridge().invoke('rules:delete', { id: 'rule-c' }),
+    ).resolves.toBeUndefined();
+
+    await expect(passedRules).toEqual(inventedRules());
+    await expect(passedCategories).toEqual(inventedCategories());
+  },
+};
+
 export const HoldsTheSampleRules: Story = {
   play: async () => {
     await expect(SAMPLE_RULES).toEqual(EXPECTED_SAMPLE_RULES);

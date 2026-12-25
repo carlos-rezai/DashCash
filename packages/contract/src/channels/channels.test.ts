@@ -20,6 +20,7 @@ import {
   isIsoDay,
   isPageId,
   isRoute,
+  isRuleDraft,
   isUserSettingKey,
   isUserSettings,
   USER_SETTING_GUARDS,
@@ -33,6 +34,7 @@ import {
   type PageId,
   type Route,
   type Rule,
+  type RuleDraft,
   type UserSettings,
 } from './channels.ts';
 
@@ -205,6 +207,15 @@ const RULES_LIST_IS_TYPED: Exactly<
   ChannelMap['rules:list'],
   { request: undefined; response: Rule[] }
 > = true;
+
+// Typecheck fails when RuleDraft, by its package name too, differs from the
+// Contract of 16 (design log Q16): a Rule without its id, builtIn and hits.
+const RULE_DRAFT_IS_TYPED: Exactly<
+  RuleDraft,
+  { match: RuleMatch; pattern: string; field: RuleField; categoryId: string }
+> = true;
+const RULE_DRAFT_IS_EXPORTED: Exactly<contractByName.RuleDraft, RuleDraft> =
+  true;
 
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
@@ -1161,6 +1172,100 @@ describe('isCategoryMerge', () => {
   });
 });
 
+// A rules:create request (16 design log Q16, I1): one of the two Rule matches,
+// a trimmed Pattern that is not empty, one of the four Rule fields and the id
+// of a category as a string.
+const VALID_RULE_DRAFT = {
+  match: 'exact',
+  pattern: 'invented',
+  field: 'merchant',
+  categoryId: 'c101',
+};
+
+// Each change to one of the four values that makes a valid draft fail
+// isRuleDraft.
+const RULE_FAILURES: { case: string; change: Record<string, unknown> }[] = [
+  { case: 'an unknown match', change: { match: 'startsWith' } },
+  { case: 'a match in another case', change: { match: 'Exact' } },
+  { case: 'a null match', change: { match: null } },
+  { case: 'an unknown field', change: { field: 'iban' } },
+  {
+    case: 'a field label instead of its key',
+    change: { field: 'Merchant + purpose' },
+  },
+  { case: 'a null field', change: { field: null } },
+  { case: 'an empty pattern', change: { pattern: '' } },
+  { case: 'a pattern of spaces only', change: { pattern: '   ' } },
+  { case: 'a pattern with a leading space', change: { pattern: ' invented' } },
+  { case: 'a pattern with a trailing space', change: { pattern: 'invented ' } },
+  { case: 'a pattern that is no string', change: { pattern: 42 } },
+  { case: 'a null pattern', change: { pattern: null } },
+  { case: 'a category id that is no string', change: { categoryId: 101 } },
+  { case: 'a null category id', change: { categoryId: null } },
+];
+
+describe('isRuleDraft', () => {
+  it('accepts a valid draft', () => {
+    expect(isRuleDraft(VALID_RULE_DRAFT)).toBe(true);
+  });
+
+  it.each([
+    { case: 'the match contains', change: { match: 'contains' } },
+    { case: 'the field merchant', change: { field: 'merchant' } },
+    { case: 'the field paypalPurpose', change: { field: 'paypalPurpose' } },
+    { case: 'the field klarnaPurpose', change: { field: 'klarnaPurpose' } },
+    {
+      case: 'the field merchantAndPurpose',
+      change: { field: 'merchantAndPurpose' },
+    },
+    { case: 'a pattern with capitals', change: { pattern: 'INVENTED Books' } },
+    {
+      case: 'a pattern with inner spaces',
+      change: { pattern: 'invented  books' },
+    },
+  ])('accepts $case', ({ change }) => {
+    expect(isRuleDraft({ ...VALID_RULE_DRAFT, ...change })).toBe(true);
+  });
+
+  it.each(RULE_FAILURES)('refuses $case', ({ change }) => {
+    expect(isRuleDraft({ ...VALID_RULE_DRAFT, ...change })).toBe(false);
+  });
+
+  it.each([
+    {
+      case: 'no match',
+      value: { pattern: 'invented', field: 'merchant', categoryId: 'c101' },
+    },
+    {
+      case: 'no pattern',
+      value: { match: 'exact', field: 'merchant', categoryId: 'c101' },
+    },
+    {
+      case: 'no field',
+      value: { match: 'exact', pattern: 'invented', categoryId: 'c101' },
+    },
+    {
+      case: 'no category id',
+      value: { match: 'exact', pattern: 'invented', field: 'merchant' },
+    },
+    { case: 'none of the four keys', value: {} },
+  ])('refuses a draft with $case', ({ value }) => {
+    expect(isRuleDraft(value)).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'invented' },
+    { case: 'an array holding a draft', value: [VALID_RULE_DRAFT] },
+    {
+      case: 'an array carrying the draft fields',
+      value: Object.assign([], VALID_RULE_DRAFT),
+    },
+  ])('refuses $case, which is no draft', ({ value }) => {
+    expect(isRuleDraft(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -1248,6 +1353,13 @@ describe('the @dashcash/contract package', () => {
   it('exports the guard isCategoryMerge', () => {
     expect(typeof contractByName.isCategoryMerge).toBe('function');
     expect(contractByName.isCategoryMerge).toBe(isCategoryMerge);
+  });
+
+  it('exports the type RuleDraft and the guard isRuleDraft', () => {
+    expect(RULE_DRAFT_IS_TYPED).toBe(true);
+    expect(RULE_DRAFT_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isRuleDraft).toBe('function');
+    expect(contractByName.isRuleDraft).toBe(isRuleDraft);
   });
 
   it('is private and an ES module package', () => {

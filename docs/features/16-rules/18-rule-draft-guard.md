@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Rule draft and its guard
 

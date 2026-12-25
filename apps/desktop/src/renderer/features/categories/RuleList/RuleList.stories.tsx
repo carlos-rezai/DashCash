@@ -1,0 +1,631 @@
+import type { ComponentProps } from 'react';
+import type { Rule } from '@dashcash/contract';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import styled from 'styled-components';
+import { expect, waitFor, within } from 'storybook/test';
+import { Card } from '../../../components/Card/Card.tsx';
+import { Tag } from '../../../primitives/Tag/Tag.tsx';
+import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import {
+  installFakeCategories,
+  SAMPLE_CATEGORIES,
+  SAMPLE_RULES,
+} from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
+import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { CategoriesProvider } from '../useCategories/useCategories.tsx';
+import { RuleList } from './RuleList.tsx';
+
+// The colours a reader sees, written out from styles.css, dashcash-dark.css
+// and RuleList.dc.html, apart from the Theme. The mixes stay color-mix()
+// strings, so each colour is compared through what Chromium computes for it.
+// --color-text: a pattern and a category's name
+const INK = '#e9f1fa';
+// --sb-text-muted: the line above the table, a rule field and the hits
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
+// --color-divider: the line under the header cells
+const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
+// styles.css, .table td: the line under a cell
+const CELL_LINE = 'color-mix(in srgb, #e9f1fa 8%, transparent)';
+// styles.css, .table tbody tr:hover: a row under the pointer
+const ROW_HOVER = 'color-mix(in srgb, #e9f1fa 4%, transparent)';
+const TRANSPARENT = 'transparent';
+
+// RuleList.dc.html: the 13 px line, --space-3 (10.2 px at 0.85x density)
+// between the Card's parts, the 90 px Match column, and the 10 px swatch, 8 px
+// before the name.
+const LINE_SIZE = '13px';
+const SPACE_3 = 10.2;
+const MATCH_WIDTH = 90;
+const SWATCH_SIZE = 10;
+const SWATCH_GAP = 8;
+// styles.css, .table: 14 px, its header cells 11 px, both padded --space-2.
+const TABLE_SIZE = '14px';
+const HEAD_SIZE = '11px';
+const CELL_PADDING = 6.8;
+// The Card's 1 px border and its padding lg, --space-6.
+const CARD_INSET = 21.4;
+
+// Wide enough that every column has room beside its text, and tall enough for
+// the 13 samples.
+const WIDE = { width: 1160, height: 1000 };
+
+const KICKER = 'Rules';
+const TITLE = '13 rules · one list';
+const LINE =
+  'Matching runs on the normalised merchant name (lower case, legal suffixes and reference numbers removed). For PayPal and Klarna it uses the purpose text.';
+const HEADERS = ['Match', 'Pattern', 'Field', 'Category', 'Hits'];
+const NO_CATEGORY = 'None';
+
+// The 13 samples as the table shows them, written out from store.js and
+// --sb-cat-1 to --sb-cat-15: match, pattern, field, category, swatch, hits.
+const SHOWN_SAMPLES: [string, string, string, string, string, string][] = [
+  [
+    'Contains',
+    'Bargeld · Geldautomat · ATM',
+    'Merchant + purpose',
+    'Cash',
+    '#39c6b4',
+    '21',
+  ],
+  ['Exact', 'rewe markt', 'Merchant', 'Groceries', '#f08f87', '96'],
+  ['Contains', 'LIDL', 'Merchant', 'Groceries', '#f08f87', '71'],
+  ['Contains', 'AMAZON', 'Merchant', 'Shopping', '#ba9cef', '64'],
+  ['Exact', 'zooplus', 'Merchant', 'Pets', '#36c1dd', '31'],
+  ['Contains', 'DB VERTRIEB', 'Merchant', 'Transport', '#e88db5', '28'],
+  ['Contains', 'ARAL', 'Merchant', 'Transport', '#e88db5', '19'],
+  ['Contains', 'spotify', 'Purpose · PayPal', 'Subscriptions', '#72c385', '27'],
+  ['Contains', 'lieferando', 'Purpose · Klarna', 'Dining out', '#5cc697', '22'],
+  ['Exact', 'kickstarter', 'Merchant', 'Hobbies', '#95bd6a', '9'],
+  ['Exact', 'stadtwerke nord', 'Merchant', 'Utilities', '#c3ae4c', '34'],
+  [
+    'Exact',
+    'telefonica germany',
+    'Merchant',
+    'Phone & internet',
+    '#57baef',
+    '34',
+  ],
+  ['Exact', 'petprotect', 'Merchant', 'Insurance', '#ef8d99', '34'],
+];
+const GROCERIES = 'Groceries';
+
+// An invented rule on Groceries.
+const ONE_RULE: Rule[] = [
+  {
+    id: 'r1',
+    match: 'exact',
+    pattern: 'invented bakery',
+    field: 'merchant',
+    categoryId: 'groceries',
+    builtIn: false,
+    hits: 0,
+  },
+];
+
+// Invented rules with hits over 999 and patterns of figures, in an order no
+// sort would give.
+const LARGE_HITS: Rule[] = [
+  {
+    id: 'r3',
+    match: 'contains',
+    pattern: 'invented bakery',
+    field: 'merchant',
+    categoryId: 'groceries',
+    builtIn: false,
+    hits: 1234,
+  },
+  {
+    id: 'r1',
+    match: 'contains',
+    pattern: '1111',
+    field: 'merchant',
+    categoryId: 'pets',
+    builtIn: false,
+    hits: 1111,
+  },
+  {
+    id: 'r2',
+    match: 'contains',
+    pattern: '8888',
+    field: 'merchant',
+    categoryId: 'hobbies',
+    builtIn: false,
+    hits: 8888,
+  },
+];
+
+// An invented rule whose category the list does not hold, before one whose
+// category it does.
+const UNKNOWN_CATEGORY: Rule[] = [
+  {
+    id: 'r2',
+    match: 'contains',
+    pattern: 'invented kiosk',
+    field: 'merchant',
+    categoryId: 'no-such-category',
+    builtIn: false,
+    hits: 3,
+  },
+  ...ONE_RULE,
+];
+
+// The list takes no props. Typecheck fails when one is added.
+type RuleListProps = ComponentProps<typeof RuleList>;
+const TAKES_NO_PROPS: [keyof RuleListProps] extends [never] ? true : false =
+  true;
+
+// The Fake bridge of the running story.
+let bridge: FakeBridge | undefined;
+
+// The list's place in the canvas, as wide as the canvas. It holds the list out
+// of the pointer's reach, for the resting colours: Chromium on Linux can apply
+// :hover without pointer movement.
+const Holder = styled.div`
+  width: 100%;
+  pointer-events: none;
+`;
+
+function theHolder(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByTestId('holder');
+}
+
+// The table, once both reads have answered: a category's name is on screen
+// only when the rules and the categories are. Each story that uses this has a
+// rule on Groceries.
+async function findTable(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const holder = within(theHolder(canvasElement));
+  await holder.findAllByText(GROCERIES);
+  return holder.getByRole('table');
+}
+
+// Two animation frames: a render React scheduled at the time has painted.
+async function waitTwoFrames(): Promise<void> {
+  for (let frame = 0; frame < 2; frame += 1) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(resolve);
+    });
+  }
+}
+
+function headCellsOf(table: HTMLElement): HTMLElement[] {
+  const [headRow] = within(table).getAllByRole('row');
+  return [...(headRow?.children ?? [])].filter(
+    (cell) => cell instanceof HTMLElement,
+  );
+}
+
+type Row = {
+  row: HTMLElement;
+  match: HTMLElement;
+  pattern: HTMLElement;
+  field: HTMLElement;
+  category: HTMLElement;
+  hits: HTMLElement;
+};
+
+// The table's body rows in order, each with its five cells.
+function rowsOf(table: HTMLElement): Row[] {
+  const [, ...rows] = within(table).getAllByRole('row');
+  return rows.map((row) => {
+    const [match, pattern, field, category, hits, ...more] =
+      within(row).getAllByRole('cell');
+    if (
+      match === undefined ||
+      pattern === undefined ||
+      field === undefined ||
+      category === undefined ||
+      hits === undefined ||
+      more.length > 0
+    ) {
+      throw new Error('a row without exactly five cells');
+    }
+    return { row, match, pattern, field, category, hits };
+  });
+}
+
+function firstRowOf(table: HTMLElement): Row {
+  const [row] = rowsOf(table);
+  if (row === undefined) {
+    throw new Error('no row');
+  }
+  return row;
+}
+
+function swatchOf(cell: HTMLElement): HTMLElement {
+  const swatch = cell.querySelector('[aria-hidden="true"]');
+  if (!(swatch instanceof HTMLElement)) {
+    throw new Error('no swatch');
+  }
+  return swatch;
+}
+
+function box(element: Element): DOMRect {
+  return element.getBoundingClientRect();
+}
+
+function middleY(rect: DOMRect): number {
+  return (rect.top + rect.bottom) / 2;
+}
+
+// Where an element's text stands, apart from the element's own box.
+function textBox(element: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return range.getBoundingClientRect();
+}
+
+// The colour of the element that holds this text, held at rest.
+async function expectRestingColour(
+  container: HTMLElement,
+  text: string,
+  colour: string,
+): Promise<void> {
+  const element = within(container).getByText(text);
+  await expect(element.matches(':hover'), `${text} hovered`).toBe(false);
+  await expect(getComputedStyle(element).color, `${text} colour`).toBe(
+    readComputedColour(colour),
+  );
+}
+
+// The cell's text ends at its right padding, with room on its left.
+async function expectTextAtRight(cell: HTMLElement): Promise<void> {
+  const name = cell.textContent;
+  const text = textBox(cell);
+  await expect(
+    text.left - box(cell).left,
+    `${name}: room beside the text`,
+  ).toBeGreaterThan(CELL_PADDING + 10);
+  await expect(text.right, `${name} at the right`).toBeCloseTo(
+    box(cell).right - CELL_PADDING,
+    1,
+  );
+}
+
+// The category cell holds a 10 px swatch of this colour at the left, and the
+// name 8 px after it, centred on each other.
+async function expectSwatchAndName(
+  cell: HTMLElement,
+  name: string,
+  colour: string,
+): Promise<void> {
+  const swatch = swatchOf(cell);
+  const swatchBox = box(swatch);
+  const nameBox = textBox(within(cell).getByText(name));
+  await expect(
+    getComputedStyle(swatch).backgroundColor,
+    `${name}: swatch colour`,
+  ).toBe(readComputedColour(colour));
+  await expect(swatchBox.width, `${name}: swatch width`).toBeCloseTo(
+    SWATCH_SIZE,
+    1,
+  );
+  await expect(swatchBox.height, `${name}: swatch height`).toBeCloseTo(
+    SWATCH_SIZE,
+    1,
+  );
+  await expect(swatchBox.left, `${name}: swatch at the left`).toBeCloseTo(
+    box(cell).left + CELL_PADDING,
+    1,
+  );
+  await expect(
+    nameBox.left - swatchBox.right,
+    `${name}: swatch to name`,
+  ).toBeCloseTo(SWATCH_GAP, 1);
+  await expect(
+    Math.abs(middleY(swatchBox) - middleY(nameBox)),
+    `${name}: swatch centred on the name`,
+  ).toBeLessThan(1);
+}
+
+const meta = {
+  title: 'Features/RuleList',
+  component: RuleList,
+  parameters: { layout: 'fullscreen' },
+  // The list inside its provider, and beside it, never shown, the parts
+  // RuleList.dc.html draws it from, for the comparison.
+  render: () => (
+    <>
+      <Holder data-testid="holder">
+        <CategoriesProvider>
+          <RuleList />
+        </CategoriesProvider>
+      </Holder>
+      <div hidden data-testid="card-reference">
+        <Card kicker={KICKER} title={TITLE} padding="lg">
+          {null}
+        </Card>
+      </div>
+      <div hidden data-testid="tag-Exact">
+        <Tag label="Exact" tone="accent" />
+      </div>
+      <div hidden data-testid="tag-Contains">
+        <Tag label="Contains" tone="outline" />
+      </div>
+    </>
+  ),
+  beforeEach: async () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
+    await setViewport(WIDE.width, WIDE.height);
+  },
+} satisfies Meta<typeof RuleList>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// The 13 samples in order under the five column names: each with its match as
+// an accent or outline Tag, its pattern as stored, its field, its category
+// after the swatch in the Category colour, and its hits.
+export const ThirteenRules: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(TAKES_NO_PROPS).toBe(true);
+
+    const table = await findTable(canvasElement);
+    await expect(
+      within(theHolder(canvasElement)).getByText(TITLE),
+    ).toBeVisible();
+    await expect(
+      headCellsOf(table).map((cell) => cell.textContent),
+      'the column headers',
+    ).toEqual(HEADERS);
+
+    const rows = rowsOf(table);
+    await expect(
+      rows.map((row) => [
+        row.match.textContent,
+        row.pattern.textContent,
+        row.field.textContent,
+        row.category.textContent,
+        row.hits.textContent,
+      ]),
+      'the texts of every row in order',
+    ).toEqual(
+      SHOWN_SAMPLES.map(([match, pattern, field, category, , hits]) => [
+        match,
+        pattern,
+        field,
+        category,
+        hits,
+      ]),
+    );
+    for (const [index, sample] of SHOWN_SAMPLES.entries()) {
+      const [match, pattern, , category, colour] = sample;
+      const row = rows[index];
+      if (row === undefined) {
+        throw new Error(`no row ${pattern}`);
+      }
+      const tag = within(row.match).getByText(match).parentElement;
+      await expect(
+        tag?.isEqualNode(findReference(canvasElement, `tag-${match}`)),
+        `${pattern}: the Tag ${match} in its tone`,
+      ).toBe(true);
+      await expect(
+        getComputedStyle(swatchOf(row.category)).backgroundColor,
+        `${pattern}: swatch colour of ${category}`,
+      ).toBe(readComputedColour(colour));
+    }
+  },
+};
+
+// The Card with padding lg, its kicker and its title; in it the muted 13 px
+// line, then the table, --space-3 between them.
+export const CardAndLine: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    const holder = theHolder(canvasElement);
+    const card = holder.firstElementChild;
+    const reference = findReference(canvasElement, 'card-reference');
+    if (card === null) {
+      throw new Error('no card');
+    }
+    await expect(
+      card.cloneNode(false).isEqualNode(reference.cloneNode(false)),
+      'a Card with padding lg',
+    ).toBe(true);
+    await expect(
+      card.firstElementChild?.isEqualNode(reference.firstElementChild),
+      "the Card's kicker and title",
+    ).toBe(true);
+
+    const line = within(holder).getByText(LINE);
+    await expect(getComputedStyle(line).fontSize, 'line size').toBe(LINE_SIZE);
+    await expectRestingColour(holder, LINE, TEXT_MUTED);
+    await expect(textBox(line).left, 'the line at the left').toBeCloseTo(
+      box(card).left + CARD_INSET,
+      1,
+    );
+    await expect(
+      box(table).top - box(line).bottom,
+      'the line to the table',
+    ).toBeCloseTo(SPACE_3, 1);
+  },
+};
+
+// The table has the base styles: 14 px cells over the 8 % line, 11 px header
+// cells in upper case over the divider, and a row tinted under the pointer.
+// The field and the hits are muted, the pattern and the category are not.
+export const TableStyles: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(getComputedStyle(table).fontSize, 'text size').toBe(
+      TABLE_SIZE,
+    );
+    for (const cell of headCellsOf(table)) {
+      const name = cell.textContent;
+      const style = getComputedStyle(cell);
+      await expect(style.fontSize, `header ${name} size`).toBe(HEAD_SIZE);
+      // innerText is the text as it is shown, its case included.
+      await expect(cell.innerText, `header ${name} in upper case`).toBe(
+        name.toUpperCase(),
+      );
+      await expect(style.borderBottomColor, `header ${name} divider`).toBe(
+        readComputedColour(DIVIDER),
+      );
+    }
+
+    const { row, match, pattern, field, category, hits } = firstRowOf(table);
+    for (const cell of [match, pattern, field, category, hits]) {
+      await expect(
+        getComputedStyle(cell).borderBottomColor,
+        `${cell.textContent}: the line below`,
+      ).toBe(readComputedColour(CELL_LINE));
+    }
+
+    await expectRestingColour(pattern, pattern.textContent, INK);
+    await expectRestingColour(field, field.textContent, TEXT_MUTED);
+    await expectRestingColour(category, category.textContent, INK);
+    await expectRestingColour(hits, hits.textContent, TEXT_MUTED);
+
+    await expect(row.matches(':hover'), 'row hovered').toBe(false);
+    await expect(getComputedStyle(row).backgroundColor, 'no tint at rest').toBe(
+      readComputedColour(TRANSPARENT),
+    );
+    await expect(
+      readHoveredStyle(row, (style) => style.backgroundColor),
+      'the tint under the pointer',
+    ).toBe(readComputedColour(ROW_HOVER));
+  },
+};
+
+// Where each column's content stands: a Match column of 90 px; the swatch at
+// the left with the name 8 px after it, centred on each other; the hits and
+// their header at the right.
+export const Columns: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    const [matchHead, , , , hitsHead] = headCellsOf(table);
+    if (matchHead === undefined || hitsHead === undefined) {
+      throw new Error('fewer than five columns');
+    }
+    await expect(box(matchHead).width, 'the Match column').toBeCloseTo(
+      MATCH_WIDTH,
+      1,
+    );
+    await expectTextAtRight(hitsHead);
+
+    const rows = rowsOf(table);
+    for (const [index, sample] of SHOWN_SAMPLES.entries()) {
+      const [, pattern, , category, colour] = sample;
+      const row = rows[index];
+      if (row === undefined) {
+        throw new Error(`no row ${pattern}`);
+      }
+      await expectSwatchAndName(row.category, category, colour);
+      await expectTextAtRight(row.hits);
+    }
+  },
+};
+
+// Hits over 999 read "1.234". The hits and the patterns stand in figures of
+// one width, so 1111 is as wide as 8888; the rules stay in the order of the
+// list.
+export const LargeHits: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: LARGE_HITS });
+  },
+  play: async ({ canvasElement }) => {
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(
+      rows.map((row) => [row.pattern.textContent, row.hits.textContent]),
+      'patterns and hits in order',
+    ).toEqual([
+      ['invented bakery', '1.234'],
+      ['1111', '1.111'],
+      ['8888', '8.888'],
+    ]);
+
+    const [, ones, eights] = rows;
+    if (ones === undefined || eights === undefined) {
+      throw new Error('fewer than three rows');
+    }
+    for (const column of ['pattern', 'hits'] as const) {
+      await expect(
+        textBox(ones[column]).width,
+        `${column}: tabular figures`,
+      ).toBeCloseTo(textBox(eights[column]).width, 1);
+    }
+  },
+};
+
+// One rule alone under "1 rule · one list", with 0 hits, and every text the
+// list shows.
+export const OneRule: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: ONE_RULE });
+  },
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(rowsOf(table), 'one row').toHaveLength(1);
+    await expect(readTexts(theHolder(canvasElement)), 'every text').toEqual([
+      KICKER,
+      '1 rule · one list',
+      LINE,
+      ...HEADERS,
+      'Exact',
+      'invented bakery',
+      'Merchant',
+      GROCERIES,
+      '0',
+    ]);
+  },
+};
+
+// No rule: "0 rules · one list" and the line above the table's head alone.
+export const NoRules: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: [] });
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(async () => {
+      await expect(
+        (bridge?.requests ?? []).map((request) => request.channel),
+        'the rules asked for',
+      ).toContain('rules:list');
+    });
+    await waitTwoFrames();
+
+    const holder = theHolder(canvasElement);
+    const table = within(holder).getByRole('table');
+    await expect(within(table).getAllByRole('row'), 'the head').toHaveLength(1);
+    await expect(readTexts(holder), 'every text').toEqual([
+      KICKER,
+      '0 rules · one list',
+      LINE,
+      ...HEADERS,
+    ]);
+    for (const cell of headCellsOf(table)) {
+      await expect(cell, `header ${cell.textContent}`).toBeVisible();
+    }
+  },
+};
+
+// A rule whose category the list does not hold reads "None" after a
+// transparent swatch that keeps its place; the rule after it has its category.
+export const UnknownCategory: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: UNKNOWN_CATEGORY,
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const rows = rowsOf(await findTable(canvasElement));
+    await expect(
+      rows.map((row) => [row.pattern.textContent, row.category.textContent]),
+      'patterns and categories in order',
+    ).toEqual([
+      ['invented kiosk', NO_CATEGORY],
+      ['invented bakery', GROCERIES],
+    ]);
+
+    const [unknown] = rows;
+    if (unknown === undefined) {
+      throw new Error('no row');
+    }
+    await expectSwatchAndName(unknown.category, NO_CATEGORY, TRANSPARENT);
+    await expectRestingColour(unknown.category, NO_CATEGORY, INK);
+  },
+};

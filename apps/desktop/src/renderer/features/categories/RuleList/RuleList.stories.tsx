@@ -4,6 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, waitFor, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
@@ -17,6 +19,7 @@ import { readComputedColour } from '../../../test-support/readComputedColour/rea
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { CategoryList } from '../CategoryList/CategoryList.tsx';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { RuleList } from './RuleList.tsx';
 
@@ -70,6 +73,7 @@ const BUILT_IN = 'Built-in';
 const EDIT_RULE = 'Edit rule';
 const DELETE_RULE = 'Delete rule';
 const CANNOT_BE_DELETED = 'Built-in cash rule, cannot be deleted';
+const READ_ERROR = "Couldn't load your rules";
 
 // The 13 samples as the table shows them, written out from store.js and
 // --sb-cat-1 to --sb-cat-15: match, pattern, field, category, swatch, hits.
@@ -401,6 +405,80 @@ async function expectSwatchAndName(
   ).toBeLessThan(1);
 }
 
+// Once both reads have been asked for and what has answered has rendered, the
+// list renders nothing: no card, no error.
+async function expectNothing(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(
+      (bridge?.requests ?? []).map((request) => request.channel),
+      'both lists asked for',
+    ).toEqual(expect.arrayContaining(['categories:list', 'rules:list']));
+  });
+  await waitTwoFrames();
+  const holder = theHolder(canvasElement);
+  await expect(holder.childElementCount, 'no element').toBe(0);
+  await expect(holder.textContent, 'no text').toBe('');
+}
+
+// The list shows the inline error Snackbar with its title alone, and no card:
+// no title, no table and no button.
+async function expectErrorAlone(canvasElement: HTMLElement): Promise<void> {
+  const holder = theHolder(canvasElement);
+  const alert = await within(holder).findByRole('alert');
+  await expect(within(alert).getByText(READ_ERROR)).toBeVisible();
+  await expect(
+    alert.isEqualNode(findReference(canvasElement, 'error-reference')),
+    'the error Snackbar with the title alone, no message, action or close',
+  ).toBe(true);
+  await expect(readTexts(holder), 'the title and nothing else').toEqual([
+    READ_ERROR,
+  ]);
+
+  // Instead of the card: the Snackbar is the list's one element, in the page
+  // flow at the list's corner, as wide as the list.
+  await expect([...holder.children], 'the Snackbar alone').toEqual([alert]);
+  await expect(box(alert).top, 'in the flow, top').toBeCloseTo(
+    box(holder).top,
+    1,
+  );
+  await expect(box(alert).left, 'in the flow, left').toBeCloseTo(
+    box(holder).left,
+    1,
+  );
+  await expect(box(alert).width, 'as wide as the list').toBeCloseTo(
+    box(holder).width,
+    1,
+  );
+}
+
+// The error Snackbar the list shows, for the comparison, never shown.
+function renderErrorReference() {
+  return (
+    <div hidden data-testid="error-reference">
+      <Snackbar tone="error" title={READ_ERROR} />
+    </div>
+  );
+}
+
+// The list with CategoryList beside it, inside the one provider.
+function renderBesideCategories() {
+  return (
+    <>
+      <SnackbarsProvider>
+        <CategoriesProvider>
+          <Holder data-testid="holder">
+            <RuleList />
+          </Holder>
+          <div data-testid="category-list">
+            <CategoryList />
+          </div>
+        </CategoriesProvider>
+      </SnackbarsProvider>
+      {renderErrorReference()}
+    </>
+  );
+}
+
 const meta = {
   title: 'Features/RuleList',
   component: RuleList,
@@ -443,6 +521,7 @@ const meta = {
           disabled
         />
       </div>
+      {renderErrorReference()}
     </>
   ),
   beforeEach: async () => {
@@ -880,5 +959,108 @@ export const UnknownCategory: Story = {
     }
     await expectSwatchAndName(unknown.category, NO_CATEGORY, TRANSPARENT);
     await expectRestingColour(unknown.category, NO_CATEGORY, INK);
+  },
+};
+
+// While the rules are pending the list renders nothing, though the categories
+// are ready. The card comes with the rules.
+export const RulesLoading: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectNothing(canvasElement);
+
+    bridge?.release('rules:list');
+    await expect(await findTable(canvasElement)).toBeVisible();
+  },
+};
+
+// While the categories are pending the list renders nothing, though the rules
+// are ready. The card comes with the categories.
+export const CategoriesLoading: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectNothing(canvasElement);
+
+    bridge?.release('categories:list');
+    await expect(await findTable(canvasElement)).toBeVisible();
+  },
+};
+
+// Only the rules fail: the list shows its error alone, and CategoryList beside
+// it shows its table.
+export const RulesFailed: Story = {
+  render: renderBesideCategories,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectErrorAlone(canvasElement);
+
+    const categoryList = within(
+      within(canvasElement).getByTestId('category-list'),
+    );
+    await expect(await categoryList.findByText(GROCERIES)).toBeVisible();
+    await expect(categoryList.getByRole('table')).toBeVisible();
+    await expect(
+      categoryList.queryByRole('alert'),
+      'no error of its own',
+    ).toBeNull();
+  },
+};
+
+// Only the categories fail: the list shows the same error alone, though the
+// rules are ready.
+export const CategoriesFailed: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectErrorAlone(canvasElement);
+  },
+};
+
+// The rules fail while the categories still load: the error does not wait for
+// them.
+export const RulesFailedCategoriesLoading: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:list'],
+      pending: ['categories:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectErrorAlone(canvasElement);
+  },
+};
+
+// The categories fail while the rules still load: the error does not wait for
+// them either.
+export const CategoriesFailedRulesLoading: Story = {
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['categories:list'],
+      pending: ['rules:list'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await expectErrorAlone(canvasElement);
   },
 };

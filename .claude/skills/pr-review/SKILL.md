@@ -70,7 +70,7 @@ written to a file with the Write tool as in **2**. Back to **1** for round 2.
 
 Both prompts ask for this format, so every comment reads the same:
 
-- First line: `APPROVE` or `CHANGES`.
+- First line: `APPROVE` or `CHANGES`; only when Storybook cannot be reached, the single line `STORYBOOK UNREACHABLE` and nothing else.
 - One line on what you checked, for example: "CI green; 14 tickets, 95
   user stories, 69 files".
 - Each required change as a numbered item of at most three lines: what is

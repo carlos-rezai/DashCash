@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { normaliseMerchant } from './normaliseMerchant.ts';
 
-// Normalised merchant (design log Q7, Q8; store.js normalise): lower case,
-// then without digits, then without the legal suffixes as whole words, then
-// runs of spaces as one and none at the ends. A word is letters and digits of
-// any alphabet. Every expected result is written out by hand.
+// Normalised merchant (design log Q7, Q8, D1; store.js normalise): lower case,
+// then no digits, then composed (NFC), then no legal suffixes as whole words,
+// then single spaces, trimmed. Digits gone, a word is letters of any alphabet
+// with their combining marks. Every expected result is written out by hand.
 
 const NBSP = '\u00a0';
 const NARROW_NBSP = '\u202f';

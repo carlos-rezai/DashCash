@@ -1,10 +1,11 @@
 import type { ComponentProps } from 'react';
-import type { Rule } from '@dashcash/contract';
+import type { Rule, RuleDelete } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Input } from '../../../primitives/Input/Input.tsx';
@@ -16,11 +17,21 @@ import {
   SAMPLE_CATEGORIES,
   SAMPLE_RULES,
 } from '../../../test-support/fakeCategories/fakeCategories.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { CategoryList } from '../CategoryList/CategoryList.tsx';
 import { CategoriesProvider } from '../useCategories/useCategories.tsx';
 import { RuleList } from './RuleList.tsx';
@@ -239,6 +250,16 @@ const EDITED: [string, string, string, string, string, string] = [
 ];
 // An invented pattern typed into a second form.
 const LATER_PATTERN = 'Invented Kiosk';
+
+// The category of DB VERTRIEB, which another sample is on too, and what
+// *Delete rule* sends for two samples on different categories.
+const TRANSPORT = 'Transport';
+const DELETE_DB_VERTRIEB: RuleDelete = { id: 'u5' };
+const DELETE_LIDL: RuleDelete = { id: 'u2' };
+
+// The error a rejected delete shows in the Notifications region, with its key.
+const DELETE_ERROR = "Couldn't delete the rule";
+const DELETE_ERROR_KEY = 'rules-delete';
 
 // The list takes no props. Typecheck fails when one is added.
 type RuleListProps = ComponentProps<typeof RuleList>;
@@ -844,18 +865,159 @@ function renderEditable() {
   );
 }
 
+// The same two lists with the app's snackbars beside them, the button that shows
+// other snackbars, and the error of a rejected delete, never shown, for the
+// comparison.
+function renderDeletable() {
+  return (
+    <>
+      <SnackbarsProvider>
+        <CategoriesProvider>
+          <div data-testid="holder">
+            <RuleList />
+          </div>
+          <div data-testid="category-list">
+            <CategoryList />
+          </div>
+        </CategoriesProvider>
+        <OtherSnackbars earlierKey={DELETE_ERROR_KEY} />
+        <Notifications />
+      </SnackbarsProvider>
+      <div hidden data-testid="delete-error">
+        <SnackbarHost
+          items={[{ id: 'delete-error', tone: 'error', title: DELETE_ERROR }]}
+          onDismiss={() => undefined}
+        />
+      </div>
+    </>
+  );
+}
+
+// Presses the second button of the row with this pattern, *Delete rule* on
+// every row but the Built-in rule's.
+async function pressDelete(
+  canvasElement: HTMLElement,
+  pattern: string,
+): Promise<void> {
+  const row = rowsOf(await findTable(canvasElement)).find(
+    (each) => readTexts(each.pattern)[0] === pattern,
+  );
+  if (row === undefined) {
+    throw new Error(`no row ${pattern}`);
+  }
+  const { remove } = await findButtons(row.row);
+  await userEvent.click(remove);
+}
+
+// The deletes the Fake bridge was asked for, in order.
+function deletesSent(): unknown[] {
+  return (bridge?.requests ?? [])
+    .filter(({ channel }) => channel === 'rules:delete')
+    .map(({ request }) => request);
+}
+
+// Waits until these deletes, and no others, were sent.
+async function waitForDeletes(requests: RuleDelete[]): Promise<void> {
+  await waitFor(async () => {
+    await expect(deletesSent(), 'the deletes sent').toEqual(requests);
+  });
+}
+
+// What a delete changes: the body rows, and the counts of CategoryList.
+type Shown = { rows: HTMLElement[]; counts: [string, string][] };
+
+// Both lists as they stand, once they have been read.
+async function copyShown(canvasElement: HTMLElement): Promise<Shown> {
+  const rows = copyRows(await findTable(canvasElement));
+  return { rows, counts: readRuleCounts(canvasElement) };
+}
+
+// The table holds these rows, unchanged and in this order, and no others.
+async function expectRows(
+  canvasElement: HTMLElement,
+  copies: HTMLElement[],
+  when: string,
+): Promise<void> {
+  const rows = rowsOf(await findTable(canvasElement));
+  await expect(rows, `${when}: the rows`).toHaveLength(copies.length);
+  for (const [index, copy] of copies.entries()) {
+    await expect(
+      rows[index]?.row.isEqualNode(copy),
+      `${when}: row ${String(index)} as it was`,
+    ).toBe(true);
+  }
+}
+
+// Every row, the title and every category's count are as they were.
+async function expectUnchanged(
+  canvasElement: HTMLElement,
+  before: Shown,
+  when: string,
+): Promise<void> {
+  await expectRows(canvasElement, before.rows, when);
+  await expect(
+    within(theHolder(canvasElement)).getByText(TITLE),
+    `${when}: the title as it was`,
+  ).toBeVisible();
+  await expect(
+    readRuleCounts(canvasElement),
+    `${when}: the counts as they were`,
+  ).toEqual(before.counts);
+}
+
+// The samples with these patterns, each on a category of its own, are gone: the
+// other rows are as they were, the title counts the rows left, and each of the
+// categories has one rule fewer.
+async function expectDeleted(
+  canvasElement: HTMLElement,
+  before: Shown,
+  patterns: string[],
+): Promise<void> {
+  const places = patterns.map(placeOf);
+  const left = before.rows.filter((_, index) => !places.includes(index));
+  await waitFor(async () => {
+    await expect(
+      rowsOf(await findTable(canvasElement)),
+      `without ${patterns.join(' and ')}`,
+    ).toHaveLength(left.length);
+  });
+  await expectRows(canvasElement, left, 'after the delete');
+  await expect(
+    within(theHolder(canvasElement)).getByText(
+      `${String(left.length)} rules · one list`,
+    ),
+    'the title counts the rules left',
+  ).toBeVisible();
+
+  const categories = places.map((place) => SHOWN_SAMPLES[place]?.[3]);
+  // The categories are read again after the rules.
+  await waitFor(async () => {
+    await expect(
+      readRuleCounts(canvasElement),
+      `one rule fewer on ${categories.join(' and ')}`,
+    ).toEqual(
+      before.counts.map(([name, count]) => [
+        name,
+        categories.includes(name) ? String(Number(count) - 1) : count,
+      ]),
+    );
+  });
+}
+
 const meta = {
   title: 'Features/RuleList',
   component: RuleList,
   parameters: { layout: 'fullscreen' },
-  // The list inside its provider, and beside it, never shown, the parts
+  // The list inside its providers, and beside it, never shown, the parts
   // RuleList.dc.html draws it from, for the comparison.
   render: () => (
     <>
       <Holder data-testid="holder">
-        <CategoriesProvider>
-          <RuleList />
-        </CategoriesProvider>
+        <SnackbarsProvider>
+          <CategoriesProvider>
+            <RuleList />
+          </CategoriesProvider>
+        </SnackbarsProvider>
       </Holder>
       <div hidden data-testid="card-reference">
         <Card kicker={KICKER} title={TITLE} padding="lg">
@@ -1916,5 +2078,191 @@ export const LateSaveKeepsTheNextForm: Story = {
     ).toContain(EDITED[1]);
     await expect(next, 'the next form still open').toBeInTheDocument();
     await expect(pattern, 'the typed pattern').toHaveValue(LATER_PATTERN);
+  },
+};
+
+// Delete rule deletes the rule of its own row at once, without a question: the
+// row goes, the title and the count of its category fall by one, and nothing
+// else changes. No snackbar shows.
+export const DeletingARule: Story = {
+  render: renderDeletable,
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+    await expect(before.counts, 'the counts before').toContainEqual([
+      TRANSPORT,
+      '2',
+    ]);
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'no question',
+    ).toBeNull();
+
+    await expectDeleted(canvasElement, before, [DB_VERTRIEB]);
+    await expect(deletesSent(), 'one delete').toEqual([DELETE_DB_VERTRIEB]);
+    await expect(
+      within(canvasElement).queryByRole('dialog'),
+      'no dialog afterwards',
+    ).toBeNull();
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
+  },
+};
+
+// While a delete is pending nothing on screen changes, and a second press of
+// Delete rule on its row does nothing. The rule goes once the delete is stored.
+export const SecondDeletePressWhilePending: Story = {
+  render: renderDeletable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:delete'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await waitForDeletes([DELETE_DB_VERTRIEB]);
+    await waitTwoFrames();
+    await expectUnchanged(canvasElement, before, 'after the first press');
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await waitTwoFrames();
+    await expect(deletesSent(), 'no second request').toEqual([
+      DELETE_DB_VERTRIEB,
+    ]);
+    await expectUnchanged(canvasElement, before, 'after the second press');
+
+    bridge?.release('rules:delete');
+    await expectDeleted(canvasElement, before, [DB_VERTRIEB]);
+    await expect(deletesSent(), 'still one request').toEqual([
+      DELETE_DB_VERTRIEB,
+    ]);
+  },
+};
+
+// A pending delete blocks its own row only: another rule's delete is sent
+// beside it, a further press on either row is not, and both rules go once both
+// deletes are stored.
+export const TwoDeletesAtOnce: Story = {
+  render: renderDeletable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      pending: ['rules:delete'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await waitForDeletes([DELETE_DB_VERTRIEB]);
+    await pressDelete(canvasElement, LIDL);
+    await waitForDeletes([DELETE_DB_VERTRIEB, DELETE_LIDL]);
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await pressDelete(canvasElement, LIDL);
+    await waitTwoFrames();
+    await expect(deletesSent(), 'one request for each').toEqual([
+      DELETE_DB_VERTRIEB,
+      DELETE_LIDL,
+    ]);
+    await expectUnchanged(canvasElement, before, 'while both are pending');
+
+    bridge?.release('rules:delete');
+    await expectDeleted(canvasElement, before, [DB_VERTRIEB, LIDL]);
+  },
+};
+
+// A press on the Built-in rule's disabled button sends nothing, while the same
+// press on another row sends that row's delete.
+export const BuiltInRuleIsNotDeleted: Story = {
+  render: renderDeletable,
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+
+    await pressDelete(canvasElement, BUILT_IN_PATTERN);
+    await waitTwoFrames();
+    await expect(deletesSent(), 'nothing sent').toEqual([]);
+    await expectUnchanged(canvasElement, before, 'after the press');
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await expectDeleted(canvasElement, before, [DB_VERTRIEB]);
+    await expect(deletesSent(), 'the other row alone').toEqual([
+      DELETE_DB_VERTRIEB,
+    ]);
+  },
+};
+
+// A rejected delete keeps the rule in both lists and shows the error snackbar
+// in the Notifications region: tone error, "Couldn't delete the rule" and the
+// close button only.
+export const RejectedDelete: Story = {
+  render: renderDeletable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:delete'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+
+    await pressDelete(canvasElement, DB_VERTRIEB);
+
+    await waitForSnackbars(canvasElement, [DELETE_ERROR]);
+    await expect(
+      findNotifications(canvasElement).isEqualNode(
+        findReference(canvasElement, 'delete-error'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await expect(deletesSent(), 'one delete').toEqual([DELETE_DB_VERTRIEB]);
+    await expectUnchanged(canvasElement, before, 'after the rejection');
+  },
+};
+
+// A rejected delete, then a successful one on the same row: the error takes the
+// place of an earlier one under its key, the success removes the row and the
+// error, and the other snackbars stay.
+export const DeleteAfterRejectedDelete: Story = {
+  render: renderDeletable,
+  beforeEach: () => {
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, {
+      rules: SAMPLE_RULES,
+      failing: ['rules:delete'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const before = await copyShown(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    await pressDelete(canvasElement, DB_VERTRIEB);
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      DELETE_ERROR,
+    ]);
+    await expectUnchanged(canvasElement, before, 'after the rejection');
+
+    // The next delete succeeds.
+    bridge = installFakeCategories(SAMPLE_CATEGORIES, { rules: SAMPLE_RULES });
+    await pressDelete(canvasElement, DB_VERTRIEB);
+
+    await expectDeleted(canvasElement, before, [DB_VERTRIEB]);
+    await waitForSnackbars(canvasElement, [OTHER_TITLE, OTHER_KEYED_TITLE]);
+    await expect(deletesSent(), 'one successful delete').toEqual([
+      DELETE_DB_VERTRIEB,
+    ]);
   },
 };

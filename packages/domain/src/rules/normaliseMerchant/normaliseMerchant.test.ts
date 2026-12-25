@@ -8,6 +8,10 @@ import { normaliseMerchant } from './normaliseMerchant.ts';
 
 const NBSP = '\u00a0';
 const NARROW_NBSP = '\u202f';
+// Combining marks. A text holding one is written with the escape, so that it
+// differs visibly from the composed letter.
+const DIAERESIS = '\u0308';
+const CARON = '\u030c';
 
 const EXAMPLES = [
   { text: 'REWE Markt GmbH', expected: 'rewe markt' },
@@ -42,6 +46,8 @@ const SEVERAL_SUFFIXES = [
   { text: 'Nordwind SE KG', expected: 'nordwind' },
   { text: 'Nordwind AG Seeblick AG', expected: 'nordwind seeblick' },
   { text: 'Nordwind e.K. S.A.R.L.', expected: 'nordwind' },
+  // "e.k." is a whole word only once "ag" is gone.
+  { text: 'e.K.AG', expected: '' },
 ];
 
 const INSIDE_A_WORD = [
@@ -71,6 +77,38 @@ const BESIDE_A_LETTER_OF_ANY_ALPHABET = [
   { text: 'AGЖ', expected: 'agж' },
 ];
 
+// Neither mark composes with the letter it follows here.
+const BESIDE_A_COMBINING_MARK = [
+  {
+    case: 'before a suffix, the dot of a lower-cased "İ"',
+    text: 'İse',
+    expected: 'i\u0307se',
+  },
+  {
+    case: 'after a suffix',
+    text: `Nordwind AG${DIAERESIS}`,
+    expected: `nordwind ag${DIAERESIS}`,
+  },
+];
+
+const COMPOSED = [
+  {
+    case: 'an umlaut stored as a letter and a mark',
+    text: `Ka${DIAERESIS}se`,
+    expected: 'k\u00e4se',
+  },
+  {
+    case: 'a letter and a mark that digits kept apart',
+    text: `Mu24${DIAERESIS}ller`,
+    expected: 'm\u00fcller',
+  },
+  {
+    case: 'a mark that composes with the lower-case letter only',
+    text: `J${CARON}`,
+    expected: '\u01f0',
+  },
+];
+
 const LITERAL_FULL_STOPS = [
   { text: 'Nordwind SXA.R.L.', expected: 'nordwind sxa.r.l.' },
   { text: 'Nordwind S.AXR.L.', expected: 'nordwind s.axr.l.' },
@@ -88,6 +126,12 @@ const DIGITS = [
   { text: '4471 Nordwind', expected: 'nordwind' },
   { text: 'Nordwind 12 Kiel 7', expected: 'nordwind kiel' },
   { text: 'Nord24Wind', expected: 'nordwind' },
+  // Arabic-Indic digits.
+  { text: 'Nordwind \u0664\u0664\u0667\u0661', expected: 'nordwind' },
+];
+
+const NUMBERS_THAT_ARE_NO_DIGITS = [
+  { text: 'Nordwind ²', expected: 'nordwind ²' },
 ];
 
 const DIGITS_BESIDE_A_SUFFIX = [
@@ -225,6 +269,18 @@ describe('normaliseMerchant', () => {
     );
   });
 
+  describe('counts a combining mark as part of a word', () => {
+    it.each(BESIDE_A_COMBINING_MARK)('$case', ({ text, expected }) => {
+      expect(normaliseMerchant(text)).toBe(expected);
+    });
+  });
+
+  describe('composes a letter and its combining mark', () => {
+    it.each(COMPOSED)('$case', ({ text, expected }) => {
+      expect(normaliseMerchant(text)).toBe(expected);
+    });
+  });
+
   describe('takes the full stops of a suffix literally', () => {
     it.each(LITERAL_FULL_STOPS)(
       '"$text" is "$expected"',
@@ -238,6 +294,15 @@ describe('normaliseMerchant', () => {
     it.each(DIGITS)('"$text" is "$expected"', ({ text, expected }) => {
       expect(normaliseMerchant(text)).toBe(expected);
     });
+  });
+
+  describe('keeps a number that is no decimal digit', () => {
+    it.each(NUMBERS_THAT_ARE_NO_DIGITS)(
+      '"$text" is "$expected"',
+      ({ text, expected }) => {
+        expect(normaliseMerchant(text)).toBe(expected);
+      },
+    );
   });
 
   describe('removes digits before it looks for a suffix', () => {
@@ -281,8 +346,11 @@ describe('normaliseMerchant', () => {
       ...SEVERAL_SUFFIXES,
       ...INSIDE_A_WORD,
       ...BESIDE_A_LETTER_OF_ANY_ALPHABET,
+      ...BESIDE_A_COMBINING_MARK,
+      ...COMPOSED,
       ...LITERAL_FULL_STOPS,
       ...DIGITS,
+      ...NUMBERS_THAT_ARE_NO_DIGITS,
       ...DIGITS_BESIDE_A_SUFFIX,
       ...SPACES,
       ...NOTHING_LEFT,

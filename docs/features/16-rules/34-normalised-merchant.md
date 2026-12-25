@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Normalised merchant
 
@@ -82,44 +82,56 @@ What the function does where the ticket leaves a case open:
   Where those letters are a suffix themselves ("e.K.AG", "e.K.GmbH",
   "e.K.e.K."), that one goes first, the dotted one is then a whole word and
   goes too: the result is "". Suffixes are removed one at a time until none is
-  left, so normalising twice still changes nothing. **No test holds this**: one
-  global replace passes all 225 and leaves "e.k." for "e.K.AG".
+  left, so normalising twice still changes nothing.
 - **Digits outside 0-9**: every decimal digit of any script goes (Arabic-Indic,
   full-width). "²" and "½" are not decimal digits and stay; they are no letters
   either, so "²AG" gives "²".
-- **An umlaut stored as a letter with a combining mark**: the text is composed
-  (NFC) first, so "Käse" in that form gives "käse", the same text as the other
-  form. Without the composing it would lose its "se" and give "kä". **No test
-  holds this**: all 225 pass without it.
+- **Combining marks** are part of a word, so no suffix is taken from beside one:
+  "Nordwind AG" with U+0308 after it keeps its "ag", and "İse" keeps its "se"
+  (lower case makes "İ" an "i" with a combining dot, which does not compose).
+- **A letter and a combining mark** are composed (NFC) where Unicode has the one
+  letter: "Käse" stored that way gives the same "käse" as the other form. The
+  composing comes after lower case and after the digits go, since "J" with
+  U+030C composes only in lower case, and "Mu24" with U+0308 and "ller" only
+  without its digits.
 - **Zero-width characters**: a zero-width space or joiner and a soft hyphen stay
   in the text and, being no letters, end a word: "Ha", U+200B, "se" gives "ha"
   and U+200B. U+FEFF counts as a space.
-- **A language's own lower case**: lower case takes no locale. "İ" becomes "i"
-  with a combining dot, which does not compose, so "İse" loses its "se". "ẞ"
-  becomes "ß", not "ss", so "STRAẞE" and "STRASSE" differ. A final Greek "Σ"
-  becomes "ς".
+- **A language's own lower case**: lower case takes no locale. "ẞ" becomes "ß",
+  not "ss", so "STRAẞE" and "STRASSE" differ. A final Greek "Σ" becomes "ς".
+- **Normalising twice** changes nothing for well-formed text. It can change a
+  string holding lone halves of a surrogate pair, which is not Unicode text and
+  which no Unicode decoder puts out: in U+D835, "ag", U+DFCE the halves join
+  when "ag" goes and make a digit, which only the second call removes.
 
 A long text: 100,000 letters or spaces take 1 ms. One suffix per pass makes the
-time grow with the square of their number: 10,000 characters of "ag " take
-10 ms, 100,000 about 0.8 s.
+time grow with the square of their number. The worst shape is repeated "e.k.":
+about 0.1 s for 10,000 characters and 10 s for 100,000. A text of a bank's
+length is always fast.
 
-**Mutation score** 100.00 (17 mutants killed, 1 timeout, none survived, **Break
+**Mutation score** 100.00 (21 mutants killed, 1 timeout, none survived, **Break
 threshold** 83), from a **Mutation run** narrowed to
 `packages/domain/src/rules/normaliseMerchant/normaliseMerchant.ts`.
 
-Wrong versions, each tried once and put back (tests failing of 225, and one):
+Wrong versions of the module (tests failing of 241, and one):
 
 - suffixes before digits: 2, "Bahn A2G" ("Bahn AG24" passes either way, since
-  only letters decide where a word ends)
+  only letters and marks decide where a word ends)
 - one suffix missing (`pbc`): 2, "Nordwind PBC"
-- no whole-word check before: 15, "Montag"
-- no whole-word check after: 10, "Sekt"
-- letters of a to z only: 7, "Käse Müller"
+- no whole-word check before: 17, "Montag"
+- no whole-word check after: 11, "Sekt"
+- letters of a to z only: 10, "Käse Müller"
 - a full stop as any character: 6, "Nordwind SXA.R.L."
-- only the first suffix removed: 8, "Nordwind SE KG"
-- no trim: 40, "REWE Markt GmbH"
-- runs of spaces kept: 14, "Nordwind AG Kiel"
+- only the first suffix removed: 10, "Nordwind SE KG"
+- one global replace: 2, "e.K.AG"
+- no trim: 41, "REWE Markt GmbH"
+- runs of spaces kept: 11, "Nordwind AG Kiel"
+- no composing: 3, "Ka" with U+0308 and "se"
+- composing before lower case and digits: 4, "Mu24" with U+0308 and "ller"
+- composing between the digits and lower case: 2, "J" with U+030C
+- marks end a word before a suffix: 1, "İse"
+- marks end a word after a suffix: 1, "Nordwind AG" with U+0308
+- only 0-9 as digits: 1, "Nordwind" with Arabic-Indic digits
+- every number as a digit: 1, "Nordwind ²"
 
-`verify` was stopped for low memory during the story suite, so every script of
-its chain was then run by itself, in order: all 15 exit 0 (3896 unit tests, 882
-story tests).
+`verify` exits 0 (3912 unit tests, 882 story tests).

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # RuleList, loading and failed
 
@@ -43,14 +43,14 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: nothing while the rules load and the categories are ready, and
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: nothing while the rules load and the categories are ready, and
       nothing the other way round; the Snackbar alone when the rules fail, when
       the categories fail, and when one fails while the other still loads.
-- [ ] The **Story** in which only the rules fail renders CategoryList beside it,
+- [x] The **Story** in which only the rules fail renders CategoryList beside it,
       and that shows its table.
-- [ ] The earlier **Stories** of RuleList are unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] The earlier **Stories** of RuleList are unchanged and green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

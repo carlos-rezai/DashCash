@@ -2,6 +2,7 @@ import { RULE_FIELD_LABELS } from '@dashcash/domain/rules/ruleFields/ruleFields'
 import { RULE_MATCH_LABELS } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import { useTheme } from 'styled-components';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Swatch } from '../../../primitives/Swatch/Swatch.tsx';
 import { Tag } from '../../../primitives/Tag/Tag.tsx';
@@ -27,11 +28,19 @@ import {
   PatternLine,
 } from './RuleList.styles.ts';
 
-// The rules in list order in a table inside a Card.
+// The rules in list order in a table inside a Card. It needs the rules and the
+// categories: the read error alone when either cannot be read, else nothing
+// while either loads.
 export function RuleList() {
-  const { rules } = useRules();
-  const { categories } = useCategories();
+  const { status: rulesStatus, rules } = useRules();
+  const { status: categoriesStatus, categories } = useCategories();
   const { color } = useTheme();
+  if (rulesStatus === 'failed' || categoriesStatus === 'failed') {
+    return <Snackbar tone="error" title="Couldn't load your rules" />;
+  }
+  if (rulesStatus === 'loading' || categoriesStatus === 'loading') {
+    return null;
+  }
 
   return (
     <Card

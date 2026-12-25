@@ -3,6 +3,7 @@ import type {
   CategoryDraft,
   CategoryMerge,
   CategoryUpdate,
+  Rule,
 } from '@dashcash/contract';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStoredList } from '../../../hooks/useStoredList/useStoredList.ts';
@@ -31,6 +32,15 @@ type CategoriesState = CategoriesRead & {
 
 const CategoriesContext = createContext<CategoriesState | null>(null);
 
+type RulesState = {
+  status: 'loading' | 'ready' | 'failed';
+  rules: Rule[];
+};
+
+// What useRules hands out: a context of its own, so that the categories' state
+// and the rules' state stay apart.
+export const RulesContext = createContext<RulesState | null>(null);
+
 type CategoriesProviderProps = { children: ReactNode };
 
 // Reads the categories at mount and again after each write: loading until the
@@ -38,7 +48,7 @@ type CategoriesProviderProps = { children: ReactNode };
 // once at mount, without waiting for the categories.
 export function CategoriesProvider({ children }: CategoriesProviderProps) {
   const { status, items, reRead } = useStoredList(listCategories);
-  useStoredList(listRules);
+  const { status: rulesStatus, items: rules } = useStoredList(listRules);
 
   // The three writes, apart from the read state, so that they keep their
   // identity when the list changes.
@@ -64,9 +74,16 @@ export function CategoriesProvider({ children }: CategoriesProviderProps) {
     [status, items, writes],
   );
 
+  const rulesState = useMemo(
+    () => ({ status: rulesStatus, rules }),
+    [rulesStatus, rules],
+  );
+
   return (
     <CategoriesContext.Provider value={state}>
-      {children}
+      <RulesContext.Provider value={rulesState}>
+        {children}
+      </RulesContext.Provider>
     </CategoriesContext.Provider>
   );
 }

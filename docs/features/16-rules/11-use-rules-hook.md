@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The rules hook
 
@@ -48,17 +48,17 @@ RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the `useRules` unit test and **Stories** and fails on
+- [x] A RED commit adds the `useRules` unit test and **Stories** and fails on
       them; the RED checks pass.
-- [ ] `useRules()` outside the provider throws an error naming
+- [x] `useRules()` outside the provider throws an error naming
       `CategoriesProvider`.
-- [ ] **Stories**: `loading` with no rules while `rules:list` is pending; `ready`
+- [x] **Stories**: `loading` with no rules while `rules:list` is pending; `ready`
       with the samples in order; `failed` with none when it rejects; the rules
       ready while the categories load, and while they have failed; the categories
       ready while the rules load, and while they have failed; one
       `categories:list` and one `rules:list` in all.
-- [ ] The **Stories** of `useCategories` are unchanged and green.
-- [ ] `npm run verify` is green.
+- [x] The **Stories** of `useCategories` are unchanged and green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 

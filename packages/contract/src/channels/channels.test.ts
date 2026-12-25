@@ -5,6 +5,8 @@ import type { AccountType } from '@dashcash/domain/accounts/accountTypes/account
 import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
 import type { Cents } from '@dashcash/domain/money/cents/cents';
+import type { RuleField } from '@dashcash/domain/rules/ruleFields/ruleFields';
+import type { RuleMatch } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import {
   CHANNELS,
   PAGE_IDS,
@@ -30,6 +32,7 @@ import {
   type ChannelMap,
   type PageId,
   type Route,
+  type Rule,
   type UserSettings,
 } from './channels.ts';
 
@@ -184,6 +187,25 @@ const CATEGORIES_MERGE_IS_TYPED: Exactly<
   { request: CategoryMerge; response: undefined }
 > = true;
 
+// Typecheck fails when Rule or the rules:list Channel differ from the Contract
+// of 16 (design log Q16): the match and the field come from the domain.
+const RULE_IS_TYPED: Exactly<
+  Rule,
+  {
+    id: string;
+    match: RuleMatch;
+    pattern: string;
+    field: RuleField;
+    categoryId: string;
+    builtIn: boolean;
+    hits: number;
+  }
+> = true;
+const RULES_LIST_IS_TYPED: Exactly<
+  ChannelMap['rules:list'],
+  { request: undefined; response: Rule[] }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -199,7 +221,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update and categories:merge', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge and rules:list', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -212,7 +234,14 @@ describe('CHANNELS', () => {
       'categories:create',
       'categories:update',
       'categories:merge',
+      'rules:list',
     ]);
+  });
+
+  it('types rules:list as no request and the Rules as response', () => {
+    expect(RULE_IS_TYPED).toBe(true);
+    expect(RULES_LIST_IS_TYPED).toBe(true);
+    expect(isChannel('rules:list')).toBe(true);
   });
 
   it('types categories:merge as the Category merge as request and no response', () => {

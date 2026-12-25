@@ -23,6 +23,7 @@ import {
   readCategoryRows,
   storeCategory,
 } from '../db/test-support/categoryRows/categoryRows.ts';
+import { storeRule } from '../db/test-support/ruleRows/ruleRows.ts';
 import {
   watchConnections,
   type ConnectionWatch,
@@ -216,7 +217,38 @@ describe('startApp', () => {
       { channel: 'categories:create', when: 'after-ready' },
       { channel: 'categories:update', when: 'after-ready' },
       { channel: 'categories:merge', when: 'after-ready' },
+      { channel: 'rules:list', when: 'after-ready' },
     ]);
+  });
+
+  describe('rules:list', () => {
+    it('answers with the Rules of the Database it opened, through no other connection', async () => {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([]);
+
+      storeRule(
+        openedDatabase(),
+        'rule-invented-machine',
+        'Invented Cash Machine',
+        'cash',
+        'contains',
+      );
+
+      await expect(fake.invoke('rules:list')).resolves.toStrictEqual([
+        {
+          id: 'rule-invented-machine',
+          match: 'contains',
+          pattern: 'Invented Cash Machine',
+          field: 'merchant',
+          categoryId: 'cash',
+          builtIn: false,
+          hits: 0,
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
   });
 
   describe('categories:merge', () => {
@@ -1135,7 +1167,7 @@ describe('startApp', () => {
     // either order), then the IPC handlers (app:info, settings:read,
     // settings:write, accounts:list, accounts:create, accounts:update,
     // accounts:delete, categories:list, categories:create,
-    // categories:update and categories:merge), then the window.
+    // categories:update, categories:merge and rules:list), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1149,6 +1181,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

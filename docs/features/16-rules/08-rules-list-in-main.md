@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Rules list in main
 

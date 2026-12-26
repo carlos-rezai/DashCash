@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Snackbars that hide themselves
 
@@ -67,19 +67,19 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, with held timers: the timer gets exactly the `autoHide` given; the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, with held timers: the timer gets exactly the `autoHide` given; the
       snackbar shows until it runs and is gone after it; only the timed one goes while
       others stay; one without `autoHide` starts no timer.
-- [ ] **Stories**, replaced by key: the old one's timer is stopped, and the new one
+- [x] **Stories**, replaced by key: the old one's timer is stopped, and the new one
       goes only with its own; a new one without `autoHide` stays.
-- [ ] **Stories**: a snackbar dismissed by hand, and the provider gone, each stop the
+- [x] **Stories**: a snackbar dismissed by hand, and the provider gone, each stop the
       timer.
-- [ ] **Story**: with the default timer and a few milliseconds the snackbar goes.
-- [ ] The existing **Stories** of `useSnackbars` and `useSettleWrite` are unchanged
+- [x] **Story**: with the default timer and a few milliseconds the snackbar goes.
+- [x] The existing **Stories** of `useSnackbars` and `useSettleWrite` are unchanged
       and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -91,4 +91,11 @@ None, can start immediately.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- Each timer is held by a component inside the hook's module that renders nothing
+  and is mounted while its snackbar is shown: every way a snackbar goes, and the
+  provider's end, stop the timer without a list of timers to keep.
+- An `autoHide` of 0 starts no timer, as `notify` in store.js tests the value for
+  truth. No **Story** covers 0: nothing passes it.
+- The RED **Stories** could not load without `holdTimers.ts`, so the build saw the
+  assertions fail by breaking the code on purpose, one change at a time, and
+  restoring it.

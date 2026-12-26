@@ -87,7 +87,7 @@ apps/desktop/src/
     types/ utils/ test-support/
 packages/domain/src/       money/ import/ rules/ projection/ saving/ accounts/ categories/ test-support/
 packages/contract/src/     typed IPC channels
-e2e/                       Playwright flows
+e2e/                       Playwright flows, and tests that need a built Storybook
 fixtures/                  invented test data only
 gates/                     tests proving configuration gates, one folder per gate
 quality/                   audit exceptions, flaky quarantine, license allowlist
@@ -124,7 +124,9 @@ status: open   # open | in-progress | done
 - Every module gets a folder named after itself.
 - Components: PascalCase folder with `Name.tsx`, `Name.styles.ts`, `Name.test.tsx`, `Name.stories.tsx` (story required for primitives, components and feature components **(enforced)**).
 - Everything else: camelCase folder with `name.ts` and `name.test.ts`, e.g. `domain/src/projection/mortgagePlan/`.
-- Tests sit next to their module; only end-to-end tests live in `e2e/`.
+- Tests sit next to their module; only end-to-end tests live in `e2e/`. One
+  exception: a test that needs a built Storybook also lives in `e2e/`, so
+  that `verify:full` runs it.
 - Tool configuration stays at the repository root, where the tools look
   for it. No test lives at the root.
 - A test that proves a configuration gate lives in `gates/<gate>/`, e.g.

@@ -22,10 +22,21 @@ single line STORYBOOK UNREACHABLE, so the driver can ask the human to
 restart it. Accessibility results come from npm run test:stories, not from
 these tools.
 
-Compare each changed Story as Storybook shows it with its prototype's
-source in docs/design/prototype/, and say in one line that the comparison
-was against the source. A rendered comparison follows once the repository
-has a script for it.
+Compare each changed Story with its prototype as rendered pictures: run
+npm run compare:render -- <prototype file> <story id> <width>, with the
+prototype file from docs/design/prototype/ and 1280 as the width for a
+page, or the width the prototype file is laid out for a component. It
+prints the paths of two images; look at both with Read. A component's own
+prototype file shows only its default props: for any other state, use
+the page file that shows that state, or else the prototype's source. The
+story's picture is taken after its play function, so a focus ring or typed
+text the play function leaves behind is not a design deviation.
+SnackbarHost.dc.html shows nothing by default and always fails: compare
+snackbars with the prototype's source instead, and say so in one line. If
+the script fails with a message starting "Storybook is unreachable at",
+answer with the single line STORYBOOK UNREACHABLE, as above. Any other
+failure: say so in one line with its reason, and compare that Story with
+the prototype's source instead.
 
 When the diff changes what the running app shows or does and the
 chrome-devtools tools are available, check it in the running app: find the

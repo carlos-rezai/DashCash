@@ -35,6 +35,7 @@ Opening the files straight from disk may block the component fetches.
   4. screens and behaviour
   5. interactions: control sizing, card spacing, scroll anchoring, sidebar overlay, snackbars, import reminders, mortgage schedule, streak rule, headroom threshold, loaders, name and logo
 - `prototype/`: all components and pages, `lib/store.js` (mock data and domain logic; the source of truth where text and prototype disagree), `lib/icons.js`, `lib/reveal.js`, `tokens/dashcash-dark.css`, the Industry design system files in `_ds/`, and `support.js` (prototype runtime only).
+- `vendor/`: React and ReactDOM 18.3.1 as unpkg serves them, with React's MIT license, so `npm run compare:render` renders the prototype without network. The files end in `.txt` so that no tool rewrites them: the prototype checks their integrity hashes. Not part of the design, and not used by the app.
 - `assets/icons/`: all 40 interface icons as SVG (Lucide geometry, 24 viewBox, stroke 1.5, `currentColor`). In code, use `lucide-react` at `strokeWidth={1.5}` with the same names.
 - `assets/logo/`: mark 7c for dark, dark on the app ground and light, optical 16 / 32 px versions, and dark/light wordmarks (Barlow Condensed 600).
 - `assets/loaders/`:

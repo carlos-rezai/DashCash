@@ -36,7 +36,7 @@ Gates are features in [feature-checklist.md](feature-checklist.md), built in the
 - **11 accounts:** the `Cents` lint rule, with the first money.
 - **12 maintenance:** a rule that fails on an import nothing resolves, and an allowlist of the packages that may run an install script.
 - **14 maintenance-2:** a rule that refuses import cycles, type-only imports included.
-- **28 release-pipeline:** release from a tag, SBOM, installer smoke test, visual regression.
+- **29 release-pipeline:** release from a tag, SBOM, installer smoke test, visual regression.
 
 Each new gate starts informative where it could block existing work, then blocks. Thresholds only go up: a monthly ten-minute review (lead time, failed runs, open exceptions, flaky tests, coverage and mutation score) raises them, and lowering one needs a written decision.
 
@@ -46,7 +46,7 @@ Each layer answers a different question, so a change breaks exactly the tests th
 
 1. **Vitest, domain** (`packages/domain`): is the money math right? Import parsing, rules, duplicates, transfers, projection, streak, headroom. Fast, pure, written test-first. Mutation testing runs here and on the gate code in `scripts/` and `gates/`.
 2. **Storybook, components** (`*.stories.tsx`): does each component behave and look right in every state? Stories double as tests: `play` functions check interactions, the accessibility addon checks contrast and labels, and later screenshots catch visual changes. Stories also replace the prototype's component inventory as living documentation.
-3. **Playwright, user flows** (`e2e/`): do the real flows work end to end in the real Electron app? Import a CSV, create an account, see the projection. Few tests, each covering one important path. The PRD names a feature's main flows, the ticket that completes a flow carries its end-to-end test as an acceptance criterion, and every pull request into `main` runs them all.
+3. **Playwright, user flows** (`e2e/`): do the real flows work end to end in the real Electron app? Import a CSV, create an account, see the projection. Few tests, each covering one important path. The PRD names a feature's main flows, the ticket that completes a flow carries its end-to-end test as an acceptance criterion, and every pull request into `main` runs them all. The Render comparison's test against a built Storybook also lives there and runs in `verify:full`.
 
 When a future change comes in, this split is what keeps it safe: a new feature gets stories and a flow test, and every existing story and flow must stay green.
 

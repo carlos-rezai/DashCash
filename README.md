@@ -47,9 +47,9 @@ Every change goes through the same gate, whether I wrote it or an AI agent did. 
 | Every component has a story | script | CI | 06 |
 | Coverage on changed lines | Vitest coverage | CI | 06 |
 | End-to-end tests | Playwright driving the Electron app | CI | 04 |
-| Visual regression | Playwright screenshots of Storybook | CI | 28 |
-| Release from CI only | tag → build once → draft release → publish | CI | 28 |
-| SBOM per release | `npm sbom` | release | 28 |
+| Visual regression | Playwright screenshots of Storybook | CI | 29 |
+| Release from CI only | tag → build once → draft release → publish | CI | 29 |
+| SBOM per release | `npm sbom` | release | 29 |
 | Flaky tests quarantined with expiry | quarantine file + expiry check | CI, daily | 04 |
 | License allowlist | script: lockfile licences against `quality/license-allowlist.json` | CI | 02 |
 | Mutation testing | StrykerJS on `packages/domain`, `scripts/` and `gates/` | pull request and nightly, ratchet | 03 |
@@ -90,7 +90,7 @@ Folder structure, file naming and commit rules are in [docs/conventions.md](docs
 Requirements: Node (the range in `package.json`; CI uses the exact version in `.nvmrc`), npm.
 
 ```bash
-npm ci               # installs the Electron binary and Chromium for the Story tests, through the postinstall script
+npm ci               # installs the Electron binary and Chromium for the Story tests and the Render comparison, through the postinstall script
 npm run dev          # start the app with hot reload
 npm run storybook    # browse every component in isolation
 npm run verify       # everything CI checks, except end-to-end tests
@@ -98,6 +98,8 @@ npm run verify:full  # verify + build + end-to-end tests
 ```
 
 `npm run dev` opens a debug port for DevTools tools on `127.0.0.1`: set `DASHCASH_DEBUG_PORT` to move it from its default 9222. The DevTools MCP attaches to that port: run `node_modules/.bin/chrome-devtools-mcp --browser-url=http://127.0.0.1:9222 --no-usage-statistics` with `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1` set.
+
+`npm run compare:render -- RuleList.dc.html features-rulelist--thirteen-rules 900` saves a screenshot of a prototype file and one of a Story, both 900 px wide, to a temporary folder and prints their paths. It needs a running Storybook: `http://127.0.0.1:6006`, unless `DASHCASH_STORYBOOK_URL` names another address.
 
 Tests never use real bank data. Fixtures in `fixtures/` are invented, and the app's clock is fixed in tests, so results don't depend on the day they run.
 

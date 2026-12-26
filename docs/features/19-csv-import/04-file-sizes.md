@@ -11,7 +11,7 @@ status: open
 
 The chosen file shows its size as "8,4 KB" (plan Phase 4; PRD Implementation
 Decisions "Shared helpers and base styles"; design log Q26, Q35). First used by
-`35-file-card-chosen-file.md`.
+`39-file-card-chosen-file.md`.
 
 `apps/desktop/src/renderer/utils/formatFileSize/formatFileSize.ts`, with its test:
 `formatFileSize(bytes: number): string`, KB of 1.024 bytes, always with one

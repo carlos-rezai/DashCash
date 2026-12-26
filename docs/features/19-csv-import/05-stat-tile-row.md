@@ -1,7 +1,7 @@
 ---
 status: open
 ---
-# Row of four StatTiles
+# Row of StatTiles
 
 ## Parent PRD
 
@@ -9,15 +9,18 @@ status: open
 
 ## What to build
 
-The base style for the row of four figures that the Preview and Summary steps
-share, 1:1 with `ImportWizard.dc.html` (plan Phase 5; PRD Implementation Decisions
-"Shared helpers and base styles"; design log Q35). First used by
-`42-preview-step.md` and `51-summary-figures.md`.
+The base style for the row of figures that the Preview and Summary steps share
+(plan Phase 5; PRD Implementation Decisions "Shared helpers and base styles"; design
+log Q35). With four tiles it is 1:1 with `ImportWizard.dc.html`. By correction C7
+(design log, "Corrections by the human", and E10), which wins over the PRD, the plan
+and the prototype, the Summary step has three until 20 adds its own. First used by
+`48-preview-step.md` and `59-summary-figures.md`.
 
 `apps/desktop/src/renderer/styles/statTileRow/statTileRow.ts` with
 `statTileRow.stories.tsx` beside it, titled `Styles/statTileRow`: `StatTileRow`, a
-grid of `repeat(4, minmax(0, 1fr))` with the gap `theme.space.space6`. No new
-**Token** is needed.
+grid of one row that shares its width equally among the children it holds, each
+column `minmax(0, 1fr)`, with the gap `theme.space.space6`. It takes no prop for
+their number. No new **Token** is needed.
 
 **Read**: in `docs/design/prototype/ImportWizard.dc.html` the grid around the four
 StatTiles (grep `repeat(4`); `apps/desktop/src/renderer/styles/table/table.ts`;
@@ -48,9 +51,9 @@ report lists the ones left.
 ## Acceptance criteria
 
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, by position, with four plain children: in one row, of equal
-      width, sharing the row's whole width, 20,4 px apart.
-- [ ] **Story**: still four equal columns inside the row when it is narrower than a
+- [ ] **Stories**, by position, with four plain children and with three: in one row,
+      of equal width, sharing the row's whole width, 20,4 px apart.
+- [ ] **Story**: still equal columns inside the row when it is narrower than a
       child's own content.
 - [ ] The **Story** file imports nothing from the **Layers** above tokens
       (`lint:deps`); every style rule has a **Story** that fails without it.

@@ -11,7 +11,7 @@ status: open
 
 The Summary step reads "Spending · Oct to date" and "in September" (plan Phase 3;
 PRD Implementation Decisions "Shared helpers and base styles"; design log Q35).
-First used by `51-summary-figures.md`.
+First used by `59-summary-figures.md`.
 
 `apps/desktop/src/renderer/utils/formatMonthName/formatMonthName.ts`, with its
 test:

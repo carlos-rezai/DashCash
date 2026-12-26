@@ -602,3 +602,161 @@ functions, `findStatedBalance` and `sumMonths` (14–18), then the four phases o
   refuses the empty account, and the title-only error of Q27 shows (ticket 27).
   Reason: Q25 leaves the drop zone usable without an account, and no source gives a
   copy for it. Overturn by a drop zone that is disabled without an account.
+
+### Corrections by the human
+
+Given on 2026-12-26, before the build; none is an assumption. Each wins over the
+sections above, the PRD, `plan.md` and the prototype where they differ, and the
+tickets follow them. The real exports are those of Postbank, Sparkasse and Renault
+Bank. Their header rows may stand verbatim in fixtures and tests; every row is
+invented:
+
+```
+Postbank:
+Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / Kontonummer;BIC;Kundenreferenz;Mandatsreferenz;Gläubiger ID;Fremde Gebühren;Betrag;Abweichender Empfänger;Anzahl der Aufträge;Anzahl der Schecks;Soll;Haben;Währung
+Sparkasse:
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+Renault Bank:
+Bezeichnung Auftragskonto;IBAN Auftragskonto;BIC Auftragskonto;Bankname Auftragskonto;Buchungstag;Valutadatum;Name Zahlungsbeteiligter;IBAN Zahlungsbeteiligter;BIC (SWIFT-Code) Zahlungsbeteiligter;Buchungstext;Verwendungszweck;Betrag;Waehrung;Saldo nach Buchung;Bemerkung;Gekennzeichneter Umsatz;Glaeubiger ID;Mandatsreferenz
+```
+
+- **C1. The Header row is found, and the table ends before a closing balance line.**
+  Lines before the **Header row** (account details, period, balance) and after the
+  table (a closing balance line) are ignored and never count as **Unreadable rows**.
+  Q14 applies only to the rows inside the table. Replaces Q14's "one where neither
+  reads is a footer" and completes Q10.
+- **C2. Encodings and quoting.** Files in Windows-1252 and in UTF-8, with or without a
+  byte-order mark, are read correctly, umlauts included, and so are quoted fields.
+  Confirms Q9 and Q10, which were assumptions, and makes them binding.
+- **C3. A Sparkasse row whose Info reads "Umsatz vorgemerkt" is not imported.** The
+  preview shows how many were left out and why. Adds a third kind of row to Q14.
+- **C4. Postbank's amount comes from Betrag only,** never from Soll or Haben. Narrows
+  Q12 and Q29's "every named column".
+- **C5. Renault Bank's Saldo nach Buchung feeds the Balance check.** Extends the
+  names of Q12, for Q18.
+- **C6. A Duplicate is never skipped silently.** The preview shows each suspected
+  **Duplicate**, and the user decides per row; the default is to skip it. Replaces
+  Q15's silent skipping. What makes a row a **Duplicate** stays as in Q15.
+- **C7. What rules, recurring items and transfers will fill is hidden until the
+  feature that fills it,** not shown as 0 (honest empty states, 11 D1). Replaces
+  Q30's zeros.
+- **C8. The success snackbar's 6 seconds are an injectable delay,** so its **Story**
+  runs without a real wait. Replaces the real wait of the ticket for the success
+  snackbar and of the one for `autoHide`.
+
+### Assumptions from the corrections
+
+- **E1. How the end of the table is recognised.** **Assumption:** only by its words.
+  Going up from the last line, a line is a **Closing line** as long as its first
+  filled cell starts with one of "Kontostand", "Saldo", "Endsaldo", "Schlusssaldo",
+  "Abschlusssaldo", "Anfangssaldo", "Summe" and "Gesamtsumme", also after "Letzter",
+  "Neuer", "Alter" or "Aktueller", and holds nothing else but a day, an amount, a
+  currency, a colon and "am", "vom", "per" or "zum". Its other cells are not looked
+  at, so it may hold a readable date or amount in any column. Every other line below
+  the **Header row** is a row of the table, the last one included: damaged or cut
+  short, it is an **Unreadable row** and blocks the **Import**. Reason: a shorter
+  line or one without a date may be a damaged row, and money must never go missing
+  silently; only the words are proof. The price: a bank that ends its file with
+  another note cannot be imported until that note is known here. Overturn by more
+  words, or by ignoring what stands below a **Closing line**.
+- **E2. A row inside the table is readable or an Unreadable row, never left out.**
+  **Assumption:** also one where neither the day nor the amount reads. Lines without
+  a filled cell stay out (A2). A quoted cell that is never closed makes the file no
+  CSV. Reason: C1 limits Q14 to the table, so its "footer" has no case left, and an
+  open quote would swallow all rows after it. Overturn by Q14's footer inside the
+  table.
+- **E3. The names `guessMapping` knows.** **Assumption:** Q12's names, and merchant
+  also "Begünstigter / Auftraggeber" and "Name Zahlungsbeteiligter", balance also
+  "Saldo nach Buchung". A name matches as a whole, in any case and without outer
+  spaces, so "Wert", "Valutadatum", "Buchungstext", "Abweichender Empfänger", "Soll",
+  "Haben" and "Lastschrift Ursprungsbetrag" are never taken. The guess (places from
+  0) is for Postbank date 0, amount 11, merchant 3, purpose 4, no balance; for
+  Sparkasse 1, 14, 11, 4, none; for Renault Bank 4, 11, 6, 10, 13. Reason: C4, C5 and
+  the three header rows. Overturn by adding or removing names.
+- **E4. Soll and Haben are never offered as the amount.** **Assumption:** for every
+  bank: the Amount Select leaves out columns of these names, and main refuses a
+  mapping that names one. Reason: "never" would otherwise end at the user's first
+  click, and such a column often has no sign, so spending would become income.
+  Overturn by offering them again.
+- **E5. What a Pending row is, and where it counts.** **Assumption:** a row whose cell
+  in a column named "Info" reads "Umsatz vorgemerkt", both in any case and without
+  outer spaces. The column is found by its name in the **Header row**, not through
+  the **Column mapping**, and these rows are taken out before the mapping is applied,
+  so no mapping brings them back. They count in "Rows in file" and nowhere else: not
+  in the period, the **Duplicates**, the **New rows**, any sum, the months, the
+  **Stated balance** or the **Unreadable rows**, even with a broken date. So "Rows in
+  file" is the sum of **New rows**, skipped **Duplicates**, **Pending rows** and
+  **Unreadable rows**. Reason: the number then fits the file, and once booked such a
+  row comes with a later file, often with another day. Overturn by leaving them out
+  of "Rows in file" too.
+- **E6. How the preview says so.** **Assumption:** an inline info Snackbar, "2 rows
+  left out" with "Marked “Umsatz vorgemerkt” by your bank: not booked yet. A later
+  file brings what is booked.", below the **Balance check**. Reason: the prototype
+  has no such state; the inline Snackbar is what Q29 took for the **Unreadable
+  rows**, and info is its tone for what needs no action. Overturn by a hint in the
+  "Rows in file" tile.
+- **E7. How a choice per row travels.** **Assumption:** a row is known by its place:
+  its number, from 0, among the rows below the **Header row** that are no **Pending
+  rows** and no **Closing lines**. That depends on the file alone, not on the
+  account or the mapping. `ImportRequest`, and with it `ImportCommit`, gains
+  `keptDuplicates: number[]`, the places of the **Duplicates** to import anyway, `[]`
+  by default. The guard asks for whole numbers from 0 without repeats, and main
+  refuses a request that names a row which is no **Duplicate**, for the preview and
+  the commit alike. `ImportPreview` gains `duplicates` (all suspected ones, with
+  place, day, amount, merchant and purpose), `skippedCount` in place of
+  `duplicateCount`, and `pendingCount`. A **Kept duplicate** is a **New row** in
+  every figure: new rows, total spending, months, **Balance check**, "Import 21
+  rows", done card and snackbar. Each choice asks for a new preview, as a column
+  does. Reason: main plans twice and must be able to check what it stores (Q6, Q8).
+  Overturn by sending whole rows.
+- **E8. What resets the choices.** **Assumption:** another file, another account,
+  another column, *Remove* and *Import another file*; going back and forth keeps
+  them. A change that fails goes back to the last answered choice, these included
+  (A3). Reason: each of these changes which rows are suspected at all, and a kept
+  place could then name a row the user never saw. Overturn by keeping those that are
+  still suspected.
+- **E9. What the list of Duplicates is modelled on.** **Assumption:** the prototype has
+  none. It is a Card like "Column mapping", with the table of its Categories step
+  (`.table`: "Date", "Merchant · purpose" with the purpose faint below, "Amount" at
+  the right) and, as the last cell, the Checkbox its Recurring & transfers step puts
+  at the end of a row, labelled "Import anyway" and not checked at first. Kicker
+  "Suspected duplicates", title "Skipped unless you import them anyway"; no new
+  **Token**. It stands below the notices and above the mapping, shows every
+  **Duplicate** without scrolling inside, and is absent without one. Reason: SPEC's
+  own parts, so 1:1 in look if not in place. Overturn by a filter or a fold.
+- **E10. What remains of the Summary step.** **Assumption:** three tiles, "Spending",
+  "Income" and "Left uncategorised", which is true already; the tile "Rules to save"
+  and both cards are hidden. `StatTileRow` shares the row equally among the tiles it
+  holds, so four look as in the prototype and three fill the same width. The target
+  account of user story 45 stands below the tiles as the prototype's own line,
+  "Target: Sparkasse Giro", 14 px and muted, without the card, whose title "Recurring
+  and transfers" would name what is hidden. User story 44 now means: the summary
+  names no rules, recurring items or transfers, since none are saved. 20 brings its
+  tile and card, 21 its card and moves the line into it. Overturn by a card of its
+  own for the target.
+- **E11. How the delay is injected.** **Assumption:** `SnackbarsProvider` takes an
+  optional `startTimer(run, delay)`, which returns a function that stops the timer;
+  the default is the browser's `setTimeout`. The wizard always passes `autoHide:
+  6000`. A **Story** injects a timer it runs itself and reads the delay it was given,
+  so it proves the 6 seconds without waiting. Reason: a prop of the wizard would be
+  one no caller sets, and could not prove the app's own value. Overturn by a prop
+  with the delay on ImportWizard.
+- **E12. The tickets after the corrections.** **Assumption:** 79 instead of 71. New are
+  08, 12, 17, 33, 46, 47, 49 and 55; 52 is now 60 and called `60-summary-target.md`.
+  The numbers in I1 to I4 are the old ones:
+
+  | Old | New | | Old | New |
+  | --- | --- | --- | --- | --- |
+  | 01–07 | 01–07 | | 31–41 | 35–45 |
+  | 08–10 | 09–11 | | 42 | 48 |
+  | 11–13 | 13–15 | | 43–47 | 50–54 |
+  | 14 | 16 | | 48–71 | 56–79 |
+  | 15–29 | 18–32 | | | |
+  | 30 | 34 | | | |
+
+  Reason: one component or module a ticket, as in Q36. Overturn by merging a new one
+  into its neighbour.
+- **E13. The End-to-end test's files are Postbank's.** **Assumption:** its **Header
+  row**, a preamble and a "Kontostand" line, the first file in Windows-1252 (A8).
+  Reason: that header has umlauts itself, and of the three only this one shows both
+  ends of C1. Overturn by the Sparkasse's.

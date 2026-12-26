@@ -10,8 +10,9 @@ status: open
 ## What to build
 
 "Bäckerei" keeps its umlaut whatever encoding the bank uses (plan Phase 6; PRD
-Implementation Decisions "Domain: reading a file"; design log Q9). Nothing in the
-app calls it before `20-import-plan-of-a-bank.md`.
+Implementation Decisions "Domain: reading a file"; design log Q9). Both encodings are
+binding by correction C2 (design log, "Corrections by the human"). Nothing in the
+app calls it before `23-import-plan-of-a-bank.md`.
 
 `packages/domain/src/import/decodeCsv/decodeCsv.ts`, with its test:
 `decodeCsv(content: Uint8Array): string`. It reads UTF-8, or Windows-1252 when the
@@ -47,9 +48,12 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 - [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
 - [ ] Tests, the bytes written out as numbers and never encoded by the code under
-      test: "Bäckerei Kamps" in UTF-8 and in Windows-1252; "€" in both (0x80 in
-      Windows-1252); a UTF-8 text with a byte-order mark, without it; plain ASCII;
-      no bytes, an empty text.
+      test: "Bäckerei Kamps" in UTF-8 and in Windows-1252; every umlaut and "ß" in
+      Windows-1252, small and capital; "€" in both (0x80 in Windows-1252); a UTF-8
+      text with a byte-order mark, given back without the mark; plain ASCII; no bytes,
+      an empty text.
+- [ ] Test: a long text whose only umlaut in Windows-1252 stands at its end is read as
+      Windows-1252 throughout.
 - [ ] The **Mutation score** stays at or above the **Break threshold**.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

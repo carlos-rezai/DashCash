@@ -1,0 +1,87 @@
+---
+status: open
+---
+# The end of the table
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+A closing balance line below the table is no row, while a damaged last row stays one
+(correction C1 of the design log, "Corrections by the human", and E1; it wins over the
+PRD, the plan and Q14). Added after the plan, beside its Phase 7.
+
+`packages/domain/src/import/dropClosingLines/dropClosingLines.ts`, with its test:
+`dropClosingLines(rows: readonly string[][]): string[][]`. `parseCsv` gives its rows
+through it, so nothing later sees a **Closing line**.
+
+- Going up from the last row, a row goes as long as it is a **Closing line**. The
+  first one that is none ends the search; what stands above it always stays.
+- A **Closing line** is known by its first filled cell alone. That cell starts with
+  "Kontostand", "Saldo", "Endsaldo", "Schlusssaldo", "Abschlusssaldo", "Anfangssaldo",
+  "Summe" or "Gesamtsumme", in any case, also after "Letzter", "Neuer", "Alter" or
+  "Aktueller". After the word it may hold only a day, an amount, "€" or "EUR", a colon
+  and "am", "vom", "per" or "zum".
+- Its other cells are not looked at: a readable day or amount in any of them, in the
+  date or amount column too, does not make it a row.
+- Every other row stays, however short, empty or broken. `readImportRows` counts it as
+  unreadable then; nothing is dropped silently.
+- `parseCsv` gives `null` when only **Closing lines** stand below the **Header row**.
+
+**Read**: `parseCsv.ts` and `parseCsv.test.ts`, which this ticket extends and follows;
+`bankHeaders.ts` in `packages/domain/src/test-support/bankHeaders/`; design log C1, E1
+and E2.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file or a change under `.claude/`,
+when a failing test looks wrong, or when **Verify** fails outside this ticket's
+files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, and `not-to-unresolvable`. This
+ticket has no **Story**, so in the story suite nothing may fail. Every other
+finding is fixed before the commit, and the RED report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [ ] Tests, dropped: "Kontostand" with a day in the next cell and an amount in
+      another; one with a readable day in the date column and an amount in the amount
+      column; "Kontostand am 25.10.2026: 1.234,56 EUR" in one cell; "Alter Kontostand"
+      and "SUMME"; two **Closing lines** in a row; a first cell that is empty before
+      the word.
+- [ ] Tests, kept: a last row cut short after its day; one with a broken day and a
+      good amount; one with neither; a note such as "Alle Angaben ohne Gewähr"; a
+      last row whose first cell is "Saldo Cafe"; "Kontostand" in a later cell only; a
+      **Closing line** with a row below it.
+- [ ] Tests, `parseCsv`: a Postbank file with a preamble and a "Kontostand" line gives
+      the rows between them; one with a **Closing line** alone below the header gives
+      `null`.
+- [ ] The **Mutation score** stays at or above the **Break threshold**.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `07-parse-csv.md`
+
+## User stories addressed
+
+- User stories 24, 38, 77, 78
+
+## Notes
+
+The build lists here what it left out or decided, and why.

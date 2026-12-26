@@ -175,13 +175,16 @@
 | **Import wizard** (new) | The steps on the Import **Page** that lead to an **Import**: File, Preview and Summary, later also Categories (20) and Recurring & transfers (21). | Import form, assistant |
 | **Transaction** (new) | One booked movement of money on an **Account**, with its day, **Cents** as the bank signs them, **Merchant** and **Purpose**. | Booking, entry, record, Umsatz |
 | **Header row** (new) | The row of a CSV that names its columns, not always the first line. | Title row, first line |
+| **Closing line** (new) | A line below the last row of a CSV that states a balance or a total, such as "Kontostand"; it is no row. | Footer, total row, last line |
 | **Column mapping** (new) | Which column of a CSV holds the date, the amount, the **Merchant**, the **Purpose** and the balance. | Field mapping, schema |
 | **Bank profile** (new) | A saved **Column mapping** with the **Header row** it belongs to and the name of the **Account** it was first used for. | Bank format, template, CSV profile |
 | **New bank format** (new) | A CSV whose **Header row** no **Bank profile** has. | Unknown bank, unsupported file |
 | **Import preview** (new) | What an **Import** would do, computed before anything is stored. | Dry run, draft |
-| **Duplicate** (new) | A row of a CSV whose day, amount, **Normalised merchant** and **Purpose** equal those of a stored **Transaction** not yet matched by another row. | Copy, repeat, double |
-| **New row** (new) | A readable row of a CSV that is no **Duplicate** and becomes a **Transaction**. | Added row, fresh row |
-| **Unreadable row** (new) | A row of a CSV in which only the date or only the amount can be read; it blocks the **Import**. | Bad row, invalid row, error row |
+| **Duplicate** (new) | A row of a CSV whose day, amount, **Normalised merchant** and **Purpose** equal those of a stored **Transaction** not yet matched by another row. It is a suspicion: the user sees it and decides. | Copy, repeat, double |
+| **Kept duplicate** (new) | A **Duplicate** the user chose to import anyway; any other is skipped. | Forced row, approved duplicate |
+| **New row** (new) | A readable row of a CSV that becomes a **Transaction**: one that is no **Duplicate**, or a **Kept duplicate**. | Added row, fresh row |
+| **Pending row** (new) | A row of a CSV the bank marks as not booked yet ("Umsatz vorgemerkt" in its column Info); it is left out of the **Import**. | Open row, unbooked row, reservation |
+| **Unreadable row** (new) | A row of a CSV, no **Pending row**, in which the date or the amount cannot be read; it blocks the **Import**. | Bad row, invalid row, error row |
 | **Stated balance** (new) | The balance the newest row of a CSV states, for that row's day. | CSV balance, bank balance |
 | **Balance check** (new) | The comparison of the **Stated balance** with the balance DashCash calculates for the same day, shown as a warning when they differ. | Reconciliation, balance test |
 | **Last import** (new) | The day of an **Account**'s newest **Import**. | Import date, last sync |
@@ -305,7 +308,7 @@
 - (new) A transaction from a **Payment provider** is matched only by **Rules** whose **Rule field** is that provider's **Purpose**, or merchant and purpose together; every other transaction only by those on its **Merchant** or on both.
 - (new) An **Import** belongs to exactly one **Account** and brings zero or more **Transactions**; deleting the **Account** deletes both.
 - (new) A **Bank profile** has exactly one **Header row** and one **Column mapping**; a CSV matches at most one **Bank profile**, and an **Import** of a **New bank format** saves a new one.
-- (new) Every readable row of a CSV is either a **Duplicate** or a **New row**; one **Unreadable row** blocks the whole **Import**.
+- (new) Every row of a CSV is exactly one of these: a **New row**, a skipped **Duplicate**, a **Pending row** or an **Unreadable row**; one **Unreadable row** blocks the whole **Import**. A **Closing line** is no row.
 - (new) A **Transaction** up to the **Anchor day** is history and leaves the **Balance today** as it is; so does one up to the day of a later edit of the balance, through a **Balance correction** the **Import** adds.
 - (new) A CSV without a balance column has no **Stated balance**, so no **Balance check**.
 
@@ -374,7 +377,9 @@
 > **Dev:** "The user drops a Sparkasse CSV for the first time. Which **Bank profile** do I use?"
 > **Domain expert:** "None: it is a **New bank format**, so the **Import wizard** shows the **Column mapping** once. The **Import** saves it with the **Header row**, and the next file of that bank is detected."
 > **Dev:** "The next file overlaps, and it has two coffees of 3,50 € on one day. One is stored already."
-> **Domain expert:** "Then one is a **Duplicate** and the other a **New row**. Identical rows are counted, never thrown together."
+> **Domain expert:** "Then one is a **Duplicate** and the other a **New row**. Identical rows are counted, never thrown together. And the **Duplicate** is never skipped silently: the **Import preview** shows it, and the user may make it a **Kept duplicate**."
+> **Dev:** "Two rows say 'Umsatz vorgemerkt'."
+> **Domain expert:** "Those are **Pending rows**. Leave them out and say how many; a later file brings them once they are booked."
 > **Dev:** "One row's amount can't be read. Shall I skip it?"
 > **Domain expert:** "Never silently. An **Unreadable row** blocks the **Import** until the **Column mapping** fits."
 > **Dev:** "And if the **Stated balance** is 1,50 € below ours?"
@@ -450,5 +455,5 @@
 - "transaction" (new) means a **Transaction** and a transaction of the **Database** (`runInTransaction`). Say "database transaction" for the second.
 - "duplicate" (new): two identical rows within one CSV are not **Duplicates** of each other; only a stored **Transaction** makes a row one.
 - "mapping" (new) is the **Column mapping** of a CSV; a **Rule** gives a **Category**, it maps nothing.
-- "row" (new) means a row of a CSV, of a table on screen and of the **Database**. Say **New row**, **Duplicate** or **Unreadable row** for a CSV's, and **Transaction** once it is stored.
+- "row" (new) means a row of a CSV, of a table on screen and of the **Database**. Say **New row**, **Duplicate**, **Pending row** or **Unreadable row** for a CSV's, and **Transaction** once it is stored.
 - "preview" (new) means the **Import preview** and the Preview step of the **Import wizard**. Name which.

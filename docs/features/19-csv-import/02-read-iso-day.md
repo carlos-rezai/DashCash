@@ -11,7 +11,7 @@ status: open
 
 The days main sends as 'YYYY-MM-DD' become a day the renderer can format (plan
 Phase 2; PRD Implementation Decisions "Shared helpers and base styles"; design log
-Q35). First used by `41-balance-check-notice.md` and `42-preview-step.md`.
+Q35). First used by `45-balance-check-notice.md` and `46-duplicate-list.md`.
 
 `apps/desktop/src/renderer/utils/readIsoDay/readIsoDay.ts`, with its test:
 `readIsoDay(text: string): Date`, the day at local midnight, the reverse of

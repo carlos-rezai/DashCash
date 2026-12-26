@@ -11,8 +11,11 @@ status: open
 
 A bank's text becomes its **Header row** and the rows below it, or nothing when it
 is no CSV (plan Phase 7; PRD Implementation Decisions "Domain: reading a file";
-design log Q10, A2). Nothing in the app calls it before
-`20-import-plan-of-a-bank.md`.
+design log Q10, A2). The **Header row** is found, never assumed to be the first line,
+and quoted cells are read correctly: corrections C1 and C2 (design log, "Corrections by
+the human", and E2), which win over the PRD and the plan. The lines after the table
+follow in `08-closing-lines.md`. Nothing in the app calls it before
+`23-import-plan-of-a-bank.md`.
 
 `packages/domain/src/import/parseCsv/parseCsv.ts`, with its test:
 
@@ -21,17 +24,25 @@ export type CsvTable = { columns: string[]; rows: string[][] };
 export function parseCsv(text: string): CsvTable | null;
 ```
 
-- Cells may be quoted, with doubled quotes, separators and line breaks inside.
-  Lines end in LF or CRLF, the last one with or without. Cells keep their text as
-  written, spaces included.
+- A cell that starts with a quote is quoted, with doubled quotes, delimiters and line
+  breaks inside; a quote inside any other cell is text. Lines end in LF or CRLF, the
+  last one with or without. Cells keep their text as written, spaces included.
 - **Delimiter**: the first of semicolon, tab and comma that gives some row three
   filled cells. A cell of spaces alone is not filled.
 - **Header row**: the first of the rows with the most filled cells. What stands
-  above it is skipped.
+  above it, such as account details, the period and a balance, is skipped.
 - A row without a filled cell is dropped, wherever it stands.
-- `null` when no delimiter fits, or no row is left below the **Header row**.
+- `null` when no delimiter fits, when no row is left below the **Header row**, and
+  when a quoted cell is never closed: it would swallow the rows after it.
 
-**Read**: design log Q10 and A2; follow
+`packages/domain/src/test-support/bankHeaders/bankHeaders.ts` holds the **Header rows**
+of the three real exports, each as one line of text, verbatim from the design log's
+"Corrections by the human": `POSTBANK_HEADER`, `SPARKASSE_HEADER` and
+`RENAULT_BANK_HEADER`. The tests of later tickets take them from there, main's as
+`@dashcash/domain/test-support/bankHeaders/bankHeaders`. Every row below them is
+invented by its test.
+
+**Read**: design log Q10, A2, C1, C2 and E2; follow
 `packages/domain/src/rules/normaliseMerchant/normaliseMerchant.test.ts`.
 
 Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
@@ -58,16 +69,20 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Acceptance criteria
 
 - [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [ ] Tests, the three exports: each of the three **Header rows** with invented rows
+      below it, among them rows with several empty cells, gives its 18, 17 and 18
+      columns without quotes; the Postbank one also below invented lines with account
+      details, a period and "Letzter Kontostand;;;;1.234,56;EUR".
 - [ ] Tests, delimiters: each of the three; a text that two of them would fit gives
       the first; amounts with a comma in a semicolon file stay whole.
-- [ ] Tests, cells: a quoted delimiter, a doubled quote, a line break in quotes; LF
-      and CRLF, with and without a last line break; a trailing delimiter, giving an
-      empty cell; a cell's outer spaces kept.
-- [ ] Tests, rows: lines above the header skipped; the first of two rows with
-      equally many filled cells is the header; blank lines and rows of empty cells
-      dropped, above, between and below.
+- [ ] Tests, cells: a quoted delimiter, a doubled quote, a line break in quotes, a
+      quote inside an unquoted cell; LF and CRLF, with and without a last line break;
+      a trailing delimiter, giving an empty cell; a cell's outer spaces kept.
+- [ ] Tests, rows: the first of two rows with equally many filled cells is the header;
+      blank lines and rows of empty cells dropped, above, between and below.
 - [ ] `null` for: an empty text, a prose text with at most one comma in a line, rows
-      of two filled cells, a header alone, a header with only blank lines below it.
+      of two filled cells, a header alone, a header with only blank lines below it, a
+      quote never closed.
 - [ ] The **Mutation score** stays at or above the **Break threshold**.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

@@ -525,3 +525,42 @@ Until 17 and 18 land, the wizard's last button does nothing.
   that holds two pieces becomes two tickets. Reason: 16 had to cut its create
   ticket that way (its I1), and the **Contract**'s and `startApp`'s tests are now
   1.603 and 1.883 lines long. Overturn by keeping the guard with its **Channel**.
+
+### Assumptions from prd-to-plan
+
+- **P1. One phase is one ticket; the vertical slices are groups of phases.**
+  **Assumption:** `plan.md` has 57 phases, cut by the PRD's "Scope of a ticket":
+  shared helpers and base styles (1–5), a file on the Preview step (6–31),
+  **Duplicates** and the **Balance check** (32–39), the Summary step (40–44), the
+  **Import** (45–54) and the **Last import** (55–57). Pieces the PRD names once are
+  cut further: `useImportPreview` into a file and later changes of the choice (18,
+  19); `planImport` into four (15, 33, 39, 41); `commitImport` into rows, **Bank
+  profile** and corrections (47–49); the wizard's storing into the write (53) and
+  the done card with the **End-to-end test** (54). In between, nothing calls an
+  unfinished `import:commit`, and after 53 a stored import leaves the wizard on its
+  last step. Reason: a phase through every layer would break the human's scope, and
+  16's plan cut its phases the same way (its P1). Overturn by merging neighbouring
+  phases.
+- **P2. The total spending is a domain function of its own.** **Assumption:**
+  `import/sumSpending/` (phase 12), which the PRD's domain list does not name.
+  Reason: `CLAUDE.md` keeps all money math in `packages/domain` with tests, and Q16
+  only says what is summed. Overturn by letting `sumMonths` or `planImport` give it.
+- **P3. The parts of the wizard take props; only ImportWizard uses the hooks.**
+  **Assumption:** the steps and their cards get what they show and their callbacks
+  as props, and `useImportPreview` shows its own `import-error` snackbar. Reason:
+  SPEC §3 gives props to the wizard alone, and the wizard step, the opened mapping
+  and the choice must outlive the step on screen (A4); it also lets a ticket build
+  one part without the others. Overturn by a context the parts read.
+- **P4. The preview has all its fields at once, some without a value at first.**
+  **Assumption:** `ImportPreview` is complete from phase 14, and main answers no
+  **Duplicate** until 33, no **Balance check** until 39 and months of 0 until 41.
+  So BalanceCheckNotice is built before the PreviewStep that shows it (26, 27), not
+  after the check as step 14 of the Implementation Plan has it. Reason: a field added
+  later would change the fake and every **Story** again; the values are wrong only on
+  the feature branch, never on `main`. Overturn by adding each field with its phase.
+- **P5. The fake's answer to a commit is a phase of its own.** **Assumption:**
+  `fakeImport` answers `import:preview` in phase 17 and `import:commit` in 50, not
+  both at once as Q35 says. Reason: a **Channel** can be answered only once the
+  **Contract** has it, which is after the shared code. For the same reason
+  `fakeImport` stands in slice A and not among the first phases. Overturn by moving
+  the import types and both **Channels** to the front.

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # A rendered comparison of prototype and Story
 

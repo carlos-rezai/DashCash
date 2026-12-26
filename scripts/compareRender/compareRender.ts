@@ -120,7 +120,9 @@ const IS_BLANK = `[...document.body.querySelectorAll('*')].every((element) => {
   const { width, height } = element.getBoundingClientRect();
   return width === 0 || height === 0;
 })`;
-const HAS_FINISHED = `window.__STORYBOOK_ADDONS_CHANNEL__?.last('storyFinished') !== undefined`;
+// A Story whose file does not load shows the error page and never finishes.
+const HAS_ENDED = `document.body.classList.contains('sb-show-errordisplay') ||
+  window.__STORYBOOK_ADDONS_CHANNEL__?.last('storyFinished') !== undefined`;
 // The text of Storybook's error page; null when it shows the Story.
 const READ_ERROR = `document.body.classList.contains('sb-show-errordisplay')
   ? document.querySelector('#error-message')?.textContent ?? ''
@@ -163,7 +165,7 @@ async function captureStory(
   const query = new URLSearchParams({ id: storyId, viewMode: 'story' });
   await page.goto(`${storybookUrl}/iframe.html?${query.toString()}`);
   try {
-    await page.waitForFunction(HAS_FINISHED, undefined, { timeout: timeoutMs });
+    await page.waitForFunction(HAS_ENDED, undefined, { timeout: timeoutMs });
   } catch {
     throw new Error(
       `the story ${storyId} did not finish within ${String(timeoutMs)} ms`,

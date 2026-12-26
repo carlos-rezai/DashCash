@@ -45,6 +45,7 @@ const INDEX = {
   entries: {
     'sample-box--default': { type: 'story', id: 'sample-box--default' },
     'sample-box--broken': { type: 'story', id: 'sample-box--broken' },
+    'sample-box--unloaded': { type: 'story', id: 'sample-box--unloaded' },
     'sample-box--endless': { type: 'story', id: 'sample-box--endless' },
     'sample-box--docs': { type: 'docs', id: 'sample-box--docs' },
   },
@@ -68,6 +69,9 @@ const PREVIEW = `<!doctype html>
     document.body.className = 'sb-show-errordisplay';
     document.querySelector('#error-message').textContent = 'the box broke';
     finished = [{ storyId: id }];
+  } else if (id === 'sample-box--unloaded') {
+    document.body.className = 'sb-show-errordisplay';
+    document.querySelector('#error-message').textContent = 'no such module';
   }
 </script>`;
 
@@ -261,6 +265,11 @@ describe('compareRender', { timeout: 120_000 }, () => {
       'a story that throws',
       { storyId: 'sample-box--broken' },
       'the story sample-box--broken does not render: the box broke',
+    ],
+    [
+      'a story whose file does not load, which never finishes',
+      { storyId: 'sample-box--unloaded', timeoutMs: 2000 },
+      'the story sample-box--unloaded does not render: no such module',
     ],
     [
       'a story that never finishes',

@@ -116,6 +116,19 @@ async function checkStory({
 
 // The expressions evaluated in a page. They are text, not functions: Stryker
 // instruments functions with helpers that no page has.
+
+// Storybook puts 16px around every Story whose layout is not fullscreen: on the
+// body when padded, on the Story's root when centered. The prototype has none.
+// It is taken away before the Story renders, so that its Play function and its
+// layout already run at the final width.
+const REMOVE_FRAME_PADDING = `{
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(\`
+    .sb-show-main.sb-main-padded,
+    .sb-show-main.sb-main-centered #storybook-root { padding: 0 !important }
+  \`);
+  document.adoptedStyleSheets = [sheet];
+}`;
 const IS_BLANK = `[...document.body.querySelectorAll('*')].every((element) => {
   const { width, height } = element.getBoundingClientRect();
   return width === 0 || height === 0;
@@ -171,13 +184,15 @@ async function capturePrototype(
   return takeScreenshot(page);
 }
 
-// Opens the Story and takes its screenshot once its Play function has
-// finished; throws when Storybook shows its error page instead.
+// Opens the Story without the padding of Storybook's frame and takes its
+// screenshot once its Play function has finished; throws when Storybook shows
+// its error page instead.
 async function captureStory(
   page: Page,
   { storyId, storybookUrl, timeoutMs = TIMEOUT_MS }: ComparisonRequest,
 ): Promise<Buffer> {
   const query = new URLSearchParams({ id: storyId, viewMode: 'story' });
+  await page.addInitScript(REMOVE_FRAME_PADDING);
   await page.goto(`${storybookUrl}/iframe.html?${query.toString()}`);
   try {
     await page.waitForFunction(HAS_ENDED, undefined, { timeout: timeoutMs });

@@ -48,12 +48,17 @@ const INDEX = {
     'sample-box--unloaded': { type: 'story', id: 'sample-box--unloaded' },
     'sample-box--endless': { type: 'story', id: 'sample-box--endless' },
     'sample-box--docs': { type: 'docs', id: 'sample-box--docs' },
+    'sample-box--padded': { type: 'story', id: 'sample-box--padded' },
+    'sample-box--centered': { type: 'story', id: 'sample-box--centered' },
   },
 };
+// The two .sb-show-main rules are the padding of Storybook's frame.
 const PREVIEW = `<!doctype html>
 <style>body { margin: 0 } #box { height: 1500px; background: rgb(255, 0, 0) }
-#box:hover { background: rgb(255, 0, 0) !important }</style>
-<body><div id="error-message"></div><div id="box"></div>
+#box:hover { background: rgb(255, 0, 0) !important }
+.sb-show-main.sb-main-padded { padding: 1rem }
+.sb-show-main.sb-main-centered #storybook-root { padding: 1rem }</style>
+<body><div id="error-message"></div><div id="storybook-root"><div id="box"></div></div>
 <script>
   const id = new URLSearchParams(location.search).get('id');
   let finished;
@@ -73,6 +78,15 @@ const PREVIEW = `<!doctype html>
   } else if (id === 'sample-box--unloaded') {
     document.body.className = 'sb-show-errordisplay';
     document.querySelector('#error-message').textContent = 'no such module';
+  } else if (id === 'sample-box--padded' || id === 'sample-box--centered') {
+    document.body.className = 'sb-show-main sb-main-' + id.split('--')[1];
+    setTimeout(() => {
+      // Green only if the Play function already has the whole width.
+      const box = document.querySelector('#box');
+      box.style.background =
+        box.offsetWidth === innerWidth ? 'rgb(0, 128, 0)' : 'rgb(255, 0, 0)';
+      finished = [{ storyId: id }];
+    }, 300);
   }
 </script>`;
 
@@ -192,6 +206,19 @@ describe('compareRender', { timeout: 120_000 }, () => {
       counts: [640 * 1500, 0],
     });
   });
+
+  it.each(['sample-box--padded', 'sample-box--centered'])(
+    'renders %s without the padding of the frame of Storybook',
+    async (storyId) => {
+      const { storyPath } = await compare({ storyId });
+
+      expect(readImage(storyPath, [GREEN])).toEqual({
+        width: 640,
+        height: 1500,
+        counts: [640 * 1500],
+      });
+    },
+  );
 
   it('saves both in one new folder outside the repository', async () => {
     const first = await compare({});

@@ -20,6 +20,8 @@ ticket adds the script that does: a **Render comparison**.
 - saves one full-page screenshot of each to a new temporary folder outside the
   repository, the **Story**'s once its **Play function** has finished, and
   prints both paths,
+- takes the **Story**'s picture without the padding of Storybook's frame, which
+  the prototype does not have,
 - closes the browser and the server, also after a failure.
 
 Storybook is `http://127.0.0.1:6006`, unless `DASHCASH_STORYBOOK_URL` names
@@ -64,7 +66,9 @@ the `verify:full` script stays as it is. Stryker runs only Vitest tests, so
 This ticket approves, for this ticket only:
 
 - `package.json`: the one script `compare:render`.
-- `docs/quality-gates.md`: the renumbering only.
+- `docs/quality-gates.md`: the renumbering only. A later review added one
+  correction, which the owner approved for that fix only: its Playwright layer
+  now says that the Render comparison's test lives in `e2e/` too.
 - `.prettierignore` and `eslint.config.js`: an ignore entry for exactly
   `docs/design/vendor/`, only if a check trips over the vendored files.
 - `vitest.stryker.config.ts`: excluding the real test, only if it cannot run in
@@ -100,12 +104,20 @@ None — can start immediately.
 ## Notes
 
 - A component's prototype file opens in one state, that of its default props.
-  For another state, compare with `Component Inventory.dc.html` or a page file.
+  For another state, compare with the page file that shows that state, or else
+  with the prototype's source: the picture of `Component Inventory.dc.html` is
+  too tall to read.
 - `SnackbarHost.dc.html` shows nothing at its default props, so it always fails
   as a prototype that renders nothing.
 - Of the approved gate files only `package.json` and `docs/quality-gates.md`
   changed. ESLint and Prettier already ignore `docs/design/`, and Stryker's
-  sandbox runs every Vitest test of this ticket.
+  sandbox runs every Vitest test of this ticket. The owner-approved correction
+  under Gate files changed `docs/quality-gates.md` once more.
+- A later review found the **Story** 32px narrower than the prototype:
+  Storybook pads every **Story** whose layout is not fullscreen by 16px, so its
+  text wrapped elsewhere. The script removes that padding before the **Story**
+  renders, so the **Play function** already runs at the final width; padding the
+  **Story** renders itself stays.
 - What runs in a page is text in the script, not a function: Stryker instruments
   functions with helpers no page has.
 - A Mutation run of the three new modules scores 84.76 % (threshold 83). The

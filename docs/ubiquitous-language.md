@@ -240,7 +240,7 @@
 - A **Feature** has exactly one **Feature folder**, one branch and one feature pull request.
 - A **Feature folder** holds one or more **Tickets** and, after the merge, zero or one refactor plan with one or more **Refactor steps**.
 - A **Ticket commit** names exactly one **Ticket**; a `refactor:` commit names exactly one **Refactor step**; a **Planning commit** names only its **Feature**.
-- **Verify** runs every **Gate** except end-to-end tests; **Verify full** runs **Verify** plus build and end-to-end tests.
+- **Verify** runs every **Gate** except end-to-end tests; **Verify full** runs **Verify** plus build, end-to-end tests and the **Render comparison**'s test.
 - The **Ruleset** names exactly one **Required check**, and that check runs **Verify full**, the **Pull-request check** and the **Mutation run**.
 - A **Layer rule** constrains **Shipping code**; tests and stories may import `test-support/`.
 - An **Advisory** fails the **Audit** unless exactly one **Audit exception** names it and its **Expiry date** has not passed; an **Audit exception** whose **Advisory** is no longer reported fails it too.

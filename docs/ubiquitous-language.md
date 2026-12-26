@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | **Gate** (new) | A check that must pass before a change can reach `main`. | Guard, hook, policy |
 | **Verify** (new) | `npm run verify`: the one entry point that runs every gate except end-to-end tests, the same locally, for agents and in CI. | Check-all, CI script, precommit |
-| **Verify full** (updated) | `npm run verify:full`: **Verify**, then the **App build**, then every **End-to-end test**, run on every pull request into `main`. | Full CI, e2e run |
+| **Verify full** (updated) | `npm run verify:full`: **Verify**, then the **App build**, then every **End-to-end test** and the **Render comparison**'s test against a built Storybook, run on every pull request into `main`. | Full CI, e2e run |
 | **Branch range** (new) | The commits of the current branch not yet on `main`: `origin/main..HEAD`. | Diff, PR commits |
 | **Ticket check** (new) | The gate that every commit in the branch range names an existing feature folder, ticket or refactor step. | Issue check, reference check |
 | **Pull-request check** (new) | The gate, run only on pull requests into `main`, that every ticket is `done` or every refactor step is ticked, and that the PR title follows the commit header. | Merge check, done check |
@@ -383,7 +383,7 @@
 - "milestone" (new) means the **Milestone tone** of the mortgage payoff and a streak's next milestone (3, 6, 12 …, from 26). Name which.
 - "amount" (new) means the Amount **Primitive** and a sum of money. Money is **Cents**; Amount is the **Primitive** that shows it.
 - "token" (new) is only a **Token** of the **Theme**, never a parser or login token.
-- "Chromium" (new) means the headless browser `npm ci` installs for the **Story tests**, not the Chromium inside the **Electron binary**, which runs the app and the **End-to-end tests**.
+- "Chromium" (new) means the headless browser `npm ci` installs for the **Story tests** and the **Render comparison**, not the Chromium inside the **Electron binary**, which runs the app and the **End-to-end tests**.
 - "lockfile maintenance" (new) is Renovate's option and PR; the change it makes is a **Lockfile refresh**, also when done by hand. Say **Lockfile refresh** for the change.
 - "release age" (new) is only the **Release age** of a dependency version. It is not a **Quarantine**, which takes a **Flaky test** out of the run.
 - "path" (new) means a file path and a **Dependency path**. Say **Dependency path** for a chain of dependents.

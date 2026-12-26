@@ -130,8 +130,8 @@
 | **Account type** (new) | One of five kinds of **Account**, `income`, `spending`, `savings`, `card` (shown "Credit card") and `mortgage`, which decides its **Projection rule** and **Goal kind**. | Kind, category, account kind |
 | **Anchor** (new) | The balance the user enters when creating an **Account**, dated the **Anchor day**, from which history is calculated backwards and the projection forwards. | Opening balance, start balance, initial value |
 | **Anchor day** (new) | The day an **Account** was created, on which its **Anchor** holds. | Creation date, start date |
-| **Balance today** (new) | An **Account**'s balance on **Today**: its **Anchor** plus its **Balance corrections** (later also its imported transactions). | Current balance, anchor, saldo |
-| **Balance correction** (new) | The difference between a balance the user enters when editing an **Account** and its **Balance today**, stored dated **Today** so older months stay as they are. | Adjustment, override, reset |
+| **Balance today** (updated) | An **Account**'s balance on **Today**: its **Anchor** plus its **Balance corrections** plus its **Transactions** after the **Anchor day**, which a mortgage subtracts. | Current balance, anchor, saldo |
+| **Balance correction** (updated) | A dated amount that keeps a balance the user entered true: the difference to the **Balance today** when an **Account** is edited, or the opposite of **Transactions** an **Import** brings from before such an edit. | Adjustment, override, reset |
 | **Restschuld** (new) | The **Balance today** of a mortgage: the debt left, stored positive and shown red. | Remaining debt, loan balance, Darlehen |
 | **Goal** (new) | An **Account**'s monthly target in **Cents**, read by its **Goal kind**; 0 means no goal. | Target, savings goal, budget |
 | **Goal kind** (new) | How an **Account type** reads its **Goal**: `grow` (grow by), `cap` (stay under, credit card) or `reduce` (reduce by, mortgage). | Goal type, goal mode |
@@ -166,6 +166,25 @@
 | **Payment provider** (new) | PayPal or Klarna: always the **Merchant** itself, so a **Rule** reads the **Purpose** instead. | Processor, gateway |
 | **Hits** (new) | How many transactions a **Rule** has given its **Category**. | Matches, usage count |
 | **Built-in rule** (new) | The cash rule, which gives withdrawals the **Built-in category**; it can be edited but not deleted, and is stored from 20 on. | Default rule, system rule |
+
+## Import
+
+| Term | Definition | Aliases to avoid |
+| --- | --- | --- |
+| **Import** (new) | One CSV of a bank stored into one **Account**, with its file name and the day it was made. | Upload, sync, load |
+| **Import wizard** (new) | The steps on the Import **Page** that lead to an **Import**: File, Preview and Summary, later also Categories (20) and Recurring & transfers (21). | Import form, assistant |
+| **Transaction** (new) | One booked movement of money on an **Account**, with its day, **Cents** as the bank signs them, **Merchant** and **Purpose**. | Booking, entry, record, Umsatz |
+| **Header row** (new) | The row of a CSV that names its columns, not always the first line. | Title row, first line |
+| **Column mapping** (new) | Which column of a CSV holds the date, the amount, the **Merchant**, the **Purpose** and the balance. | Field mapping, schema |
+| **Bank profile** (new) | A saved **Column mapping** with the **Header row** it belongs to and the name of the **Account** it was first used for. | Bank format, template, CSV profile |
+| **New bank format** (new) | A CSV whose **Header row** no **Bank profile** has. | Unknown bank, unsupported file |
+| **Import preview** (new) | What an **Import** would do, computed before anything is stored. | Dry run, draft |
+| **Duplicate** (new) | A row of a CSV whose day, amount, **Normalised merchant** and **Purpose** equal those of a stored **Transaction** not yet matched by another row. | Copy, repeat, double |
+| **New row** (new) | A readable row of a CSV that is no **Duplicate** and becomes a **Transaction**. | Added row, fresh row |
+| **Unreadable row** (new) | A row of a CSV in which only the date or only the amount can be read; it blocks the **Import**. | Bad row, invalid row, error row |
+| **Stated balance** (new) | The balance the newest row of a CSV states, for that row's day. | CSV balance, bank balance |
+| **Balance check** (new) | The comparison of the **Stated balance** with the balance DashCash calculates for the same day, shown as a warning when they differ. | Reconciliation, balance test |
+| **Last import** (new) | The day of an **Account**'s newest **Import**. | Import date, last sync |
 
 ## Coverage
 
@@ -284,6 +303,11 @@
 - (new) A **Rule** names exactly one **Category**; a **Category** has zero or more **Rules**, and a **Category merge** moves them to the **Replacement category**.
 - (new) At most one **Rule** decides a transaction: an exact one before a contains one, then the newest.
 - (new) A transaction from a **Payment provider** is matched only by **Rules** whose **Rule field** is that provider's **Purpose**, or merchant and purpose together; every other transaction only by those on its **Merchant** or on both.
+- (new) An **Import** belongs to exactly one **Account** and brings zero or more **Transactions**; deleting the **Account** deletes both.
+- (new) A **Bank profile** has exactly one **Header row** and one **Column mapping**; a CSV matches at most one **Bank profile**, and an **Import** of a **New bank format** saves a new one.
+- (new) Every readable row of a CSV is either a **Duplicate** or a **New row**; one **Unreadable row** blocks the whole **Import**.
+- (new) A **Transaction** up to the **Anchor day** is history and leaves the **Balance today** as it is; so does one up to the day of a later edit of the balance, through a **Balance correction** the **Import** adds.
+- (new) A CSV without a balance column has no **Stated balance**, so no **Balance check**.
 
 ## Example dialogue
 
@@ -347,6 +371,14 @@
 > **Domain expert:** "The exact one with the **Pattern** 'rewe markt', because that is the **Normalised merchant**. A contains **Rule** 'MARKT' would match too, but an exact **Rule** always wins."
 > **Dev:** "And a Spotify payment through PayPal?"
 > **Domain expert:** "PayPal is a **Payment provider**, so its name says nothing. The **Rule field** is the **Purpose** for PayPal, and the **Pattern** 'spotify' is found there."
+> **Dev:** "The user drops a Sparkasse CSV for the first time. Which **Bank profile** do I use?"
+> **Domain expert:** "None: it is a **New bank format**, so the **Import wizard** shows the **Column mapping** once. The **Import** saves it with the **Header row**, and the next file of that bank is detected."
+> **Dev:** "The next file overlaps, and it has two coffees of 3,50 € on one day. One is stored already."
+> **Domain expert:** "Then one is a **Duplicate** and the other a **New row**. Identical rows are counted, never thrown together."
+> **Dev:** "One row's amount can't be read. Shall I skip it?"
+> **Domain expert:** "Never silently. An **Unreadable row** blocks the **Import** until the **Column mapping** fits."
+> **Dev:** "And if the **Stated balance** is 1,50 € below ours?"
+> **Domain expert:** "The **Balance check** warns, and the user may import anyway."
 
 ## Flagged ambiguities
 
@@ -403,7 +435,7 @@
 - "type" and "kind" (updated): an **Account type** (income … mortgage), a **Goal kind** (grow, cap, reduce), a **Category kind** (variable, fixed, income) and later a transaction's kind (expense, income, transfer). Always name which; "income" alone can mean three of them.
 - "linked" (new): store.js calls the **Settlement account** `linked`; the form labels it "Settled from". Say **Settlement account**.
 - "goal" (new) means an **Account**'s monthly **Goal** and the Goal card on the account detail (24, 26). Say **Goal** for the amount, "Goal card" for the card.
-- "balance" (new) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's stated balance (19). Name which; a mortgage's balance is its **Restschuld**.
+- "balance" (updated) means the **Balance today**, the **Anchor**, a month-end balance of **Imported history** and a CSV's **Stated balance**. Name which; a mortgage's balance is its **Restschuld**.
 - "history" (new) is **Imported history**, never the git history of the repository or a browser history.
 - "merge" (new) means a **Category merge** and the git merge of a pull request. Say **Category merge** for the first; the screen says "Delete and merge".
 - "category" (new) means a **Category** of money. `docs/conventions.md` also calls folders such as `primitives/` or the domain's `accounts/` "category folders"; say "folder" for those.
@@ -413,3 +445,10 @@
 - "match" (new) means a **Rule match** (`exact`, `contains`) and a **Rule** matching a transaction. Say **Rule match** for the first.
 - "pattern" (new) means a **Rule**'s **Pattern** and a **Quarantine pattern**. A **Pattern** is plain text, never a regular expression.
 - "purpose matching" (new) is matching on the **Purpose**; no **Rule** reads both texts but the **Built-in rule**.
+- "import" (new) means the **Import** of a CSV and a TypeScript `import`. Say "module import" for the second.
+- "profile" (new) is only the **Bank profile**; it stays an alias to avoid for the **Data folder**.
+- "transaction" (new) means a **Transaction** and a transaction of the **Database** (`runInTransaction`). Say "database transaction" for the second.
+- "duplicate" (new): two identical rows within one CSV are not **Duplicates** of each other; only a stored **Transaction** makes a row one.
+- "mapping" (new) is the **Column mapping** of a CSV; a **Rule** gives a **Category**, it maps nothing.
+- "row" (new) means a row of a CSV, of a table on screen and of the **Database**. Say **New row**, **Duplicate** or **Unreadable row** for a CSV's, and **Transaction** once it is stored.
+- "preview" (new) means the **Import preview** and the Preview step of the **Import wizard**. Name which.

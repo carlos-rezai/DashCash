@@ -24,7 +24,7 @@ Status: `planned` → `in-progress` (feature branch open) → `done` (merged int
 | 16 | rules | Merchant normalisation, exact and contains rules, PayPal and Klarna purpose matching, RuleList | refactored |
 | 17 | review-prompts | Story reviews require Storybook: without it the reviewer answers STORYBOOK UNREACHABLE instead of reviewing from the code; it compares each changed Story, as Storybook shows it, with the prototype's source; the title of a pull request is checked before it is opened (built by the human) | done |
 | 18 | render-compare | `npm run compare:render` saves a screenshot of a prototype file and one of a Story, both at the same width, for a review to compare; it works offline, with React 18.3.1 kept in `docs/design/vendor/` and the installed fonts; the reviewer's instructions use it (built by the human) | done |
-| 19 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | planned |
+| 19 | csv-import | Import wizard steps 1, 2 and 5: file, bank profile detection, column mapping, preview, duplicates, balance check, summary, commit | in-progress |
 | 20 | import-categorising | Import wizard step 3: rule application, manual change creates and propagates a rule, reset, built-in cash rule | planned |
 | 21 | recurring-and-transfers | Import wizard step 4: recurring and transfer detection, transfer linking, credit card settlement, recurring items on the account detail | planned |
 | 22 | uncategorised | UncategorisedPage, sidebar counter, save as exact rule | planned |

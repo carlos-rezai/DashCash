@@ -1,0 +1,472 @@
+# 19 csv-import: design log
+
+## Grill-me, 2026-12-26
+
+### Background
+
+Features 01 to 18 are merged. Accounts (11), categories (13) and rules (16) run
+end to end. `ImportPage` shows only its title and subtitle and takes no props.
+No transaction is stored anywhere; `packages/domain/src/import/` is empty.
+
+Row 19 of `docs/feature-checklist.md`: "Import wizard steps 1, 2 and 5: file,
+bank profile detection, column mapping, preview, duplicates, balance check,
+summary, commit". Step 3 is 20, step 4 is 21, the archive of files is 23.
+
+**Decided by the human**, not assumptions; every later planner follows them:
+
+- **one component per ticket**;
+- **shared helpers and base styles come first**;
+- **tickets as small as in 16**, where still 12 of the 35 test-writing steps went
+  over the 100k-token budget;
+- **in every ticket the RED step runs Prettier, ESLint, typecheck, `lint:deps`
+  and the full story suite (`npm run test:stories`) before its commit**.
+
+The human's corrections to 11 (its Implementation Results D1 to D4) hold here
+too: no invented value in the app, an error state for a failed read, an error
+snackbar for a failed write that the same action's success removes.
+
+Source text: `lib/store.js`, `docs/design/SPEC.md` (§3, §4 Import, "Import step
+1, file slot"), `ImportWizard.dc.html`, `ImportPage.dc.html`, `docs/concept.md`
+(CSV import). Target language: `CLAUDE.md`, `docs/conventions.md`,
+`docs/ubiquitous-language.md`, `docs/quality-gates.md` and the code.
+
+State on 2026-12-26 (checked):
+
+- Stepper, StatTile, Card, Select, Tag, Button and Snackbar exist with every
+  prop the wizard needs; the Icon has every glyph.
+- `useSnackbars` has no `autoHide`: 11 D3 left it to the first feature that
+  shows a success snackbar, which is this one.
+- `MIGRATIONS` has versions 1 to 4. `accounts:list` computes the **Balance
+  today** from the **Anchor** and its corrections.
+- AccountCard always says "No import yet".
+- `parseEuros` drops full stops and refuses a plus sign; `normaliseMerchant`
+  exists (16).
+- Node 24 decodes Windows-1252 and rejects invalid UTF-8 (tried).
+- A feature module may import another one through its `index.ts`
+  (`.dependency-cruiser.js`).
+
+### Problem
+
+Let the user bring a bank's CSV into an account: read any German bank's file,
+map its columns once per bank, skip what is already stored, show what the import
+will do, and store it, 1:1 with steps 1, 2 and 5 of `ImportWizard.dc.html`.
+
+### Questions and Answers
+
+**Scope**
+
+1. *Feature name and number?* `csv-import`, row 19; folder
+   `docs/features/19-csv-import/`, branch `feat/19-csv-import`; row status
+   `in-progress`.
+2. *What is in?* Reading and planning an import in the domain; a **Migration**
+   and two **Channels**; the wizard with its File, Preview and Summary steps and
+   the done card; ImportPage and its navigation; a **Balance today** that counts
+   transactions; the AccountCard's Last import row (Q32); `autoHide`; shared
+   helpers; one **End-to-end test** (Q34).
+3. *What is out, and where does it go?* Rules, categories and the rules to save
+   (20); recurring items and transfers (21); the **Sidebar** counter and the
+   Uncategorised **Page** (22); ImportedFiles and keeping the original file (23,
+   "Archive of original CSVs"); **Imported history** on the card's Sparkline
+   (24); stale state and the reminder (28); BankProfiles (31).
+4. *Which steps does the wizard show in 19?* **Assumption:** three, "File",
+   "Preview" and "Summary", and the footer reads "Step 2 of 3". The Stepper, the
+   number and the next label ("labelled with the next step", SPEC §4) all come
+   from one list, into which 20 puts "Categories" and 21 "Recurring &
+   transfers". Reason: the row names steps 1, 2 and 5; a step with nothing in it
+   would be an invented screen. Overturn by five steps, two of them empty.
+5. *Which test layers?* As 16 Q4: Vitest for the domain, the guards, the
+   **Migration**, the db modules, the handlers and `api/`; **Story tests** for
+   the components, hooks, page and styles; Playwright for the **User flow**. The
+   issue-loop's agents write both the code and its tests; the PRD says so.
+
+**Architecture**
+
+6. *Who reads the file?* The **Renderer** takes the file from a file input or a
+   drop and reads its bytes with the browser's `File`, which needs no Node and no
+   new permission. **Assumption:** it sends the bytes to main, which decodes,
+   plans and stores them with the domain's functions; the renderer parses
+   nothing. Reason: duplicates and the balance check need the stored
+   transactions, and main has to plan again when it stores, so one side does it;
+   bytes let 23 keep the original unchanged. Overturn by planning in the
+   renderer and sending rows.
+7. *Which Channels and types?* **Assumption:**
+   ```ts
+   export type ImportFile = { name: string; content: Uint8Array };
+   export type ImportRequest = {
+     accountId: string; file: ImportFile;
+     mapping: ColumnMapping | null;       // null: the profile's, or a guess
+     today: string;                       // 'YYYY-MM-DD'
+   };
+   export type ImportCommit = ImportRequest & { mapping: ColumnMapping };
+   export type MonthTotals = { spending: Cents; income: Cents };
+   export type ImportPreview = {
+     columns: string[];                   // the header row
+     firstRow: string[];
+     profileName: string | null;          // null: a new bank format
+     mapping: ColumnMapping;              // the one used for this preview
+     rowCount: number; unreadableCount: number;
+     period: { from: string; to: string } | null;
+     newCount: number; duplicateCount: number;
+     totalSpending: Cents;                // of the new rows
+     balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
+     months: { current: MonthTotals; previous: MonthTotals };
+   };
+   // 'import:preview': { request: ImportRequest; response: ImportPreview | null }
+   // 'import:commit':  { request: ImportCommit;  response: undefined }
+   ```
+   with one guard per request. `null` means the content is no CSV (Q10).
+   Reason: one answer serves all three steps, and 20 can add its rows to it.
+8. *What does a commit refuse?* A request that fails its guard, an unknown
+   account, a file that is no CSV, and one with an unreadable row (Q14): it
+   throws and stores nothing. Everything it writes is one transaction.
+
+**Domain, `packages/domain/src/import/`**
+
+9. *Which encoding?* **Assumption:** UTF-8, and Windows-1252 when the bytes are
+   not valid UTF-8; a byte-order mark is dropped. `decodeCsv(content)`. Reason:
+   German banks export both; the prototype's "Bäckerei Kamps" must survive.
+   Overturn by asking the user.
+10. *How is the text split?* `parseCsv(text)`: quoted cells, doubled quotes and
+    line breaks inside quotes, LF or CRLF. **Assumption:** the delimiter is the
+    first of semicolon, tab and comma that gives some row three filled cells;
+    the **Header row** is the first of the rows with the most filled cells, so
+    the lines some banks put above it are skipped. No such row, or none below
+    it: no CSV. Reason: an import needs a date, an amount and a merchant; the
+    prototype says only "header row read". Overturn by the first line alone.
+11. *What is a Column mapping?* The five fields of `ImportWizard.dc.html`, each
+    naming a column by its place, or none:
+    ```ts
+    export type ColumnMapping = {
+      date: number | null; amount: number | null; merchant: number | null;
+      purpose: number | null; balance: number | null;
+    };
+    ```
+    **Assumption:** date, amount and merchant are needed; purpose and balance
+    may be none. Reason: store.js's Visa profile (`p3`) has neither, though the
+    prototype marks only Balance "(optional)". A place, not a name, because two
+    columns may share one.
+12. *What does a new bank start with?* **Assumption:** `guessMapping(columns)`
+    looks for the names of store.js's four profiles, in any case: date
+    "Buchungstag", "Buchungsdatum", "Belegdatum", "Datum"; amount "Betrag",
+    "Betrag (€)"; merchant "Beguenstigter/Zahlungspflichtiger", "Empfänger",
+    "Beschreibung", "Text"; purpose "Verwendungszweck"; balance "Saldo"; none
+    otherwise. Reason: the prototype shows a new bank's Selects already filled;
+    these are the only names a source gives. Overturn by five empty Selects.
+13. *How are a day and an amount read?* `parseBankDay`: "25.10.2026",
+    "25.10.26" (20xx) and "2026-10-25", real calendar days only.
+    `parseBankAmount`: German notation through `parseEuros`, also with a leading
+    plus, "€" or "EUR". **Assumption:** an amount with a decimal point ("6.80")
+    is unreadable. Reason: `parseEuros` drops full stops, so it would become
+    680,00 €; money must fail loudly, never by a factor of 100. Overturn by
+    reading a point as the decimal sign.
+14. *Which rows count?* **Assumption:** a row whose day and amount both read is
+    a transaction. One where neither reads is a footer or a blank line and is
+    left out. One where only one reads is an **Unreadable row**; if no row reads
+    at all, or date, amount or merchant has no column, every row is one. "Rows
+    in file" counts transactions and unreadable rows. Any unreadable row blocks
+    the import (Q23). Reason: a money row must never go missing silently.
+    Overturn by skipping them with a count.
+15. *What is a Duplicate?* `docs/concept.md`: the same day, amount, normalised
+    merchant and purpose as a stored transaction of the same account; identical
+    rows within one file are counted. So with 1 stored and 2 in the file, one is
+    a duplicate and one is new. **Assumption:** the purpose is compared as text
+    with its spaces collapsed, not normalised. Reason: `normaliseMerchant` drops
+    digits, and an order number is what tells two purchases apart. Overturn by
+    normalising it.
+16. *Total spending?* The sum of the new rows below 0 (`spendTotal`); shown as
+    an Amount, so red.
+17. *Which months does the summary compare?* The month of **Today** ("Oct to
+    date") with the one before ("in September"). **Assumption:** of the target
+    account: its stored transactions and the new rows together. Reason: the
+    sample's totals differ from the sum of its rows, and its 500 € of income is
+    the allowance, which only one account sees as income. Overturn by the file
+    alone.
+18. *Which balance does the CSV state?* The balance column of the newest row,
+    for that row's day. **Assumption:** the newest is the first row when the
+    first row's day is the same as or later than the last row's, else the last
+    row. Reason: a file runs one way, and most run newest first. No balance
+    column or an unreadable cell: no check.
+19. *Which balance does DashCash calculate?* `computeBalanceOn(day, …)` in
+    `accounts/`, with the new rows included ("for that date"):
+    ```
+    on or after the Anchor day:  Anchor + corrections up to the day
+                                 + transactions after the Anchor day, up to it
+    before the Anchor day:       Anchor − transactions after the day,
+                                 up to the Anchor day
+    ```
+    (`docs/concept.md`, Anchor.) **Assumption:** the **Anchor** holds at the end
+    of its day, so a transaction of that day is history. The warning shows only
+    when stated and calculated differ ("A mismatch shows a warning").
+
+**The balance after an import**
+
+20. *What does an import do to the Balance today?* It is the **Anchor** plus the
+    corrections plus the transactions after the **Anchor day**. Rows up to that
+    day only explain the past. **Assumption:** the same holds for a balance the
+    user corrected later: for new rows dated after the Anchor day and not after
+    a **Balance correction**, the import adds a correction of the opposite sum on
+    the day of the first correction that is not before them. Example: balance
+    1.480,00 €, corrected on 26 Oct to the bank's 1.500,00 €; the next CSV brings
+    the missing +20,00 € of 20 Oct; without this the balance would read
+    1.520,00 €. Domain: `computeImportCorrections`. Reason: "older months stay as
+    they were", and the balance the user typed was right that day. Overturn by
+    adding every row after the Anchor day.
+21. *And a mortgage?* Its **Restschuld** is stored positive, and a payment the
+    bank books as +955,00 € lowers it. **Assumption:** transactions are stored
+    with the bank's sign; for a mortgage the balance functions subtract them,
+    and the stated balance is compared without its sign. Reason: 21 finds a
+    transfer by "opposite amounts between your accounts", which needs the bank's
+    signs. So `updateAccount` stores a new type before it computes its
+    correction. Overturn by turning a mortgage's amounts round at the import.
+
+**Main process**
+
+22. *Which schema?* **Assumption:** **Migration** 5, `create the import tables`:
+    ```sql
+    CREATE TABLE bank_profiles (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      columns TEXT NOT NULL UNIQUE,   -- the header row, JSON
+      mapping TEXT NOT NULL           -- JSON
+    );
+    CREATE TABLE imports (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      file_name TEXT NOT NULL,
+      imported_day TEXT NOT NULL
+    );
+    CREATE TABLE transactions (
+      id TEXT PRIMARY KEY,
+      account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      import_id TEXT REFERENCES imports(id) ON DELETE SET NULL,
+      day TEXT NOT NULL,
+      cents INTEGER NOT NULL,
+      merchant TEXT NOT NULL,
+      purpose TEXT NOT NULL
+    );
+    CREATE INDEX transactions_by_account ON transactions(account_id, day);
+    ```
+    Merchant and purpose are stored as the bank wrote them. Reason: deleting an
+    account removes its imports (11 Q27); 23 can delete a file and keep its
+    transactions. 20 adds the category column with the merge that moves it, 23
+    what its table shows. Values are checked in code (11 Q27). db modules:
+    `planImport` (shared), `previewImport`, `commitImport`.
+
+**Renderer: components**, in `renderer/features/import/` (SPEC §1)
+
+23. *Which React components?* **Assumption:** `ImportWizard`; `FileStep` with
+    `TargetAccountCard` and `FileCard`; `PreviewStep` with `BalanceCheckNotice`
+    and `ColumnMappingCard`; `SummaryStep`; `ImportDoneCard`. Reason: SPEC §1
+    names the steps; the parts are the cards of `ImportWizard.dc.html`, split so
+    that a ticket builds one (Background). What the user sees stays that of the
+    prototype.
+24. *Which props does the wizard take?* `onNavigate` (SPEC §3).
+    **Assumption:** not `initialStep`, a preview tweak the app never sets, nor
+    `initialAccount`, which comes with the first *Import* link of an account
+    (24, 28). Reason: every prop needs a story that fails without it, and the
+    app cannot reach these. Overturn by building both.
+25. *Step 1, Target account?* One radio-like tile per account in list order
+    (`aria-pressed`, name, type label), the first one chosen: store.js falls
+    back to `accounts[0]`. While the accounts load, the wizard shows nothing;
+    when their read failed, only the inline Snackbar "Couldn't load your
+    accounts" (11 D2). **Assumption:** without any account the card is empty and
+    *Next* stays disabled. Reason: the prototype has no such state and no copy
+    for it. Overturn by a line that points to the Accounts page.
+26. *Step 1, CSV file?* As the prototype: the dashed drop zone, a click or a
+    drop; then the slot with name, size ("8,4 KB · header row read"), the
+    profile Tag, *Replace file* and *Remove*; the tint while a file is over it.
+    The Tag reads "<name> detected" (accent, `check`) or "New bank format"
+    (warning, `info`). **Assumption:**
+    - the slot shows a file once its preview has arrived, so a bad file never
+      replaces a good one, and no loading state is invented;
+    - only the first of several dropped files counts, and a drop without a file
+      does nothing (the prototype would then show its sample);
+    - sizes are KB of 1024 bytes with one decimal.
+27. *Which file is refused?* One whose name does not end in ".csv", in any case
+    (the prototype's error snackbar, verbatim, key `import-error`).
+    **Assumption:** a `.csv` that is no CSV (Q10) gets the same one; a preview
+    that fails for another reason gets its title alone, "Couldn't read <name>".
+    A file read well removes the error (11 D4).
+28. *How is a Bank profile detected, named and saved?* A saved profile whose
+    header row equals the file's. A fresh app has none, so each bank is asked
+    once ("only the first time per bank", `docs/concept.md`). The commit saves a
+    new profile, or the changed mapping of a known one. **Assumption:** it is
+    named after the account it was first used for ("Sparkasse Giro detected").
+    Reason: the prototype never asks for a name, and store.js's "Sparkasse
+    CSV-CAMT V2" is sample data. The prototype's "every credit card is a new
+    format" stands in for real detection. Overturn by shipping known formats
+    with their names.
+29. *Step 2?* The four StatTiles, the balance notice when there is a difference,
+    and the mapping card, verbatim: open for a new format ("Map the columns once
+    for this bank"), else collapsed ("Saved profile · <name>", *Show mapping*).
+    The Selects offer every named column and "(none)"; "First row" shows that
+    cell as the file has it. Each choice asks for a new preview.
+    **Assumption:** with an **Unreadable row** an inline error Snackbar stands
+    above the mapping, "Couldn't read 3 of 25 rows", "Check the column
+    mapping.", the mapping is open and *Next* is disabled. Reason: red is for
+    errors that block (SPEC §4), and `CLAUDE.md` wants the error state.
+    *Next* is also disabled while the answer for the current choice is missing.
+30. *Step 5?* The whole step, 1:1: four tiles and two cards. **Assumption:**
+    what 20 and 21 will fill shows its true count of today: "Rules to save" 0
+    with "No new rules. Every categorised row matched an existing rule.", "0
+    payees marked as recurring", "0 transfers linked to your other accounts";
+    every new row is "Left uncategorised". The list of rules comes with 20.
+    Reason: the row gives this step to 19, and the zeros are true, as **Hits**
+    in 16 Q19. Overturn by leaving out these parts until 20 and 21, as 11 D1 did
+    with the card's rows. **Assumption:** the spending hint reads "… more" when
+    this month is above the last; the prototype only knows "less" and would show
+    a negative amount.
+31. *Import, done, errors?* "Import 20 rows" stores the import through
+    `useSettleWrite`, then re-reads the accounts; then the done card and the
+    success snackbar (6 s), verbatim. **Assumption:**
+    - singulars where the prototype has only plurals ("Import 1 row", "1 row is
+      left uncategorised.", "1 duplicate was skipped."), numbers through
+      `formatCount` (13 A1);
+    - "Import 0 rows" is allowed: it proves the account is up to date, which 28
+      reads;
+    - a failed import keeps the step and shows "Couldn't import the file", key
+      `import-commit`.
+
+    *Go to dashboard* and *Review uncategorised* navigate; the latter's **Page**
+    is empty until 22. *Import another file* starts afresh, with the first
+    account.
+32. *Does the AccountCard still say "No import yet"?* **Assumption:** no.
+    `Account` gains `lastImport: string | null` (the newest `imported_day`), and
+    the card reads "today", "yesterday" or "3 days ago" in the text colour
+    (store.js `importAge`; domain `describeImportAge`). The stale colour and the
+    limits stay in 28. Reason: the sentence would become untrue with the first
+    import, and 11 D1 allows no such value. Overturn by leaving the row to 28.
+33. *What changes in ImportPage and the App?* ImportPage takes `onNavigate`
+    (SPEC §3, Pages) and shows the wizard; the App passes its navigation. The
+    wizard's state is lost when the user leaves the page, as in the prototype.
+
+**Tests and tickets**
+
+34. *Which end-to-end test?* **Assumption:** one, `import-csv.spec.ts`: create an
+    account, import an invented CSV from `fixtures/`, see the done card; after
+    `relaunch()`, import an overlapping one: the profile is detected and the
+    duplicates are skipped. No assertion reads a date of the real clock. Reason:
+    one **User flow** a feature is enough here, and a second test would pass at
+    once, so it could not be RED.
+35. *Which shared code comes first?* `autoHide` in `useSnackbars`; the utils
+    `readIsoDay`, `formatMonthName` and `formatFileSize`; the base style for a
+    row of four StatTiles, which steps 2 and 5 share; the story helper
+    `test-support/fakeImport/` (store.js's `importSample` as a preview, a sample
+    file, the handlers of both **Channels**), which `installFakeAccounts` takes
+    through its `handlers`.
+36. *How are the tickets cut?* By the human's scope (Background) and 16 Q36: a
+    ticket writes the tests of one domain module, the **Migration**, one db
+    module with its **Channel**, one helper or hook, or one state group of one
+    component; it names the tests to read (16 A4).
+37. *Which findings may the RED checks still show?* **Assumption:** those of 16
+    Q37: only what a module, export, prop, field or **Channel** the ticket is
+    still to build causes; in the full story suite only the ticket's own new
+    **Stories** may fail, and those that cannot load because of such an import.
+    Reason: a RED test must fail, and any other failure is a side effect the
+    human wants found before the commit.
+38. *Gate files?* None, nor anything under `.claude/`. The additions to the
+    gate-maintenance-2 row are the pipeline session's.
+
+### Design
+
+```mermaid
+flowchart TB
+  subgraph domain["packages/domain"]
+    read["import: decodeCsv, parseCsv, columnMapping, parseBankDay, parseBankAmount, readImportRows"]
+    plan["import: findDuplicates, findStatedBalance, sumMonths, computeImportCorrections, describeImportAge"]
+    bal["accounts/balanceToday, computeBalanceOn"]
+    plan --> read
+  end
+  subgraph main["Main process"]
+    pi["db/planImport"] --> prev["db/previewImport"]
+    pi --> com["db/commitImport"]
+    com --> mig["Migration 5"]
+  end
+  contract["contract: import:preview, import:commit, Account.lastImport"]
+  subgraph renderer["features/import"]
+    wiz["ImportWizard"] --> fs["FileStep"]
+    wiz --> ps["PreviewStep"]
+    wiz --> ss["SummaryStep"]
+    wiz --> dc["ImportDoneCard"]
+    wiz --> hook["useImportPreview"] --> api["api/*"]
+  end
+  pi --> plan
+  pi --> bal
+  api -->|Bridge| contract --> prev
+  contract --> com
+  wiz --> acc["features/accounts: useAccounts"]
+```
+
+| Path | Change |
+| --- | --- |
+| `packages/domain/src/import/` | reading, planning, import age ✅ |
+| `packages/domain/src/accounts/` | balance with transactions, balance on a day ✅ |
+| `packages/contract/src/channels/` | types, guards, two **Channels**, `lastImport` ✅ |
+| `main/db/migrations/`, `main/db/<planImport, previewImport, commitImport>/`, `main/startApp/` | schema, plan, writes, handlers ✅ |
+| `main/db/listAccounts/`, `main/db/updateAccount/` | transactions in the balance, `lastImport`; the type first ✅ |
+| `renderer/features/import/` | the components of Q23, `useImportPreview/`, `api/`, `index.ts` ✅ |
+| `renderer/features/accounts/` | `useAccounts` exported with `reReadAccounts`; AccountCard's Last import ✅ |
+| `renderer/pages/ImportPage/`, `renderer/App/App/` | the wizard, `onNavigate` ✅ |
+| `renderer/hooks/useSnackbars/`, `utils/`, `styles/`, `tokens/theme/`, `test-support/` | shared code ✅ |
+| `e2e/import-csv.spec.ts`, `fixtures/` | flow, invented CSVs ✅ |
+
+Alternatives:
+
+- ✅ Main plans, twice. ❌ The renderer plans: it would need every stored
+  transaction, and main could not trust the rows it gets.
+- ✅ A correction that offsets explained rows. ❌ Storing the balance typed as a
+  new **Anchor**: changes 11's schema and its history.
+- ✅ An unreadable row blocks. ❌ Skipping it: money goes missing silently.
+- ✅ No profile in a fresh app. ❌ store.js's four: sample data in the app.
+
+### Implementation Plan
+
+Shared first:
+
+1. **`autoHide`** in `useSnackbars`.
+2. **Utils**: `readIsoDay`, `formatMonthName`, `formatFileSize`.
+3. **StatTile row** base style.
+
+Then the thinnest path, a file whose rows show in the preview:
+
+4. **Reading** (domain): `decodeCsv`, `parseCsv`, `columnMapping` with the guess,
+   `parseBankDay`, `parseBankAmount`, `readImportRows`.
+5. **Migration** 5.
+6. **Preview in main**: types, guard, `planImport` without duplicates and
+   balance, `import:preview`.
+7. **Fake import** story helper.
+8. **`useImportPreview`**.
+9. **FileStep**: TargetAccountCard; FileCard's drop zone; its file slot; its
+   errors.
+10. **PreviewStep**: tiles; ColumnMappingCard; unreadable rows.
+11. **ImportWizard** with two steps; ImportPage and the App.
+
+Duplicates and balance:
+
+12. **`findDuplicates`**; the plan uses it.
+13. **Balance** (domain): transactions in it, a mortgage, `computeBalanceOn`,
+    `findStatedBalance`; `listAccounts` and `updateAccount`.
+14. **Balance check** in the plan; BalanceCheckNotice.
+
+Summary and commit:
+
+15. **Months** (domain); the plan uses them.
+16. **SummaryStep**.
+17. **`computeImportCorrections`**; **commit in main**, `import:commit`.
+18. **`reReadAccounts`**; the wizard stores the import; ImportDoneCard;
+    "Import a CSV" RED.
+19. **Last import**: `describeImportAge`, `Account.lastImport`, AccountCard.
+
+Until 17 and 18 land, the wizard's last button does nothing.
+
+### Trade-offs
+
+- Easier: 20 and 21 add a step to one list and their data to one plan; 23, 24
+  and 28 find transactions, their import and its day stored; any bank with a
+  date, an amount and a merchant column works.
+- Harder: each mapping change sends the whole file again; a bank whose CSV
+  uses a decimal point or separate debit and credit columns cannot be imported;
+  23 must offset a deleted file's rows as Q20 does; until 20 every row is
+  uncategorised, and until 22 nothing lists them.
+- Out of scope: categories and rules, recurring items, transfers, the archive,
+  stale imports, managing profiles, other notations, a starter set of formats.

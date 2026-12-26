@@ -760,3 +760,19 @@ Bezeichnung Auftragskonto;IBAN Auftragskonto;BIC Auftragskonto;Bankname Auftrags
   row**, a preamble and a "Kontostand" line, the first file in Windows-1252 (A8).
   Reason: that header has umlauts itself, and of the three only this one shows both
   ends of C1. Overturn by the Sparkasse's.
+
+### Further corrections by the human
+
+Given on 2026-12-26, after the corrections above; none is an assumption, and each wins
+as those do.
+
+- **C9. A day or a month may have one digit.** "5.7.2026" is read as well as
+  "05.07.2026", in every bank's file. Widens Q13's forms with full stops; the ISO form
+  stays as it is. Tickets 08 and 10.
+- **C10. The end of the table stays as in E1.** Closing lines start with "Kontostand",
+  "Saldo" or "Summe", in the forms E1 lists, and blank lines at the end are ignored
+  too. Confirms E1 and A2, which are no longer assumptions. Tickets 07 and 08.
+- **C11. Soll and Haben are never the amount, for any bank.** Confirms E4, which is no
+  longer an assumption. No ticket changes.
+- **C12. "Rows in file" includes the rows marked "Umsatz vorgemerkt".** Confirms that
+  part of E5, which is no longer an assumption. No ticket changes.

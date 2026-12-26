@@ -23,7 +23,10 @@ through it, so nothing later sees a **Closing line**.
   "Kontostand", "Saldo", "Endsaldo", "Schlusssaldo", "Abschlusssaldo", "Anfangssaldo",
   "Summe" or "Gesamtsumme", in any case, also after "Letzter", "Neuer", "Alter" or
   "Aktueller". After the word it may hold only a day, an amount, "€" or "EUR", a colon
-  and "am", "vom", "per" or "zum".
+  and "am", "vom", "per" or "zum". Day and month have one digit or two (correction C9
+  of the design log, "Further corrections by the human").
+- Blank lines after a **Closing line**, between two of them or below the last row
+  change nothing: `parseCsv` has dropped them before (correction C10, same section).
 - Its other cells are not looked at: a readable day or amount in any of them, in the
   date or amount column too, does not make it a row.
 - Every other row stays, however short, empty or broken. `readImportRows` counts it as
@@ -31,8 +34,8 @@ through it, so nothing later sees a **Closing line**.
 - `parseCsv` gives `null` when only **Closing lines** stand below the **Header row**.
 
 **Read**: `parseCsv.ts` and `parseCsv.test.ts`, which this ticket extends and follows;
-`bankHeaders.ts` in `packages/domain/src/test-support/bankHeaders/`; design log C1, E1
-and E2.
+`bankHeaders.ts` in `packages/domain/src/test-support/bankHeaders/`; design log C1, C9,
+C10, E1 and E2.
 
 Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
 both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
@@ -60,16 +63,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
 - [ ] Tests, dropped: "Kontostand" with a day in the next cell and an amount in
       another; one with a readable day in the date column and an amount in the amount
-      column; "Kontostand am 25.10.2026: 1.234,56 EUR" in one cell; "Alter Kontostand"
-      and "SUMME"; two **Closing lines** in a row; a first cell that is empty before
+      column; "Kontostand am 25.10.2026: 1.234,56 EUR" in one cell, and the same with
+      "5.7.2026"; "Alter Kontostand" and "SUMME"; two **Closing lines** in a row; a first cell that is empty before
       the word.
 - [ ] Tests, kept: a last row cut short after its day; one with a broken day and a
       good amount; one with neither; a note such as "Alle Angaben ohne Gewähr"; a
       last row whose first cell is "Saldo Cafe"; "Kontostand" in a later cell only; a
       **Closing line** with a row below it.
 - [ ] Tests, `parseCsv`: a Postbank file with a preamble and a "Kontostand" line gives
-      the rows between them; one with a **Closing line** alone below the header gives
-      `null`.
+      the rows between them, also with blank lines before and after the "Kontostand"
+      line; one with a **Closing line** alone below the header gives `null`.
 - [ ] The **Mutation score** stays at or above the **Break threshold**.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

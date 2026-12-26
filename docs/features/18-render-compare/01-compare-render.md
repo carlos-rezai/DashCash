@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A rendered comparison of prototype and Story
 
@@ -75,23 +75,23 @@ the feature-pipeline skill by hand, after the review.
 
 ## Acceptance criteria
 
-- [ ] The script saves a full-page screenshot of the prototype and one of the
+- [x] The script saves a full-page screenshot of the prototype and one of the
       **Story**, both at the given width, outside the repository, and prints
       both paths.
-- [ ] It fails with a clear message for an unreachable Storybook, a missing
+- [x] It fails with a clear message for an unreachable Storybook, a missing
       prototype file, a file outside the prototype folder, an unknown story id,
       a wrong width, a prototype that renders nothing and a **Story** that
       throws.
-- [ ] The browser and the server are closed after a success and after a failure.
-- [ ] The prototype renders without network, with React and Barlow; a request to
+- [x] The browser and the server are closed after a success and after a failure.
+- [x] The prototype renders without network, with React and Barlow; a request to
       any other address fails the comparison and is named.
-- [ ] `DASHCASH_STORYBOOK_URL` names another Storybook.
-- [ ] A test against a real **Story** and prototype proves both screenshots show
+- [x] `DASHCASH_STORYBOOK_URL` names another Storybook.
+- [x] A test against a real **Story** and prototype proves both screenshots show
       content, not a blank or error page. It runs in `verify:full`.
-- [ ] The planned features from csv-import on are 19 to 31 in
+- [x] The planned features from csv-import on are 19 to 31 in
       `docs/feature-checklist.md`, `README.md`, `docs/quality-gates.md` and
       `docs/ubiquitous-language.md`.
-- [ ] `npm run verify:full` is green.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -114,6 +114,10 @@ None — can start immediately.
 - Chromium's exit, 30 ms alone, took up to 17 s while the other test files
   loaded the machine, and failed one full run after RED. So `readImage` decodes
   the PNG itself instead of opening a browser, and the browser tests have limits
-  above the 30 s after which Playwright ends a browser. No assertion of the RED
-  commit changed.
+  above the 30 s after which Playwright ends a browser. The test of `readImage`
+  itself was rewritten with it, on a harder image: the box is still counted
+  exactly, the white pixels, 1150 exactly in the RED commit, now as at least 600. In the
+  other test files no assertion of the RED commit changed.
+- The first review found that a **Story** whose file does not load was reported
+  as never finishing, after 30 s; it now fails at once with Storybook's message.
 - The same agent wrote the code and its tests.

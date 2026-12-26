@@ -126,7 +126,9 @@ describe('readComparisonRequest', () => {
   );
 });
 
-describe('compareRender', { timeout: 30_000 }, () => {
+// Chromium's exit can take many seconds while the other test files load the
+// machine; Playwright ends it after 30 s. A test opens two browsers at most.
+describe('compareRender', { timeout: 120_000 }, () => {
   let folder: string;
   let prototypeFolder: string;
   let storybook: FolderServer;
@@ -174,12 +176,12 @@ describe('compareRender', { timeout: 30_000 }, () => {
   it('saves a full page of both at the width, the story once its play function has finished', async () => {
     const { prototypePath, storyPath } = await compare({});
 
-    expect(await readImage(prototypePath, [GREEN])).toEqual({
+    expect(readImage(prototypePath, [GREEN])).toEqual({
       width: 640,
       height: 1200,
       counts: [640 * 1200],
     });
-    expect(await readImage(storyPath, [GREEN, RED])).toEqual({
+    expect(readImage(storyPath, [GREEN, RED])).toEqual({
       width: 640,
       height: 1500,
       counts: [640 * 1500, 0],
@@ -200,7 +202,7 @@ describe('compareRender', { timeout: 30_000 }, () => {
   it('waits for what a prototype loads', async () => {
     const { prototypePath } = await compare({ prototypeFile: 'Late.html' });
 
-    expect((await readImage(prototypePath, [GREEN])).counts[0]).toBeGreaterThan(
+    expect(readImage(prototypePath, [GREEN]).counts[0]).toBeGreaterThan(
       640 * 1000,
     );
   });
@@ -211,9 +213,7 @@ describe('compareRender', { timeout: 30_000 }, () => {
       prototypeFolder: undefined,
     });
 
-    expect(
-      (await readImage(prototypePath, [ACCENT])).counts[0],
-    ).toBeGreaterThan(1000);
+    expect(readImage(prototypePath, [ACCENT]).counts[0]).toBeGreaterThan(1000);
   });
 
   it.each([

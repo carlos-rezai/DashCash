@@ -54,7 +54,7 @@ test('Compare the primary Button with its prototype', async () => {
         .map((line) => line.replace(/^\w+: /, ''));
       expect(paths).toHaveLength(2);
       for (const path of paths) {
-        const { width, counts } = await readImage(path, [ACCENT]);
+        const { width, counts } = readImage(path, [ACCENT]);
         expect(width, path).toBe(WIDTH);
         expect(counts[0], path).toBeGreaterThan(1000);
       }

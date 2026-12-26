@@ -35,9 +35,10 @@ or Storybook shows its error page instead of the **Story**.
 The prototype loads React 18.3.1 from unpkg and Barlow from Google Fonts; without
 them it is a blank page. The script answers those requests itself:
 
-- React from `docs/design/vendor/`: the two files from unpkg, unchanged, with
-  React's MIT license file. The prototype's own integrity hashes still check
-  them.
+- React from `docs/design/vendor/`: the two files from unpkg, their content
+  unchanged, with React's MIT license file. The prototype's own integrity hashes
+  still check them. Their names end in `.txt`: Stryker adds a line to every
+  `.js` file in its sandbox, and the hashes then refuse them.
 - The fonts from the installed `@fontsource` packages, which the app uses too.
 
 The prototype itself stays unchanged. A request to any other address is refused,
@@ -102,3 +103,17 @@ None — can start immediately.
   For another state, compare with `Component Inventory.dc.html` or a page file.
 - `SnackbarHost.dc.html` shows nothing at its default props, so it always fails
   as a prototype that renders nothing.
+- Of the approved gate files only `package.json` and `docs/quality-gates.md`
+  changed. ESLint and Prettier already ignore `docs/design/`, and Stryker's
+  sandbox runs every Vitest test of this ticket.
+- What runs in a page is text in the script, not a function: Stryker instruments
+  functions with helpers no page has.
+- A Mutation run of the three new modules scores 84.76 % (threshold 83). The
+  blocks that close the browser and the server survive there, since their tests
+  run the script as a process of its own, which must end by itself.
+- Chromium's exit, 30 ms alone, took up to 17 s while the other test files
+  loaded the machine, and failed one full run after RED. So `readImage` decodes
+  the PNG itself instead of opening a browser, and the browser tests have limits
+  above the 30 s after which Playwright ends a browser. No assertion of the RED
+  commit changed.
+- The same agent wrote the code and its tests.

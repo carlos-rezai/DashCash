@@ -34,6 +34,10 @@ function readFontsAddress(): string {
   return /@import url\('([^']+)'\)/.exec(styles)?.[1] ?? '';
 }
 
+// Chromium's exit can take many seconds while the other test files load the
+// machine; Playwright ends it after 30 s.
+const CLOSE_TIMEOUT_MS = 60_000;
+
 describe('answerPrototypeRequests', { timeout: 30_000 }, () => {
   let folder: string;
   let server: FolderServer;
@@ -52,7 +56,7 @@ describe('answerPrototypeRequests', { timeout: 30_000 }, () => {
     await browser.close();
     await server.close();
     rmSync(folder, { recursive: true, force: true });
-  });
+  }, CLOSE_TIMEOUT_MS);
 
   beforeEach(async () => {
     const context = await browser.newContext();

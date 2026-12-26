@@ -35,6 +35,7 @@
     "check:commits": "node scripts/checkCommits/checkCommits.ts",
     "check:tickets": "node scripts/checkTickets/checkTickets.ts",
     "check:pr": "node scripts/checkPullRequest/checkPullRequest.ts",
+    "compare:render": "node scripts/compareRender/compareRender.ts",
     "postinstall": "install-electron && playwright install --only-shell chromium",
     "prepare": "git config core.hooksPath .githooks"
   },

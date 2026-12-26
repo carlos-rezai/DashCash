@@ -28,7 +28,7 @@ prototype file from docs/design/prototype/ and 1280 as the width for a
 page, or the width the prototype file is laid out for a component. It
 prints the paths of two images; look at both with Read. A component's own
 prototype file shows only its default props: for any other state, use
-Component Inventory.dc.html or the page file that shows that state. The
+the page file that shows that state, or else the prototype's source. The
 story's picture is taken after its play function, so a focus ring or typed
 text the play function leaves behind is not a design deviation.
 SnackbarHost.dc.html shows nothing by default and always fails: compare

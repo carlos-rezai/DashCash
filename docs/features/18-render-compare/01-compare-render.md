@@ -1,0 +1,104 @@
+---
+status: open
+---
+# A rendered comparison of prototype and Story
+
+## What to build
+
+The reviewer compares a **Story**, as Storybook shows it, with the prototype's
+source, because nothing renders the prototype next to it (17 ticket 01). This
+ticket adds the script that does: a **Render comparison**.
+
+`npm run compare:render -- <prototype file> <story id> <width>`, for example
+`npm run compare:render -- RuleList.dc.html features-rulelist--thirteen-rules 900`:
+
+- serves `docs/design/prototype/` over a short-lived HTTP server on a free port
+  of 127.0.0.1, since `docs/design/README.md` asks for a web server,
+- opens the prototype file there, and the **Story** at
+  `<Storybook>/iframe.html?id=<id>&viewMode=story`, in Playwright's installed
+  headless Chromium, both at the given width,
+- saves one full-page screenshot of each to a new temporary folder outside the
+  repository, the **Story**'s once its **Play function** has finished, and
+  prints both paths,
+- closes the browser and the server, also after a failure.
+
+Storybook is `http://127.0.0.1:6006`, unless `DASHCASH_STORYBOOK_URL` names
+another address.
+
+It fails with exit code 1 and a clear message when Storybook is unreachable, the
+prototype file is missing or lies outside the prototype folder, the story id is
+unknown, the width is no positive whole number, the prototype renders nothing,
+or Storybook shows its error page instead of the **Story**.
+
+### Offline
+
+The prototype loads React 18.3.1 from unpkg and Barlow from Google Fonts; without
+them it is a blank page. The script answers those requests itself:
+
+- React from `docs/design/vendor/`: the two files from unpkg, unchanged, with
+  React's MIT license file. The prototype's own integrity hashes still check
+  them.
+- The fonts from the installed `@fontsource` packages, which the app uses too.
+
+The prototype itself stays unchanged. A request to any other address is refused,
+and the comparison fails and names it, instead of showing a prototype that lacks
+something.
+
+### The real test runs in verify:full only
+
+The test against a real **Story** and prototype needs a Storybook. Neither
+**Verify** nor CI builds a static one: `test:stories` renders the **Stories**
+through Vitest. So, as decided for this ticket, the test starts no dev server
+and is no part of **Verify**. It is `e2e/compare-render.spec.ts`, which
+`verify:full` runs through `test:e2e`: it builds a static Storybook into a
+temporary folder, serves that and runs the script against it.
+
+It is not an **End-to-end test** of a **User flow**. It lives in `e2e/` because
+that is the only part of `verify:full` beyond **Verify** that runs tests, and
+the `verify:full` script stays as it is. Stryker runs only Vitest tests, so
+`vitest.stryker.config.ts` needs no exclusion.
+
+### Gate files
+
+This ticket approves, for this ticket only:
+
+- `package.json`: the one script `compare:render`.
+- `docs/quality-gates.md`: the renumbering only.
+- `.prettierignore` and `eslint.config.js`: an ignore entry for exactly
+  `docs/design/vendor/`, only if a check trips over the vendored files.
+- `vitest.stryker.config.ts`: excluding the real test, only if it cannot run in
+  Stryker's sandbox.
+
+It approves nothing under `.claude/`: the human changes the reviewer agent and
+the feature-pipeline skill by hand, after the review.
+
+## Acceptance criteria
+
+- [ ] The script saves a full-page screenshot of the prototype and one of the
+      **Story**, both at the given width, outside the repository, and prints
+      both paths.
+- [ ] It fails with a clear message for an unreachable Storybook, a missing
+      prototype file, a file outside the prototype folder, an unknown story id,
+      a wrong width, a prototype that renders nothing and a **Story** that
+      throws.
+- [ ] The browser and the server are closed after a success and after a failure.
+- [ ] The prototype renders without network, with React and Barlow; a request to
+      any other address fails the comparison and is named.
+- [ ] `DASHCASH_STORYBOOK_URL` names another Storybook.
+- [ ] A test against a real **Story** and prototype proves both screenshots show
+      content, not a blank or error page. It runs in `verify:full`.
+- [ ] The planned features from csv-import on are 19 to 31 in
+      `docs/feature-checklist.md`, `README.md`, `docs/quality-gates.md` and
+      `docs/ubiquitous-language.md`.
+- [ ] `npm run verify:full` is green.
+
+## Blocked by
+
+None — can start immediately.
+
+## Notes
+
+- A component's prototype file opens in one state, that of its default props.
+  For another state, compare with `Component Inventory.dc.html` or a page file.
+- `SnackbarHost.dc.html` shows nothing at its default props, so it always fails
+  as a prototype that renders nothing.

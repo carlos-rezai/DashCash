@@ -1,6 +1,6 @@
 ---
 name: feature-pipeline
-description: Run one feature end to end, unattended: one planner per planning skill → issue-loop → feature PR → refactor-loop → refactor PR, pausing for the human to merge each PR and write "merged", and for a "go" before the build when a ticket names a gate file. Until a CI workflow runs on pull requests, it stops before the feature PR.
+description: Run one feature end to end, unattended: one planner per planning skill → issue-loop → feature PR → refactor-loop → refactor PR, pausing for the human to merge each PR and write "merged", for a "go" before the build when a ticket names a gate file, and when a reviewer cannot reach Storybook. Until a CI workflow runs on pull requests, it stops before the feature PR.
 disable-model-invocation: true
 ---
 

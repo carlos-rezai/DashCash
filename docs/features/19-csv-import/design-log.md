@@ -470,3 +470,58 @@ Until 17 and 18 land, the wizard's last button does nothing.
   uncategorised, and until 22 nothing lists them.
 - Out of scope: categories and rules, recurring items, transfers, the archive,
   stale imports, managing profiles, other notations, a starter set of formats.
+
+### Assumptions from write-a-prd
+
+- **A1. An amount is read only in strict German notation.** **Assumption:**
+  `parseBankAmount` takes full stops only between groups of three digits and at
+  most two decimals; anything else is unreadable. Reason: Q13 refuses "6.80"
+  because `parseEuros` drops full stops, but "1,234.56" would pass it as 1,23 €
+  and "1,234" as 1,23 €, the same silent error. Overturn by refusing only a
+  decimal point.
+- **A2. A line without a filled cell is never a row.** **Assumption:** `parseCsv`
+  drops it. Reason: Q14 leaves blank lines out, but counts every row as
+  unreadable when a needed field has no column; blank lines would then inflate
+  "Couldn't read 25 of 25 rows". Overturn by keeping them as rows.
+- **A3. A failed preview goes back to the last answered choice.** **Assumption:**
+  when a preview fails, the file, the account and the mapping return to those of
+  the last answer; only the newest request counts, and *Remove* and *Import
+  another file* drop one still on its way. Reason: Q26 says a bad file never
+  replaces a good one, but not what a failed preview after a new account or
+  column does; otherwise *Next* would stay disabled with nothing to retry.
+  Overturn by keeping the new choice and a *Next* that stays disabled.
+- **A4. How long the user's mapping lasts.** **Assumption:** a mapping the user
+  chose stays when the target account changes and ends with the file; an opened
+  mapping card stays open until *Import another file*. Reason: the prototype
+  keeps both in the wizard's state, but has only one file, and another file has
+  other columns. Overturn by starting from the profile or the guess after each
+  change.
+- **A5. How a file is picked.** **Assumption:** the drop zone and *Replace file*
+  open one hidden file input that offers ".csv" files; a file whose bytes the
+  browser cannot read, such as a dropped folder, gets the title-only error of
+  Q27. Reason: the prototype only pretends to choose, and a file input is what
+  Q6 names. Overturn by offering every file.
+- **A6. A Last import later than Today reads "today".** **Assumption:** so it is
+  when the computer's clock was set back. Reason: store.js would show "-2 days
+  ago". Overturn by showing nothing special for it.
+- **A7. The done card does not depend on the re-read of the accounts.**
+  **Assumption:** it keeps the account's name and the counts of the import that
+  was sent, and shows them also when the accounts cannot be read again; the read
+  error appears after *Import another file*. Reason: Q25 shows only the error
+  when that read failed, which would hide that the import is stored and invite a
+  second one. Overturn by letting the error win.
+- **A8. The end-to-end test sends its first file as Windows-1252.**
+  **Assumption:** the test encodes the UTF-8 fixture itself and checks the umlaut
+  in the mapping's "First row". Reason: the unit tests run in Node, and only the
+  **App build** shows that Electron decodes it too; a fixture in that encoding
+  could not be edited with the agents' tools. Overturn by sending it as UTF-8.
+- **A9. The sample accounts have no Last import.** **Assumption:**
+  `SAMPLE_ACCOUNTS` carry `null`, and a **Story** that needs a day sets it.
+  Reason: store.js gives each account a day, but the existing **Stories** show
+  "No import yet" (11 D1). Overturn by store.js's days, and updating those
+  **Stories**.
+- **A10. A Contract guard is a ticket's piece of its own.** **Assumption:** beside
+  the pieces of Q36, a ticket may hold only one guard with its types; a plan step
+  that holds two pieces becomes two tickets. Reason: 16 had to cut its create
+  ticket that way (its I1), and the **Contract**'s and `startApp`'s tests are now
+  1.603 and 1.883 lines long. Overturn by keeping the guard with its **Channel**.

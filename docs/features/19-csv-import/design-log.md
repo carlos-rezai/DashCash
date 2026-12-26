@@ -530,15 +530,15 @@ Until 17 and 18 land, the wizard's last button does nothing.
 
 - **P1. One phase is one ticket; the vertical slices are groups of phases.**
   **Assumption:** `plan.md` has 57 phases, cut by the PRD's "Scope of a ticket":
-  shared helpers and base styles (1–5), a file on the Preview step (6–31),
-  **Duplicates** and the **Balance check** (32–39), the Summary step (40–44), the
-  **Import** (45–54) and the **Last import** (55–57). Pieces the PRD names once are
-  cut further: `useImportPreview` into a file and later changes of the choice (18,
-  19); `planImport` into four (15, 33, 39, 41); `commitImport` into rows, **Bank
-  profile** and corrections (47–49); the wizard's storing into the write (53) and
-  the done card with the **End-to-end test** (54). In between, nothing calls an
-  unfinished `import:commit`, and after 53 a stored import leaves the wizard on its
-  last step. Reason: a phase through every layer would break the human's scope, and
+  shared helpers and base styles (1–5), a file on the Preview step (6–24 in main,
+  25–39 on screen), **Transactions** in an **Account**'s balance (40–41), the
+  Summary step (42–44), the **Import** (45–54) and the **Last import** (55–57).
+  Pieces the PRD names once are cut further: `useImportPreview` into a file and
+  later changes of the choice (26, 27); `planImport` into four (20–23);
+  `commitImport` into rows, **Bank profile** and corrections (47–49); the wizard's
+  storing into the write (53) and the done card with the **End-to-end test** (54).
+  In between, nothing calls an unfinished `import:commit`, and after 53 a stored
+  import leaves the wizard on its last step. Reason: a phase through every layer would break the human's scope, and
   16's plan cut its phases the same way (its P1). Overturn by merging neighbouring
   phases.
 - **P2. The total spending is a domain function of its own.** **Assumption:**
@@ -551,16 +551,28 @@ Until 17 and 18 land, the wizard's last button does nothing.
   SPEC §3 gives props to the wizard alone, and the wizard step, the opened mapping
   and the choice must outlive the step on screen (A4); it also lets a ticket build
   one part without the others. Overturn by a context the parts read.
-- **P4. The preview has all its fields at once, some without a value at first.**
-  **Assumption:** `ImportPreview` is complete from phase 14, and main answers no
-  **Duplicate** until 33, no **Balance check** until 39 and months of 0 until 41.
-  So BalanceCheckNotice is built before the PreviewStep that shows it (26, 27), not
-  after the check as step 14 of the Implementation Plan has it. Reason: a field added
-  later would change the fake and every **Story** again; the values are wrong only on
-  the feature branch, never on `main`. Overturn by adding each field with its phase.
+- **P4. Withdrawn.** It let main answer stand-ins for the **Duplicates**, the
+  **Balance check** and the months while the feature was being built. The human's
+  decision below replaces it.
 - **P5. The fake's answer to a commit is a phase of its own.** **Assumption:**
-  `fakeImport` answers `import:preview` in phase 17 and `import:commit` in 50, not
+  `fakeImport` answers `import:preview` in phase 25 and `import:commit` in 50, not
   both at once as Q35 says. Reason: a **Channel** can be answered only once the
   **Contract** has it, which is after the shared code. For the same reason
   `fakeImport` stands in slice A and not among the first phases. Overturn by moving
   the import types and both **Channels** to the front.
+
+**Decided by the human** on 2026-12-26, not an assumption: 19 stays one feature, and
+`import:preview` never answers a stand-in. So everything an **Import preview** needs
+is built before the **Channel** joins in phase 24: `findDuplicates`, the balance
+functions, `findStatedBalance` and `sumMonths` (14–18), then the four phases of
+`planImport` (20–23). This departs from the order of the Implementation Plan's steps
+6 and 12 to 15.
+
+- `planImport` has no caller before phase 24. Its plan is a type of its own, not an
+  `ImportPreview`, and what a phase has not built yet is missing from that type. Phase
+  20 gives the columns, the first row, the profile, the mapping, the readable rows,
+  their number with the unreadable ones and the period; 21 adds the **New rows**, the
+  number of **Duplicates** and the total spending; 22 the **Balance check**; 23 the
+  months.
+- From phase 24 on, a **Balance check** of `null` means that the file states no balance
+  that can be read (Q18), and a month of 0 that nothing was booked in it.

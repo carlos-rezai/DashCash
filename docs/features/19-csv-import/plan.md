@@ -1,6 +1,7 @@
 # Plan: 19 csv-import
 
-> Source PRD: `prd.md`. Decisions: `design-log.md` (Q1–Q38, A1–A10, P1–P5).
+> Source PRD: `prd.md`. Decisions: `design-log.md` (Q1–Q38, A1–A10, P1–P3, P5,
+> and the human's reorder of the phases beside them).
 > Terms in bold are defined in `docs/ubiquitous-language.md`.
 
 ## Architectural decisions
@@ -31,9 +32,12 @@ Durable decisions that apply across all phases:
     'YYYY-MM-DD', money `Cents` with the bank's sign, **Today** a parameter.
   - **Contract**: `ImportFile`, `ImportRequest`, `ImportCommit`, `MonthTotals`
     and `ImportPreview` exactly as Q7; `Account` gains `lastImport`.
-    `ImportPreview` has all its fields from the start (P4).
+    `ImportPreview` has all its fields from the start, and `import:preview`
+    never answers a stand-in for one.
   - Main, `main/db/`: `planImport/` is the one place that works out an
-    **Import**; `previewImport/` and `commitImport/` are its only callers.
+    **Import**; `previewImport/` and `commitImport/` are its only callers. Its
+    plan is a type of its own that grows over phases 20 to 23: what a later one
+    works out is missing from the type until then.
   - Renderer data: `useImportPreview` holds the choice (account, file, mapping)
     and the last answer; `useAccounts()` gains `reReadAccounts`.
 - **Renderer placement**: `renderer/features/import/` with `ImportWizard/`,
@@ -98,7 +102,7 @@ repeats them; the phases below do not list them again.
   says so.
 - **Verify.** `npm run verify` is green at the end of every phase. The phases that
   change what a **User flow** runs through end with `npm run verify:full`: 1, 13,
-  31, 34, 35, 36, 51, 54, 56 and 57.
+  15, 39, 40, 41, 51, 54, 56 and 57.
 - **Stop and report**: a gate file, a change to `.claude/`, a prototype rule that
   seems to need styling it lacks, a failing test that looks wrong, or a **Verify**
   failure outside the phase's files.
@@ -108,16 +112,17 @@ repeats them; the phases below do not list them again.
 | Group | Phases | Ends with |
 | --- | --- | --- |
 | Shared helpers and base styles | 1–5 | autoHide, three text helpers, the StatTile row |
-| A. A bank's file on the Preview step | 6–31 | the running app reads a file and shows its rows |
-| B. **Duplicates** and the **Balance check** | 32–39 | the preview compares with what is stored |
-| C. The Summary step | 40–44 | two months side by side, all three steps |
+| A. A bank's file on the Preview step, in main | 6–24 | `import:preview` answers the whole **Import preview** |
+| A. A bank's file on the Preview step, on screen | 25–39 | the running app reads a file and shows what an **Import** would do |
+| B. **Transactions** in an **Account**'s balance | 40–41 | the **Balance today** counts what an **Import** stores |
+| C. The Summary step | 42–44 | two months side by side, all three steps |
 | D. The **Import** itself | 45–54 | "Import a CSV", end to end |
 | E. The **Last import** | 55–57 | the AccountCard says how fresh it is |
 
-Until 33, 39 and 41 land, the preview counts no **Duplicate**, carries no **Balance
-check** and has months of 0 (P4). Until 44 the wizard has two steps, and until 53
-its last button does nothing. The two shared **Story** helpers that need the
-**Contract**'s import types cannot come first: phases 17 and 50.
+`import:preview` joins only once the plan is whole (24), so every value it answers
+is a real one: the human's decision. Until 44 the wizard has two steps, and until
+53 its last button does nothing. The two shared **Story** helpers that need the
+**Contract**'s import types cannot come first: phases 25 and 50.
 
 ---
 
@@ -223,7 +228,7 @@ Steps 2 and 5 of the prototype use it.
 
 ---
 
-## Slice A: a bank's file on the Preview step
+## Slice A: a bank's file on the Preview step, in main
 
 ## Phase 6: Bytes to text
 
@@ -405,7 +410,111 @@ version 5, and `deleteAccount.test.ts`'s first test; the row helper follows
 
 ---
 
-## Phase 14: The preview's Contract
+## Phase 14: Duplicates
+
+**User stories**: 60, 61, 62, 63
+
+### What to build
+
+`findDuplicates` splits the readable rows into **Duplicates** and **New rows**
+against the account's stored **Transactions**: equal are the day, **Cents**,
+**Normalised merchant** and the **Purpose** with its spaces collapsed; each stored
+one matches one row (Q15).
+
+### Acceptance criteria
+
+- [ ] Tests: equal in all four; each of the four differing alone; none stored and
+      two equal in the file, both new; one stored and two in the file; two stored and
+      one in the file; a merchant with another legal suffix; a digit in the purpose;
+      extra spaces; the file's order kept in both parts.
+
+**Reads**: `readImportRows`' row type; `normaliseMerchant.ts`; follow
+`findMatchingRule.test.ts`'s first cases.
+
+---
+
+## Phase 15: Balance today with transactions
+
+**User stories**: 65, 66, 68
+
+### What to build
+
+`computeBalanceToday` gains the **Account type**, the **Anchor day** and the
+**Transactions**: **Anchor** plus **Balance corrections** plus the **Transactions**
+after the **Anchor day**, which a mortgage subtracts (Q19–Q21). `listAccounts`
+passes none until phase 40; none can be stored before phase 47, so the app shows
+what it did.
+
+### Acceptance criteria
+
+- [ ] Tests: **Transactions** before, on and after the **Anchor day**; with
+      corrections; each type adding them, a mortgage subtracting them but not its
+      corrections; without any, today's results.
+- [ ] `listAccounts`' tests are unchanged and green; `npm run verify:full` is green.
+
+**Reads**: extends `balanceToday.test.ts`; `listAccounts.ts`.
+
+---
+
+## Phase 16: The balance on a day
+
+**User stories**: 28 (the figure)
+
+### What to build
+
+`computeBalanceOn(day, …)`, by the two formulas of Q19: on or after the **Anchor
+day** forwards, before it backwards; a mortgage subtracts its **Transactions**.
+
+### Acceptance criteria
+
+- [ ] Tests: the day before, on and after the **Anchor day**; **Transactions** on
+      the day, just after it and on the **Anchor day** itself; corrections up to the
+      day and later; both directions for a mortgage; on **Today** the same as
+      `computeBalanceToday`.
+
+**Reads**: phase 15's module; follow `balanceToday.test.ts`.
+
+---
+
+## Phase 17: The stated balance
+
+**User stories**: 28 (the figure), 30
+
+### What to build
+
+`findStatedBalance`: the balance cell of the newest row, for that row's day. The
+newest is the first row when its day is the last row's or later, else the last.
+None without a balance column or with a cell that cannot be read (Q18).
+
+### Acceptance criteria
+
+- [ ] Tests: newest first; newest last; one day only; one row; an empty and an
+      unreadable cell in the newest row, never another row's; no rows; a negative
+      balance.
+
+**Reads**: `readImportRows`' row type; follow phase 14's tests.
+
+---
+
+## Phase 18: Two months
+
+**User stories**: 41 (the figures)
+
+### What to build
+
+`sumMonths`: spending and income, both as positive sums, of **Today**'s month and
+the one before, by the bank's signs (Q17).
+
+### Acceptance criteria
+
+- [ ] Tests: both months; January with December; the first and last day of each;
+      days outside them left out; an empty month; only one sign.
+
+**Reads**: follow phase 12's tests.
+
+---
+
+## Phase 19: The preview's Contract
 
 **User stories**: 75 (the types), 76 (the types)
 
@@ -414,7 +523,7 @@ version 5, and `deleteAccount.test.ts`'s first test; the row helper follows
 The **Contract** gains `ImportFile`, `ImportRequest`, `MonthTotals`,
 `ImportPreview` and the guard of the request (Q7): a string `accountId`, a file
 with a name that is not empty and bytes, a mapping that is `null` or passes the
-domain's guard, and **Today** as a calendar day. The **Channel** joins in phase 16.
+domain's guard, and **Today** as a calendar day. The **Channel** joins in phase 24.
 
 ### Acceptance criteria
 
@@ -428,9 +537,9 @@ export test, the ones to follow).
 
 ---
 
-## Phase 15: The import plan
+## Phase 20: The import plan
 
-**User stories**: 8, 25, 27, 36 (detection), 75
+**User stories**: 8, 25, 36 (detection), 75
 
 ### What to build
 
@@ -438,7 +547,8 @@ export test, the ones to follow).
 **Bank profile**, and returns the plan the preview and the commit both use, or
 nothing when the content is no CSV. A profile matches when its **Header row**
 equals the file's. Without a mapping in the request it takes the profile's, or a
-guess for a **New bank format**. For now every readable row is a **New row** (P4).
+guess for a **New bank format**. The plan holds the readable rows without saying
+which are new; phases 21, 22 and 23 each add their fields to its type.
 
 ### Acceptance criteria
 
@@ -446,8 +556,7 @@ guess for a **New bank format**. For now every readable row is a **New row** (P4
       mapping in the request winning over both; a header in another order as a new
       format; columns and first row as the file has them.
 - [ ] The number of rows with the unreadable ones; the period from the earliest to
-      the latest day, whichever way the file runs, none without a readable row; the
-      total spending.
+      the latest day, whichever way the file runs, none without a readable row.
 - [ ] Content that is no CSV gives nothing; an unknown account and a malformed
       stored mapping or **Header row** throw; nothing is written in any case.
 
@@ -455,7 +564,67 @@ guess for a **New bank format**. For now every readable row is a **New row** (P4
 
 ---
 
-## Phase 16: Preview in main
+## Phase 21: Duplicates in the plan
+
+**User stories**: 26, 27, 58 (the count), 64
+
+### What to build
+
+`planImport` reads the account's **Transactions** and uses `findDuplicates` and
+`sumSpending`, so the plan gains the **New rows**, the number of **Duplicates** and
+the total spending of the new ones alone.
+
+### Acceptance criteria
+
+- [ ] Tests: an overlapping file; a file of only **Duplicates**; the same rows in
+      another account all new; the total spending without the **Duplicates**; the
+      number of rows and the period over all of them; a malformed stored
+      **Transaction** throwing.
+
+**Reads**: extends and follows phase 20's tests; `importRows`.
+
+---
+
+## Phase 22: The balance check in the plan
+
+**User stories**: 28, 30
+
+### What to build
+
+`planImport` compares the **Stated balance** with `computeBalanceOn` for its day,
+the **New rows** included, and the plan carries both. A mortgage's stated balance
+is compared without its sign (Q21).
+
+### Acceptance criteria
+
+- [ ] Tests: a file that agrees and one that differs, both numbers and the day; the
+      **New rows** counted, the **Duplicates** not twice; corrections; a mortgage
+      stated as a negative; no balance column giving none.
+
+**Reads**: extends and follows phase 21's tests.
+
+---
+
+## Phase 23: The months in the plan
+
+**User stories**: 41
+
+### What to build
+
+`planImport` sums the account's stored **Transactions** and the **New rows**
+together, for the **Today** of the request. The plan now has every value of an
+`ImportPreview`.
+
+### Acceptance criteria
+
+- [ ] Tests: stored rows and new ones in both months; **Duplicates** counted once;
+      another account's left out; an account without any.
+
+**Reads**: extends and follows phase 22's tests.
+
+---
+
+## Phase 24: Preview in main
 
 **User stories**: 75
 
@@ -480,7 +649,9 @@ parts only); follow `listRules.test.ts`.
 
 ---
 
-## Phase 17: The fake import
+## Slice A: a bank's file on the Preview step, on screen
+
+## Phase 25: The fake import
 
 **User stories**: 76
 
@@ -504,7 +675,7 @@ sample file of 8,4 KB under its name, and the answer of `import:preview`, which
 
 ---
 
-## Phase 18: A file becomes a preview
+## Phase 26: A file becomes a preview
 
 **User stories**: 11, 12, 13 (a refused file), 14
 
@@ -533,7 +704,7 @@ A5).
 
 ---
 
-## Phase 19: Changes of the choice
+## Phase 27: Changes of the choice
 
 **User stories**: 9 (the data), 13, 35 (the data), 49
 
@@ -556,11 +727,11 @@ way.
       remove and start again while pending showing no late answer and no late error;
       start again also dropping the mapping.
 
-**Reads**: extends phase 18's **Stories**; `holdAnswer.ts`.
+**Reads**: extends phase 26's **Stories**; `holdAnswer.ts`.
 
 ---
 
-## Phase 20: TargetAccountCard
+## Phase 28: TargetAccountCard
 
 **User stories**: 1, 3, 15 (the card)
 
@@ -584,7 +755,7 @@ ground, border and mark when chosen (Q25).
 
 ---
 
-## Phase 21: FileCard, the drop zone
+## Phase 29: FileCard, the drop zone
 
 **User stories**: 4, 5, 6
 
@@ -604,12 +775,12 @@ accent tint and border show while a file is over it (Q26, A5).
 - [ ] The least height, and filling a taller card, are checked by size; hover and
       focus as the prototype has them.
 
-**Reads**: `ImportWizard.dc.html`, the block "CSV file"; follow phase 20's
+**Reads**: `ImportWizard.dc.html`, the block "CSV file"; follow phase 28's
 **Stories**.
 
 ---
 
-## Phase 22: FileCard, the chosen file
+## Phase 30: FileCard, the chosen file
 
 **User stories**: 7, 8, 9
 
@@ -627,11 +798,11 @@ too.
       the tint while over it; a long name wrapping inside the card.
 - [ ] The slot has the drop zone's size and place, so nothing jumps.
 
-**Reads**: extends and follows phase 21's **Stories**; `Tag.tsx`.
+**Reads**: extends and follows phase 29's **Stories**; `Tag.tsx`.
 
 ---
 
-## Phase 23: FileStep
+## Phase 31: FileStep
 
 **User stories**: 1, 4 (side by side)
 
@@ -649,7 +820,7 @@ The two cards beside each other, 5 to 7, gap `--space-6`, equally high.
 
 ---
 
-## Phase 24: ColumnMappingCard, the table
+## Phase 32: ColumnMappingCard, the table
 
 **User stories**: 31, 33, 34, 35 (the choice)
 
@@ -674,7 +845,7 @@ and `Columns` (named parts only).
 
 ---
 
-## Phase 25: ColumnMappingCard, folded
+## Phase 33: ColumnMappingCard, folded
 
 **User stories**: 36
 
@@ -690,11 +861,11 @@ card takes whether it is shown and reports *Show mapping* (P3).
       mapping* reporting once; shown, the table under the profile's name and no
       button; a **New bank format** open at once.
 
-**Reads**: extends and follows phase 24's **Stories**.
+**Reads**: extends and follows phase 32's **Stories**.
 
 ---
 
-## Phase 26: BalanceCheckNotice
+## Phase 34: BalanceCheckNotice
 
 **User stories**: 28 (the notice), 30
 
@@ -702,7 +873,7 @@ card takes whether it is shown and reports *Show mapping* (P3).
 
 The notice of the prototype: warning border, tint and `alert` icon, "Balance
 check: difference of −1,50 €" (stated less calculated) and its sentence with both
-balances and the day. Nothing when the two agree or there is no check (Q19, P4).
+balances and the day. Nothing when the two agree or there is no check (Q19).
 
 ### Acceptance criteria
 
@@ -715,7 +886,7 @@ balances and the day. Nothing when the two agree or there is no check (Q19, P4).
 
 ---
 
-## Phase 27: PreviewStep
+## Phase 35: PreviewStep
 
 **User stories**: 25, 26, 27
 
@@ -732,11 +903,11 @@ gap `--space-6`.
       the mapping, and none without a check; the mapping's callbacks passed on; the
       gaps by position.
 
-**Reads**: `StatTile.tsx`; the row of phase 5; follow phase 23's **Stories**.
+**Reads**: `StatTile.tsx`; the row of phase 5; follow phase 31's **Stories**.
 
 ---
 
-## Phase 28: PreviewStep, unreadable rows
+## Phase 36: PreviewStep, unreadable rows
 
 **User stories**: 37
 
@@ -752,12 +923,12 @@ known bank too (Q29).
       unreadable; 1 of 1.234; none, no Snackbar and a folded mapping; the notice
       above the Snackbar when both show.
 
-**Reads**: extends phase 27's **Stories**; follow `RuleList.stories.tsx`'s
+**Reads**: extends phase 35's **Stories**; follow `RuleList.stories.tsx`'s
 `RulesFailed` (named parts only).
 
 ---
 
-## Phase 29: ImportWizard, the File step
+## Phase 37: ImportWizard, the File step
 
 **User stories**: 2, 10, 15, 16, 46, 48, 74
 
@@ -783,7 +954,7 @@ accounts" when their read failed (Q25). The accounts feature exports `useAccount
 
 ---
 
-## Phase 30: ImportWizard, the Preview step
+## Phase 38: ImportWizard, the Preview step
 
 **User stories**: 29, 35, 38, 46, 47, 49, 50 (the label)
 
@@ -804,11 +975,11 @@ the current choice is missing and with an **Unreadable row**, never by the
 - [ ] *Show mapping* still open after going back and forth, and an opened one after
       the unreadable rows are gone; the title-only error of a failed change.
 
-**Reads**: extends and follows phase 29's **Stories**; `Button.tsx`.
+**Reads**: extends and follows phase 37's **Stories**; `Button.tsx`.
 
 ---
 
-## Phase 31: The wizard on the Import page
+## Phase 39: The wizard on the Import page
 
 **User stories**: 1, 4, 25 (in the running app)
 
@@ -832,73 +1003,9 @@ The wizard's state ends when the user leaves the page (Q33).
 
 ---
 
-## Slice B: duplicates and the balance check
+## Slice B: transactions in an account's balance
 
-## Phase 32: Duplicates
-
-**User stories**: 60, 61, 62, 63
-
-### What to build
-
-`findDuplicates` splits the readable rows into **Duplicates** and **New rows**
-against the account's stored **Transactions**: equal are the day, **Cents**,
-**Normalised merchant** and the **Purpose** with its spaces collapsed; each stored
-one matches one row (Q15).
-
-### Acceptance criteria
-
-- [ ] Tests: equal in all four; each of the four differing alone; none stored and
-      two equal in the file, both new; one stored and two in the file; two stored and
-      one in the file; a merchant with another legal suffix; a digit in the purpose;
-      extra spaces; the file's order kept in both parts.
-
-**Reads**: `normaliseMerchant.ts`; follow `findMatchingRule.test.ts`'s first cases.
-
----
-
-## Phase 33: Duplicates in the plan
-
-**User stories**: 26, 58 (the count), 64
-
-### What to build
-
-`planImport` reads the account's **Transactions** and uses `findDuplicates`, so the
-preview counts new and duplicate rows and sums the new ones alone.
-
-### Acceptance criteria
-
-- [ ] Tests: an overlapping file; a file of only **Duplicates**; the same rows in
-      another account all new; the total spending without the **Duplicates**; the
-      number of rows and the period over all of them; a malformed stored
-      **Transaction** throwing.
-
-**Reads**: extends and follows phase 15's tests; `importRows`.
-
----
-
-## Phase 34: Balance today with transactions
-
-**User stories**: 65, 66, 68
-
-### What to build
-
-`computeBalanceToday` gains the **Account type**, the **Anchor day** and the
-**Transactions**: **Anchor** plus **Balance corrections** plus the **Transactions**
-after the **Anchor day**, which a mortgage subtracts (Q19–Q21). `listAccounts`
-passes none yet, so the app shows what it did.
-
-### Acceptance criteria
-
-- [ ] Tests: **Transactions** before, on and after the **Anchor day**; with
-      corrections; each type adding them, a mortgage subtracting them but not its
-      corrections; without any, today's results.
-- [ ] `listAccounts`' tests are unchanged and green; `npm run verify:full` is green.
-
-**Reads**: extends `balanceToday.test.ts`; `listAccounts.ts`.
-
----
-
-## Phase 35: The account list counts transactions
+## Phase 40: The account list counts transactions
 
 **User stories**: 65, 66, 68
 
@@ -917,7 +1024,7 @@ passes none yet, so the app shows what it did.
 
 ---
 
-## Phase 36: An account edit with transactions
+## Phase 41: An account edit with transactions
 
 **User stories**: 67 (the balance entered), 68
 
@@ -938,103 +1045,7 @@ so the balance entered holds when the type changes to or from a mortgage (Q21).
 
 ---
 
-## Phase 37: The balance on a day
-
-**User stories**: 28 (the figure)
-
-### What to build
-
-`computeBalanceOn(day, …)`, by the two formulas of Q19: on or after the **Anchor
-day** forwards, before it backwards; a mortgage subtracts its **Transactions**.
-
-### Acceptance criteria
-
-- [ ] Tests: the day before, on and after the **Anchor day**; **Transactions** on
-      the day, just after it and on the **Anchor day** itself; corrections up to the
-      day and later; both directions for a mortgage; on **Today** the same as
-      `computeBalanceToday`.
-
-**Reads**: phase 34's module; follow `balanceToday.test.ts`.
-
----
-
-## Phase 38: The stated balance
-
-**User stories**: 28 (the figure), 30
-
-### What to build
-
-`findStatedBalance`: the balance cell of the newest row, for that row's day. The
-newest is the first row when its day is the last row's or later, else the last.
-None without a balance column or with a cell that cannot be read (Q18).
-
-### Acceptance criteria
-
-- [ ] Tests: newest first; newest last; one day only; one row; an empty and an
-      unreadable cell in the newest row, never another row's; no rows; a negative
-      balance.
-
-**Reads**: `readImportRows`' row type; follow phase 32's tests.
-
----
-
-## Phase 39: The balance check in the plan
-
-**User stories**: 28, 30
-
-### What to build
-
-`planImport` compares the **Stated balance** with `computeBalanceOn` for its day,
-the **New rows** included, and the preview carries both. A mortgage's stated balance
-is compared without its sign (Q21). From here the notice shows in the app.
-
-### Acceptance criteria
-
-- [ ] Tests: a file that agrees and one that differs, both numbers and the day; the
-      **New rows** counted, the **Duplicates** not twice; corrections; a mortgage
-      stated as a negative; no balance column giving none.
-
-**Reads**: extends and follows phase 33's tests.
-
----
-
 ## Slice C: the Summary step
-
-## Phase 40: Two months
-
-**User stories**: 41 (the figures)
-
-### What to build
-
-`sumMonths`: spending and income, both as positive sums, of **Today**'s month and
-the one before, by the bank's signs (Q17).
-
-### Acceptance criteria
-
-- [ ] Tests: both months; January with December; the first and last day of each;
-      days outside them left out; an empty month; only one sign.
-
-**Reads**: follow phase 12's tests.
-
----
-
-## Phase 41: The months in the plan
-
-**User stories**: 41
-
-### What to build
-
-`planImport` sums the account's stored **Transactions** and the **New rows**
-together, for the **Today** of the request.
-
-### Acceptance criteria
-
-- [ ] Tests: stored rows and new ones in both months; **Duplicates** counted once;
-      another account's left out; an account without any.
-
-**Reads**: extends and follows phase 39's tests.
-
----
 
 ## Phase 42: SummaryStep, the figures
 
@@ -1052,7 +1063,7 @@ is uncategorised and no rule is saved, the true counts until 20.
       "… more" when this month is above the last; January naming December; 20 rows
       with the warning tone and none without it.
 
-**Reads**: `formatMonthName`, the row of phase 5; follow phase 27's **Stories**.
+**Reads**: `formatMonthName`, the row of phase 5; follow phase 35's **Stories**.
 
 ---
 
@@ -1071,7 +1082,7 @@ line for no new rule, and "Recurring and transfers" with "0 payees …", "0 tran
 - [ ] **Stories**: every text in order, verbatim; another account's name; the two
       widths, the gap and the equal top by position; the muted text.
 
-**Reads**: extends phase 42's **Stories**; follow phase 23's.
+**Reads**: extends phase 42's **Stories**; follow phase 31's.
 
 ---
 
@@ -1089,7 +1100,7 @@ follow, and "Import 20 rows" moves to the last step.
 - [ ] **Stories**: from File over Preview to Summary with each button's label and
       each step line; back by *Back* and by both ticked steps; "Import 1 row" on the
       last step; the target account of the current choice.
-- [ ] Phase 29's and 30's **Stories** change only in the number of steps and in the
+- [ ] Phase 37's and 38's **Stories** change only in the number of steps and in the
       step the import button is on.
 
 **Reads**: extends `ImportWizard.stories.tsx`; its forward-and-back **Story** is
@@ -1118,7 +1129,7 @@ the rows' own sign. None when that is 0 (Q20).
 - [ ] For each, `computeBalanceToday` with the rows and the new corrections still
       gives the balance entered plus the rows after the last correction.
 
-**Reads**: phase 34's module; follow `balanceToday.test.ts`.
+**Reads**: phase 15's module; follow `balanceToday.test.ts`.
 
 ---
 
@@ -1136,7 +1147,7 @@ mapping is never `null`. The **Channel** joins in phase 47.
 - [ ] Guard tests: a valid commit passes; `null` as the mapping, and each failure of
       the preview's request, fail. The package exports both.
 
-**Reads**: extends `channels.test.ts` (named parts only: phase 14's guard, the one
+**Reads**: extends `channels.test.ts` (named parts only: phase 19's guard, the one
 to follow).
 
 ---
@@ -1222,7 +1233,7 @@ In the same transaction the commit stores the corrections of phase 45.
 - [ ] **Stories**: a commit resolves with nothing and is recorded with its bytes and
       mapping; `pending` and `failing` work on the **Channel**.
 
-**Reads**: extends and follows phase 17's **Stories**.
+**Reads**: extends and follows phase 25's **Stories**.
 
 ---
 

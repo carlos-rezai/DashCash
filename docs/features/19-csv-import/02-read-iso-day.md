@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A day from its ISO text
 
@@ -44,15 +44,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: a day in summer time and one in winter time, 1 January, 31 December
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: a day in summer time and one in winter time, 1 January, 31 December
       and 29 February, each at local midnight (hours, minutes, seconds and
       milliseconds 0) and back to its text through `formatIsoDay`.
-- [ ] Tests: the same day in the time zones of `formatIsoDay`'s test, and in one
+- [x] Tests: the same day in the time zones of `formatIsoDay`'s test, and in one
       west of Greenwich.
-- [ ] The barrel exports it, checked as its neighbours check it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The barrel exports it, checked as its neighbours check it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -65,3 +65,6 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- `readIsoDay` adds `T00:00` to the text: a date-time without a zone is read as
+  local time, a date alone as UTC.

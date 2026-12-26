@@ -128,8 +128,23 @@ const READ_ERROR = `document.body.classList.contains('sb-show-errordisplay')
   ? document.querySelector('#error-message')?.textContent ?? ''
   : null`;
 
+const END_TRANSITIONS = `Promise.allSettled(
+  document.getAnimations()
+    .filter((animation) => animation instanceof CSSTransition)
+    .map((transition) => transition.finished),
+).then(() => null)`;
+
 function openPage(browser: Browser, width: number): Promise<Page> {
   return browser.newPage({ viewport: { width, height: VIEWPORT_HEIGHT } });
+}
+
+// A full-page screenshot with nothing hovered. Chromium on Linux hovers what
+// lies in the top left corner without any pointer movement, so the pointer is
+// moved out of the page first.
+async function takeScreenshot(page: Page): Promise<Buffer> {
+  await page.mouse.move(-1, -1);
+  await page.evaluate(END_TRANSITIONS);
+  return page.screenshot({ fullPage: true });
 }
 
 // Opens the prototype file and takes its screenshot; throws when it asks for
@@ -153,7 +168,7 @@ async function capturePrototype(
   if (await page.evaluate<boolean>(IS_BLANK)) {
     throw new Error(`the prototype ${file} renders nothing`);
   }
-  return page.screenshot({ fullPage: true });
+  return takeScreenshot(page);
 }
 
 // Opens the Story and takes its screenshot once its Play function has
@@ -175,7 +190,7 @@ async function captureStory(
   if (error !== null) {
     throw new Error(`the story ${storyId} does not render: ${error.trim()}`);
   }
-  return page.screenshot({ fullPage: true });
+  return takeScreenshot(page);
 }
 
 // Saves a full-page screenshot of the prototype file and one of the Story,

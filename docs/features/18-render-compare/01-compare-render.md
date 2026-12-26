@@ -120,4 +120,9 @@ None — can start immediately.
   other test files no assertion of the RED commit changed.
 - The first review found that a **Story** whose file does not load was reported
   as never finishing, after 30 s; it now fails at once with Storybook's message.
+- CI's first run failed on the real prototype: Chromium on Linux hovers what
+  lies in the top left corner without pointer movement, so the Button was
+  photographed hovered. The script now moves the pointer out of the page and
+  waits for running transitions before each screenshot. Only a run on Linux
+  proves this: on Windows the tests pass either way.
 - The same agent wrote the code and its tests.

@@ -51,7 +51,8 @@ const INDEX = {
   },
 };
 const PREVIEW = `<!doctype html>
-<style>body { margin: 0 } #box { height: 1500px; background: rgb(255, 0, 0) }</style>
+<style>body { margin: 0 } #box { height: 1500px; background: rgb(255, 0, 0) }
+#box:hover { background: rgb(255, 0, 0) !important }</style>
 <body><div id="error-message"></div><div id="box"></div>
 <script>
   const id = new URLSearchParams(location.search).get('id');
@@ -77,7 +78,7 @@ const PREVIEW = `<!doctype html>
 
 const PROTOTYPES = {
   'Green Box.html':
-    '<!doctype html><style>body { margin: 0 }</style><div style="height: 1200px; background: rgb(0, 128, 0)"></div>',
+    '<!doctype html><style>body { margin: 0 } div { transition: background 200ms } div:hover { background: rgb(255, 0, 0) !important }</style><div style="height: 1200px; background: rgb(0, 128, 0)"></div>',
   'Late.html':
     '<!doctype html><script>fetch("Green Box.html").then((r) => r.text()).then((t) => { document.body.innerHTML = t; });</script>',
   'Blank.html': '<!doctype html><p></p><div hidden>hidden</div>',

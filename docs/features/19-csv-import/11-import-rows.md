@@ -1,0 +1,89 @@
+---
+status: open
+---
+# The rows of an import
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The rows of a CSV become readable rows, and those that cannot be read are counted
+(plan Phase 11; PRD Implementation Decisions "Domain: reading a file"; design log
+Q14, A2). Nothing in the app calls it before `21-rows-in-the-plan.md`.
+
+`packages/domain/src/import/readImportRows/readImportRows.ts`, with its test:
+
+```ts
+export type Transaction = {
+  day: string; cents: Cents; merchant: string; purpose: string;
+};
+// The text of the balance cell, for the Stated balance.
+export type ImportRow = Transaction & { balanceText: string };
+export function readImportRows(
+  rows: readonly (readonly string[])[],
+  mapping: ColumnMapping,
+): { rows: ImportRow[]; unreadableCount: number };
+```
+
+- Day and amount both read: a readable row, in file order, its texts as written.
+- Only one of the two reads: an **Unreadable row**, counted.
+- Neither reads: a footer, left out and not counted.
+- A cell the row does not have reads as empty. An empty merchant is no error.
+  Purpose or balance without a column reads as empty.
+- Date, amount or merchant without a column, or a file where no row reads: every
+  row is unreadable, `rows` is empty and the count is the number of rows.
+
+**Read**: `parseBankDay.ts`, `parseBankAmount.ts` and `columnMapping.ts` in
+`packages/domain/src/import/`; design log Q14; follow the first cases of
+`packages/domain/src/rules/findMatchingRule/findMatchingRule.test.ts`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file or a change under `.claude/`,
+when a failing test looks wrong, or when **Verify** fails outside this ticket's
+files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, and `not-to-unresolvable`. This
+ticket has no **Story**, so in the story suite nothing may fail. Every other
+finding is fixed before the commit, and the RED report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [ ] Tests, rows: two readable rows in file order with every field; only the day
+      readable, and only the amount: each counted; neither: left out and not
+      counted; a short row reading its missing cells as empty; an empty merchant
+      accepted; merchant and purpose with their spaces and capitals.
+- [ ] Tests, columns: purpose and balance without a column read as empty; date,
+      amount and merchant without one, each alone, makes every row unreadable, a
+      footer included; so does a file where no row reads; no rows give a count of 0.
+- [ ] The **Mutation score** stays at or above the **Break threshold**.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `08-column-mapping.md`
+- Blocked by `09-bank-day.md`
+- Blocked by `10-bank-amount.md`
+
+## User stories addressed
+
+- User stories 24, 34, 37, 77, 78
+
+## Notes
+
+The build lists here what it left out or decided, and why.

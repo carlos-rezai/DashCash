@@ -1,0 +1,80 @@
+---
+status: open
+---
+# The import plan: balance check
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The plan compares what the bank states with what DashCash calculates (plan Phase 22;
+PRD Implementation Decisions "Main process"; design log Q18, Q19, Q21).
+
+`apps/desktop/src/main/db/planImport/planImport.ts`: `ImportPlan` gains
+
+```ts
+balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
+```
+
+- `findStatedBalance` over all readable rows gives the day and the **Stated
+  balance**; `null` when the file states none that can be read.
+- `calculated` is `computeBalanceOn` for that day, with the account's **Anchor**,
+  **Anchor day**, type and **Balance corrections** and with its stored
+  **Transactions** and the **New rows** together.
+- For a mortgage `stated` is the bank's number without its sign.
+- Both numbers are carried also when they agree: the page decides what to show.
+- A stored correction or **Anchor day** that is malformed throws.
+
+**Read**: `planImport.ts` and `planImport.test.ts`, which this ticket extends and
+follows; `findStatedBalance.ts` in `packages/domain/src/import/` and
+`computeBalanceOn.ts` in `packages/domain/src/accounts/`; `accountRows.ts` in
+`apps/desktop/src/main/db/test-support/`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file or a change under `.claude/`,
+when a failing test looks wrong, or when **Verify** fails outside this ticket's
+files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, and `not-to-unresolvable`. This
+ticket has no **Story**, so in the story suite nothing may fail. Every other
+finding is fixed before the commit, and the RED report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [ ] Tests: a file that agrees and one that differs, each with both numbers and
+      the day; the **New rows** counted; an overlapping file with its **Duplicates**
+      not counted twice.
+- [ ] Tests: a correction up to the day counted and a later one not; a mortgage whose
+      bank states a negative balance; no balance column, `null`.
+- [ ] Tests: a malformed stored correction and a malformed **Anchor day** each throw.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `16-balance-on-a-day.md`
+- Blocked by `17-stated-balance.md`
+- Blocked by `22-duplicates-in-the-plan.md`
+
+## User stories addressed
+
+- User stories 28, 30, 77, 78
+
+## Notes
+
+The build lists here what it left out or decided, and why.

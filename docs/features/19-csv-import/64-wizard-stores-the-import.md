@@ -1,0 +1,90 @@
+---
+status: open
+---
+# ImportWizard, storing the import
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+"Import 20 rows" stores the **Import**, and a failure loses nothing (plan Phase 53,
+first half; PRD Implementation Decisions "Renderer data"; design log Q31, I1). The
+success snackbar follows in `65-wizard-success-snackbar.md`; until
+`66-wizard-done-card.md` the wizard stays on its last step after an import.
+
+In `apps/desktop/src/renderer/features/import/`:
+
+- `api/commitImport/commitImport.ts` with its unit test: `commitImport(request:
+  ImportCommit): Promise<void>`, the call of `import:commit`.
+- `useImportPreview` returns what a commit needs: the request behind the answer shown,
+  with its account, its file with the bytes, the mapping of the answer and **Today**.
+- `ImportWizard.tsx`: the last step's button sends that through `useSettleWrite`,
+  with the error key `import-commit` and the title "Couldn't import the file". Once
+  stored it calls `reReadAccounts`.
+- A second press while the write is pending sends nothing. An import of 0 rows is
+  sent like any other.
+- After a rejection the step, the file, the account and the mapping stay, nothing is
+  read again, and the button works for a retry.
+
+**Read**: `useSettleWrite.ts` in `apps/desktop/src/renderer/hooks/useSettleWrite/`;
+`ImportWizard.tsx`, `useImportPreview.ts` and `ImportWizard.stories.tsx`, which this
+ticket extends; `previewImport.test.ts` (ticket 27) for the call. Follow, named parts
+only since the file is over 1.000 lines long, `RuleFormModal.stories.tsx`'s `Save`,
+`SecondPressWhilePending`, `RejectedSave` and `SaveAfterRejectedSave` in
+`apps/desktop/src/renderer/features/categories/RuleFormModal/`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file, a change under `.claude/` or
+styling the prototype lacks, when a failing test looks wrong, or when **Verify**
+fails outside this ticket's files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, `not-to-unresolvable`, and in the
+story suite this ticket's own new **Stories** and files that cannot load because
+of such an import. Every other finding is fixed before the commit, and the RED
+report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the unit test and the **Stories** and fails on them; the RED
+      checks pass.
+- [ ] `commitImport` in `api/` sends one request, returns the **Bridge**'s own promise
+      and passes on its rejection.
+- [ ] **Stories**: the exact request with the bytes and the guessed mapping, then one
+      more `accounts:list`; a mapping and an account the user chose in the request; an
+      import of 0 rows sent.
+- [ ] **Story**: a second press while pending sends nothing.
+- [ ] **Stories**, rejected: the error's title, the step, the file and the mapping
+      kept and no `accounts:list`; the retry that succeeds removes the error and
+      leaves another snackbar.
+- [ ] The earlier **Stories** of the wizard are unchanged and green.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `53-wizard-summary-step.md`
+- Blocked by `60-fake-import-commit.md`
+- Blocked by `61-re-read-accounts.md`
+
+## User stories addressed
+
+- User stories 51, 56, 57, 58, 77, 78
+
+## Notes
+
+The build lists here the prototype rules it left out because they change nothing
+visible.

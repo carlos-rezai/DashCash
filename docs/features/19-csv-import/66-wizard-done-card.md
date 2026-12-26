@@ -1,0 +1,99 @@
+---
+status: open
+---
+# The done card, and "Import a CSV" end to end
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+A stored **Import** ends on the done card, and the whole **User flow** runs against
+the built app (plan Phase 54, first part; PRD Implementation Decisions "Renderer
+components" and Testing Decisions; design log Q31, Q34, A7, A8, I1).
+
+- `apps/desktop/src/renderer/features/import/ImportWizard/ImportWizard.tsx`: once an
+  import is stored, the ImportDoneCard stands alone in place of the wizard: no
+  Stepper, no step, no footer. Its counts and its account's name are those of the
+  import that was sent, whatever the re-read of the accounts gives: a failed one does
+  not hide the card. Its three buttons do nothing until
+  `67-done-card-navigation.md` and `68-import-another-file.md`.
+- `e2e/import-csv.spec.ts`, the end-to-end test of "Import a CSV", written RED here:
+  1. create an account; on the Import **Page** choose the first file, sent as
+     Windows-1252; the slot says "New bank format";
+  2. on the Preview step see an umlaut in the mapping's "First row", go on, import and
+     see the done card with its number of rows;
+  3. after `relaunch()` import a second, overlapping file: "<account's name> detected"
+     in the slot, the overlapping rows under "Duplicates skipped", and the done card
+     with only the new ones.
+- Two fixtures, invented, in UTF-8 and in a bank's notation (semicolons, "25.10.2025",
+  "-6,80"), an umlaut in the first row and no real name or IBAN:
+  `fixtures/import-csv-first.csv` and `fixtures/import-csv-overlapping.csv`. All their
+  days are in the past, and no assertion reads a date of the real clock.
+
+The test sends the first file through Playwright's `setInputFiles` with a name and a
+buffer it encodes itself as `latin1`.
+
+**Read**: `ImportWizard.tsx` and `ImportWizard.stories.tsx`, which this ticket
+extends: follow its **Stories** of a stored import (tickets 64, 65); the props of
+`ImportDoneCard.tsx`; `e2e/edit-rule.spec.ts`, the one to follow; `createAccount.ts`,
+`openAccounts.ts` and `waitOutSplash.ts` in `e2e/test-support/`; design log A7, A8.
+
+Touches no gate file and nothing under `.claude/`; `e2e/` and `fixtures/` are no gate
+files. The issue-loop's agents write both the code and its tests (`CLAUDE.md`,
+Tests). **Stop and report**, without a workaround, when a step seems to need a gate
+file such as `playwright.config.*`, a change under `.claude/` or styling the
+prototype lacks, when a failing test looks wrong, or when **Verify** fails outside
+this ticket's files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, `not-to-unresolvable`, and in the
+story suite this ticket's own new **Stories** and files that cannot load because
+of such an import. Every other finding is fixed before the commit, and the RED
+report lists the ones left. The RED step also runs the new end-to-end test alone, on
+an **App build** of the RED state, and names the step at which it fails: the done
+card.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the **Stories**, the end-to-end test and the fixtures and
+      fails on them; the RED checks pass.
+- [ ] **Stories**: the done card alone after an import, no Stepper and no footer; its
+      counts and account those of the import sent, with another account chosen; the
+      card shown after a failed re-read.
+- [ ] **Story**: a rejected import shows no card.
+- [ ] The end-to-end test for "Import a CSV" in `e2e/` passes against the
+      **App build**.
+- [ ] `npm run check:data-files` passes with the two fixtures.
+- [ ] The earlier **Stories** of the wizard change only in what shows after a stored
+      import.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify:full` is green.
+
+## Blocked by
+
+- Blocked by `48-wizard-on-the-import-page.md`
+- Blocked by `58-commit-saves-the-bank-profile.md`
+- Blocked by `59-commit-keeps-a-corrected-balance.md`
+- Blocked by `63-done-card-buttons.md`
+- Blocked by `65-wizard-success-snackbar.md`
+
+## User stories addressed
+
+- User stories 39, 52, 59, 70, 77, 78
+
+## Notes
+
+The build lists here the prototype rules it left out because they change nothing
+visible.

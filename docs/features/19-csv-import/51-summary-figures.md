@@ -1,0 +1,92 @@
+---
+status: open
+---
+# SummaryStep, the figures
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The last step's four figures, 1:1 with `ImportWizard.dc.html` (plan Phase 42; PRD
+Implementation Decisions "Renderer components"; design log Q17, Q30). Its two cards
+follow in `52-summary-cards.md`; it is in no wizard before
+`53-wizard-summary-step.md`.
+
+`apps/desktop/src/renderer/features/import/SummaryStep/` with `SummaryStep.tsx` and
+`SummaryStep.stories.tsx`, titled `Features/SummaryStep`. Its one prop so far is
+`preview: ImportPreview`; **Today** comes from `useToday()`.
+
+The StatTiles in `StatTileRow`:
+
+| Label | Value | Hint |
+| --- | --- | --- |
+| Spending · Oct to date | this month's spending as negative `cents`, so red | "vs 441,20 € in September (58,80 € less)" |
+| Income · Oct to date | this month's income as `cents` | "vs 500,00 € in September" |
+| Rules to save | 0 | Exact rules from your manual changes |
+| Left uncategorised | `newCount` through `formatCount`, tone `warning` above 0 | Finish later from the sidebar |
+
+- The months come from **Today**: the short form in the labels, the long one of the
+  month before in the hints, both through `formatMonthName`.
+- The difference is a positive amount with "less", or "more" when this month's
+  spending is above the last; equal months read "0,00 € less". It is worked out in
+  **Cents**, never as a float, and never shown as -0.
+- Until 20 every **New row** is uncategorised and no rule is saved: the true counts.
+
+**Read**: the grid of `s4` with `spendHint` and `incomeHint` in
+`docs/design/prototype/ImportWizard.dc.html` (grep them); `formatMonthName.ts` in
+`apps/desktop/src/renderer/utils/`; `useToday.ts` in
+`apps/desktop/src/renderer/hooks/useToday/`; `PreviewStep.tsx`; follow
+`PreviewStep.stories.tsx`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file, a change under `.claude/` or
+styling the prototype lacks, when a failing test looks wrong, or when **Verify**
+fails outside this ticket's files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, `not-to-unresolvable`, and in the
+story suite this ticket's own new **Stories** and files that cannot load because
+of such an import. Every other finding is fixed before the commit, and the RED
+report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [ ] **Stories**: the sample with every label, value and hint in order, the spending
+      in red, "Left uncategorised" 20 in the warning tone.
+- [ ] **Stories**, the hint: more than last month; equal months; no spending in
+      either.
+- [ ] **Stories**: a **Today** in January naming "Jan" and "December"; no **New row**,
+      0 without the tone; 1.234 of them.
+- [ ] Every prop has a **Story** that fails without it; the **Accessibility check**
+      passes.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `03-month-names.md`
+- Blocked by `05-stat-tile-row.md`
+- Blocked by `42-preview-step.md`
+
+## User stories addressed
+
+- User stories 41, 42, 43, 77, 78
+
+## Notes
+
+The build lists here the prototype rules it left out because they change nothing
+visible.

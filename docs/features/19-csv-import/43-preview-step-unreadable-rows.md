@@ -1,0 +1,77 @@
+---
+status: open
+---
+# PreviewStep, unreadable rows
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+Rows that cannot be read are named, and the mapping that causes them is open (plan
+Phase 36; PRD Implementation Decisions "Renderer components"; design log Q29).
+
+In `apps/desktop/src/renderer/features/import/PreviewStep/PreviewStep.tsx`, when the
+preview has an **Unreadable row**:
+
+- the inline error Snackbar "Couldn't read 3 of 25 rows" with the message "Check the
+  column mapping." stands right above the mapping card, `--space-6` from its
+  neighbours and below the **Balance check** when both show. Counts go through
+  `formatCount`; it has no action and no close button;
+- the mapping is open, for a known bank too, whatever `mappingShown` says. Without an
+  **Unreadable row** `mappingShown` decides again.
+
+**Read**: `PreviewStep.tsx` and `PreviewStep.stories.tsx`, which this ticket extends
+and follows; `Snackbar.tsx` in `apps/desktop/src/renderer/components/Snackbar/`.
+Named parts only, since the file is over 1.000 lines long: `RuleList.stories.tsx`'s
+`RulesFailed` and `renderErrorReference` in
+`apps/desktop/src/renderer/features/categories/RuleList/`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file, a change under `.claude/` or
+styling the prototype lacks, when a failing test looks wrong, or when **Verify**
+fails outside this ticket's files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, `not-to-unresolvable`, and in the
+story suite this ticket's own new **Stories** and files that cannot load because
+of such an import. Every other finding is fixed before the commit, and the RED
+report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [ ] **Stories**: 3 of 25 rows with a known bank and `mappingShown` false, the
+      Snackbar's two texts and the table open; every row unreadable; 1 of 1.234 rows.
+- [ ] **Story**, by position: the notice, the Snackbar and the mapping in this order,
+      20,4 px apart.
+- [ ] **Story**: the last **Unreadable row** gone, no Snackbar and the mapping folded
+      again.
+- [ ] Ticket 42's **Stories** are unchanged and green.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `42-preview-step.md`
+
+## User stories addressed
+
+- User stories 37, 77, 78
+
+## Notes
+
+The build lists here the prototype rules it left out because they change nothing
+visible.

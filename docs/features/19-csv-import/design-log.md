@@ -576,3 +576,29 @@ functions, `findStatedBalance` and `sumMonths` (14–18), then the four phases o
   months.
 - From phase 24 on, a **Balance check** of `null` means that the file states no balance
   that can be read (Q18), and a month of 0 that nothing was booked in it.
+
+### Assumptions from prd-to-issues
+
+- **I1. The plan's 57 phases become 71 tickets.** **Assumption:** a phase whose tests
+  look like more than one 100k-token step is split; none is merged. Measured by the
+  lines 16's RED commits added: its 12 largest, from 329 lines on, are as many as the
+  steps that went over. Split are `planImport`'s first phase (20: tickets 20, 21),
+  `useImportPreview` (26: 27, 28; 27: 29, 30), the first **Stories** of a visible
+  component (28: 31, 32; 29: 33, 34; 30: 35, 36; 32: 38, 39; 37: 44, 45; 38: 46, 47;
+  52: 62, 63), the commit from its **Channel** (47: 56, 57), its write from its
+  snackbar (53: 64, 65) and the done card (54: 66 with the **End-to-end test**, 67,
+  68). Not split: the **Migration** (13), whose cascade could never be RED on its own,
+  and `Account.lastImport` (56), whose literals must change at once. Overturn by
+  merging a pair.
+- **I2. `onNavigate` comes with the first button that navigates.** **Assumption:**
+  ImportWizard, ImportPage and the App get it in ticket 67, not in 44 and 48 as phases
+  37 and 39 would have it. Reason: until then nothing calls it, so ESLint reports an
+  unused prop and no **Story** could fail without it (`CLAUDE.md`, Tests). Overturn by
+  passing it from ticket 48 on.
+- **I3. "No import yet" keeps its accent colour.** **Assumption:** the plan's phase 57
+  calls it muted "as now", but the card and the prototype show accent 600, so ticket 71
+  keeps that. Overturn by the muted colour.
+- **I4. A file chosen without any account is no special case.** **Assumption:** main
+  refuses the empty account, and the title-only error of Q27 shows (ticket 27).
+  Reason: Q25 leaves the drop zone usable without an account, and no source gives a
+  copy for it. Overturn by a drop zone that is disabled without an account.

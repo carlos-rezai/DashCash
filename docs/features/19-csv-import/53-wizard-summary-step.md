@@ -1,0 +1,79 @@
+---
+status: open
+---
+# ImportWizard, the Summary step
+
+## Parent PRD
+
+`prd.md`
+
+## What to build
+
+The wizard has all three steps of this feature (plan Phase 44; PRD Implementation
+Decisions "Renderer components"; design log Q4, Q30).
+
+In `apps/desktop/src/renderer/features/import/ImportWizard/ImportWizard.tsx`:
+
+- "Summary" joins the one list of step names. The Stepper, "Step 2 of 3" and the
+  labels follow from it: "Preview", "Summary", and "Import 20 rows" on the last step.
+- The third step is the SummaryStep with the hook's preview and the name of the
+  account the preview is for.
+- What disables the button stays: no file, a missing answer, an **Unreadable row**
+  from the Preview step on.
+
+The RED step changes the **Stories** of tickets 44 to 47 where they name the number
+of steps or the step the import button is on, and in nothing else.
+
+**Read**: `ImportWizard.tsx` and `ImportWizard.stories.tsx`, which this ticket
+extends; its **Story** that goes forward and back is the one to follow; the props of
+`SummaryStep.tsx`.
+
+Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
+both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
+workaround, when a step seems to need a gate file, a change under `.claude/` or
+styling the prototype lacks, when a failing test looks wrong, or when **Verify**
+fails outside this ticket's files.
+
+**RED checks.** Before the RED commit, the RED step runs these five on the RED
+state, with `<files>` the files it wrote or changed:
+
+- `node_modules/.bin/prettier --check <files>`
+- `node_modules/.bin/eslint <files>`
+- `npm run typecheck`
+- `npm run lint:deps`
+- `npm run test:stories`, the full story suite
+
+The only findings allowed are those caused by a module, export, prop, field or
+**Channel** this ticket is still to build: what typecheck cannot find, the
+untyped values ESLint reports because of it, `not-to-unresolvable`, and in the
+story suite this ticket's own new **Stories** and files that cannot load because
+of such an import. A **Story** these criteria change counts as new. Every other
+finding is fixed before the commit, and the RED report lists the ones left.
+
+## Acceptance criteria
+
+- [ ] A RED commit adds and changes the **Stories** and fails on them; the RED checks
+      pass.
+- [ ] **Story**: from File over Preview to Summary, with each step line, each button's
+      label and icon, and the figures of the last step.
+- [ ] **Stories**: back from Summary by *Back*, step by step, and by each of the two
+      ticked steps.
+- [ ] **Stories**: "Import 1 row" on the last step; another target account chosen
+      first, named in "Target: …".
+- [ ] The earlier **Stories** change only as said above.
+- [ ] Every new assertion was seen failing without its change.
+- [ ] `npm run verify` is green.
+
+## Blocked by
+
+- Blocked by `47-wizard-choice-on-the-preview-step.md`
+- Blocked by `52-summary-cards.md`
+
+## User stories addressed
+
+- User stories 46, 47, 48, 50, 77, 78
+
+## Notes
+
+The build lists here the prototype rules it left out because they change nothing
+visible.

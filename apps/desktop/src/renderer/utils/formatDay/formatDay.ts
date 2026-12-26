@@ -1,5 +1,5 @@
 // The prototype's store.js MONTHS, in calendar order.
-const MONTHS = [
+export const MONTHS = [
   'Jan',
   'Feb',
   'Mar',

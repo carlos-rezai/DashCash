@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Month names
 
@@ -51,14 +51,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: each of the twelve full names, also without the second argument; each
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: each of the twelve full names, also without the second argument; each
       of the twelve short names, equal to the month `formatDay` writes for the same
       day.
-- [ ] The barrel exports it, checked as its neighbours check it.
-- [ ] `formatDay`'s tests are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The barrel exports it, checked as its neighbours check it.
+- [x] `formatDay`'s tests are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -71,3 +71,11 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The full name comes from `toLocaleDateString('en-GB', { month: 'long' })`, so no
+  second month list is written. The short name stays on `formatDay.ts`'s `MONTHS`:
+  `Intl` writes "Sept" in `en-GB`.
+- `?? ''` on the short name only satisfies `noUncheckedIndexedAccess`; a valid day
+  never reaches it.
+- No test covers that there is one list of short names, or that the barrel leaves
+  the list out; both follow the ticket's text.

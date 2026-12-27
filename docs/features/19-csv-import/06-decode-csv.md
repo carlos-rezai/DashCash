@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Bytes to text
 
@@ -46,17 +46,17 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, the bytes written out as numbers and never encoded by the code under
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, the bytes written out as numbers and never encoded by the code under
       test: "Bäckerei Kamps" in UTF-8 and in Windows-1252; every umlaut and "ß" in
       Windows-1252, small and capital; "€" in both (0x80 in Windows-1252); a UTF-8
       text with a byte-order mark, given back without the mark; plain ASCII; no bytes,
       an empty text.
-- [ ] Test: a long text whose only umlaut in Windows-1252 stands at its end is read as
+- [x] Test: a long text whose only umlaut in Windows-1252 stands at its end is read as
       Windows-1252 throughout.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -69,3 +69,9 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The byte-order mark is dropped by the UTF-8 decoder itself, so no code of its own
+  removes it.
+- Left out: a byte-order mark before bytes that are not valid UTF-8. Such a file is
+  read as Windows-1252 and keeps the mark's three bytes as "ï»¿". No test or
+  criterion covers that mix of both encodings.

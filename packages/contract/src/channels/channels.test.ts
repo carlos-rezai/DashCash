@@ -330,6 +330,14 @@ const IMPORT_PREVIEW_IS_EXPORTED: Exactly<
   ImportPreview
 > = true;
 
+// Typecheck fails when the import:preview Channel differs from the Contract of
+// 19 (design log Q7): an ImportRequest as request, and an ImportPreview or null,
+// for content that is no CSV, as response.
+const IMPORT_PREVIEW_CHANNEL_IS_TYPED: Exactly<
+  ChannelMap['import:preview'],
+  { request: ImportRequest; response: ImportPreview | null }
+> = true;
+
 describe('PAGE_IDS', () => {
   it('holds exactly the seven Page ids, in the Sidebar order, as a readonly tuple PageId is derived from', () => {
     expect(PAGE_IDS_IS_THE_TUPLE).toBe(true);
@@ -345,7 +353,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update and rules:delete', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update, rules:delete and import:preview', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -362,7 +370,13 @@ describe('CHANNELS', () => {
       'rules:create',
       'rules:update',
       'rules:delete',
+      'import:preview',
     ]);
+  });
+
+  it('types import:preview as the Import request as request and the Import preview or null as response', () => {
+    expect(IMPORT_PREVIEW_CHANNEL_IS_TYPED).toBe(true);
+    expect(isChannel('import:preview')).toBe(true);
   });
 
   it('types rules:delete as the Rule delete as request and no response', () => {

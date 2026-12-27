@@ -31,6 +31,7 @@ const OTHER_HANDLERS = {
   'rules:create': () => undefined,
   'rules:update': () => undefined,
   'rules:delete': () => undefined,
+  'import:preview': () => null,
 };
 const DEV_URL = 'http://localhost:5173';
 

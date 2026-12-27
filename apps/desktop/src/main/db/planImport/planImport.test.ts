@@ -22,11 +22,11 @@ import {
 import { planImport, type ImportPlan } from './planImport.ts';
 
 // What an Import would do, worked out from its file, the stored Bank profiles and
-// the account's Transactions (19 design log Q6, Q14 to Q16, Q28, P4, corrections
-// C1 to C6, C13 to C15 and C18, E2 to E5 and E7) in an in-memory Database with the
-// committed Migrations. Only the three Header rows are real; every other line is
-// invented. No test here may change the Database: afterEach compares every table
-// with what it held.
+// the account's Transactions (19 design log Q6, Q14 to Q16, Q18, Q19, Q21, Q28, P4,
+// corrections C1 to C6, C13 to C15, C17 and C18, E2 to E5 and E7) in an in-memory
+// Database with the committed Migrations. Only the three Header rows are real;
+// every other line is invented. No test here may change the Database: afterEach
+// compares every table with what it held.
 
 const toText = (...lines: string[]) => lines.join('\r\n');
 
@@ -358,6 +358,7 @@ describe('planImport', () => {
         ],
         skippedCount: 0,
         totalSpending: toCents(-680),
+        balanceCheck: null,
       };
 
       expect(plan(toWindows1252(POSTBANK_TEXT))).toStrictEqual(expected);
@@ -454,6 +455,16 @@ describe('planImport', () => {
         rowCount: 4,
         unreadableLines: [5, 7],
         pendingCount: 0,
+      });
+    });
+
+    it('with the Duplicates among them', () => {
+      storeMarket();
+      storeFee();
+
+      expect(planGiro(MARKET, GARDEN, FEE)).toMatchObject({
+        rows: [{ place: 0 }, { place: 1 }, { place: 2 }],
+        duplicates: [{ place: 0 }, { place: 2 }],
       });
     });
 
@@ -820,6 +831,191 @@ describe('planImport', () => {
     });
   });
 
+  // On 24 October the account holds 1.532,80 € before the file: its Anchor of
+  // 1.529,60 €, the correction of 10,00 € and the Transaction of −6,80 €.
+  describe('compares the Stated balance with the calculated one', () => {
+    it('of a file that agrees, both numbers with the day', () => {
+      const row = '24.10.2026;Nordwind Markt;Einkauf;-86,40;1.446,40';
+
+      expect(planGiro(row)).toMatchObject({
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 144_640,
+          calculated: 144_640,
+        },
+      });
+    });
+
+    it('of a file that differs, both numbers with the day', () => {
+      expect(planGiro(MARKET)).toMatchObject({
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 91_360,
+          calculated: 144_640,
+        },
+      });
+    });
+
+    it('with every New row after the Anchor day', () => {
+      expect(planGiro(MARKET, GARDEN, FEE)).toMatchObject({
+        newRows: [{ place: 0 }, { place: 1 }, { place: 2 }],
+        balanceCheck: { stated: 91_360, calculated: 141_120 },
+      });
+    });
+
+    // The newest row, which states the balance, is the Duplicate.
+    it('with the Duplicates of an overlapping file not counted twice', () => {
+      storeMarket();
+
+      expect(planGiro(MARKET, GARDEN)).toMatchObject({
+        skippedCount: 1,
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 91_360,
+          calculated: 141_120,
+        },
+      });
+    });
+
+    it('with a Kept duplicate counted again', () => {
+      storeMarket();
+
+      expect(
+        plan(toGiroFile(MARKET, GARDEN), { keptDuplicates: [0] }),
+      ).toMatchObject({
+        skippedCount: 0,
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 91_360,
+          calculated: 132_480,
+        },
+      });
+    });
+
+    it('with a correction on that day, and without a later one', () => {
+      storeCorrection(db, 'acc-invented-a', '2026-10-24', toCents(2_000));
+      storeCorrection(db, 'acc-invented-a', '2026-10-25', toCents(4_000));
+
+      expect(planGiro(MARKET)).toMatchObject({
+        balanceCheck: { stated: 91_360, calculated: 146_640 },
+      });
+    });
+
+    it('without what is stored for another account', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+      storeCorrection(db, 'acc-invented-b', '2026-10-05', toCents(4_000));
+      storeBooked(
+        'other',
+        '2026-10-20',
+        toCents(-700),
+        'Möwe Versand',
+        'Abo',
+        'acc-invented-b',
+      );
+
+      expect(planGiro(MARKET)).toMatchObject({
+        balanceCheck: { stated: 91_360, calculated: 144_640 },
+      });
+    });
+
+    // Back from the Anchor: only what was booked after 28 September counts.
+    it('on a day before the Anchor day', () => {
+      storeBooked('later', '2026-10-01', toCents(10_000), 'Möwe Reisen', '');
+
+      expect(planGiro(FEE)).toMatchObject({
+        balanceCheck: {
+          day: '2026-09-28',
+          stated: 100_000,
+          calculated: 142_960,
+        },
+      });
+    });
+
+    it('of an overdrawn account, stated with its sign', () => {
+      const row = '24.10.2026;Nordwind Markt;Einkauf;-86,40;-50,00';
+
+      expect(planGiro(row)).toMatchObject({
+        balanceCheck: { stated: -5_000, calculated: 144_640 },
+      });
+    });
+
+    // A payment lowers the Restschuld of 1.529,60 €.
+    it.each([
+      { sign: 'a minus', balance: '-1.434,10' },
+      { sign: 'no sign', balance: '1.434,10' },
+    ])(
+      'of a mortgage, without the sign: the bank states $sign',
+      ({ balance }) => {
+        storeAccount(db, 'acc-invented-m', 'Invented M', 'mortgage');
+        const row = `24.10.2026;Invented Household;Rate;95,50;${balance}`;
+
+        expect(
+          plan(toGiroFile(row), { accountId: 'acc-invented-m' }),
+        ).toMatchObject({
+          balanceCheck: {
+            day: '2026-10-24',
+            stated: 143_410,
+            calculated: 143_410,
+          },
+        });
+      },
+    );
+
+    it('of a Renault Bank file, "Saldo nach Buchung" found by the Header row alone', () => {
+      expect(plan(toUtf8(RENAULT_BANK_TEXT), { mapping: null })).toMatchObject({
+        profile: null,
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 91_360,
+          calculated: 144_640,
+        },
+      });
+    });
+
+    it('of a Renault Bank file of one day, stated by its last booking', () => {
+      const text = toText(
+        RENAULT_BANK_HEADER,
+        'Tagesgeld;;;Renault Bank;24.10.2026;24.10.2026;Seeblick Verlag;;;Gutschrift;Honorar;200,00;EUR;1.000,00;;;;',
+        'Tagesgeld;;;Renault Bank;24.10.2026;24.10.2026;Gärtnerei Süd;;;Überweisung;Pflanzen;-50,00;EUR;950,00;;;;',
+      );
+
+      expect(plan(toUtf8(text))).toMatchObject({
+        balanceCheck: {
+          day: '2026-10-24',
+          stated: 95_000,
+          calculated: 168_280,
+        },
+      });
+    });
+  });
+
+  describe('compares no balance', () => {
+    it.each([
+      {
+        file: 'a Postbank file, with a line "Kontostand" below the table',
+        text: POSTBANK_TEXT,
+      },
+      { file: 'a Sparkasse file', text: SPARKASSE_TEXT },
+      {
+        file: 'a Sparkasse file with a line "Kontostand" below the table',
+        text: toText(SPARKASSE_TEXT, '"Kontostand";"24.10.26";"1163,60";"EUR"'),
+      },
+    ])('of $file', ({ text }) => {
+      expect(plan(toUtf8(text))).toMatchObject({
+        rows: [{ place: 0 }, { place: 1 }],
+        balanceCheck: null,
+      });
+    });
+
+    it('of a file whose newest row states none', () => {
+      expect(planGiro(GARDEN, FEE)).toMatchObject({ balanceCheck: null });
+    });
+
+    it('of a file without a readable row', () => {
+      expect(planGiro(NO_DAY, CUT_SHORT)).toMatchObject({ balanceCheck: null });
+    });
+  });
+
   describe('with cells beyond the last column', () => {
     it.each([
       { case: 'one empty', beyond: ';' },
@@ -981,6 +1177,48 @@ describe('planImport', () => {
       );
 
       expect(() => plan(toWindows1252(POSTBANK_TEXT))).toThrow(MALFORMED);
+    });
+  });
+
+  // SQLite keeps each value as it is. Both corrections are after the file's day,
+  // so that no sum ever meets them.
+  describe('throws for a stored Balance correction', () => {
+    it.each([
+      { why: 'whose day is no real one', day: '2026-10-32', cents: 1_000 },
+      { why: 'with a part of a cent', day: '2026-10-25', cents: 1_000.5 },
+    ])('$why', ({ day, cents }) => {
+      db.prepare(
+        "INSERT INTO balance_corrections (account_id, day, cents) VALUES ('acc-invented-a', ?, ?)",
+      ).run(day, cents);
+
+      expect(() => planGiro(MARKET)).toThrow(/stored balance correction/i);
+    });
+  });
+
+  describe('throws for a stored account', () => {
+    it.each([
+      {
+        why: 'whose Anchor day is no real one',
+        column: 'anchor_day',
+        value: '2026-09-31',
+      },
+      {
+        why: 'whose Anchor day is written another way',
+        column: 'anchor_day',
+        value: '01.10.2026',
+      },
+      {
+        why: 'whose Anchor has a part of a cent',
+        column: 'anchor_cents',
+        value: 152_960.5,
+      },
+      { why: 'of no known type', column: 'type', value: 'invented' },
+    ])('$why', ({ column, value }) => {
+      db.prepare(
+        `UPDATE accounts SET ${column} = ? WHERE id = 'acc-invented-a'`,
+      ).run(value);
+
+      expect(() => planGiro(MARKET)).toThrow(/stored account/i);
     });
   });
 

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Pending rows
 
@@ -57,17 +57,17 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, with the Sparkasse's **Header row** and invented rows: pending ones first,
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, with the Sparkasse's **Header row** and invented rows: pending ones first,
       between and last, counted and gone, the others in file order; "Umsatz gebucht"
       and an empty Info kept; every row pending.
-- [ ] Tests: another case and outer spaces in the name and in the cell; a pending row
+- [x] Tests: another case and outer spaces in the name and in the cell; a pending row
       with a broken day counted all the same; a row too short to have the column kept.
-- [ ] Tests: "Umsatz vorgemerkt" in another column, as in a purpose, kept; a table
+- [x] Tests: "Umsatz vorgemerkt" in another column, as in a purpose, kept; a table
       without a column "Info", such as Postbank's, unchanged with a count of 0.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -80,3 +80,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing is left out.
+- With two columns named "Info", only the first counts, as `guessMapping` takes the
+  first column of a name. The ticket does not describe that table and no test covers
+  it.
+- The mark is compared whole, so two spaces or a no-break space between its words
+  make it another text, and the row stays. Outer blanks of any kind are dropped with
+  `trim`. No test covers either form.
+- The comparison in any case and without outer spaces stands here a second time, next
+  to the one in `columnMapping`: the build does not refactor.
+- The same agents of the issue-loop wrote the code and its tests.

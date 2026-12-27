@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The preview's types and guard
 
@@ -76,20 +76,20 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] A valid request passes with a mapping, with `null` as the mapping, with no
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] A valid request passes with a mapping, with `null` as the mapping, with no
       bytes in the file, and with no and with two kept **Duplicates**, 0 among them.
-- [ ] Refused: an `accountId` that is no string; an empty file name and one that is
+- [x] Refused: an `accountId` that is no string; an empty file name and one that is
       no string; bytes as an array of numbers and as a text; a file that is no
       object; a malformed mapping and none at all; a day that does not exist; each
       key missing; a non-object, `null` and an array.
-- [ ] Tests, C16: a content of exactly `MAX_IMPORT_BYTES` passes, one byte more is
+- [x] Tests, C16: a content of exactly `MAX_IMPORT_BYTES` passes, one byte more is
       refused; the constant is 5.242.880.
-- [ ] Refused, `keptDuplicates`: no array, a negative place, a fraction, a text and
+- [x] Refused, `keptDuplicates`: no array, a negative place, a fraction, a text and
       the same place twice.
-- [ ] The package exports the types and the guard, checked as its neighbours are.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The package exports the types and the guard, checked as its neighbours are.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -104,3 +104,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- A `keptDuplicates` array with a hole in it is refused, since a hole is no whole
+  number. No test decides it.
+- Extra keys in the request and in its `file` are accepted, as `isRuleDraft` accepts
+  them: the ticket names what must be there, not what must be absent. No test decides
+  it.
+- A file name of spaces alone is accepted: the ticket asks only for a name that is not
+  empty. No test decides it (one accepts outer spaces).
+- A subclass of `Uint8Array`, such as Node's `Buffer`, counts as bytes. No test
+  decides it.
+- The empty `accountId` is accepted, and `keptDuplicates` in any order: tests decide
+  both.

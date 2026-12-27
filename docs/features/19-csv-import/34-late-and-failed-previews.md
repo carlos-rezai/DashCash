@@ -23,6 +23,8 @@ In `apps/desktop/src/renderer/features/import/useImportPreview/useImportPreview.
   mapping and the kept **Duplicates** go back to those of the last answer, `isCurrent`
   is true again and the error of ticket 31 shows. The name in its title is that of the
   file asked for.
+- With no last answer, as when the first file fails, there is no file, mapping or kept
+  **Duplicate**, and the account chosen stays: a later change of it sends nothing.
 - `removeFile` and `startAgain` drop a request still on its way: no late answer and
   no late error.
 
@@ -64,6 +66,8 @@ report lists the ones left.
       **Duplicates** and of the file each go back to the last answer, are current again
       and show their error; a failed change of the account brings back the kept
       **Duplicates** it had reset.
+- [ ] **Story**: the first file fails after another account was chosen: the account
+      stays, and choosing one again sends nothing.
 - [ ] **Stories**, dropped: `removeFile` while pending, then the late answer, and
       again with a late failure: no file and no error; `startAgain` while pending the
       same.

@@ -843,3 +843,7 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   several lines is named by its first. The numbers follow the message as a sentence of
   their own, consecutive ones joined, and without a thousands separator. Reason: that is
   what an editor shows. Overturn by naming all lines of such a row.
+- **For A3, found in the review of ticket 32.** **Assumption:** when the first file fails,
+  there is no last answer to go back to: no file is left, and the account chosen stays.
+  Reason: the account was chosen on its own, and asking about a failed file again would
+  only repeat its error. Overturn by going back to the first account. Ticket 34.

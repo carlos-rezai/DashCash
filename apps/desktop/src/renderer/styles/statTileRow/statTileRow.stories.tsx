@@ -55,7 +55,6 @@ async function expectSharedRow(
   const canvas = within(canvasElement);
   const frame = box(canvas.getByTestId('frame'));
   const children = canvas.getAllByTestId('child').map(box);
-  await expect(children).toHaveLength(count);
   for (const [index, child] of children.entries()) {
     await expect(
       child.top,

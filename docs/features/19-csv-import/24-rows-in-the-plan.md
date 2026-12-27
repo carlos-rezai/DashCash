@@ -20,7 +20,7 @@ and counted. Which rows are new follows in `25-duplicates-in-the-plan.md`.
 ```ts
 rows: ImportRow[];                 // the readable rows, in file order
 rowCount: number;                  // with the Unreadable and the Pending rows
-unreadableCount: number;
+unreadableRows: number[];          // the numbers of the Unreadable rows, ascending
 pendingCount: number;
 period: { from: string; to: string } | null;
 ```
@@ -40,6 +40,11 @@ period: { from: string; to: string } | null;
 - `readImportRows` decides C13 and C14: it takes the **Header row** as a third argument,
   `columns: readonly string[]`. The rows around such a row keep their places. A
   **Pending row** stays one either way.
+- Correction C18: an **Unreadable row** is known by its number, from 1, among all rows
+  below the **Header row**, **Pending rows** included. `readImportRows` gives
+  `unreadablePlaces: number[]` in place of `unreadableCount`, and `splitPendingRows`
+  gives, beside the rows it keeps, their numbers as `rowNumbers: number[]`; the plan
+  joins the two. A row's `place` stays as it is (E7).
 - `rowCount` is every row of the table: readable, unreadable and pending.
 - `period` runs from the earliest to the latest day of the readable rows, whichever
   way the file runs; `null` without one.
@@ -47,7 +52,7 @@ period: { from: string; to: string } | null;
 **Read**: `planImport.ts` and `planImport.test.ts`, which this ticket extends and
 follows; `readImportRows.ts` and `splitPendingRows.ts` in
 `packages/domain/src/import/`; `bankHeaders.ts` in
-`packages/domain/src/test-support/bankHeaders/`; design log E5, C13 and C14.
+`packages/domain/src/test-support/bankHeaders/`; design log E5, C13, C14 and C18.
 
 Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
 both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
@@ -74,7 +79,7 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 - [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
 - [ ] Tests, rows: the readable rows in file order; an **Unreadable row**, the last
-      one of the file too, in both counts and not in `rows`; a "Kontostand" line in
+      one of the file too, in `rowCount` and `unreadableRows` and not in `rows`; a "Kontostand" line in
       none; the rows read with a mapping of the request, not the profile's.
 - [ ] Tests, a Sparkasse file with **Pending rows**: in `rowCount` and `pendingCount`,
       in no other field, their later day not in the period; the same counts with
@@ -94,8 +99,11 @@ finding is fixed before the commit, and the RED report lists the ones left.
       and with outer spaces; EUR, another code, "eur" and " EUR " read; an amount, an
       empty cell, a missing one, "€", two letters and four are unreadable; without such a
       column nothing is checked.
-- [ ] Ticket 13's tests change only by the new argument, ticket 23's only by the new
-      fields and, where a row's currency cell is empty, by EUR in it.
+- [ ] Tests, C18: the first and the last row unreadable; one between and one below
+      **Pending rows** keep the numbers they have in the file's table; every row
+      unreadable; none, `[]`.
+- [ ] Ticket 12's tests change only by `rowNumbers`, ticket 13's only by the new
+      argument and `unreadablePlaces`, ticket 23's only by the new fields and, where a row's currency cell is empty, by EUR in it.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.
 

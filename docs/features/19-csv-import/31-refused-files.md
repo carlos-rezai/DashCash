@@ -20,6 +20,9 @@ through `useSnackbars`, always with the key `import-error` and the tone `error`:
   answer `null` is refused too. Both show, verbatim from the prototype: title
   "Couldn't read <name>", message "This isn't a CSV export. Download the CSV from
   your bank's online banking and try again."
+- Correction C16 (design log): a ".csv" of more than `MAX_IMPORT_BYTES` of the
+  **Contract** is refused without reading it and without a request, with the same title
+  and the message "This file is larger than 5 MB, the limit for an import."
 - A rejected request, and a file whose bytes the browser cannot read, show the title
   alone.
 - After an error `file` and `preview` are what they were before, so a bad file never
@@ -59,6 +62,8 @@ report lists the ones left.
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
 - [ ] **Stories**, title and message: a ".pdf" with no request sent; a ".csv" that
       main answers with `null`.
+- [ ] **Stories**, C16: a ".csv" one byte over the limit, title and message with no
+      request sent; one of exactly the limit is asked about.
 - [ ] **Stories**, title alone: a rejected request; a file whose bytes cannot be
       read, with no request sent.
 - [ ] **Stories**: a bad file after a good one keeps the good one and its preview; a

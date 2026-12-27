@@ -36,6 +36,10 @@ export function planImport(
   built: tickets 24 to 27 each add their fields, and no field ever has a stand-in.
 - The request is already checked. The content goes through `decodeCsv` and
   `parseCsv`; `null` when it is no CSV.
+- Correction C15: `decodeCsv` reads a content that starts with a byte-order mark as
+  UTF-8 without the mark, whatever follows; bytes that are no UTF-8 become "�". This
+  ticket changes `packages/domain/src/import/decodeCsv/decodeCsv.ts` and extends its
+  test.
 - `profile` is the stored **Bank profile** whose **Header row** equals the file's,
   column by column in order; `null` for a **New bank format**.
 - `mapping` is the request's; without one the profile's; without a profile
@@ -86,6 +90,9 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] Tests, refusals: content that is no CSV gives `null`; an unknown account, an
       amount on "Soll" and one on "Haben", a stored **Header row** that is no list of
       texts, and a stored mapping that fails its guard, each throw.
+- [ ] Tests, C15, in `decodeCsv.test.ts`: a byte-order mark before a text with a
+      Windows-1252 umlaut gives no mark, the text around the umlaut and "�" in its
+      place; the mark alone gives an empty text. Ticket 06's tests are unchanged.
 - [ ] After each, every table holds what it held.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

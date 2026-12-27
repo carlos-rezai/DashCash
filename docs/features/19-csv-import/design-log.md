@@ -798,3 +798,42 @@ so an empty or missing cell and "€" are none. The column is found by its name 
 **Header row**, in any case and without outer spaces, as Info is in E5; a file without
 one is not checked. Reason: the correction names the column and EUR only. Overturn by a
 list of codes, or by accepting "€".
+
+Given on 2026-12-27, after ticket 20; no assumption either:
+
+- **C15. A file that starts with a byte-order mark is UTF-8.** It is read as UTF-8 with
+  the mark removed, whatever encoding it would otherwise be taken for. Narrows Q9 and
+  C2. Ticket 23.
+- **C16. A file over 5 MB is refused, with a message that says the limit.** Reason: a
+  damaged file of a much larger size can crash the parser. Adds to Q27. Tickets 22
+  and 31.
+- **C17. The newest row is found by its booking day, never by the file's order.** Which
+  way a bank's file runs is not relied on. Replaces Q18's "the newest is the first row
+  when …". Ticket 26.
+- **C18. Each Unreadable row is named by its row number,** and the message reads "Check
+  the column mapping, or the file for a stray semicolon." Replaces Q29's "Check the
+  column mapping.". Tickets 22, 24, 29 and 50.
+
+What these leave open:
+
+- **For C15.** **Assumption:** bytes that are no UTF-8 after the mark become "�", and
+  the file is still read. Reason: "whatever encoding" leaves no second try. Overturn by
+  refusing such a file.
+- **For C16.** **Assumption:** 5 MB is 5 × 1.024 × 1.024 bytes, as KB is 1.024 bytes in
+  `formatFileSize`, and a file of exactly that size is accepted. The title is Q27's
+  "Couldn't read <name>", the message "This file is larger than 5 MB, the limit for an
+  import." The page refuses it before reading it, and the guard in main refuses it too.
+  Reason: main never relies on the page. Overturn by another text or unit.
+- **For C17.** **Assumption:** when several rows share the latest day, their own
+  balances tell their order: read downwards or upwards, each row's balance is the one
+  before it plus its amount. The last row in the direction that fits is the newest. When
+  neither direction or both fit, or a balance among them cannot be read, there is no
+  **Balance check**. Reason: a day alone cannot order the rows of one day, and a missing
+  check is better than a wrong warning, whose text tells the user to correct a balance
+  that is right. Overturn by a fixed row of that day.
+- **For C18.** **Assumption:** the number counts the rows below the **Header row** from
+  1, **Pending rows** included, as "Rows in file" does; the message ends with "Row 7
+  below the header row." or "Rows 3 and 7–9 below the header row.", neighbours joined.
+  Reason: lines above the header, blank lines and line breaks inside quotes make a
+  file's own line number differ between programs, and a wrong mapping can make every row
+  unreadable. Overturn by the line number in the file.

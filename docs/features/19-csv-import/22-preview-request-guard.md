@@ -24,6 +24,8 @@ add fields and win over the PRD, the plan and Q7. The **Channel** joins in
   // ImportRequest also has
   keptDuplicates: number[];     // places of the Duplicates to import anyway
   // ImportPreview also has
+  unreadableRows: number[];     // in place of unreadableCount: their row numbers
+                                // (correction C18), ascending
   pendingCount: number;         // Pending rows, left out
   duplicates: DuplicateRow[];   // every suspected one, kept or not, in file order
   skippedCount: number;         // in place of duplicateCount: those not kept
@@ -36,7 +38,8 @@ add fields and win over the PRD, the plan and Q7. The **Channel** joins in
 - the guard `isImportRequest(value: unknown): value is ImportRequest`:
   - `accountId` is a string;
   - `file` has a `name` that is a string and not empty, and a `content` that is a
-    `Uint8Array`, an empty one included;
+    `Uint8Array`, an empty one included, of at most `MAX_IMPORT_BYTES`, an exported
+    constant of 5 × 1.024 × 1.024 (correction C16);
   - `mapping` is `null` or passes `isColumnMapping`;
   - `keptDuplicates` is an array of whole numbers from 0, none twice; that each names
     a **Duplicate** is main's check, in `25-duplicates-in-the-plan.md`;
@@ -80,6 +83,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
       no string; bytes as an array of numbers and as a text; a file that is no
       object; a malformed mapping and none at all; a day that does not exist; each
       key missing; a non-object, `null` and an array.
+- [ ] Tests, C16: a content of exactly `MAX_IMPORT_BYTES` passes, one byte more is
+      refused; the constant is 5.242.880.
 - [ ] Refused, `keptDuplicates`: no array, a negative place, a fraction, a text and
       the same place twice.
 - [ ] The package exports the types and the guard, checked as its neighbours are.

@@ -21,6 +21,13 @@ counts as the new row it is.
 balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
 ```
 
+- Correction C17, which replaces ticket 20's rule: `findStatedBalance` takes the row
+  with the latest day, wherever it stands. Among several rows of that day, in file
+  order, their balances decide: read downwards or upwards, each balance is the one
+  before it plus the row's amount, and the last row in the direction that fits is the
+  newest. `null` when neither direction or both fit, or a balance among them cannot be
+  read. This ticket changes
+  `packages/domain/src/import/findStatedBalance/findStatedBalance.ts` and its test.
 - `findStatedBalance` over all readable rows gives the day and the **Stated
   balance**; `null` when the file states none that can be read.
 - `calculated` is `computeBalanceOn` for that day, with the account's **Anchor**,
@@ -64,6 +71,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
       not counted twice, and the same with one of them kept, counted again.
 - [ ] Test: an invented Renault Bank file, by its **Header row** alone and no mapping
       in the request, is checked against the "Saldo nach Buchung" of its newest row.
+- [ ] Tests, C17, in `findStatedBalance.test.ts`: the latest day first, last and in the
+      middle of the file; a file of one day, and several rows of the latest day, each
+      in both directions; `null` when no direction fits, when both do and when a
+      balance of that day cannot be read. Of ticket 20's tests only those that pin its
+      first-or-last rule change.
+- [ ] Test, C17, through the plan: a Renault Bank file of one day, oldest booking first,
+      with 1.000,00 € after the first and −50,00 € as the second, states 950,00 €.
 - [ ] Tests: a correction up to the day counted and a later one not; a mortgage whose
       bank states a negative balance; no balance column, as in a Postbank and a
       Sparkasse file, `null`, a "Kontostand" line below the table included.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Changes of the choice
 
@@ -64,19 +64,19 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, account: another one without a file sends nothing; with a file,
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, account: another one without a file sends nothing; with a file,
       one request with the same bytes and `null`, and with the chosen mapping after
       one was chosen.
-- [ ] **Stories**, mapping: the answer's at first; a chosen one shown at once and
+- [x] **Stories**, mapping: the answer's at first; a chosen one shown at once and
       sent, and its answer's figures after it.
-- [ ] **Stories**, file: a new one asked for without the old mapping; `isCurrent`
+- [x] **Stories**, file: a new one asked for without the old mapping; `isCurrent`
       false while an answer is pending and true after it.
-- [ ] **Stories**: `removeFile` leaves no file, preview or mapping and the account
+- [x] **Stories**: `removeFile` leaves no file, preview or mapping and the account
       chosen; `startAgain` also goes back to the first account; the file chosen after
       either is asked for with `null`.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -88,4 +88,26 @@ report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- What the user chose (account, mapping, file) is one value, new with every change,
+  and the answer keeps the one it answered. `isCurrent` is whether that is the value
+  chosen last. `34-late-and-failed-previews.md` can compare a late answer with it and
+  go back to it.
+- The bytes of a file are read once, when it is chosen, so a later change sends the
+  same ones even if the file on disk has changed since. The **Stories** decide the
+  bytes sent, not how often they are read.
+- `isCurrent` is false without a file: there is no answer that could belong to the
+  choice. No test decides this.
+- `isCurrent` stays false after a failure or the answer `null`: the preview shown is
+  not the answer to what was chosen last. A file refused by its name or size is not
+  chosen and leaves `isCurrent` as it was. No test decides this.
+- A change of the account while a file's bytes are still being read sends that file
+  once they are read: one request for the choice before the change, one for the
+  change. No test decides this.
+- While another file's answer is pending, `mapping` shows the last answer's, which
+  belongs to the file still shown: the mapping chosen for that file is gone with the
+  choice of the new one. No test decides this.
+- Left to 34: after a new file failed, a later change still asks about it, and an
+  answer that comes late still shows, also after `removeFile` or `startAgain`.
+- `accountId` is `startAccountId` until the user chooses one, and again after
+  `startAgain`, so it follows a changed `startAccountId` until then, as before. No
+  test decides this.

@@ -810,30 +810,36 @@ Given on 2026-12-27, after ticket 20; no assumption either:
 - **C17. The newest row is found by its booking day, never by the file's order.** Which
   way a bank's file runs is not relied on. Replaces Q18's "the newest is the first row
   when …". Ticket 26.
-- **C18. Each Unreadable row is named by its row number,** and the message reads "Check
-  the column mapping, or the file for a stray semicolon." Replaces Q29's "Check the
-  column mapping.". Tickets 22, 24, 29 and 50.
+- **C18. Each Unreadable row is named by its line number in the file, as an editor shows
+  it,** for example "Lines 17 and 21–23", never counted from the **Header row**. The
+  message reads "Check the column mapping, or the file for a stray semicolon." Replaces
+  Q29's "Check the column mapping.". Tickets 22, 24, 29 and 50.
+- **C19. From ticket 22 on, a ticket's Mutation run covers only the files it changes.**
+  `npm run test:mutation -- --mutate "<files>"` with those of them that
+  `stryker.config.js` covers (`packages/domain`, `scripts`, `gates`); their score
+  together stays at or above the **Break threshold**. The full run stays with the
+  feature PR and the **Daily**. Replaces the criterion of `plan.md`, Phase 6, "as after
+  every domain phase below", for these tickets. Tickets 23, 24, 26, 62 and 77.
 
-What these leave open:
+What these leave open; the points for C15 and C17 were confirmed by the human on
+2026-12-27 and are no assumptions:
 
-- **For C15.** **Assumption:** bytes that are no UTF-8 after the mark become "�", and
-  the file is still read. Reason: "whatever encoding" leaves no second try. Overturn by
-  refusing such a file.
+- **For C15.** Bytes that are no UTF-8 after the mark become "�", and the file is still
+  read. Reason: "whatever encoding" leaves no second try.
 - **For C16.** **Assumption:** 5 MB is 5 × 1.024 × 1.024 bytes, as KB is 1.024 bytes in
   `formatFileSize`, and a file of exactly that size is accepted. The title is Q27's
   "Couldn't read <name>", the message "This file is larger than 5 MB, the limit for an
   import." The page refuses it before reading it, and the guard in main refuses it too.
   Reason: main never relies on the page. Overturn by another text or unit.
-- **For C17.** **Assumption:** when several rows share the latest day, their own
+- **For C17.** When several rows share the latest day, their own
   balances tell their order: read downwards or upwards, each row's balance is the one
   before it plus its amount. The last row in the direction that fits is the newest. When
   neither direction or both fit, or a balance among them cannot be read, there is no
   **Balance check**. Reason: a day alone cannot order the rows of one day, and a missing
   check is better than a wrong warning, whose text tells the user to correct a balance
-  that is right. Overturn by a fixed row of that day.
-- **For C18.** **Assumption:** the number counts the rows below the **Header row** from
-  1, **Pending rows** included, as "Rows in file" does; the message ends with "Row 7
-  below the header row." or "Rows 3 and 7–9 below the header row.", neighbours joined.
-  Reason: lines above the header, blank lines and line breaks inside quotes make a
-  file's own line number differ between programs, and a wrong mapping can make every row
-  unreadable. Overturn by the line number in the file.
+  that is right.
+- **For C18.** **Assumption:** lines count from 1 at the top of the file, the lines above
+  the **Header row**, blank ones and line breaks inside quotes included. A row that spans
+  several lines is named by its first. The numbers follow the message as a sentence of
+  their own, consecutive ones joined, and without a thousands separator. Reason: that is
+  what an editor shows. Overturn by naming all lines of such a row.

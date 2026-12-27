@@ -55,7 +55,9 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] Tests: 0, 1, 2 and 3 days; 400 days; a later day.
 - [ ] Tests: over the end of a month, of a year and of a February with 29 days; over
       both changes of the clocks.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
+- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+      `--mutate` on them alone (design log, correction C19), is at or above the **Break
+      threshold**. The full run stays with the feature PR and the **Daily**.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.
 

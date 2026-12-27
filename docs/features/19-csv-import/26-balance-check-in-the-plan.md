@@ -78,6 +78,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
       first-or-last rule change.
 - [ ] Test, C17, through the plan: a Renault Bank file of one day, oldest booking first,
       with 1.000,00 € after the first and −50,00 € as the second, states 950,00 €.
+- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+      `--mutate` on them alone (correction C19), is at or above the **Break threshold**.
 - [ ] Tests: a correction up to the day counted and a later one not; a mortgage whose
       bank states a negative balance; no balance column, as in a Postbank and a
       Sparkasse file, `null`, a "Kontostand" line below the table included.

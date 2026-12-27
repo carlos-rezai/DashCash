@@ -25,7 +25,7 @@ answer to a commit follows in `68-fake-import-commit.md`.
   - first row "25.10.2026", "25.10.2026", "-6,80", "Bäckerei Kamps",
     "Kartenzahlung", "1.529,60";
   - mapping: date 0, amount 2, merchant 3, purpose 4, balance 5;
-  - 25 rows, none unreadable (`unreadableRows` is `[]`) and none pending, 5 **Duplicates**, all skipped, 20 **New
+  - 25 rows, none unreadable (`unreadableLines` is `[]`) and none pending, 5 **Duplicates**, all skipped, 20 **New
     rows**, from 2026-09-15 to 2026-10-25, total spending −557,83 €;
   - the five **Duplicates**, invented, the oldest rows of the file:
 

@@ -24,8 +24,8 @@ add fields and win over the PRD, the plan and Q7. The **Channel** joins in
   // ImportRequest also has
   keptDuplicates: number[];     // places of the Duplicates to import anyway
   // ImportPreview also has
-  unreadableRows: number[];     // in place of unreadableCount: their row numbers
-                                // (correction C18), ascending
+  unreadableLines: number[];    // in place of unreadableCount: the line in the file of
+                                // each Unreadable row (correction C18), ascending
   pendingCount: number;         // Pending rows, left out
   duplicates: DuplicateRow[];   // every suspected one, kept or not, in file order
   skippedCount: number;         // in place of duplicateCount: those not kept

@@ -18,9 +18,10 @@ In `apps/desktop/src/renderer/features/import/PreviewStep/PreviewStep.tsx`, when
 preview has an **Unreadable row**:
 
 - the inline error Snackbar "Couldn't read 3 of 25 rows" with the message "Check the
-  column mapping, or the file for a stray semicolon. Rows 3, 7 and 9 below the header
-  row." (correction C18) names every number of `unreadableRows`, neighbours joined:
-  "Row 7", "Rows 3 and 7–9", "Rows 1–25"; numbers go through `formatCount`. It stands right above the mapping card, `--space-6` from its
+  column mapping, or the file for a stray semicolon. Lines 3, 7 and 9." (correction
+  C18) names every number of `unreadableLines`, consecutive ones joined: "Line 17.",
+  "Lines 17 and 21–23.", "Lines 2–26."; a line number has no thousands separator, as in
+  an editor. The Snackbar stands right above the mapping card, `--space-6` from its
   neighbours and below the suspected **Duplicates** when both show. Counts go through
   `formatCount`; it has no action and no close button;
 - the mapping is open, for a known bank too, whatever `mappingShown` says. Without an
@@ -59,8 +60,8 @@ report lists the ones left.
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
 - [ ] **Stories**: 3 of 25 rows with a known bank and `mappingShown` false, the
       Snackbar's two texts and the table open; every row unreadable; 1 of 1.234 rows.
-- [ ] **Stories**, C18, the whole message: one row; two apart; two neighbours; single
-      rows and a run mixed; every row; a number over 1.000.
+- [ ] **Stories**, C18, the whole message: one line; two apart; two consecutive; single
+      lines and a run mixed; every row; a line number over 1000.
 - [ ] **Story**, by position: the list of **Duplicates**, the Snackbar and the mapping
       in this order, 20,4 px apart.
 - [ ] **Story**: the last **Unreadable row** gone, no Snackbar and the mapping folded

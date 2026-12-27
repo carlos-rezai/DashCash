@@ -93,6 +93,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] Tests, C15, in `decodeCsv.test.ts`: a byte-order mark before a text with a
       Windows-1252 umlaut gives no mark, the text around the umlaut and "�" in its
       place; the mark alone gives an empty text. Ticket 06's tests are unchanged.
+- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+      `--mutate` on them alone (correction C19), is at or above the **Break threshold**.
 - [ ] After each, every table holds what it held.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

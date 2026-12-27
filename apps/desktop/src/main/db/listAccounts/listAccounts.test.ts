@@ -183,6 +183,13 @@ describe('listAccounts', () => {
 
       expect(() => listAccounts(db)).toThrow('A stored account is malformed');
     });
+
+    it('rejects an account whose Anchor day is not a text', () => {
+      storeAccounts(GIRO);
+      db.exec("UPDATE accounts SET anchor_day = X'4142'");
+
+      expect(() => listAccounts(db)).toThrow('A stored account is malformed');
+    });
   });
 
   it('reads each account in full: a credit card settled from a giro, with a correction', () => {

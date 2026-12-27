@@ -53,6 +53,20 @@ describe('decodeCsv', () => {
     expect(decodeCsv(content)).toBe('Bäckerei Kamps');
   });
 
+  // Correction C15: the mark decides, whatever bytes follow it.
+  it('reads a text with a byte-order mark as UTF-8, a Windows-1252 umlaut in it as "�"', () => {
+    const content = Uint8Array.from([
+      ...BYTE_ORDER_MARK,
+      ...BAECKEREI_WINDOWS_1252,
+    ]);
+
+    expect(decodeCsv(content)).toBe('B\uFFFDckerei Kamps');
+  });
+
+  it('reads a byte-order mark alone as an empty text', () => {
+    expect(decodeCsv(Uint8Array.from(BYTE_ORDER_MARK))).toBe('');
+  });
+
   it('reads plain ASCII', () => {
     // "Betrag;-86,40"
     const content = Uint8Array.of(

@@ -88,6 +88,11 @@ describe('parseBankAmount', () => {
         text: `6,80${NBSP}€`,
         expected: 680,
       },
+      {
+        case: '"€" before it and a no-break space',
+        text: `€${NBSP}6,80`,
+        expected: 680,
+      },
       { case: '"EUR" after it', text: '6,80 EUR', expected: 680 },
       { case: '"EUR" right after it', text: '6,80EUR', expected: 680 },
       { case: '"€" before it', text: '€ 6,80', expected: 680 },
@@ -166,6 +171,15 @@ describe('parseBankAmount', () => {
     ])('$case, "$text"', ({ text }) => {
       expect(parseBankAmount(text)).toBeNull();
     });
+  });
+
+  describe('reads a first group of digits that starts with 0 as null', () => {
+    it.each([{ text: '0.123' }, { text: '-0.500' }, { text: '0.123,45' }])(
+      '"$text"',
+      ({ text }) => {
+        expect(parseBankAmount(text)).toBeNull();
+      },
+    );
   });
 
   describe('reads other than one or two decimals after a comma as null', () => {

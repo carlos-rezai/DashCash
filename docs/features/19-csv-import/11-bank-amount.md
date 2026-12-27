@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A bank's amount
 
@@ -78,7 +78,8 @@ The build lists here what it left out or decided, and why.
   space. Two or more, or any other blank, make the text `null`.
 - Outer spaces are dropped with `trim`, as `parseBankDay` does, so tabs and line
   breaks at either end are dropped too.
-- The ticket's rule for full stops is only the groups of three, so a first group that
-  starts with 0 is read as written: "0.123" is 123 euros.
+- With full stops, the first group does not start with 0: German grouping never
+  produces one, so "0.123" can only be a decimal point and is `null`. "0", "0,00" and
+  "0,5" are read without grouping.
 - The plus is removed before `parseEuros`, which does not read one.
 - The same agents of the issue-loop wrote the code and its tests.

@@ -1,3 +1,5 @@
+import { dropClosingLines } from '../dropClosingLines/dropClosingLines.ts';
+
 export type CsvTable = { columns: string[]; rows: string[][] };
 
 const DELIMITERS = [';', '\t', ','];
@@ -35,7 +37,7 @@ const countFilled = (row: string[]) =>
   row.filter((value) => value.trim() !== '').length;
 
 // A bank's text as its Header row, the first of the rows with the most filled
-// cells, and the rows below it. Null when it is no CSV.
+// cells, and the rows below it up to its Closing lines. Null when it is no CSV.
 export function parseCsv(text: string): CsvTable | null {
   const reading = DELIMITERS.map((delimiter) => readRows(text, delimiter)).find(
     ({ rows }) =>
@@ -48,7 +50,9 @@ export function parseCsv(text: string): CsvTable | null {
   const columns = filledRows.reduce((header, row) =>
     countFilled(row) > countFilled(header) ? row : header,
   );
-  const rows = filledRows.slice(filledRows.indexOf(columns) + 1);
+  const belowHeader = filledRows.slice(filledRows.indexOf(columns) + 1);
+  // Blank rows are gone by now: one below a Closing line would end the search.
+  const rows = dropClosingLines(belowHeader);
 
   return rows.length > 0 ? { columns, rows } : null;
 }

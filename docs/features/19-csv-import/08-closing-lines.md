@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The end of the table
 
@@ -60,22 +60,22 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, dropped: "Kontostand" with a day in the next cell and an amount in
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, dropped: "Kontostand" with a day in the next cell and an amount in
       another; one with a readable day in the date column and an amount in the amount
       column; "Kontostand am 25.10.2026: 1.234,56 EUR" in one cell, and the same with
       "5.7.2026"; "Alter Kontostand" and "SUMME"; two **Closing lines** in a row; a first cell that is empty before
       the word.
-- [ ] Tests, kept: a last row cut short after its day; one with a broken day and a
+- [x] Tests, kept: a last row cut short after its day; one with a broken day and a
       good amount; one with neither; a note such as "Alle Angaben ohne Gewähr"; a
       last row whose first cell is "Saldo Cafe"; "Kontostand" in a later cell only; a
       **Closing line** with a row below it.
-- [ ] Tests, `parseCsv`: a Postbank file with a preamble and a "Kontostand" line gives
+- [x] Tests, `parseCsv`: a Postbank file with a preamble and a "Kontostand" line gives
       the rows between them, also with blank lines before and after the "Kontostand"
       line; one with a **Closing line** alone below the header gives `null`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -88,3 +88,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+Forms of the first cell that the ticket and its tests leave open. A row kept by mistake
+blocks the **Import** as an **Unreadable row**, a row dropped by mistake is a booking
+lost without a word, so an open form is kept:
+
+- The word, a day, an amount, a currency and "am", "vom", "per" or "zum" stand apart by
+  spaces or a colon; only "€" or "EUR" may touch its amount. "Kontostand1,00" is a row.
+- An amount is written as a bank's amount (design log Q13 and A1): German notation, full
+  stops only between groups of three, one or two decimals or none, with a plus, a minus,
+  U+2212 or no sign before it. "1,234.56", "1.234,567" and "1.234,56-" keep the row.
+- A day is "D.M.YY", "D.M.YYYY" or "YYYY-MM-DD", judged by its form, not by the calendar.
+  A day without a year and a range with a dash keep the row.
+- "Euro", "Schlußsaldo", brackets and any other word or sign keep the row.
+
+Decided the other way: the parts after the word may stand in any order and more than
+once, and "am", "vom", "per", "zum" and "EUR" are read in any case, like the word.

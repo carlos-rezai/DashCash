@@ -158,6 +158,8 @@ const FILE = 'File';
 const PREVIEW = 'Preview';
 const MAPPING = 'Mapping';
 const CURRENT = 'Current';
+const KEPT = 'Kept duplicates';
+const FIGURES = 'Figures';
 const NONE = 'none';
 
 // The consumer's buttons for what is no file and no account.
@@ -170,6 +172,21 @@ const START_AGAIN = 'Start again';
 const SAMPLE_COLUMNS = '0, 2, 3, 4, 5';
 const CHOSEN_COLUMNS = '1, 2, 4, 3, none';
 const OTHER_COLUMNS = '0, 5, 3, none, 2';
+
+// The places of two Duplicates of the sample. The button of each keeps it, or
+// gives it back once it is kept.
+const PLACE = 20;
+const OTHER_PLACE = 21;
+const PLACES = [PLACE, OTHER_PLACE];
+
+// The Kept duplicates as the consumer shows them, in the order chosen, and the
+// sample's New rows and skipped Duplicates with none, one and two of them.
+const NONE_KEPT = '[]';
+const PLACE_KEPT = '[20]';
+const BOTH_KEPT = '[21,20]';
+const FIGURES_NONE_KEPT = '20 new, 5 skipped';
+const FIGURES_ONE_KEPT = '21 new, 4 skipped';
+const FIGURES_BOTH_KEPT = '22 new, 3 skipped';
 
 type Shown = { file: string; preview: string };
 
@@ -217,6 +234,20 @@ function formatMapping(mapping: ColumnMapping): string {
     .join(', ');
 }
 
+function formatFigures({ newCount, skippedCount }: ImportPreview): string {
+  return `${String(newCount)} new, ${String(skippedCount)} skipped`;
+}
+
+function nameKeepButton(place: number): string {
+  return `Import row ${String(place)} anyway`;
+}
+
+function togglePlace(places: readonly number[], place: number): number[] {
+  return places.includes(place)
+    ? places.filter((kept) => kept !== place)
+    : [...places, place];
+}
+
 type FileChooserProps = { startAccountId: string };
 
 function FileChooser({ startAccountId }: FileChooserProps) {
@@ -226,9 +257,11 @@ function FileChooser({ startAccountId }: FileChooserProps) {
     mapping,
     preview,
     isCurrent,
+    keptDuplicates,
     chooseFile,
     chooseAccount,
     chooseMapping,
+    chooseDuplicates,
     removeFile,
     startAgain,
   } = useImportPreview(startAccountId);
@@ -264,6 +297,17 @@ function FileChooser({ startAccountId }: FileChooserProps) {
       >
         {CHOOSE_MAPPING}
       </button>
+      {PLACES.map((place) => (
+        <button
+          key={place}
+          type="button"
+          onClick={() => {
+            chooseDuplicates(togglePlace(keptDuplicates, place));
+          }}
+        >
+          {nameKeepButton(place)}
+        </button>
+      ))}
       <button type="button" onClick={removeFile}>
         {REMOVE_FILE}
       </button>
@@ -284,6 +328,12 @@ function FileChooser({ startAccountId }: FileChooserProps) {
       </p>
       <p role="status" aria-label={CURRENT}>
         {String(isCurrent)}
+      </p>
+      <p role="status" aria-label={KEPT}>
+        {JSON.stringify(keptDuplicates)}
+      </p>
+      <p role="status" aria-label={FIGURES}>
+        {preview === null ? NONE : formatFigures(preview)}
       </p>
     </div>
   );
@@ -347,12 +397,13 @@ async function waitForOneRequest(): Promise<void> {
 }
 
 // The one request sent is the file's: its account, its name and bytes, the
-// mapping, none unless one is given, no Kept duplicates and Today.
+// mapping and the Kept duplicates, none of either unless given, and Today.
 async function expectOneRequest(
   accountId: string,
   name: string,
   content: Uint8Array,
   mapping: ColumnMapping | null = null,
+  keptDuplicates: number[] = [],
 ): Promise<void> {
   await expect(bridge.requests).toStrictEqual([
     {
@@ -361,7 +412,7 @@ async function expectOneRequest(
         accountId,
         file: { name, content },
         mapping,
-        keptDuplicates: [],
+        keptDuplicates,
         today: '2026-10-26',
       },
     },
@@ -1151,5 +1202,242 @@ export const OtherAccountAfterStart: Story = {
     await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
     await expectShown(canvasElement, NOTHING);
     await expect(bridge.requests).toEqual([]);
+  },
+};
+
+async function clickKeep(
+  canvasElement: HTMLElement,
+  place: number,
+): Promise<void> {
+  await clickButton(canvasElement, nameKeepButton(place));
+}
+
+// Shows the first file with one Kept duplicate and the answer to it.
+async function showKeptDuplicate(canvasElement: HTMLElement): Promise<void> {
+  await showGiroFile(canvasElement);
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+  await clickKeep(canvasElement, PLACE);
+  await waitForCurrent(canvasElement);
+  await expectText(canvasElement, KEPT, PLACE_KEPT);
+  await expectText(canvasElement, FIGURES, FIGURES_ONE_KEPT);
+}
+
+// Every Duplicate is skipped until the user says otherwise.
+export const NoneKeptAtFirst: Story = {
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+
+    await showGiroFile(canvasElement);
+
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, FIGURES, FIGURES_NONE_KEPT);
+  },
+};
+
+// The Kept duplicate shows at once and is asked about with everything chosen
+// before it; its figures come with the answer.
+export const DuplicateKept: Story = {
+  play: async ({ canvasElement }) => {
+    await showChosenMapping(canvasElement);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForCurrent(canvasElement);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await clickKeep(canvasElement, PLACE);
+
+    await expectText(canvasElement, KEPT, PLACE_KEPT);
+    await expectText(canvasElement, CURRENT, 'false');
+    await waitForOneRequest();
+    await settle();
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+      [PLACE],
+    );
+    await expectText(canvasElement, FIGURES, FIGURES_NONE_KEPT);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectText(canvasElement, FIGURES, FIGURES_ONE_KEPT);
+    await expectText(canvasElement, KEPT, PLACE_KEPT);
+  },
+};
+
+// The second choice starts from the first one, which has no answer yet.
+export const SecondDuplicateKept: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await clickKeep(canvasElement, OTHER_PLACE);
+    await waitForOneRequest();
+    await clickKeep(canvasElement, PLACE);
+
+    await expectText(canvasElement, KEPT, BOTH_KEPT);
+    await waitFor(async () => {
+      await expect(bridge.requests).toHaveLength(2);
+    });
+    await expect(bridge.requests[1]?.request).toStrictEqual({
+      accountId: ACCOUNT_ID,
+      file: { name: 'Invented_Giro.csv', content: GIRO_BYTES },
+      mapping: null,
+      keptDuplicates: [OTHER_PLACE, PLACE],
+      today: '2026-10-26',
+    });
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectText(canvasElement, FIGURES, FIGURES_BOTH_KEPT);
+    await expectText(canvasElement, KEPT, BOTH_KEPT);
+  },
+};
+
+export const KeptDuplicateGivenBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await clickKeep(canvasElement, PLACE);
+
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, CURRENT, 'false');
+    await waitForOneRequest();
+    await settle();
+    await expectOneRequest(ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+    await expectText(canvasElement, FIGURES, FIGURES_ONE_KEPT);
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectText(canvasElement, FIGURES, FIGURES_NONE_KEPT);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+  },
+};
+
+// Another account and another column: no Duplicate is kept from the choice on,
+// and none comes back with the answer.
+async function expectKeptResetAtOnce(
+  canvasElement: HTMLElement,
+  button: string,
+  accountId: string,
+  mapping: ColumnMapping | null,
+): Promise<void> {
+  await showKeptDuplicate(canvasElement);
+
+  holdNextAnswer(SAMPLE_PREVIEW);
+  await clickButton(canvasElement, button);
+
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+  await waitForOneRequest();
+  await settle();
+  await expectOneRequest(accountId, 'Invented_Giro.csv', GIRO_BYTES, mapping);
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+
+  bridge.release('import:preview');
+
+  await waitForCurrent(canvasElement);
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+  await expectText(canvasElement, FIGURES, FIGURES_NONE_KEPT);
+}
+
+export const OtherAccountResetsKept: Story = {
+  play: async ({ canvasElement }) => {
+    await expectKeptResetAtOnce(
+      canvasElement,
+      OTHER_ACCOUNT_ID,
+      OTHER_ACCOUNT_ID,
+      null,
+    );
+  },
+};
+
+export const OtherColumnResetsKept: Story = {
+  play: async ({ canvasElement }) => {
+    await expectKeptResetAtOnce(
+      canvasElement,
+      CHOOSE_MAPPING,
+      ACCOUNT_ID,
+      CHOSEN_MAPPING,
+    );
+  },
+};
+
+// The old file still shows with its Kept duplicate until the new one is
+// answered, which is asked about without it.
+export const OtherFileResetsKept: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(PENDING_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await settle();
+
+    await expectOneRequest(ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES);
+    await expectText(canvasElement, KEPT, PLACE_KEPT);
+    await expectText(canvasElement, FIGURES, FIGURES_ONE_KEPT);
+
+    bridge.release('import:preview');
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, FIGURES, FIGURES_NONE_KEPT);
+  },
+};
+
+// Another account resets them at once, also while another file is still to do
+// so with its answer.
+export const OtherAccountResetsKeptWhileFilePending: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(PENDING_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await expectText(canvasElement, KEPT, PLACE_KEPT);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+  },
+};
+
+// Drops the file with its Kept duplicate: none is left, and none is sent with
+// the next file.
+async function expectKeptDropped(
+  canvasElement: HTMLElement,
+  button: string,
+): Promise<void> {
+  await showKeptDuplicate(canvasElement);
+
+  bridge = installFakeBridge(answerImport(PENDING_PREVIEW));
+  await clickButton(canvasElement, button);
+
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+  await settle();
+  await expect(bridge.requests).toEqual([]);
+
+  await chooseFile(canvasElement, SAVINGS_FILE);
+  await waitForShown(canvasElement, SAVINGS_SHOWN);
+  await expectOneRequest(ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES);
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+}
+
+export const FileRemovedWithKept: Story = {
+  play: async ({ canvasElement }) => {
+    await expectKeptDropped(canvasElement, REMOVE_FILE);
+  },
+};
+
+export const StartedAgainWithKept: Story = {
+  play: async ({ canvasElement }) => {
+    await expectKeptDropped(canvasElement, START_AGAIN);
   },
 };

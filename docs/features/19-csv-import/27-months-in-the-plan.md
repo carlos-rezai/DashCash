@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import plan: months
 
@@ -49,14 +49,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: stored rows and new ones in both months, spending and income; a
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: stored rows and new ones in both months, spending and income; a
       skipped **Duplicate** counted once and a **Kept duplicate** twice (correction C6 of
       the design log, "Corrections by the human"); another account's **Transactions**
       left out; an account without any, the new rows alone; another `today` choosing
       other months.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -70,3 +70,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing was left out.
+- The stored **Transactions** and the **New rows** are joined once, and the **Balance
+  check** and the months read that one list. The tests decide what it holds, not that
+  it is shared.
+- The months keep the bank's signs for a mortgage too, so a payment to it is income;
+  the tests decide it. Only the **Balance check**'s stated balance drops the sign.
+- Seen failing before the change: the nine new tests and the extended first one. The
+  `skippedCount` values beside `months` held before; each is part of an assertion
+  that failed.

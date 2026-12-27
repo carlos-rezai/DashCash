@@ -23,6 +23,10 @@ import {
   type Transaction,
 } from '@dashcash/domain/import/readImportRows/readImportRows';
 import { splitPendingRows } from '@dashcash/domain/import/splitPendingRows/splitPendingRows';
+import {
+  type MonthTotals,
+  sumMonths,
+} from '@dashcash/domain/import/sumMonths/sumMonths';
 import { sumSpending } from '@dashcash/domain/import/sumSpending/sumSpending';
 import {
   type Cents,
@@ -46,6 +50,8 @@ export type ImportPlan = {
   totalSpending: Cents; // of the New rows
   // At the end of the Stated balance's day; null when the file states none.
   balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
+  // The request's month and the one before, in the bank's signs.
+  months: { current: MonthTotals; previous: MonthTotals };
 };
 
 const isTextList = (value: unknown): value is string[] =>
@@ -176,6 +182,9 @@ export function planImport(
   const [from] = days;
   const to = days.at(-1);
 
+  // What the account would hold after the Import.
+  const afterImport = [...transactions, ...newRows];
+
   // The newest row states it, also when that row is a Duplicate.
   const stated = findStatedBalance(rows);
   const balanceCheck = stated && {
@@ -185,10 +194,7 @@ export function planImport(
       account.type === 'mortgage'
         ? toCents(Math.abs(stated.cents))
         : stated.cents,
-    calculated: computeBalanceOn(stated.day, account, corrections, [
-      ...transactions,
-      ...newRows,
-    ]),
+    calculated: computeBalanceOn(stated.day, account, corrections, afterImport),
   };
 
   return {
@@ -209,5 +215,6 @@ export function planImport(
     skippedCount: rows.length - newRows.length,
     totalSpending: sumSpending(newRows),
     balanceCheck,
+    months: sumMonths(afterImport, request.today),
   };
 }

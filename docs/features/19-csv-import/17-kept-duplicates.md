@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Kept duplicates
 
@@ -60,16 +60,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: none kept, all skipped; one of two kept; all kept, whatever the order of
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: none kept, all skipped; one of two kept; all kept, whatever the order of
       their places; the file's order kept with a **Kept duplicate** between new rows.
-- [ ] Tests: two equal **Duplicates** with one kept; no **Duplicate** and none kept;
+- [x] Tests: two equal **Duplicates** with one kept; no **Duplicate** and none kept;
       no rows.
-- [ ] `null` for: the place of a row that is no **Duplicate**, a place no row has, and
+- [x] `null` for: the place of a row that is no **Duplicate**, a place no row has, and
       a good place beside a bad one.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -82,3 +82,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Left out: nothing.
+- Decided: a place listed twice in `kept` is not refused and brings its row once. The
+  ticket gives `null` only for the place of a row that is no **Duplicate** or of no row,
+  and the result is a choice among the rows. No test decides this.

@@ -1441,3 +1441,122 @@ export const StartedAgainWithKept: Story = {
     await expectKeptDropped(canvasElement, START_AGAIN);
   },
 };
+
+// The request a story waits for, and the Kept duplicates shown meanwhile.
+type Asked = {
+  accountId: string;
+  name: string;
+  content: Uint8Array;
+  mapping: ColumnMapping | null;
+  keptMeanwhile: string;
+};
+
+// While the request just sent has no answer, a place names a row of an old list
+// or of none: choosing it changes and sends nothing, then or with the answer.
+// One chosen from the answer's list is sent.
+async function expectChoiceIgnoredUntilAnswered(
+  canvasElement: HTMLElement,
+  { accountId, name, content, mapping, keptMeanwhile }: Asked,
+): Promise<void> {
+  await waitForOneRequest();
+  await clickKeep(canvasElement, OTHER_PLACE);
+
+  await expectText(canvasElement, KEPT, keptMeanwhile);
+  await settle();
+  await expectOneRequest(accountId, name, content, mapping);
+
+  bridge.release('import:preview');
+
+  await waitForCurrent(canvasElement);
+  await expectText(canvasElement, KEPT, NONE_KEPT);
+
+  bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+  await clickKeep(canvasElement, PLACE);
+
+  await expectText(canvasElement, KEPT, PLACE_KEPT);
+  await waitForCurrent(canvasElement);
+  await expectOneRequest(accountId, name, content, mapping, [PLACE]);
+}
+
+export const DuplicateWhileAccountPending: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await expectChoiceIgnoredUntilAnswered(canvasElement, {
+      accountId: OTHER_ACCOUNT_ID,
+      name: 'Invented_Giro.csv',
+      content: GIRO_BYTES,
+      mapping: null,
+      keptMeanwhile: NONE_KEPT,
+    });
+  },
+};
+
+export const DuplicateWhileColumnPending: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+
+    await expectChoiceIgnoredUntilAnswered(canvasElement, {
+      accountId: ACCOUNT_ID,
+      name: 'Invented_Giro.csv',
+      content: GIRO_BYTES,
+      mapping: CHOSEN_MAPPING,
+      keptMeanwhile: NONE_KEPT,
+    });
+  },
+};
+
+// The old file's Kept duplicate still shows, but no other joins it.
+export const DuplicateWhileFilePending: Story = {
+  play: async ({ canvasElement }) => {
+    await showKeptDuplicate(canvasElement);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await expectChoiceIgnoredUntilAnswered(canvasElement, {
+      accountId: ACCOUNT_ID,
+      name: 'Invented_Savings.CSV',
+      content: SAVINGS_BYTES,
+      mapping: null,
+      keptMeanwhile: PLACE_KEPT,
+    });
+  },
+};
+
+export const DuplicateWhileFirstFilePending: Story = {
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await chooseFile(canvasElement, GIRO_FILE);
+
+    await expectChoiceIgnoredUntilAnswered(canvasElement, {
+      accountId: ACCOUNT_ID,
+      name: 'Invented_Giro.csv',
+      content: GIRO_BYTES,
+      mapping: null,
+      keptMeanwhile: NONE_KEPT,
+    });
+  },
+};
+
+// Without a file nothing is kept, neither at once nor with the first file.
+export const DuplicateWithoutFile: Story = {
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await clickKeep(canvasElement, PLACE);
+
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+
+    await showGiroFile(canvasElement);
+    await expectOneRequest(ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+  },
+};

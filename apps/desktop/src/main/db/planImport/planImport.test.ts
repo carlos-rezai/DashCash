@@ -22,7 +22,7 @@ import {
 import { planImport, type ImportPlan } from './planImport.ts';
 
 // What an Import would do, worked out from its file, the stored Bank profiles and
-// the account's Transactions (19 design log Q6, Q14 to Q16, Q18, Q19, Q21, Q28, P4,
+// the account's Transactions (19 design log Q6, Q14 to Q19, Q21, Q28, P4,
 // corrections C1 to C6, C13 to C15, C17 and C18, E2 to E5 and E7) in an in-memory
 // Database with the committed Migrations. Only the three Header rows are real;
 // every other line is invented. No test here may change the Database: afterEach
@@ -359,6 +359,12 @@ describe('planImport', () => {
         skippedCount: 0,
         totalSpending: toCents(-680),
         balanceCheck: null,
+        // The stored Transaction of −6,80 € is no Duplicate of the first row,
+        // whose merchant is empty.
+        months: {
+          current: { spending: toCents(1_360), income: toCents(125_000) },
+          previous: { spending: toCents(0), income: toCents(0) },
+        },
       };
 
       expect(plan(toWindows1252(POSTBANK_TEXT))).toStrictEqual(expected);
@@ -1013,6 +1019,130 @@ describe('planImport', () => {
 
     it('of a file without a readable row', () => {
       expect(planGiro(NO_DAY, CUT_SHORT)).toMatchObject({ balanceCheck: null });
+    });
+  });
+
+  // October, with the stored spending of 6,80 €, and September.
+  describe('sums the month of Today and the one before', () => {
+    it('over the stored Transactions and the New rows together', () => {
+      storeBooked('refund', '2026-10-02', toCents(20_000), 'Möwe Versand', '');
+      storeBooked('abo', '2026-09-20', toCents(-1_500), 'Möwe Versand', 'Abo');
+      storeBooked('credit', '2026-09-21', toCents(3_000), 'Möwe Versand', '');
+
+      expect(
+        planGiro(
+          MARKET,
+          '02.10.2026;Seeblick Verlag;Honorar;250,00;',
+          FEE,
+          '15.09.2026;Möwe Reisen;Fahrkarte;-49,00;',
+        ),
+      ).toMatchObject({
+        months: {
+          current: { spending: 9_320, income: 45_000 },
+          previous: { spending: 6_400, income: 103_000 },
+        },
+      });
+    });
+
+    it('with a skipped Duplicate counted once', () => {
+      storeMarket();
+      storeFee();
+
+      expect(planGiro(MARKET, GARDEN, FEE)).toMatchObject({
+        skippedCount: 2,
+        months: {
+          current: { spending: 12_840, income: 0 },
+          previous: { spending: 0, income: 100_000 },
+        },
+      });
+    });
+
+    it('with a Kept duplicate counted twice', () => {
+      storeMarket();
+      storeFee();
+
+      expect(
+        plan(toGiroFile(MARKET, GARDEN, FEE), { keptDuplicates: [0, 2] }),
+      ).toMatchObject({
+        skippedCount: 0,
+        months: {
+          current: { spending: 21_480, income: 0 },
+          previous: { spending: 0, income: 200_000 },
+        },
+      });
+    });
+
+    it("without another account's Transactions", () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+      storeMarket('acc-invented-b');
+      storeFee('acc-invented-b');
+
+      expect(planGiro(GARDEN)).toMatchObject({
+        months: {
+          current: { spending: 4_200, income: 0 },
+          previous: { spending: 0, income: 0 },
+        },
+      });
+    });
+
+    it('over the New rows alone in an account without Transactions', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+
+      expect(
+        plan(toGiroFile(MARKET, FEE), { accountId: 'acc-invented-b' }),
+      ).toMatchObject({
+        months: {
+          current: { spending: 8_640, income: 0 },
+          previous: { spending: 0, income: 100_000 },
+        },
+      });
+    });
+
+    it('as 0 when nothing was booked in them', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+
+      expect(
+        plan(toGiroFile(NO_DAY), { accountId: 'acc-invented-b' }),
+      ).toMatchObject({
+        months: {
+          current: { spending: 0, income: 0 },
+          previous: { spending: 0, income: 0 },
+        },
+      });
+    });
+
+    it.each([
+      {
+        today: '2026-09-30',
+        current: { spending: 0, income: 100_000 },
+        previous: { spending: 1_500, income: 0 },
+      },
+      {
+        today: '2026-11-01',
+        current: { spending: 0, income: 0 },
+        previous: { spending: 9_320, income: 0 },
+      },
+    ])('by a Today of $today', ({ today, current, previous }) => {
+      storeBooked('abo', '2026-08-31', toCents(-1_500), 'Möwe Versand', 'Abo');
+
+      expect(plan(toGiroFile(MARKET, FEE), { today })).toMatchObject({
+        months: { current, previous },
+      });
+    });
+
+    // The Balance check turns a mortgage's amounts round, the months never do.
+    it("of a mortgage by the bank's signs, a payment as income", () => {
+      storeAccount(db, 'acc-invented-m', 'Invented M', 'mortgage');
+      const row = '24.10.2026;Invented Household;Rate;95,50;';
+
+      expect(
+        plan(toGiroFile(row), { accountId: 'acc-invented-m' }),
+      ).toMatchObject({
+        months: {
+          current: { spending: 0, income: 9_550 },
+          previous: { spending: 0, income: 0 },
+        },
+      });
     });
   });
 

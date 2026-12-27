@@ -68,24 +68,24 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, the three exports: each of the three **Header rows** with invented rows
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, the three exports: each of the three **Header rows** with invented rows
       below it, among them rows with several empty cells, gives its 18, 17 and 18
       columns without quotes; the Postbank one also below invented lines with account
       details, a period and "Letzter Kontostand;;;;1.234,56;EUR".
-- [ ] Tests, delimiters: each of the three; a text that two of them would fit gives
+- [x] Tests, delimiters: each of the three; a text that two of them would fit gives
       the first; amounts with a comma in a semicolon file stay whole.
-- [ ] Tests, cells: a quoted delimiter, a doubled quote, a line break in quotes, a
+- [x] Tests, cells: a quoted delimiter, a doubled quote, a line break in quotes, a
       quote inside an unquoted cell; LF and CRLF, with and without a last line break;
       a trailing delimiter, giving an empty cell; a cell's outer spaces kept.
-- [ ] Tests, rows: the first of two rows with equally many filled cells is the header;
+- [x] Tests, rows: the first of two rows with equally many filled cells is the header;
       blank lines and rows of empty cells dropped, above, between and below.
-- [ ] `null` for: an empty text, a prose text with at most one comma in a line, rows
+- [x] `null` for: an empty text, a prose text with at most one comma in a line, rows
       of two filled cells, a header alone, a header with only blank lines below it, a
       quote never closed.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -98,3 +98,10 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Text after a closing quote is kept as text, up to the delimiter or the line end:
+  `"Nord" Kiel` reads as `Nord Kiel`. The ticket does not say; this is the simplest
+  reading the tests allow.
+- A delimiter is chosen by the rows it reads, a quoted cell left open included. Only
+  the chosen delimiter's open quote makes the result `null`, so a quote that stays
+  open under an earlier delimiter does not hide a later one.

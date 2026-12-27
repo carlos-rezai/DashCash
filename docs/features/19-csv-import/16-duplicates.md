@@ -62,16 +62,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, equality: equal in all four; each of the four differing alone; a
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, equality: equal in all four; each of the four differing alone; a
       merchant with another legal suffix; a digit in the purpose; extra spaces in
       the purpose.
-- [ ] Tests, counting: none stored and two equal rows in the file, none; one stored
+- [x] Tests, counting: none stored and two equal rows in the file, none; one stored
       and two in the file, the first; two stored and one in the file; no rows.
-- [ ] Test: the file's order and the places kept, **Duplicates** and other rows mixed.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Test: the file's order and the places kept, **Duplicates** and other rows mixed.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -84,3 +84,9 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Tabs, line breaks and no-break spaces in a **Purpose** count as spaces: any run of
+  white space is one space, and none stays at the ends. No test decides it. Reason:
+  `normaliseMerchant` treats the merchant, the other text compared, the same way; a
+  bank writes such a character for layout, so it tells no two purchases apart; and
+  trimming, as the other import units do, takes them off the ends already.

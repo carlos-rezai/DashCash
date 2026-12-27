@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Balance today with transactions
 
@@ -66,15 +66,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: a **Transaction** before, on and just after the **Anchor day**;
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: a **Transaction** before, on and just after the **Anchor day**;
       several together with corrections; each **Account type** but the mortgage
       adding them; a mortgage subtracting them and adding its corrections.
-- [ ] Tests: without **Transactions**, today's results for today's cases.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] `listAccounts`' tests are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Tests: without **Transactions**, today's results for today's cases.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] `listAccounts`' tests are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -87,3 +87,12 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- "`listAccounts`' tests are unchanged and green" is read as covering the
+  existing cases. The RED step added one case to `listAccounts.test.ts`, an
+  **Anchor day** that is no text, and left every existing case as it was.
+- A **Transaction**'s day and the **Anchor day** are compared as text: both are
+  `YYYY-MM-DD`, whose text order is the calendar order. The tests before, on and
+  just after the **Anchor day** decide the result.
+- `listAccounts` checks only that `anchor_day` is a text, not that the text is a
+  calendar day: the ticket names no other check. No test decides this.

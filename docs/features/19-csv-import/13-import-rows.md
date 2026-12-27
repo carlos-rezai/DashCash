@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The rows of an import
 
@@ -71,19 +71,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, rows: two readable rows in file order with every field; only the day
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, rows: two readable rows in file order with every field; only the day
       readable, only the amount, and neither, each counted, between two good rows and
       as the last row; a row cut short after its day counted; an empty merchant
       accepted; merchant and purpose with their spaces and capitals.
-- [ ] Tests, places: from 0 in file order; the rows after an unreadable one keep
+- [x] Tests, places: from 0 in file order; the rows after an unreadable one keep
       theirs; the same row has the same place under another mapping.
-- [ ] Tests, columns: purpose and balance without a column read as empty; date,
+- [x] Tests, columns: purpose and balance without a column read as empty; date,
       amount and merchant without one, each alone, makes every row unreadable; no rows
       give a count of 0.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -98,3 +98,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing is left out.
+- A row where neither the day nor the amount reads is counted, as this ticket and
+  correction E2 say; the PRD's older rule to leave it out does not apply. A row with
+  no cell, or with empty cells only, is counted the same way.
+- Two fields may name the same column, and each then reads it. The mapping is not
+  checked here. No test covers this form.
+- Cells beyond the mapped columns are ignored.
+- Only the merchant's column is asked for: without a column for the date or the
+  amount the cell reads as empty, which neither parser accepts.
+- One mutant survives and is equivalent: without the check for a missing column,
+  `row[null]` reads as empty as well.
+- The same agents of the issue-loop wrote the code and its tests.

@@ -62,6 +62,21 @@ const SAME_PURPOSE = [
   { what: 'at its end', purpose: 'Bestellung Kiel 2281  ' },
 ];
 
+const NBSP = '\u00a0';
+
+const OTHER_WHITE_SPACE = [
+  { what: 'a tab between words', purpose: 'Bestellung\tKiel 2281' },
+  { what: 'a line break between words', purpose: 'Bestellung\r\nKiel 2281' },
+  {
+    what: 'a no-break space between words',
+    purpose: `Bestellung${NBSP}Kiel 2281`,
+  },
+  {
+    what: 'a no-break space at its end',
+    purpose: `Bestellung Kiel 2281${NBSP}`,
+  },
+];
+
 describe('findDuplicates', () => {
   describe('when a row equals a stored transaction', () => {
     it('finds a row equal in day, amount, merchant and purpose', () => {
@@ -106,6 +121,26 @@ describe('findDuplicates', () => {
 
     it.each(SAME_PURPOSE)(
       'finds a row when the stored purpose has extra spaces $what',
+      ({ purpose }) => {
+        const row = createRow();
+
+        expect(findDuplicates([row], [createTransaction({ purpose })])).toEqual(
+          [row],
+        );
+      },
+    );
+
+    it.each(OTHER_WHITE_SPACE)(
+      'finds a row whose purpose has $what',
+      ({ purpose }) => {
+        const row = createRow({ purpose });
+
+        expect(findDuplicates([row], [createTransaction()])).toEqual([row]);
+      },
+    );
+
+    it.each(OTHER_WHITE_SPACE)(
+      'finds a row when the stored purpose has $what',
       ({ purpose }) => {
         const row = createRow();
 

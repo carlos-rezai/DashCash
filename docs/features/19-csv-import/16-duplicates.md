@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Duplicates
 
@@ -86,7 +86,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 The build lists here what it left out or decided, and why.
 
 - Tabs, line breaks and no-break spaces in a **Purpose** count as spaces: any run of
-  white space is one space, and none stays at the ends. No test decides it. Reason:
-  `normaliseMerchant` treats the merchant, the other text compared, the same way; a
-  bank writes such a character for layout, so it tells no two purchases apart; and
-  trimming, as the other import units do, takes them off the ends already.
+  white space is one space, and none stays at the ends. Tests in
+  `findDuplicates.test.ts` decide it. Reason: `normaliseMerchant` treats the
+  merchant, the other text compared, the same way; a bank writes such a character
+  for layout, so it tells no two purchases apart; and trimming, as the other import
+  units do, takes them off the ends already.

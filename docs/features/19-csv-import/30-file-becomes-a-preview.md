@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A file becomes a preview
 
@@ -71,17 +71,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit test and the **Stories** and fails on them; the RED
+- [x] A RED commit adds the unit test and the **Stories** and fails on them; the RED
       checks pass.
-- [ ] `previewImport` in `api/` sends one request, returns the **Bridge**'s own
+- [x] `previewImport` in `api/` sends one request, returns the **Bridge**'s own
       promise and passes on its rejection.
-- [ ] **Stories**: no file, no preview and no request before the first file; one
+- [x] **Stories**: no file, no preview and no request before the first file; one
       request with exactly the account, the name, the bytes, `null`, `[]` and
       '2026-10-26'; then the file's name and size with its answer.
-- [ ] **Stories**: neither file nor preview while the answer is pending; a name in
+- [x] **Stories**: neither file nor preview while the answer is pending; a name in
       ".CSV" asked for like any other.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -93,4 +93,18 @@ report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- No `features/import/index.ts` yet: nothing outside the feature imports from it and
+  no check asks for one. `51-wizard-frame.md` adds it with ImportWizard. No test
+  decides it.
+- `accountId` is `startAccountId` itself, not state: nothing changes the account
+  before `32-changes-of-the-choice.md`. No test decides what a changed
+  `startAccountId` would do.
+- The file and its preview are one state value, so they change together; the
+  pending **Stories** decide that they do not show before the answer.
+- Failures are caught in `chooseFile` and dropped, a file that cannot be read
+  included; the **Stories** `FailedRequest`, `UnreadableFile` and `NoAccount`
+  decide it.
+- ".csv" is compared on the lower-cased name; `UpperCaseName` and the two refused
+  **Stories** decide it.
+- "Seen failing" was checked on the built code with temporary breaks, all restored:
+  every **Story** and every unit test failed under at least one.

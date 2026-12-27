@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Total spending
 
@@ -43,13 +43,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: both signs mixed; only income, 0; only spending; no rows, 0; the
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: both signs mixed; only income, 0; only spending; no rows, 0; the
       amounts listed in store.js's `importSample` give the prototype's `spendTotal`,
       −557,83 €.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -62,3 +62,17 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing from What to build is left out.
+- `sumSpending` adds `Math.min(row.cents, 0)` to a start value of 0, as the
+  prototype's `spendTotal` does. Starting at 0 rather than at the first amount
+  is what keeps the result from being -0.
+- Assertions seen failing: the build broke the function three times for a
+  moment. Without the income filter, mixed signs and only income failed; with
+  a start value of -0, no rows and the -0 amount failed; with nothing added,
+  mixed signs, only spending and the `importSample` amounts failed.
+- `npm run verify` first went red on the browser setup of
+  `answerPrototypeRequests.test.ts`, outside this ticket. Commit 7f0990f, which
+  the user approved, raised that timeout.
+- **Mutation score** 87.45 against a **Break threshold** of 83;
+  `sumSpending.ts` 100, no surviving mutant.

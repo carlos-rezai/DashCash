@@ -50,15 +50,15 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, by position, with four plain children and with three: in one row,
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, by position, with four plain children and with three: in one row,
       of equal width, sharing the row's whole width, 20,4 px apart.
-- [ ] **Story**: still equal columns inside the row when it is narrower than a
+- [x] **Story**: still equal columns inside the row when it is narrower than a
       child's own content.
-- [ ] The **Story** file imports nothing from the **Layers** above tokens
+- [x] The **Story** file imports nothing from the **Layers** above tokens
       (`lint:deps`); every style rule has a **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -72,3 +72,6 @@ None, can start immediately.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out. The prototype's four named columns are one automatic column for
+each child (correction C7).

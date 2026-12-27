@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # A bank's day
 
@@ -80,5 +80,18 @@ The build lists here what it left out or decided, and why.
 - Nothing is left out.
 - Whether the calendar has a day is read from a `Date` in UTC that must give the same
   day back, as `isIsoDay` does: it needs no clock, no local time zone and no table of
-  month lengths. No test covers this; it rests on the `Z` in the text that is read.
+  month lengths. The time zone rests on the `Z` in the text that is read, and a test
+  reads a day in Europe/Berlin and in America/Los_Angeles. The clock needs no test:
+  ESLint forbids `Date.now()` and `new Date()` without an argument in
+  `packages/domain`.
+- The time zone test needs `pool: 'forks'` in `stryker.config.js`: in a worker thread,
+  the default of Stryker's Vitest runner, a test cannot set the time zone. The human
+  approved this change of a gate file, and of the test in `gates/mutationTesting/` that
+  pins it, for this ticket only. Full runs with 4 workers on the same machine:
+
+  | Pool | Duration | Mutation score |
+  | --- | --- | --- |
+  | `threads`, the last run before the change | about 18 minutes | 87.23 |
+  | `forks`, with the time zone test | 17 minutes 41 seconds | 87.23 |
+
 - The same agents of the issue-loop wrote the code and its tests.

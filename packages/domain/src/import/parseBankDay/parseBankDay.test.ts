@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseBankDay } from './parseBankDay.ts';
 
 // The day a bank writes in its file (design log Q13 and C9): day, month and
@@ -6,6 +6,10 @@ import { parseBankDay } from './parseBankDay.ts';
 // With full stops, day and month may have one digit; the ISO form keeps two.
 // Outer spaces are dropped; a day the calendar lacks, and any other text, is
 // null.
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('parseBankDay', () => {
   describe('reads each of the three forms', () => {
@@ -56,6 +60,22 @@ describe('parseBankDay', () => {
       { text: '29.02.2000', expected: '2000-02-29' },
     ])('reads "$text" as $expected', ({ text, expected }) => {
       expect(parseBankDay(text)).toBe(expected);
+    });
+  });
+
+  describe('reads the day the same in every local time zone', () => {
+    // One zone east of Greenwich, where a local midnight is still the day
+    // before in UTC, and one west of it, where a midnight in UTC is still the
+    // day before at home.
+    it.each([
+      { zone: 'Europe/Berlin', minutesBehindUtc: -120 },
+      { zone: 'America/Los_Angeles', minutesBehindUtc: 420 },
+    ])('in $zone', ({ zone, minutesBehindUtc }) => {
+      vi.stubEnv('TZ', zone);
+      // The zone took effect.
+      expect(new Date(2026, 9, 25).getTimezoneOffset()).toBe(minutesBehindUtc);
+
+      expect(parseBankDay('25.10.2026')).toBe('2026-10-25');
     });
   });
 

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Two months
 
@@ -56,14 +56,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: both months with both signs; the first and the last day of each month
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: both months with both signs; the first and the last day of each month
       counted, the days just outside them not; the same month of another year not.
-- [ ] Tests: January with the December before it; an empty month; a month of only
+- [x] Tests: January with the December before it; an empty month; a month of only
       one sign; no rows.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -75,4 +75,11 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+Nothing was left out. The tests settle every result; how it is computed was open:
+
+- `spending` comes from `sumSpending` (ticket 14), so what counts as spending is
+  one rule. It is subtracted from 0, since negating a sum of 0 gives -0. The tests
+  decide the result, not the reuse.
+- A day's month is a count of months read from its digits, so January needs no
+  case of its own and no `Date` brings in the machine's time zone. The tests
+  decide which days count, not this way of finding them.

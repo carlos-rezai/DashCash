@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # A file becomes a preview
 

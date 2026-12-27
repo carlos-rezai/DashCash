@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import plan: file and bank
 
@@ -78,26 +78,26 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, the three exports, each with invented rows: the columns, the first row
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, the three exports, each with invented rows: the columns, the first row
       and the guess; Postbank's in Windows-1252 below a preamble, with an umlaut in a
       column and in the first row; the Sparkasse's quoted; Renault Bank's in UTF-8
       with a byte-order mark.
-- [ ] Tests, bank: a known one with its id, name and mapping, another profile stored
+- [x] Tests, bank: a known one with its id, name and mapping, another profile stored
       beside it; the same bank's file in the other encoding known too; a mapping in
       the request winning over the guess and over the profile's; the same columns in
       another order as a **New bank format**.
-- [ ] Tests, refusals: content that is no CSV gives `null`; an unknown account, an
+- [x] Tests, refusals: content that is no CSV gives `null`; an unknown account, an
       amount on "Soll" and one on "Haben", a stored **Header row** that is no list of
       texts, and a stored mapping that fails its guard, each throw.
-- [ ] Tests, C15, in `decodeCsv.test.ts`: a byte-order mark before a text with a
+- [x] Tests, C15, in `decodeCsv.test.ts`: a byte-order mark before a text with a
       Windows-1252 umlaut gives no mark, the text around the umlaut and "�" in its
       place; the mark alone gives an empty text. Ticket 06's tests are unchanged.
-- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+- [x] The **Mutation score** of the domain files this ticket changes, from a run with
       `--mutate` on them alone (correction C19), is at or above the **Break threshold**.
-- [ ] After each, every table holds what it held.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] After each, every table holds what it held.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -113,4 +113,21 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- Only the mapping used for the plan is checked for its amount. A request's mapping
+  is planned over a stored profile whose own amount is on "Soll" or "Haben", and
+  `profile.mapping` is given as stored: the amount of that one is not read, and
+  refusing it would leave no way out of such a profile. No test decides this.
+- An amount place beyond the last column is not refused: it names no column that
+  could be "Soll" or "Haben", and `readImportRows` reads its cells as empty. No test
+  decides this.
+- Stored text that is no JSON throws `JSON.parse`'s own error, not "A stored bank
+  profile is malformed". No test decides this.
+- Every stored profile is checked, not only the file's (a test decides this). An id
+  or a name that is no text is refused with them, as the type needs; no test.
+- The account is checked before the file is read, and the profiles are read only for
+  a CSV: content that is no CSV throws for an unknown account and gives `null`
+  beside a malformed profile. No test decides this.
+- "A byte-order mark alone gives an empty text" passes on the decoder of ticket 06
+  too. It was seen failing on a decoder that keeps the mark (`ignoreBOM`).
+- Mutation run on `decodeCsv.ts`: 92.31, one survivor, `every` to `some` in line 8.
+  No test has a file that starts with only some bytes of the mark at their places.

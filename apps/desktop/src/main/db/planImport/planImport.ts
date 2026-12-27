@@ -1,0 +1,80 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { ImportRequest } from '@dashcash/contract';
+import {
+  canHoldAmount,
+  type ColumnMapping,
+  guessMapping,
+  isColumnMapping,
+} from '@dashcash/domain/import/columnMapping/columnMapping';
+import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
+import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
+
+export type ImportPlan = {
+  columns: string[]; // the Header row
+  firstRow: string[]; // the first row below it
+  profile: { id: string; name: string; mapping: ColumnMapping } | null;
+  mapping: ColumnMapping; // the one used for this plan
+};
+
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+
+// Every stored Bank profile with its Header row. A stored value that fails its
+// guard throws: values are checked here, never by SQLite.
+function readBankProfiles(db: DatabaseSync) {
+  const rows = db
+    .prepare('SELECT id, name, columns, mapping FROM bank_profiles')
+    .all();
+  return rows.map((row) => {
+    const { id, name } = row;
+    const columns: unknown = JSON.parse(String(row.columns));
+    const mapping: unknown = JSON.parse(String(row.mapping));
+    if (
+      typeof id !== 'string' ||
+      typeof name !== 'string' ||
+      !isTextList(columns) ||
+      !isColumnMapping(mapping)
+    ) {
+      throw new TypeError('A stored bank profile is malformed');
+    }
+    return { columns, profile: { id, name, mapping } };
+  });
+}
+
+// What an Import of the request's file into its account would do. Null when the
+// file is no CSV. It reads the Database and writes nothing. The request is
+// already checked.
+export function planImport(
+  db: DatabaseSync,
+  request: ImportRequest,
+): ImportPlan | null {
+  const account = db
+    .prepare('SELECT 1 FROM accounts WHERE id = ?')
+    .get(request.accountId);
+  if (account === undefined) {
+    throw new Error('Refused an Import: no such account');
+  }
+
+  const table = parseCsv(decodeCsv(request.file.content));
+  if (table === null) return null;
+  // A CSV has at least one row below its Header row.
+  const [firstRow = []] = table.rows;
+
+  // A Bank profile is the file's when its Header row is, column by column.
+  const header = JSON.stringify(table.columns);
+  const profile =
+    readBankProfiles(db).find(
+      ({ columns }) => JSON.stringify(columns) === header,
+    )?.profile ?? null;
+  const mapping =
+    request.mapping ?? profile?.mapping ?? guessMapping(table.columns);
+
+  // Without an amount, and past the last column, there is no name to refuse.
+  const amountColumn =
+    mapping.amount === null ? '' : (table.columns[mapping.amount] ?? '');
+  if (!canHoldAmount(amountColumn)) {
+    throw new Error('Refused an Import: that column cannot hold the amount');
+  }
+
+  return { columns: table.columns, firstRow, profile, mapping };
+}

@@ -319,6 +319,19 @@ const NEVER_CLOSED = [
       '01.10.2026;Obst, Brot, Milch;-9,90',
     ),
   },
+  {
+    case: 'at a line end, before further quoted rows',
+    text: toText(
+      '"Datum";"Empfänger";"Betrag"',
+      '"03.10.2026";"Nordwind";"-86,40',
+      '"02.10.2026";"Seeblick";"-9,90"',
+      '"01.10.2026";"Hafen";"-1,50"',
+    ),
+  },
+  {
+    case: 'with text behind its closing quote',
+    text: toText(HEADER, '02.10.2026;"Nord" Kiel;-86,40'),
+  },
 ];
 
 describe('parseCsv', () => {

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Text to rows
 
@@ -99,9 +99,11 @@ None, can start immediately.
 
 The build lists here what it left out or decided, and why.
 
-- Text after a closing quote is kept as text, up to the delimiter or the line end:
-  `"Nord" Kiel` reads as `Nord Kiel`. The ticket does not say; this is the simplest
-  reading the tests allow.
+- A quoted cell with text between its closing quote and the delimiter or the line
+  end counts as never closed, so `"Nord" Kiel` gives `null`. Otherwise a quote
+  missing at a line end is closed by the first quote of the next line, the two lines
+  become one row and a booking disappears (E1, E2). The cost: a file with unescaped
+  inner quotes is refused, visibly.
 - A delimiter is chosen by the rows it reads, a quoted cell left open included. Only
   the chosen delimiter's open quote makes the result `null`, so a quote that stays
   open under an earlier delimiter does not hide a later one.

@@ -5,7 +5,9 @@ const FILLED_CELLS_OF_A_TABLE = 3;
 
 // Every row of the text as this delimiter reads it, and whether every quoted
 // cell is closed. A match is one cell: its quoted part, when it starts with a
-// quote, the text up to the next delimiter or line end, and that end.
+// quote, the text up to the next delimiter or line end, and that end. A quoted
+// cell is closed only by a quote with no such text behind it: else an open quote
+// would be closed by the first quote of a later line.
 function readRows(text: string, delimiter: string) {
   const cell = new RegExp(
     `(?:"((?:[^"]|"")*)("?))?(.*?)(${delimiter}|\\r?\\n|$)`,
@@ -16,7 +18,9 @@ function readRows(text: string, delimiter: string) {
   let isClosed = true;
 
   for (const [, quoted, closingQuote, rest, end] of text.matchAll(cell)) {
-    if (closingQuote === '') isClosed = false;
+    if (closingQuote === '' || (closingQuote === '"' && rest !== '')) {
+      isClosed = false;
+    }
     row.push([quoted?.replaceAll('""', '"'), rest].join(''));
     if (end !== delimiter) {
       rows.push(row);

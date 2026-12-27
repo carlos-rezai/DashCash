@@ -115,7 +115,8 @@ export function answerImport(
       });
       const places = new Set(request.keptDuplicates);
       const kept = answer.duplicates.filter(({ place }) => places.has(place));
-      if (kept.length !== places.size) {
+      // A place kept twice finds one row, so it is refused too.
+      if (kept.length !== request.keptDuplicates.length) {
         throw new Error('Refused an Import: a kept row is no duplicate');
       }
       answer.newCount += kept.length;

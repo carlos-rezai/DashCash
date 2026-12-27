@@ -370,6 +370,19 @@ export const RefusesAPlaceThatNamesNoDuplicate: Story = {
   },
 };
 
+// Main refuses such a request too: the place names a Duplicate, and kept once
+// it is answered, so the rejection comes from the repeat.
+export const RefusesAPlaceKeptTwice: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS, { handlers: answerImport() });
+    await expect(ask({ keptDuplicates: [20] })).resolves.toMatchObject({
+      newCount: 21,
+    });
+
+    await expect(ask({ keptDuplicates: [20, 20] })).rejects.toThrow();
+  },
+};
+
 export const KeepsAPendingImportPreview: Story = {
   play: async () => {
     const fake = installFakeAccounts(SAMPLE_ACCOUNTS, {

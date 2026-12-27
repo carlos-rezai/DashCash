@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The fake import
 
@@ -113,10 +113,13 @@ The build lists here what it left out or decided, and why.
 - A kept place that names no **Duplicate** throws "Refused an Import: a kept row is
   no duplicate", main's text. The **Stories** decide that the call rejects, not the
   message.
-- A place kept twice counts once, as in main. No **Story** decides this.
+- A place kept twice rejects with the same text, as main refuses it: its guard
+  takes places without repeats (design log E7). `RefusesAPlaceKeptTwice` decides
+  that the call rejects.
 - With `null` for the preview the answer is `null` whatever the request keeps, as
-  main answers a file that is no CSV before it looks at the places. No **Story**
-  decides this.
+  main answers a file that is no CSV before it looks for the **Duplicates** the
+  places name. A repeated place is the limit: main's guard refuses it before it
+  reads the file, and the fake with `null` does not. No **Story** decides this.
 - The sample file is 8.602 zero bytes with no type: the fake never reads it. The
   **Story** decides its name and size alone.
 - The total spending of the kept rows is summed by `sumSpending` of

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # File sizes
 
@@ -44,13 +44,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: 8.602 bytes as "8,4 KB"; 0 as "0,0 KB"; 2.048 as "2,0 KB"; 1.000 KB
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: 8.602 bytes as "8,4 KB"; 0 as "0,0 KB"; 2.048 as "2,0 KB"; 1.000 KB
       and more with the full stop, "1.000,0 KB"; a size that rounds up, and one
       that would read differently with KB of 1.000 bytes.
-- [ ] The barrel exports it, checked as its neighbours check it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The barrel exports it, checked as its neighbours check it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -63,3 +63,9 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The function has its own `Intl.NumberFormat` with exactly one fraction digit;
+  `formatCount`'s formats whole numbers and is left as it is.
+- The RED state failed only at the import, so the build saw each assertion fail
+  against temporarily wrong code: an empty string, KB of 1.000 bytes, cutting off
+  instead of rounding, no fixed decimal, and no barrel export.

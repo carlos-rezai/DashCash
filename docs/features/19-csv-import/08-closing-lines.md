@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The end of the table
 

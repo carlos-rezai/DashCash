@@ -7,7 +7,7 @@ import {
 import { parseCsv } from './parseCsv.ts';
 
 // A bank's text as its Header row and the rows below it, or null when it is no
-// CSV (design log Q10, A2, corrections C1 and C2, E2). Only the three Header
+// CSV (design log Q10, A2, corrections C1, C2 and C10, E1, E2). Only the three Header
 // rows are real; every other line is invented. Every expected cell is written
 // out by hand.
 
@@ -54,6 +54,8 @@ const POSTBANK_TABLE = {
     ],
   },
 };
+
+const POSTBANK_CLOSING_LINE = 'Kontostand;25.10.2026;;;1.234,56;EUR';
 
 const SPARKASSE_TABLE = {
   text: toText(
@@ -287,6 +289,10 @@ const NO_CSV = [
     case: 'a header with lines above it and none below',
     text: toText('Kontoart;Girokonto', 'Zeitraum;Oktober 2026', HEADER),
   },
+  {
+    case: 'a header with a Closing line alone below it',
+    text: toText(POSTBANK_HEADER, POSTBANK_CLOSING_LINE),
+  },
 ];
 
 const NEVER_CLOSED = [
@@ -352,6 +358,24 @@ describe('parseCsv', () => {
         'Zeitraum: 01.10.2026 - 25.10.2026',
         'Letzter Kontostand;;;;1.234,56;EUR',
         POSTBANK_TABLE.text,
+      );
+
+      expect(parseCsv(text)).toStrictEqual(POSTBANK_TABLE.table);
+    });
+
+    it.each([
+      { case: 'a Closing line', end: [POSTBANK_CLOSING_LINE] },
+      {
+        case: 'a Closing line between blank lines',
+        end: ['', ';;;', POSTBANK_CLOSING_LINE, '   ', '', ''],
+      },
+    ])('Postbank between a preamble and $case', ({ end }) => {
+      const text = toText(
+        'Umsätze',
+        'Girokonto;Haushalt;EUR',
+        'Zeitraum: 01.10.2026 - 25.10.2026',
+        POSTBANK_TABLE.text,
+        ...end,
       );
 
       expect(parseCsv(text)).toStrictEqual(POSTBANK_TABLE.table);

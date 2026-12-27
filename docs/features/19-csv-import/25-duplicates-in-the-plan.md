@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import plan: duplicates
 
@@ -62,20 +62,20 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: a file with nothing stored, all new; an overlapping file with its
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: a file with nothing stored, all new; an overlapping file with its
       **Duplicates** and its new rows, each in file order; a file of only
       **Duplicates**, no new row and a total of 0; the same rows stored in another
       account, all new.
-- [ ] Tests, kept: one of two **Duplicates** kept is in the new rows and the total
+- [x] Tests, kept: one of two **Duplicates** kept is in the new rows and the total
       spending and still in `duplicates`, and `skippedCount` is 1; the place of a new
       row, of an **Unreadable row** and of none each throw.
-- [ ] Tests: the total spending without income; `rowCount` as the sum of new rows,
+- [x] Tests: the total spending without income; `rowCount` as the sum of new rows,
       skipped, pending and unreadable ones; the period over all readable rows.
-- [ ] Tests: a stored **Transaction** with a malformed day, and one whose cents are
+- [x] Tests: a stored **Transaction** with a malformed day, and one whose cents are
       no whole number, each throw.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -90,3 +90,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The stored **Transactions** are read with `ORDER BY rowid`, as the other db modules
+  read in creation order. No test decides it: the order changes no field of the plan.
+- Only the account's own **Transactions** are read, so a malformed one of another
+  account does not throw here. No test decides the latter.
+- Stored texts are none when they are no string; an empty text is a text. No test
+  stores an empty one that only this check would refuse.
+- A file that is no CSV still gives null before any **Transaction** is read, so its
+  kept places are not looked at: it has no rows. No test decides it.
+- `skippedCount` is the readable rows less the New rows, which only **Duplicates**
+  leave; the tests decide its value.

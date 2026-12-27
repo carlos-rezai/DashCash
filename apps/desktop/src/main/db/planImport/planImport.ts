@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { ImportRequest } from '@dashcash/contract';
+import { type ImportRequest, isIsoDay } from '@dashcash/contract';
+import { chooseNewRows } from '@dashcash/domain/import/chooseNewRows/chooseNewRows';
 import {
   canHoldAmount,
   type ColumnMapping,
@@ -7,12 +8,16 @@ import {
   isColumnMapping,
 } from '@dashcash/domain/import/columnMapping/columnMapping';
 import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
+import { findDuplicates } from '@dashcash/domain/import/findDuplicates/findDuplicates';
 import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
 import {
   type ImportRow,
   readImportRows,
+  type Transaction,
 } from '@dashcash/domain/import/readImportRows/readImportRows';
 import { splitPendingRows } from '@dashcash/domain/import/splitPendingRows/splitPendingRows';
+import { sumSpending } from '@dashcash/domain/import/sumSpending/sumSpending';
+import { type Cents, isCents } from '@dashcash/domain/money/cents/cents';
 
 export type ImportPlan = {
   columns: string[]; // the Header row
@@ -24,6 +29,10 @@ export type ImportPlan = {
   unreadableLines: number[]; // the Unreadable rows' lines in the file, ascending
   pendingCount: number;
   period: { from: string; to: string } | null; // of the readable rows
+  duplicates: ImportRow[]; // every suspected one, kept or not
+  newRows: ImportRow[]; // with the Kept duplicates, in file order
+  skippedCount: number; // the Duplicates not kept
+  totalSpending: Cents; // of the New rows
 };
 
 const isTextList = (value: unknown): value is string[] =>
@@ -51,9 +60,30 @@ function readBankProfiles(db: DatabaseSync) {
   });
 }
 
+// The account's stored Transactions, in creation order (rowid). A stored value
+// that fails its guard throws: values are checked here, never by SQLite.
+function readTransactions(db: DatabaseSync, accountId: string): Transaction[] {
+  const rows = db
+    .prepare(
+      'SELECT day, cents, merchant, purpose FROM transactions WHERE account_id = ? ORDER BY rowid',
+    )
+    .all(accountId);
+  return rows.map(({ day, cents, merchant, purpose }) => {
+    if (
+      !isIsoDay(day) ||
+      !isCents(cents) ||
+      typeof merchant !== 'string' ||
+      typeof purpose !== 'string'
+    ) {
+      throw new TypeError('A stored transaction is malformed');
+    }
+    return { day, cents, merchant, purpose };
+  });
+}
+
 // What an Import of the request's file into its account would do. Null when the
-// file is no CSV. It reads the Database and writes nothing. The request is
-// already checked.
+// file is no CSV. It reads the Database and writes nothing. The request's shape
+// is already checked; a kept place that names no Duplicate throws here.
 export function planImport(
   db: DatabaseSync,
   request: ImportRequest,
@@ -95,6 +125,14 @@ export function planImport(
     table.columns,
   );
   const unreadable = new Set(unreadablePlaces);
+  const duplicates = findDuplicates(
+    rows,
+    readTransactions(db, request.accountId),
+  );
+  const newRows = chooseNewRows(rows, duplicates, request.keptDuplicates);
+  if (newRows === null) {
+    throw new Error('Refused an Import: a kept row is no duplicate');
+  }
   // As ISO texts the days sort by time.
   const days = rows.map(({ day }) => day).sort();
   const [from] = days;
@@ -112,5 +150,10 @@ export function planImport(
     ),
     pendingCount: booked.pendingCount,
     period: from === undefined || to === undefined ? null : { from, to },
+    duplicates,
+    newRows,
+    // Only Duplicates are left out of the New rows.
+    skippedCount: rows.length - newRows.length,
+    totalSpending: sumSpending(newRows),
   };
 }

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The balance on a day
 
@@ -60,17 +60,17 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, forwards: the **Anchor day** itself and a later day; **Transactions** on
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, forwards: the **Anchor day** itself and a later day; **Transactions** on
       the **Anchor day**, on the day and just after it; a correction on the day and
       one after it.
-- [ ] Tests, backwards: a day before the **Anchor day**; **Transactions** on the day,
+- [x] Tests, backwards: a day before the **Anchor day**; **Transactions** on the day,
       just after it and on the **Anchor day**; corrections left out.
-- [ ] Tests: a mortgage in both directions; on **Today**, with nothing dated later,
+- [x] Tests: a mortgage in both directions; on **Today**, with nothing dated later,
       the same as `computeBalanceToday`.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -83,3 +83,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The two functions share `computeBalanceToday` itself, so no helper is added and
+  `balanceToday.ts` stays as it is. From the **Anchor day** on,
+  `computeBalanceOn` passes it the corrections and **Transactions** dated up to
+  the day. Before the **Anchor day**, it passes it an **Anchor** of 0 on the day
+  and the **Transactions** up to the **Anchor day**, and takes the result back
+  from the **Anchor**. The mortgage's turned sign and "after a day" so stay in one
+  place. The tests decide the results, not this form.
+- Days are compared as text, as in `computeBalanceToday`: all are `YYYY-MM-DD`.
+  The tests around the day and the **Anchor day** decide the result.
+- `computeBalanceOn` does not check that `day` is a calendar day: the ticket names
+  no check. No test decides this.

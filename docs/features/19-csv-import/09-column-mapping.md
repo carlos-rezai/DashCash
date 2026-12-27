@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Column mapping
 
@@ -72,8 +72,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] `guessMapping`, the three real exports, each compared whole:
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] `guessMapping`, the three real exports, each compared whole:
 
       | Bank | date | amount | merchant | purpose | balance |
       | --- | --- | --- | --- | --- | --- |
@@ -83,19 +83,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
       so never "Wert", "Valutadatum", "Buchungstext", "Abweichender Empfänger",
       "Soll", "Haben" or "Lastschrift Ursprungsbetrag".
-- [ ] `guessMapping`: a header with Soll and Haben and no Betrag has no amount; the
+- [x] `guessMapping`: a header with Soll and Haben and no Betrag has no amount; the
       whole mapping for the columns of store.js's four profiles; names in another case
       and with outer spaces; the earlier name of the list when two of them occur,
       whichever column stands first; the first of two equal columns; an unknown header
       with five times `null`; no columns.
-- [ ] `canHoldAmount`: false for "Soll" and "Haben", in another case and with outer
+- [x] `canHoldAmount`: false for "Soll" and "Haben", in another case and with outer
       spaces too; true for "Betrag" and "Sollzins".
-- [ ] `isColumnMapping`: a valid mapping, one with place 0 and one of five `null`
+- [x] `isColumnMapping`: a valid mapping, one with place 0 and one of five `null`
       pass; a missing field, a negative number, a fraction, a text, `undefined` in a
       field and a non-object each fail.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -108,3 +108,10 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- `isColumnMapping` asks only for the five fields. A further key passes, since the
+  ticket names none as a failure.
+- `guessMapping` does not call `canHoldAmount`: neither amount name is "Soll" or "Haben".
+- Names are compared after trimming and lower casing, without Unicode normalisation.
+- One mutant of `columnMapping.ts` survives, `toUpperCase` for `toLowerCase`. Both
+  sides of every comparison go through it, so no name of the lists can tell them apart.

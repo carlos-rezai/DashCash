@@ -776,3 +776,10 @@ as those do.
   longer an assumption. No ticket changes.
 - **C12. "Rows in file" includes the rows marked "Umsatz vorgemerkt".** Confirms that
   part of E5, which is no longer an assumption. No ticket changes.
+
+Given on 2026-12-27, during the build, after ticket 13; no assumption either:
+
+- **C13. A row with a filled cell beyond the Header row's last column is an Unreadable
+  row.** Empty cells there are ignored, however many: bank exports often end every row
+  with a semicolon. Reason: a semicolon in an unquoted text moves the cells after it one
+  column on, and a wrong amount could be read silently. Adds to Q14 and E2. Ticket 24.

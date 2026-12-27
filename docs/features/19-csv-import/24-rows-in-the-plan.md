@@ -29,6 +29,11 @@ period: { from: string; to: string } | null;
   through `readImportRows` with the plan's mapping. So a **Pending row** is never
   readable or unreadable, whatever the mapping, and a row's place is the same for
   every mapping.
+- Correction C13: a row with a filled cell beyond the **Header row**'s last column is an
+  **Unreadable row**, even when its day and amount read; empty cells there, blank ones
+  included, are ignored. `readImportRows` takes the number of columns as a third
+  argument, `columnCount: number`, and decides this. The rows around such a row keep
+  their places. A **Pending row** stays one either way.
 - `rowCount` is every row of the table: readable, unreadable and pending.
 - `period` runs from the earliest to the latest day of the readable rows, whichever
   way the file runs; `null` without one.
@@ -36,7 +41,7 @@ period: { from: string; to: string } | null;
 **Read**: `planImport.ts` and `planImport.test.ts`, which this ticket extends and
 follows; `readImportRows.ts` and `splitPendingRows.ts` in
 `packages/domain/src/import/`; `bankHeaders.ts` in
-`packages/domain/src/test-support/bankHeaders/`; design log E5.
+`packages/domain/src/test-support/bankHeaders/`; design log E5 and C13.
 
 Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
 both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
@@ -71,7 +76,12 @@ finding is fixed before the commit, and the RED report lists the ones left.
       period, nothing unreadable.
 - [ ] Tests, period: a file with the newest row first, one with it last and an
       unsorted one; one row; none readable, `null`.
-- [ ] Ticket 23's tests change only by the new fields.
+- [ ] Tests, C13, in `readImportRows.test.ts` and through the plan: a row with one empty
+      cell beyond the columns, with several and with a blank one is read as without
+      them; a row with a filled cell there is unreadable though its day and amount read,
+      also behind an empty one, and the next row keeps its place.
+- [ ] Ticket 13's tests change only by the new argument, ticket 23's only by the new
+      fields.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.
 

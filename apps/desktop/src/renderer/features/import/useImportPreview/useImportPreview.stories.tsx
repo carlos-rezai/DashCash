@@ -1,4 +1,5 @@
-import { MAX_IMPORT_BYTES } from '@dashcash/contract';
+import { MAX_IMPORT_BYTES, type ImportPreview } from '@dashcash/contract';
+import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
@@ -15,6 +16,10 @@ import {
 } from '../../../test-support/fakeImport/fakeImport.ts';
 import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import {
+  holdAnswer,
+  type Hold,
+} from '../../../test-support/holdAnswer/holdAnswer.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import {
   EARLIER_TITLE,
@@ -28,12 +33,29 @@ import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitFor
 import { useImportPreview } from './useImportPreview.ts';
 
 // The proof of the hook behind the wizard: a small consumer shows the hook's
-// account, file and preview as text and has one button per invented file,
-// beside the snackbars. A story that needs another answer for its second file
-// installs the Fake bridge anew, so its requests are the second file's alone.
+// choice, its preview and whether that is current as text and has one button per
+// invented file, account and change, beside the snackbars. A story that needs
+// another answer for a later change installs the Fake bridge anew, so its
+// requests are those of that change alone.
 
 const TODAY = new Date(2026, 9, 26);
 const ACCOUNT_ID = 'sparkasse';
+const OTHER_ACCOUNT_ID = 'tagesgeld';
+const ACCOUNT_IDS = [ACCOUNT_ID, OTHER_ACCOUNT_ID];
+
+// The user's choice, and what another account's answer guesses: each names other
+// columns than the sample's answer.
+const CHOSEN_MAPPING: ColumnMapping = {
+  date: 1,
+  amount: 2,
+  merchant: 4,
+  purpose: 3,
+  balance: null,
+};
+const OTHER_PREVIEW: ImportPreview = {
+  ...PENDING_PREVIEW,
+  mapping: { date: 0, amount: 5, merchant: 3, purpose: null, balance: 2 },
+};
 
 // Every byte value once, so reading the file as text would change it.
 const GIRO_BYTES = Uint8Array.from({ length: 256 }, (_, index) => index);
@@ -62,6 +84,7 @@ const UNREAD_LARGE_PDF_FILE = createUnreadableFile(
   'Invented_Unread.pdf',
   MAX_IMPORT_BYTES + 1,
 );
+const HELD_FILE = createHeldFile('Invented_Held.csv', SAVINGS_BYTES);
 
 const FILES = [
   GIRO_FILE,
@@ -73,6 +96,7 @@ const FILES = [
   TOO_LARGE_FILE,
   UNREAD_LARGE_FILE,
   UNREAD_LARGE_PDF_FILE,
+  HELD_FILE,
 ];
 
 const IMPORT_ERROR_KEY = 'import-error';
@@ -128,11 +152,24 @@ const ERRORS = [
   UNREADABLE_ERROR,
 ];
 
-// What the consumer calls the hook's three values, and shows for null.
+// What the consumer calls the hook's values, and shows for null.
 const ACCOUNT = 'Account';
 const FILE = 'File';
 const PREVIEW = 'Preview';
+const MAPPING = 'Mapping';
+const CURRENT = 'Current';
 const NONE = 'none';
+
+// The consumer's buttons for what is no file and no account.
+const CHOOSE_MAPPING = 'Choose the mapping';
+const REMOVE_FILE = 'Remove the file';
+const START_AGAIN = 'Start again';
+
+// The columns of date, amount, merchant, purpose and balance, as the consumer
+// shows them.
+const SAMPLE_COLUMNS = '0, 2, 3, 4, 5';
+const CHOSEN_COLUMNS = '1, 2, 4, 3, none';
+const OTHER_COLUMNS = '0, 5, 3, none, 2';
 
 type Shown = { file: string; preview: string };
 
@@ -145,6 +182,11 @@ const SAVINGS_SHOWN: Shown = {
   file: 'Invented_Savings.CSV, 7 bytes',
   preview: '27 rows',
 };
+// The first file with the answer to a later change of its choice.
+const GIRO_ASKED_AGAIN: Shown = {
+  file: 'Invented_Giro.csv, 256 bytes',
+  preview: '27 rows',
+};
 
 // A file with a name and a size whose bytes the browser cannot read: every way
 // to read it fails, as it is no real Blob.
@@ -155,11 +197,41 @@ function createUnreadableFile(name: string, size: number): File {
   }) as File;
 }
 
+// What holds back the bytes of HELD_FILE in the running story.
+let reading: Hold;
+
+// A file whose bytes arrive only once the running story releases them.
+function createHeldFile(name: string, content: Uint8Array<ArrayBuffer>): File {
+  return Object.assign(new File([content], name), {
+    arrayBuffer: async () => {
+      await reading.released;
+      return content.slice().buffer;
+    },
+  });
+}
+
+function formatMapping(mapping: ColumnMapping): string {
+  const { date, amount, merchant, purpose, balance } = mapping;
+  return [date, amount, merchant, purpose, balance]
+    .map((column) => (column === null ? NONE : String(column)))
+    .join(', ');
+}
+
 type FileChooserProps = { startAccountId: string };
 
 function FileChooser({ startAccountId }: FileChooserProps) {
-  const { accountId, file, preview, chooseFile } =
-    useImportPreview(startAccountId);
+  const {
+    accountId,
+    file,
+    mapping,
+    preview,
+    isCurrent,
+    chooseFile,
+    chooseAccount,
+    chooseMapping,
+    removeFile,
+    startAgain,
+  } = useImportPreview(startAccountId);
   return (
     <div>
       {FILES.map((choice) => (
@@ -173,6 +245,31 @@ function FileChooser({ startAccountId }: FileChooserProps) {
           {choice.name}
         </button>
       ))}
+      {ACCOUNT_IDS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => {
+            chooseAccount(id);
+          }}
+        >
+          {id}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          chooseMapping(CHOSEN_MAPPING);
+        }}
+      >
+        {CHOOSE_MAPPING}
+      </button>
+      <button type="button" onClick={removeFile}>
+        {REMOVE_FILE}
+      </button>
+      <button type="button" onClick={startAgain}>
+        {START_AGAIN}
+      </button>
       <p role="status" aria-label={ACCOUNT}>
         {accountId}
       </p>
@@ -181,6 +278,12 @@ function FileChooser({ startAccountId }: FileChooserProps) {
       </p>
       <p role="status" aria-label={PREVIEW}>
         {preview === null ? NONE : `${String(preview.rowCount)} rows`}
+      </p>
+      <p role="status" aria-label={MAPPING}>
+        {mapping ? formatMapping(mapping) : NONE}
+      </p>
+      <p role="status" aria-label={CURRENT}>
+        {String(isCurrent)}
       </p>
     </div>
   );
@@ -243,12 +346,13 @@ async function waitForOneRequest(): Promise<void> {
   });
 }
 
-// The one request sent is the file's: its account, its name and bytes, no
-// mapping, no Kept duplicates and Today.
+// The one request sent is the file's: its account, its name and bytes, the
+// mapping, none unless one is given, no Kept duplicates and Today.
 async function expectOneRequest(
   accountId: string,
   name: string,
   content: Uint8Array,
+  mapping: ColumnMapping | null = null,
 ): Promise<void> {
   await expect(bridge.requests).toStrictEqual([
     {
@@ -256,12 +360,33 @@ async function expectOneRequest(
       request: {
         accountId,
         file: { name, content },
-        mapping: null,
+        mapping,
         keptDuplicates: [],
         today: '2026-10-26',
       },
     },
   ]);
+}
+
+async function clickButton(
+  canvasElement: HTMLElement,
+  name: string,
+): Promise<void> {
+  await userEvent.click(within(canvasElement).getByRole('button', { name }));
+}
+
+// From here on a request is answered with the preview, once the story releases
+// it.
+function holdNextAnswer(preview: ImportPreview): void {
+  bridge = installFakeBridge(answerImport(preview), {
+    pending: ['import:preview'],
+  });
+}
+
+async function waitForCurrent(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(shownText(canvasElement, CURRENT), CURRENT).toBe('true');
+  });
 }
 
 // Rejections nobody handled while the running story was open.
@@ -356,6 +481,7 @@ const meta = {
   args: { startAccountId: ACCOUNT_ID },
   beforeEach: () => {
     bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+    reading = holdAnswer();
     return recordUnhandledRejections();
   },
   render: (args) => (
@@ -693,5 +819,337 @@ export const ErrorUntilAnswered: Story = {
 
     await waitForShown(canvasElement, GIRO_SHOWN);
     await waitForSnackbars(canvasElement, []);
+  },
+};
+
+async function expectText(
+  canvasElement: HTMLElement,
+  name: string,
+  text: string,
+): Promise<void> {
+  await expect(shownText(canvasElement, name), name).toBe(text);
+}
+
+// Shows the first file with the answer to the mapping the user chose for it.
+async function showChosenMapping(canvasElement: HTMLElement): Promise<void> {
+  await showGiroFile(canvasElement);
+  await clickButton(canvasElement, CHOOSE_MAPPING);
+  await waitForCurrent(canvasElement);
+  await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+}
+
+// Nothing is asked without a file; the file chosen later is asked about for the
+// account chosen before it.
+export const OtherAccountWithoutFile: Story = {
+  play: async ({ canvasElement }) => {
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await settle();
+    await expectShown(canvasElement, NOTHING);
+    await expect(bridge.requests).toEqual([]);
+
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForShown(canvasElement, GIRO_SHOWN);
+    await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+  },
+};
+
+// The account changes at once, the preview and its mapping with the answer.
+export const OtherAccountWithFile: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    await expectText(canvasElement, CURRENT, 'true');
+
+    holdNextAnswer(OTHER_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectText(canvasElement, CURRENT, 'false');
+    await waitForOneRequest();
+    await settle();
+    await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectText(canvasElement, MAPPING, SAMPLE_COLUMNS);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, GIRO_ASKED_AGAIN);
+    await expectText(canvasElement, MAPPING, OTHER_COLUMNS);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+  },
+};
+
+export const OtherAccountKeepsMapping: Story = {
+  play: async ({ canvasElement }) => {
+    await showChosenMapping(canvasElement);
+
+    holdNextAnswer(OTHER_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+    await waitForOneRequest();
+    await settle();
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+    );
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, GIRO_ASKED_AGAIN);
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+  },
+};
+
+// The answer's mapping at first; the chosen one at once, its figures with the
+// answer.
+export const MappingWithFile: Story = {
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, MAPPING, NONE);
+    await showGiroFile(canvasElement);
+    await expectText(canvasElement, MAPPING, SAMPLE_COLUMNS);
+
+    holdNextAnswer(OTHER_PREVIEW);
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+    await expectText(canvasElement, CURRENT, 'false');
+    await waitForOneRequest();
+    await settle();
+    await expectOneRequest(
+      ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+    );
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, GIRO_ASKED_AGAIN);
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+  },
+};
+
+// The mapping is asked about for the account chosen before it.
+export const MappingAfterOtherAccount: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForCurrent(canvasElement);
+
+    bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+
+    await waitForShown(canvasElement, GIRO_ASKED_AGAIN);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+    );
+  },
+};
+
+// Without a file a mapping shows at once and is sent neither then nor with the
+// first file, which has none of its own.
+export const MappingWithoutFile: Story = {
+  play: async ({ canvasElement }) => {
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+    await settle();
+    await expect(bridge.requests).toEqual([]);
+
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForShown(canvasElement, GIRO_SHOWN);
+    await expectOneRequest(ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+    await expectText(canvasElement, MAPPING, SAMPLE_COLUMNS);
+  },
+};
+
+export const FirstFileCurrent: Story = {
+  beforeEach: () => {
+    holdNextAnswer(SAMPLE_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForOneRequest();
+    await settle();
+
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, GIRO_SHOWN);
+  },
+};
+
+// Another file is asked about without the mapping chosen for the one before it.
+export const NewFileWithoutOldMapping: Story = {
+  play: async ({ canvasElement }) => {
+    await showChosenMapping(canvasElement);
+
+    holdNextAnswer(OTHER_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await settle();
+
+    await expectOneRequest(ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    bridge.release('import:preview');
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, SAVINGS_SHOWN);
+    await expectText(canvasElement, MAPPING, OTHER_COLUMNS);
+  },
+};
+
+// A later change asks about the newest file, not the first one.
+export const OtherAccountAfterSecondFile: Story = {
+  play: async ({ canvasElement }) => {
+    await showChosenMapping(canvasElement);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForCurrent(canvasElement);
+
+    bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Savings.CSV',
+      SAVINGS_BYTES,
+    );
+  },
+};
+
+// The file is the one chosen, also while its own answer is still missing.
+export const OtherAccountWhileFilePending: Story = {
+  play: async ({ canvasElement }) => {
+    await showChosenMapping(canvasElement);
+
+    holdNextAnswer(OTHER_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await waitFor(async () => {
+      await expect(bridge.requests).toHaveLength(2);
+    });
+    await expect(bridge.requests[1]?.request).toStrictEqual({
+      accountId: OTHER_ACCOUNT_ID,
+      file: { name: 'Invented_Savings.CSV', content: SAVINGS_BYTES },
+      mapping: null,
+      keptDuplicates: [],
+      today: '2026-10-26',
+    });
+  },
+};
+
+// The preview is out of date from the choice on, before anything is asked.
+export const FileBeingRead: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    await expectText(canvasElement, CURRENT, 'true');
+
+    bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+    await chooseFile(canvasElement, HELD_FILE);
+    await settle();
+
+    await expectText(canvasElement, CURRENT, 'false');
+    await expect(bridge.requests).toEqual([]);
+
+    reading.release();
+
+    await waitForCurrent(canvasElement);
+    await expectShown(canvasElement, {
+      file: 'Invented_Held.csv, 7 bytes',
+      preview: '27 rows',
+    });
+  },
+};
+
+// Shows the first file with another account and a mapping, both chosen, then
+// clicks the button that drops the file: only the account given is left.
+async function dropFile(
+  canvasElement: HTMLElement,
+  button: string,
+  accountId: string,
+): Promise<void> {
+  await showChosenMapping(canvasElement);
+  await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+  await waitForCurrent(canvasElement);
+  await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+
+  bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+  await clickButton(canvasElement, button);
+  await settle();
+
+  await expectShown(canvasElement, NOTHING);
+  await expectText(canvasElement, MAPPING, NONE);
+  await expectText(canvasElement, ACCOUNT, accountId);
+}
+
+// The next file is asked about for the account left, without a mapping.
+async function expectAskedAfresh(
+  canvasElement: HTMLElement,
+  accountId: string,
+): Promise<void> {
+  await chooseFile(canvasElement, SAVINGS_FILE);
+  await waitForShown(canvasElement, SAVINGS_SHOWN);
+  await expectOneRequest(accountId, 'Invented_Savings.CSV', SAVINGS_BYTES);
+  await expectText(canvasElement, MAPPING, OTHER_COLUMNS);
+}
+
+export const FileRemoved: Story = {
+  play: async ({ canvasElement }) => {
+    await dropFile(canvasElement, REMOVE_FILE, OTHER_ACCOUNT_ID);
+
+    await expectAskedAfresh(canvasElement, OTHER_ACCOUNT_ID);
+  },
+};
+
+export const StartedAgain: Story = {
+  play: async ({ canvasElement }) => {
+    await dropFile(canvasElement, START_AGAIN, ACCOUNT_ID);
+
+    await expectAskedAfresh(canvasElement, ACCOUNT_ID);
+  },
+};
+
+// No file is left behind for a later account to be asked about.
+export const OtherAccountAfterRemoval: Story = {
+  play: async ({ canvasElement }) => {
+    await dropFile(canvasElement, REMOVE_FILE, OTHER_ACCOUNT_ID);
+    await clickButton(canvasElement, ACCOUNT_ID);
+    await settle();
+
+    await expectText(canvasElement, ACCOUNT, ACCOUNT_ID);
+    await expectShown(canvasElement, NOTHING);
+    await expect(bridge.requests).toEqual([]);
+  },
+};
+
+export const OtherAccountAfterStart: Story = {
+  play: async ({ canvasElement }) => {
+    await dropFile(canvasElement, START_AGAIN, ACCOUNT_ID);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await settle();
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectShown(canvasElement, NOTHING);
+    await expect(bridge.requests).toEqual([]);
   },
 };

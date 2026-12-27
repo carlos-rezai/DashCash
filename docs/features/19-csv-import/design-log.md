@@ -847,3 +847,7 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   there is no last answer to go back to: no file is left, and the account chosen stays.
   Reason: the account was chosen on its own, and asking about a failed file again would
   only repeat its error. Overturn by going back to the first account. Ticket 34.
+- **For E8, found in the RED step of ticket 33.** **Assumption:** a **Duplicate** chosen
+  while the answer for another file, account or column is still missing is not taken.
+  Reason: the list shown is the old one, and its place could name a row the user never
+  saw. Overturn by taking the list away until the answer has arrived. Ticket 33.

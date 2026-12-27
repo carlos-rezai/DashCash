@@ -25,6 +25,10 @@ chooseDuplicates: (places: readonly number[]) => void;
 - `chooseDuplicates` takes the whole new choice, shows it at once and sends one request
   with the same file, account and mapping. `isCurrent` is false until its answer has
   arrived. Two quick choices each start from the one shown, not from the one answered.
+- While the preview shown belongs to another file, account or mapping than the one
+  chosen, or there is none, `chooseDuplicates` changes nothing and sends nothing: its
+  places are those of the old list. A change to the kept **Duplicates** alone does not
+  block the next one.
 - Every other request carries `[]`: another account and another column reset the choice
   at once, another file with its answer, like the rest of what it changes. `removeFile`
   and `startAgain` leave none. Which rows are suspected depends on all three, so an old
@@ -64,6 +68,9 @@ report lists the ones left.
       while the first answer is pending, sent with both; one given back.
 - [ ] **Stories**, resets: another account, another column and another file each show
       and send `[]`; `removeFile` and `startAgain` leave none.
+- [ ] **Stories**, an old list: a **Duplicate** chosen while the answer for another
+      account, another column and another file is pending changes and sends nothing, and
+      one chosen after that answer is sent; one chosen without a file does nothing.
 - [ ] Ticket 32's **Stories** are unchanged and green.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

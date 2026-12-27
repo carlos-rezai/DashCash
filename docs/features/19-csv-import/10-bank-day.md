@@ -52,18 +52,18 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: each of the three forms; 1 January and 31 December; 29 February in a
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: each of the three forms; 1 January and 31 December; 29 February in a
       leap year; outer spaces.
-- [ ] Tests, one digit: "5.7.2026", "05.7.2026", "5.07.2026", "5.7.26", and "5.10.2026"
+- [x] Tests, one digit: "5.7.2026", "05.7.2026", "5.07.2026", "5.7.26", and "5.10.2026"
       and "25.7.2026" with one digit in one place only.
-- [ ] `null` for: 29 February in another year, day 31 of a short month, also as
+- [x] `null` for: 29 February in another year, day 31 of a short month, also as
       "31.6.2026", month 13, month 0, day 0, "0.7.2026", day 32, a day or a month of
       three digits, a year of one or three digits, an empty text, a word, a day with
       more text before or after it, "2026/10/25" and "2026-7-5".
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -76,3 +76,9 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing is left out.
+- Whether the calendar has a day is read from a `Date` in UTC that must give the same
+  day back, as `isIsoDay` does: it needs no clock, no local time zone and no table of
+  month lengths. No test covers this; it rests on the `Z` in the text that is read.
+- The same agents of the issue-loop wrote the code and its tests.

@@ -83,20 +83,20 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: `SAMPLE_PREVIEW` equals the values above, written out in the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: `SAMPLE_PREVIEW` equals the values above, written out in the
       **Story**; `KNOWN_BANK_PREVIEW` and `PENDING_PREVIEW` differ from it only as said;
       the sample file's name and size.
-- [ ] **Stories**, kept **Duplicates**: one with an amount below 0 and one above, each
+- [x] **Stories**, kept **Duplicates**: one with an amount below 0 and one above, each
       with its three figures; a place that names none rejecting.
-- [ ] **Stories**, the answer: a copy, so that changing it leaves the next one as it
+- [x] **Stories**, the answer: a copy, so that changing it leaves the next one as it
       was; the mapping of the request when it has one, else the sample's; `null` when
       asked for; a given preview instead of the sample.
-- [ ] **Story**: through `installFakeAccounts`, with `pending` and `failing` working
+- [x] **Story**: through `installFakeAccounts`, with `pending` and `failing` working
       on `import:preview` and the request recorded.
-- [ ] The existing **Stories** of `installFakeAccounts` are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The existing **Stories** of `installFakeAccounts` are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -109,3 +109,18 @@ report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- A kept place that names no **Duplicate** throws "Refused an Import: a kept row is
+  no duplicate", main's text. The **Stories** decide that the call rejects, not the
+  message.
+- A place kept twice counts once, as in main. No **Story** decides this.
+- With `null` for the preview the answer is `null` whatever the request keeps, as
+  main answers a file that is no CSV before it looks at the places. No **Story**
+  decides this.
+- The sample file is 8.602 zero bytes with no type: the fake never reads it. The
+  **Story** decides its name and size alone.
+- The total spending of the kept rows is summed by `sumSpending` of
+  `packages/domain`, so the fake holds no money rule of its own. The **Stories**
+  decide the figures.
+- `KNOWN_BANK_PREVIEW` and `PENDING_PREVIEW` share their lists with
+  `SAMPLE_PREVIEW`; only the answers are copies. No **Story** decides this.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Preview in main
 
@@ -62,19 +62,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] The **Channel** list holds `import:preview`, typed as above.
-- [ ] `previewImport`: the whole answer for one invented file on an account with
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] The **Channel** list holds `import:preview`, typed as above.
+- [x] `previewImport`: the whole answer for one invented file on an account with
       stored **Transactions** and a **Bank profile**, equal field by field and with no
       other key; the same with one **Duplicate** kept; a Sparkasse file with its
       `pendingCount`; `profileName` `null` for a **New bank format**; `null` for no CSV;
       a refused request, an unknown account and a kept place that names no
       **Duplicate** each throw.
-- [ ] After each of these every table holds what it held.
-- [ ] `startApp` answers `import:preview` from the **Database** it opened, through no
+- [x] After each of these every table holds what it held.
+- [x] `startApp` answers `import:preview` from the **Database** it opened, through no
       other connection, and rejects a refused request.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -87,3 +87,12 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- A refused request throws a `TypeError`, "Refused an Import preview: a malformed
+  request". The tests decide that it throws, not the error's type or message.
+- Only the answer and each **Duplicate** are built field by field. `mapping`,
+  `period`, `balanceCheck`, `months` and the lists are the plan's own values. The
+  **Column mapping** is the request's or the **Bank profile**'s object as it came:
+  `isColumnMapping` accepts further keys, so those would cross too. No test
+  decides this.
+- No renderer file needed a change for the new **Channel**.

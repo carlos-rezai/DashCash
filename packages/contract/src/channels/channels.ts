@@ -179,6 +179,8 @@ export type ChannelMap = {
   'rules:create': { request: RuleDraft; response: undefined };
   'rules:update': { request: RuleUpdate; response: undefined };
   'rules:delete': { request: RuleDelete; response: undefined };
+  // null: the file's content is no CSV.
+  'import:preview': { request: ImportRequest; response: ImportPreview | null };
 };
 
 export type Channel = keyof ChannelMap;
@@ -200,6 +202,7 @@ const CHANNEL_SET = {
   'rules:create': true,
   'rules:update': true,
   'rules:delete': true,
+  'import:preview': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

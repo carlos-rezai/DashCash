@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import plan: rows and period
 
@@ -78,40 +78,40 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, rows: the readable rows in file order; an **Unreadable row**, the last
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, rows: the readable rows in file order; an **Unreadable row**, the last
       one of the file too, in `rowCount` and `unreadableLines` and not in `rows`; a
       "Kontostand" line in none; the rows read with a mapping of the request, not the profile's.
-- [ ] Tests, a Sparkasse file with **Pending rows**: in `rowCount` and `pendingCount`,
+- [x] Tests, a Sparkasse file with **Pending rows**: in `rowCount` and `pendingCount`,
       in no other field, their later day not in the period; the same counts with
       another mapping, one without an amount included; every row pending: no rows, no
       period, nothing unreadable.
-- [ ] Tests, period: a file with the newest row first, one with it last and an
+- [x] Tests, period: a file with the newest row first, one with it last and an
       unsorted one; one row; none readable, `null`.
-- [ ] Tests, C13, in `readImportRows.test.ts` and through the plan: a row with one empty
+- [x] Tests, C13, in `readImportRows.test.ts` and through the plan: a row with one empty
       cell beyond the columns, with several and with a blank one is read as without
       them; a row with a filled cell there is unreadable though its day and amount read,
       also behind an empty one, and the next row keeps its place.
-- [ ] Test, C14, through the plan: a Renault Bank file, by its **Header row**, with an
+- [x] Test, C14, through the plan: a Renault Bank file, by its **Header row**, with an
       invented row of −86,40 € whose unquoted purpose is "Rechnung; 4471" and whose last
       column is empty: the row is unreadable, not read as +4.471,00 €; the same row
       without that semicolon is read as −86,40 €.
-- [ ] Tests, C14, in `readImportRows.test.ts`: both names of the column, in another case
+- [x] Tests, C14, in `readImportRows.test.ts`: both names of the column, in another case
       and with outer spaces; EUR, another code, "eur" and " EUR " read; an amount, an
       empty cell, a missing one, "€", two letters and four are unreadable; without such a
       column nothing is checked.
-- [ ] Tests, C18, in `parseCsv.test.ts`: the line of each row with the **Header row**
+- [x] Tests, C18, in `parseCsv.test.ts`: the line of each row with the **Header row**
       first and with lines above it, with a blank line between rows, below a row with a
       line break inside quotes, and with CRLF and LF.
-- [ ] Tests, C18, through the plan: the first and the last row unreadable; one between
+- [x] Tests, C18, through the plan: the first and the last row unreadable; one between
       and one below **Pending rows**; every row unreadable; none, `[]`.
-- [ ] The tests of tickets 07 and 12 change only by `lineNumbers`, ticket 13's only by
+- [x] The tests of tickets 07 and 12 change only by `lineNumbers`, ticket 13's only by
       the new argument and `unreadablePlaces`, ticket 23's only by the new fields and,
       where a row's currency cell is empty, by EUR in it.
-- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+- [x] The **Mutation score** of the domain files this ticket changes, from a run with
       `--mutate` on them alone (correction C19), is at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -126,3 +126,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- `firstRow` stays what ticket 23 made it: the first row below the **Header row**, a
+  **Pending row** included. No test decides it.
+- With both currency columns, "Währung" and "Waehrung", or one of them twice, only the
+  first is checked, as `splitPendingRows` takes the first "Info". No test decides it.
+- A letter of a currency code is A to Z, so a cell such as "ÄUR" is none. No test
+  decides it.
+- The period is worked out in `planImport.ts` from the days, which sort by time as ISO
+  texts; no new domain module. The tests decide the result, not the place.
+- Mutation run (C19) on `parseCsv.ts`, `splitPendingRows.ts` and `readImportRows.ts`:
+  99.36. The one survivor, `readImportRows.ts` line 43, makes `column === null` false
+  and changes nothing, since `row[null]` is empty too.

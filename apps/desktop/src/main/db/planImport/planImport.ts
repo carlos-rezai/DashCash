@@ -8,12 +8,22 @@ import {
 } from '@dashcash/domain/import/columnMapping/columnMapping';
 import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
 import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
+import {
+  type ImportRow,
+  readImportRows,
+} from '@dashcash/domain/import/readImportRows/readImportRows';
+import { splitPendingRows } from '@dashcash/domain/import/splitPendingRows/splitPendingRows';
 
 export type ImportPlan = {
   columns: string[]; // the Header row
   firstRow: string[]; // the first row below it
   profile: { id: string; name: string; mapping: ColumnMapping } | null;
   mapping: ColumnMapping; // the one used for this plan
+  rows: ImportRow[]; // the readable rows, in file order
+  rowCount: number; // with the Unreadable and the Pending rows
+  unreadableLines: number[]; // the Unreadable rows' lines in the file, ascending
+  pendingCount: number;
+  period: { from: string; to: string } | null; // of the readable rows
 };
 
 const isTextList = (value: unknown): value is string[] =>
@@ -76,5 +86,31 @@ export function planImport(
     throw new Error('Refused an Import: that column cannot hold the amount');
   }
 
-  return { columns: table.columns, firstRow, profile, mapping };
+  // Pending rows go before the mapping is applied, so that a row's place is the
+  // same for every mapping.
+  const booked = splitPendingRows(table);
+  const { rows, unreadablePlaces } = readImportRows(
+    booked.rows,
+    mapping,
+    table.columns,
+  );
+  const unreadable = new Set(unreadablePlaces);
+  // As ISO texts the days sort by time.
+  const days = rows.map(({ day }) => day).sort();
+  const [from] = days;
+  const to = days.at(-1);
+
+  return {
+    columns: table.columns,
+    firstRow,
+    profile,
+    mapping,
+    rows,
+    rowCount: table.rows.length,
+    unreadableLines: booked.lineNumbers.filter((_, place) =>
+      unreadable.has(place),
+    ),
+    pendingCount: booked.pendingCount,
+    period: from === undefined || to === undefined ? null : { from, to },
+  };
 }

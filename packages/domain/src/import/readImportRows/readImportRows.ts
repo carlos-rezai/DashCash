@@ -18,37 +18,61 @@ export type ImportRow = Transaction & {
   balanceText: string;
 };
 
-// The readable rows in file order, their texts as written. Every other row is an
-// Unreadable row: none is left out as a footer.
+// The names of a bank's currency column, compared in any case and without outer
+// spaces, and the form of a currency code.
+const CURRENCY_COLUMNS = ['währung', 'waehrung'];
+const CURRENCY_CODE = /^[a-z]{3}$/i;
+
+// The readable rows in file order, their texts as written, and the places of the
+// others, ascending. Every other row is an Unreadable row: none is left out as a
+// footer. So is a row whose cells may have moved, so that no wrong amount is
+// read: one with a filled cell beyond the Header row's last column, or without a
+// currency code in the currency column, which is found by its name.
 export function readImportRows(
   rows: readonly (readonly string[])[],
   mapping: ColumnMapping,
-): { rows: ImportRow[]; unreadableCount: number } {
+  columns: readonly string[],
+): { rows: ImportRow[]; unreadablePlaces: number[] } {
+  const currencyColumn = columns.findIndex((name) =>
+    CURRENCY_COLUMNS.includes(name.trim().toLowerCase()),
+  );
+  const unreadablePlaces: number[] = [];
   const readableRows = rows.flatMap((row, place): ImportRow[] => {
     // Without a column, and past the end of a short row, a cell is empty.
     const readCell = (column: number | null) =>
       column === null ? '' : (row[column] ?? '');
     const day = parseBankDay(readCell(mapping.date));
     const cents = parseBankAmount(readCell(mapping.amount));
+    const isTooLong = row
+      .slice(columns.length)
+      .some((cell) => cell.trim() !== '');
+    const lacksCurrency =
+      currencyColumn !== -1 &&
+      !CURRENCY_CODE.test(readCell(currencyColumn).trim());
 
     // An empty day or amount does not parse, but an empty merchant is accepted:
     // only the merchant's column has to be asked for.
-    return day === null || cents === null || mapping.merchant === null
-      ? []
-      : [
-          {
-            day,
-            cents,
-            merchant: readCell(mapping.merchant),
-            purpose: readCell(mapping.purpose),
-            place,
-            balanceText: readCell(mapping.balance),
-          },
-        ];
+    if (
+      isTooLong ||
+      lacksCurrency ||
+      day === null ||
+      cents === null ||
+      mapping.merchant === null
+    ) {
+      unreadablePlaces.push(place);
+      return [];
+    }
+    return [
+      {
+        day,
+        cents,
+        merchant: readCell(mapping.merchant),
+        purpose: readCell(mapping.purpose),
+        place,
+        balanceText: readCell(mapping.balance),
+      },
+    ];
   });
 
-  return {
-    rows: readableRows,
-    unreadableCount: rows.length - readableRows.length,
-  };
+  return { rows: readableRows, unreadablePlaces };
 }

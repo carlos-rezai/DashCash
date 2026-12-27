@@ -57,6 +57,9 @@ report lists the ones left.
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
 - [ ] **Stories**, order: two quick changes answered in the wrong order show the
       newer; an older one that fails after the newer was answered shows no error.
+- [ ] **Stories**, order, left open by ticket 31: an older good file answered after a
+      newer one was refused leaves the newer one's error and does not show its file; an
+      older file answered late with `null` shows no error.
 - [ ] **Stories**, failure: a failed change of the account, of the mapping, of the kept
       **Duplicates** and of the file each go back to the last answer, are current again
       and show their error; a failed change of the account brings back the kept

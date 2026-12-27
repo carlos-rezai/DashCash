@@ -5,8 +5,9 @@ import {
 } from '../../test-support/bankHeaders/bankHeaders.ts';
 import { splitPendingRows } from './splitPendingRows.ts';
 
-// The rows of a CSV without its Pending rows (design log C3 and E5). The Header
-// rows are the banks' own; every row is invented.
+// The rows of a CSV without its Pending rows, each with its line in the file
+// (design log C3, E5 and C18). The Header rows are the banks' own; every row is
+// invented.
 
 const POSTBANK = POSTBANK_HEADER.split(';');
 const SPARKASSE = SPARKASSE_HEADER.replaceAll('"', '').split(';');
@@ -35,10 +36,23 @@ const LATER_BOOKED = sparkasseRow({
 });
 const PENDING = sparkasseRow({ Info: MARK });
 
+// The rows stand on the lines 2, 4 and 7.
 const PLACES = [
-  { place: 'first', rows: [PENDING, BOOKED, LATER_BOOKED] },
-  { place: 'between two others', rows: [BOOKED, PENDING, LATER_BOOKED] },
-  { place: 'last', rows: [BOOKED, LATER_BOOKED, PENDING] },
+  {
+    place: 'first',
+    rows: [PENDING, BOOKED, LATER_BOOKED],
+    lineNumbers: [4, 7],
+  },
+  {
+    place: 'between two others',
+    rows: [BOOKED, PENDING, LATER_BOOKED],
+    lineNumbers: [2, 7],
+  },
+  {
+    place: 'last',
+    rows: [BOOKED, LATER_BOOKED, PENDING],
+    lineNumbers: [2, 4],
+  },
 ];
 
 type RowCase = { case: string; cells: Record<string, string> };
@@ -70,18 +84,28 @@ const KEPT_ROWS: RowCase[] = [
 ];
 
 describe('splitPendingRows', () => {
-  it.each(PLACES)('takes out and counts a Pending row $place', ({ rows }) => {
-    expect(splitPendingRows({ columns: SPARKASSE, rows })).toStrictEqual({
-      rows: [BOOKED, LATER_BOOKED],
-      pendingCount: 1,
-    });
-  });
+  it.each(PLACES)(
+    'takes out and counts a Pending row $place',
+    ({ rows, lineNumbers }) => {
+      const table = { columns: SPARKASSE, rows, lineNumbers: [2, 4, 7] };
+
+      expect(splitPendingRows(table)).toStrictEqual({
+        rows: [BOOKED, LATER_BOOKED],
+        lineNumbers,
+        pendingCount: 1,
+      });
+    },
+  );
 
   it('counts every Pending row and keeps the others in file order', () => {
     const rows = [PENDING, LATER_BOOKED, PENDING, PENDING, BOOKED, PENDING];
+    const lineNumbers = [3, 4, 6, 7, 9, 10];
 
-    expect(splitPendingRows({ columns: SPARKASSE, rows })).toStrictEqual({
+    expect(
+      splitPendingRows({ columns: SPARKASSE, rows, lineNumbers }),
+    ).toStrictEqual({
       rows: [LATER_BOOKED, BOOKED],
+      lineNumbers: [4, 9],
       pendingCount: 4,
     });
   });
@@ -89,8 +113,11 @@ describe('splitPendingRows', () => {
   it('gives no row when every row is a Pending row', () => {
     const rows = [PENDING, PENDING];
 
-    expect(splitPendingRows({ columns: SPARKASSE, rows })).toStrictEqual({
+    expect(
+      splitPendingRows({ columns: SPARKASSE, rows, lineNumbers: [2, 3] }),
+    ).toStrictEqual({
       rows: [],
+      lineNumbers: [],
       pendingCount: 2,
     });
   });
@@ -99,8 +126,11 @@ describe('splitPendingRows', () => {
     it.each(PENDING_ROWS)('$case', ({ cells }) => {
       const rows = [sparkasseRow(cells), BOOKED];
 
-      expect(splitPendingRows({ columns: SPARKASSE, rows })).toStrictEqual({
+      expect(
+        splitPendingRows({ columns: SPARKASSE, rows, lineNumbers: [2, 3] }),
+      ).toStrictEqual({
         rows: [BOOKED],
+        lineNumbers: [3],
         pendingCount: 1,
       });
     });
@@ -111,16 +141,24 @@ describe('splitPendingRows', () => {
       const row = sparkasseRow(cells);
 
       expect(
-        splitPendingRows({ columns: SPARKASSE, rows: [PENDING, row] }),
-      ).toStrictEqual({ rows: [row], pendingCount: 1 });
+        splitPendingRows({
+          columns: SPARKASSE,
+          rows: [PENDING, row],
+          lineNumbers: [2, 3],
+        }),
+      ).toStrictEqual({ rows: [row], lineNumbers: [3], pendingCount: 1 });
     });
 
     it('too short to have the column', () => {
       const row = BOOKED.slice(0, SPARKASSE.indexOf('Info'));
 
       expect(
-        splitPendingRows({ columns: SPARKASSE, rows: [PENDING, row] }),
-      ).toStrictEqual({ rows: [row], pendingCount: 1 });
+        splitPendingRows({
+          columns: SPARKASSE,
+          rows: [PENDING, row],
+          lineNumbers: [2, 3],
+        }),
+      ).toStrictEqual({ rows: [row], lineNumbers: [3], pendingCount: 1 });
     });
 
     it('with its cells unchanged', () => {
@@ -131,8 +169,12 @@ describe('splitPendingRows', () => {
       const copy = [...row];
 
       expect(
-        splitPendingRows({ columns: SPARKASSE, rows: [PENDING, row] }),
-      ).toStrictEqual({ rows: [copy], pendingCount: 1 });
+        splitPendingRows({
+          columns: SPARKASSE,
+          rows: [PENDING, row],
+          lineNumbers: [2, 3],
+        }),
+      ).toStrictEqual({ rows: [copy], lineNumbers: [3], pendingCount: 1 });
     });
   });
 
@@ -145,10 +187,12 @@ describe('splitPendingRows', () => {
           ['02.10.26', MARK, '-86,40'],
           ['01.10.26', 'Umsatz gebucht', '-9,90'],
         ],
+        lineNumbers: [2, 3],
       };
 
       expect(splitPendingRows(table)).toStrictEqual({
         rows: [['01.10.26', 'Umsatz gebucht', '-9,90']],
+        lineNumbers: [3],
         pendingCount: 1,
       });
     },
@@ -161,8 +205,11 @@ describe('splitPendingRows', () => {
         POSTBANK.map((column) => (column === 'Betrag' ? '-9,90' : '')),
       ];
 
-      expect(splitPendingRows({ columns: POSTBANK, rows })).toStrictEqual({
+      expect(
+        splitPendingRows({ columns: POSTBANK, rows, lineNumbers: [2, 3] }),
+      ).toStrictEqual({
         rows,
+        lineNumbers: [2, 3],
         pendingCount: 0,
       });
     });
@@ -171,8 +218,12 @@ describe('splitPendingRows', () => {
       const rows = [['02.10.26', '-86,40', MARK]];
 
       expect(
-        splitPendingRows({ columns: ['Buchungstag', 'Betrag', name], rows }),
-      ).toStrictEqual({ rows, pendingCount: 0 });
+        splitPendingRows({
+          columns: ['Buchungstag', 'Betrag', name],
+          rows,
+          lineNumbers: [2],
+        }),
+      ).toStrictEqual({ rows, lineNumbers: [2], pendingCount: 0 });
     });
   });
 });

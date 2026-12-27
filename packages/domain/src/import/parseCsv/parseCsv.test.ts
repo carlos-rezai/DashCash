@@ -7,9 +7,9 @@ import {
 import { parseCsv } from './parseCsv.ts';
 
 // A bank's text as its Header row and the rows below it, or null when it is no
-// CSV (design log Q10, A2, corrections C1, C2 and C10, E1, E2). Only the three Header
-// rows are real; every other line is invented. Every expected cell is written
-// out by hand.
+// CSV (design log Q10, A2, corrections C1, C2, C10 and C18, E1, E2). Only the three
+// Header rows are real; every other line is invented. Every expected cell and line
+// number is written out by hand.
 
 const toText = (...lines: string[]) => lines.join('\n');
 
@@ -52,6 +52,7 @@ const POSTBANK_TABLE = {
         ...['', '1', '', '', '1.250,00', 'EUR'],
       ],
     ],
+    lineNumbers: [2, 3],
   },
 };
 
@@ -95,6 +96,7 @@ const SPARKASSE_TABLE = {
         ...['Seeblick Verlag', '', '', '1250,00', 'EUR', 'Umsatz gebucht'],
       ],
     ],
+    lineNumbers: [2, 3],
   },
 };
 
@@ -137,6 +139,7 @@ const RENAULT_BANK_TABLE = {
         ...['', '', '', ''],
       ],
     ],
+    lineNumbers: [2, 3],
   },
 };
 
@@ -170,17 +173,26 @@ const TWO_DELIMITERS = [
     table: {
       columns: ['A\ta\ta', 'B\tb', 'C'],
       rows: [['1\t1\t1', '2\t2', '3']],
+      lineNumbers: [2],
     },
   },
   {
     case: 'semicolon before comma',
     text: 'A,a,a;B,b;C\n1,1,1;2,2;3',
-    table: { columns: ['A,a,a', 'B,b', 'C'], rows: [['1,1,1', '2,2', '3']] },
+    table: {
+      columns: ['A,a,a', 'B,b', 'C'],
+      rows: [['1,1,1', '2,2', '3']],
+      lineNumbers: [2],
+    },
   },
   {
     case: 'tab before comma',
     text: 'A,a,a\tB,b\tC\n1,1,1\t2,2\t3',
-    table: { columns: ['A,a,a', 'B,b', 'C'], rows: [['1,1,1', '2,2', '3']] },
+    table: {
+      columns: ['A,a,a', 'B,b', 'C'],
+      rows: [['1,1,1', '2,2', '3']],
+      lineNumbers: [2],
+    },
   },
 ];
 
@@ -250,6 +262,54 @@ const LINE_ENDS = [
   { case: 'LF, the last line with', end: '\n', last: '\n' },
   { case: 'CRLF, the last line without', end: '\r\n', last: '' },
   { case: 'CRLF, the last line with', end: '\r\n', last: '\r\n' },
+];
+
+const FIRST_ROW = '02.10.2026;Nordwind;-86,40';
+const TWO_LINES_ROW = '02.10.2026;"Nord\nwind";-86,40';
+const LAST_ROW = '01.10.2026;Seeblick;-9,90';
+
+// The lines count from 1 at the top of the file, as an editor shows them.
+const LINES = [
+  {
+    case: 'below the Header row on the first line',
+    lines: [HEADER, FIRST_ROW, LAST_ROW],
+    expected: [2, 3],
+  },
+  {
+    case: 'with lines above the Header row, a blank one among them',
+    lines: ['Umsätze', '', 'Girokonto;Haushalt', HEADER, FIRST_ROW, LAST_ROW],
+    expected: [5, 6],
+  },
+  {
+    case: 'with blank lines above, below and between the rows',
+    lines: ['', HEADER, '', FIRST_ROW, '', ';;', LAST_ROW, ''],
+    expected: [4, 7],
+  },
+  {
+    case: 'below a row with a line break in quotes',
+    lines: [HEADER, TWO_LINES_ROW, LAST_ROW],
+    expected: [2, 4],
+  },
+  {
+    case: 'below a row with line breaks in two cells, two of them in one',
+    lines: [HEADER, '"02.10.\n2026";"\nNord\nwind";-86,40', LAST_ROW],
+    expected: [2, 6],
+  },
+  {
+    case: 'below line breaks in quotes in the Header row and above it',
+    lines: [
+      '"Umsätze\nOktober"',
+      'Datum;"Empfänger\nName";Betrag',
+      FIRST_ROW,
+      LAST_ROW,
+    ],
+    expected: [5, 6],
+  },
+  {
+    case: 'without a number for a Closing line',
+    lines: [HEADER, FIRST_ROW, LAST_ROW, '', 'Kontostand;1.234,56'],
+    expected: [2, 3],
+  },
 ];
 
 const ROWS_WITHOUT_A_FILLED_CELL = [
@@ -360,7 +420,10 @@ describe('parseCsv', () => {
         POSTBANK_TABLE.text,
       );
 
-      expect(parseCsv(text)).toStrictEqual(POSTBANK_TABLE.table);
+      expect(parseCsv(text)).toStrictEqual({
+        ...POSTBANK_TABLE.table,
+        lineNumbers: [7, 8],
+      });
     });
 
     it.each([
@@ -378,7 +441,10 @@ describe('parseCsv', () => {
         ...end,
       );
 
-      expect(parseCsv(text)).toStrictEqual(POSTBANK_TABLE.table);
+      expect(parseCsv(text)).toStrictEqual({
+        ...POSTBANK_TABLE.table,
+        lineNumbers: [5, 6],
+      });
     });
   });
 
@@ -387,6 +453,7 @@ describe('parseCsv', () => {
       expect(parseCsv(text)).toStrictEqual({
         columns: COLUMNS,
         rows: [['02.10.2026', 'Nordwind', '-86.40']],
+        lineNumbers: [2],
       });
     });
 
@@ -407,6 +474,7 @@ describe('parseCsv', () => {
           ['02.10.2026', 'Nordwind', '-86,40'],
           ['01.10.2026', 'Seeblick', '1.250,00'],
         ],
+        lineNumbers: [2, 3],
       });
     });
 
@@ -416,6 +484,7 @@ describe('parseCsv', () => {
       expect(parseCsv(text)).toStrictEqual({
         columns: ['Datum; ;Tag', 'Empfänger', 'Betrag'],
         rows: [['2; ;5', 'Nordwind', '-9']],
+        lineNumbers: [2],
       });
     });
 
@@ -429,6 +498,7 @@ describe('parseCsv', () => {
       expect(parseCsv(text)).toStrictEqual({
         columns: COLUMNS,
         rows: [['02.10.2026', 'Nordwind\n', '-86.40']],
+        lineNumbers: [2],
       });
     });
   });
@@ -440,6 +510,7 @@ describe('parseCsv', () => {
       expect(parseCsv(text)).toStrictEqual({
         columns: COLUMNS,
         rows: [['02.10.2026', expected, '-86,40']],
+        lineNumbers: [2],
       });
     });
 
@@ -451,6 +522,7 @@ describe('parseCsv', () => {
 
       expect(parseCsv(text)).toStrictEqual({
         columns: [' Datum', 'Empfänger; "Name"', 'Betrag '],
+        lineNumbers: [2],
         rows: [['02.10.2026', 'Nordwind', '-86,40']],
       });
     });
@@ -461,6 +533,7 @@ describe('parseCsv', () => {
       expect(parseCsv(text)).toStrictEqual({
         columns: ['Datum', 'Empfänger', 'Betrag', ''],
         rows: [['02.10.2026', 'Nordwind', '-86,40', '']],
+        lineNumbers: [2],
       });
     });
   });
@@ -475,6 +548,7 @@ describe('parseCsv', () => {
 
       expect(parseCsv(lines.join(end) + last)).toStrictEqual({
         columns: COLUMNS,
+        lineNumbers: [2, 3],
         rows: [
           ['02.10.2026', 'Nordwind', '-86,40'],
           ['01.10.2026', 'Seeblick', '-9,90'],
@@ -489,6 +563,7 @@ describe('parseCsv', () => {
 
       expect(parseCsv(text)).toStrictEqual({
         columns: COLUMNS,
+        lineNumbers: [2],
         rows: [['02.10.2026', 'Nordwind', '-86,40']],
       });
     });
@@ -502,6 +577,7 @@ describe('parseCsv', () => {
 
       expect(parseCsv(text)).toStrictEqual({
         columns: [...COLUMNS, 'Zweck'],
+        lineNumbers: [3],
         rows: [['02.10.2026', 'Nordwind', '-86,40', 'Einkauf']],
       });
     });
@@ -515,6 +591,7 @@ describe('parseCsv', () => {
 
       expect(parseCsv(text)).toStrictEqual({
         columns: COLUMNS,
+        lineNumbers: [3],
         rows: [['02.10.2026', 'Nordwind', '-86,40']],
       });
     });
@@ -537,6 +614,7 @@ describe('parseCsv', () => {
 
         expect(parseCsv(text)).toStrictEqual({
           columns: COLUMNS,
+          lineNumbers: [4, 6],
           rows: [
             ['02.10.2026', 'Nordwind', '-86,40'],
             ['01.10.2026', 'Seeblick', '-9,90'],
@@ -552,7 +630,28 @@ describe('parseCsv', () => {
     expect(parseCsv(text)).toStrictEqual({
       columns: COLUMNS,
       rows: [['02.10.2026', 'Nordwind', '-86,40'], ['01.10.2026']],
+      lineNumbers: [2, 3],
     });
+  });
+
+  describe.each([
+    { lineEnd: 'LF', end: '\n' },
+    { lineEnd: 'CRLF', end: '\r\n' },
+  ])(
+    'gives the line of the file each row starts on, with $lineEnd,',
+    ({ end }) => {
+      it.each(LINES)('$case', ({ lines, expected }) => {
+        const text = toText(...lines).replaceAll('\n', end);
+
+        expect(parseCsv(text)?.lineNumbers).toStrictEqual(expected);
+      });
+    },
+  );
+
+  it('counts a line feed in quotes as a line of a file with CRLF', () => {
+    const text = [HEADER, TWO_LINES_ROW, LAST_ROW].join('\r\n');
+
+    expect(parseCsv(text)?.lineNumbers).toStrictEqual([2, 4]);
   });
 
   describe('is null for', () => {

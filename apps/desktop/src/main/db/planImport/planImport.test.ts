@@ -22,10 +22,10 @@ import {
 import { planImport, type ImportPlan } from './planImport.ts';
 
 // What an Import would do, worked out from its file and the stored Bank
-// profiles (19 design log Q6, Q28, P4, corrections C1, C2, C4, C5, C15, E3 and
-// E4) in an in-memory Database with the committed Migrations. Only the three
-// Header rows are real; every other line is invented. No test here may change
-// the Database: afterEach compares every table with what it held.
+// profiles (19 design log Q6, Q14, Q28, P4, corrections C1 to C5, C13 to C15 and
+// C18, E2 to E5) in an in-memory Database with the committed Migrations. Only the
+// three Header rows are real; every other line is invented. No test here may
+// change the Database: afterEach compares every table with what it held.
 
 const toText = (...lines: string[]) => lines.join('\r\n');
 
@@ -113,6 +113,41 @@ function plan(content: Uint8Array, request: Partial<ImportRequest> = {}) {
     ...request,
   });
 }
+
+// Plans a file of the invented bank whose Bank profile beforeEach stores. The
+// first of these lines is line 4 of the file.
+const planGiro = (...lines: string[]) =>
+  plan(
+    toUtf8(
+      toText(
+        'Umsätze Invented Giro',
+        '',
+        'Datum;Empfänger;Verwendungszweck;Betrag;Saldo',
+        ...lines,
+      ),
+    ),
+  );
+
+const MARKET = '24.10.2026;Nordwind Markt;Einkauf Filiale 12;-86,40;913,60';
+const FEE = '28.09.2026;Seeblick Verlag;Honorar September;1.000,00;1.000,00';
+// Two Unreadable rows: a day September lacks, and a row cut short in its day.
+const NO_DAY = '31.09.2026;Möwe Versand;Abo;-9,90;';
+const CUT_SHORT = '27.09';
+
+const PENDING_MARK = 'Umsatz vorgemerkt';
+
+const toSparkasseRow = ({
+  day,
+  merchant = 'Nordwind Markt',
+  currency = 'EUR',
+  info = 'Umsatz gebucht',
+}: {
+  day: string;
+  merchant?: string;
+  currency?: string;
+  info?: string;
+}) =>
+  `"Haushalt";"${day}";"${day}";"KARTENZAHLUNG";"Einkauf";"";"";"";"";"";"";"${merchant}";"";"";"-86,40";"${currency}";"${info}"`;
 
 function storePostbankProfile(mapping: object = POSTBANK_PROFILE.mapping) {
   storeBankProfile(
@@ -233,6 +268,28 @@ describe('planImport', () => {
         ],
         profile: POSTBANK_PROFILE,
         mapping: POSTBANK_PROFILE.mapping,
+        rows: [
+          {
+            day: '2026-10-24',
+            cents: toCents(-680),
+            merchant: '',
+            purpose: 'Brötchen 0815',
+            place: 0,
+            balanceText: '',
+          },
+          {
+            day: '2026-10-01',
+            cents: toCents(125_000),
+            merchant: '',
+            purpose: 'Honorar September',
+            place: 1,
+            balanceText: '',
+          },
+        ],
+        rowCount: 2,
+        unreadableLines: [],
+        pendingCount: 0,
+        period: { from: '2026-10-01', to: '2026-10-24' },
       };
 
       expect(plan(toWindows1252(POSTBANK_TEXT))).toStrictEqual(expected);
@@ -302,6 +359,298 @@ describe('planImport', () => {
       expect(plan(toWindows1252(POSTBANK_TEXT), { mapping })).toMatchObject({
         mapping,
       });
+    });
+  });
+
+  describe('gives the rows', () => {
+    it('that are readable, in file order, and names the others by their lines', () => {
+      expect(planGiro(MARKET, NO_DAY, FEE, CUT_SHORT)).toMatchObject({
+        rows: [
+          {
+            day: '2026-10-24',
+            cents: -8640,
+            merchant: 'Nordwind Markt',
+            purpose: 'Einkauf Filiale 12',
+            place: 0,
+            balanceText: '913,60',
+          },
+          {
+            day: '2026-09-28',
+            cents: 100_000,
+            merchant: 'Seeblick Verlag',
+            purpose: 'Honorar September',
+            place: 2,
+            balanceText: '1.000,00',
+          },
+        ],
+        rowCount: 4,
+        unreadableLines: [5, 7],
+        pendingCount: 0,
+      });
+    });
+
+    it('without a line "Kontostand", in no field', () => {
+      const closingLine = 'Kontostand;31.10.2026;;913,60;EUR';
+
+      expect(planGiro(MARKET, CUT_SHORT, closingLine)).toMatchObject({
+        rows: [{ place: 0 }],
+        rowCount: 2,
+        unreadableLines: [5],
+        pendingCount: 0,
+        period: { from: '2026-10-24', to: '2026-10-24' },
+      });
+    });
+
+    it("by the mapping of the request, not the profile's", () => {
+      storePostbankProfile();
+
+      expect(
+        plan(toWindows1252(POSTBANK_TEXT), { mapping: CHOSEN_MAPPING }),
+      ).toMatchObject({
+        rows: [
+          { merchant: 'Bäckerei Morgenrot', purpose: 'Kartenzahlung' },
+          { merchant: 'Seeblick Verlag', purpose: 'Gutschrift' },
+        ],
+      });
+    });
+  });
+
+  describe('leaves out and counts the Pending rows', () => {
+    // On the lines 2 to 5; the first is the newest, the third has no real day.
+    const TEXT = toText(
+      SPARKASSE_HEADER,
+      toSparkasseRow({ day: '26.10.26', info: PENDING_MARK }),
+      toSparkasseRow({ day: '24.10.26', merchant: 'Nordwind Markt' }),
+      toSparkasseRow({ day: '31.09.26', info: PENDING_MARK }),
+      toSparkasseRow({ day: '01.10.26', merchant: 'Seeblick Verlag' }),
+    );
+
+    it('of the Sparkasse, their days not in the period', () => {
+      expect(plan(toUtf8(TEXT))).toMatchObject({
+        rows: [
+          { place: 0, day: '2026-10-24', merchant: 'Nordwind Markt' },
+          { place: 1, day: '2026-10-01', merchant: 'Seeblick Verlag' },
+        ],
+        rowCount: 4,
+        unreadableLines: [],
+        pendingCount: 2,
+        period: { from: '2026-10-01', to: '2026-10-24' },
+      });
+    });
+
+    it('the same with a mapping that takes the merchant from "Info"', () => {
+      const mapping = {
+        date: 2,
+        amount: 14,
+        merchant: 16,
+        purpose: 3,
+        balance: null,
+      };
+
+      expect(plan(toUtf8(TEXT), { mapping })).toMatchObject({
+        rows: [
+          { place: 0, merchant: 'Umsatz gebucht' },
+          { place: 1, merchant: 'Umsatz gebucht' },
+        ],
+        rowCount: 4,
+        unreadableLines: [],
+        pendingCount: 2,
+      });
+    });
+
+    it('the same with a mapping without an amount', () => {
+      const mapping = {
+        date: 1,
+        amount: null,
+        merchant: 11,
+        purpose: 4,
+        balance: null,
+      };
+
+      expect(plan(toUtf8(TEXT), { mapping })).toMatchObject({
+        rows: [],
+        rowCount: 4,
+        unreadableLines: [3, 5],
+        pendingCount: 2,
+        period: null,
+      });
+    });
+
+    it('when every row is one', () => {
+      const text = toText(
+        SPARKASSE_HEADER,
+        toSparkasseRow({ day: '26.10.26', info: PENDING_MARK }),
+        toSparkasseRow({ day: '25.10.26', info: PENDING_MARK }),
+      );
+
+      expect(plan(toUtf8(text))).toMatchObject({
+        rows: [],
+        rowCount: 2,
+        unreadableLines: [],
+        pendingCount: 2,
+        period: null,
+      });
+    });
+
+    it('also one with a filled cell beyond the columns and no currency code', () => {
+      const pendingRow = toSparkasseRow({
+        day: '26.10.26',
+        currency: '-86,40',
+        info: PENDING_MARK,
+      });
+      const text = toText(
+        SPARKASSE_HEADER,
+        `${pendingRow};"EUR"`,
+        toSparkasseRow({ day: '24.10.26' }),
+      );
+
+      expect(plan(toUtf8(text))).toMatchObject({
+        rows: [{ place: 0, day: '2026-10-24' }],
+        rowCount: 2,
+        unreadableLines: [],
+        pendingCount: 1,
+      });
+    });
+  });
+
+  describe('gives the period', () => {
+    const toRow = (day: string) => `${day};Nordwind Markt;Einkauf;-86,40;`;
+
+    it.each([
+      {
+        case: 'with the newest row first',
+        days: ['24.10.2026', '02.10.2026', '28.09.2026'],
+      },
+      {
+        case: 'with the newest row last',
+        days: ['28.09.2026', '02.10.2026', '24.10.2026'],
+      },
+      {
+        case: 'unsorted',
+        days: ['02.10.2026', '24.10.2026', '28.09.2026', '05.10.2026'],
+      },
+    ])('of a file $case', ({ days }) => {
+      expect(planGiro(...days.map(toRow))).toMatchObject({
+        period: { from: '2026-09-28', to: '2026-10-24' },
+      });
+    });
+
+    it('of one row, from its day to its day', () => {
+      expect(planGiro(MARKET)).toMatchObject({
+        period: { from: '2026-10-24', to: '2026-10-24' },
+      });
+    });
+
+    it('without the days of Unreadable rows', () => {
+      const noAmount = '25.10.2026;Möwe Versand;Abo;offen;';
+      const shifted = '01.09.2026;Möwe Versand;Abo;-9,90;;x';
+
+      expect(planGiro(noAmount, MARKET, FEE, shifted)).toMatchObject({
+        period: { from: '2026-09-28', to: '2026-10-24' },
+      });
+    });
+
+    it('as null when no row is readable', () => {
+      expect(planGiro(NO_DAY, CUT_SHORT)).toMatchObject({
+        rows: [],
+        rowCount: 2,
+        period: null,
+      });
+    });
+  });
+
+  describe('with cells beyond the last column', () => {
+    it.each([
+      { case: 'one empty', beyond: ';' },
+      { case: 'several empty', beyond: ';;;' },
+      { case: 'a blank one', beyond: ';  ' },
+    ])('reads a row as without them: $case', ({ beyond }) => {
+      expect(planGiro(MARKET + beyond, FEE)).toMatchObject({
+        rows: [
+          { place: 0, cents: -8640, balanceText: '913,60' },
+          { place: 1, cents: 100_000 },
+        ],
+        rowCount: 2,
+        unreadableLines: [],
+      });
+    });
+
+    // The day and the amount of each such row can be read.
+    it.each([
+      { case: 'a filled one', beyond: ';913,60' },
+      { case: 'a filled one behind an empty one', beyond: ';;913,60' },
+    ])('takes a row for unreadable: $case', ({ beyond }) => {
+      const row = `24.10.2026;Nordwind Markt;Einkauf;-86,40;${beyond}`;
+
+      expect(planGiro(MARKET, row, FEE)).toMatchObject({
+        rows: [{ place: 0 }, { place: 2, merchant: 'Seeblick Verlag' }],
+        rowCount: 3,
+        unreadableLines: [5],
+      });
+    });
+  });
+
+  describe('reads the spending of −86,40 € in a Renault Bank file', () => {
+    it('never as an income of 4.471,00 €, though its purpose is "Rechnung; 4471"', () => {
+      const text = RENAULT_BANK_TEXT.replace('Rechnung 4471', 'Rechnung; 4471');
+
+      expect(plan(toUtf8(text))).toMatchObject({
+        rows: [{ place: 1, cents: 100_000 }],
+        rowCount: 2,
+        unreadableLines: [2],
+      });
+    });
+
+    it('as it is without that semicolon', () => {
+      expect(plan(toUtf8(RENAULT_BANK_TEXT))).toMatchObject({
+        rows: [
+          { place: 0, cents: -8640, purpose: 'Rechnung 4471' },
+          { place: 1, cents: 100_000 },
+        ],
+        rowCount: 2,
+        unreadableLines: [],
+      });
+    });
+  });
+
+  describe('names by its line in the file', () => {
+    it('the first and the last row', () => {
+      expect(planGiro(NO_DAY, MARKET, CUT_SHORT)).toMatchObject({
+        unreadableLines: [4, 6],
+      });
+    });
+
+    it('a row below a blank line and a line break in quotes', () => {
+      const twoLines = '24.10.2026;"Nordwind\r\nMarkt";Einkauf;-86,40;913,60';
+
+      expect(planGiro(twoLines, '', NO_DAY)).toMatchObject({
+        unreadableLines: [7],
+      });
+    });
+
+    it('a row between and one below Pending rows', () => {
+      const text = toText(
+        SPARKASSE_HEADER,
+        toSparkasseRow({ day: '24.10.26' }),
+        toSparkasseRow({ day: '24.10.26', info: PENDING_MARK }),
+        toSparkasseRow({ day: '31.09.26' }),
+        toSparkasseRow({ day: '23.10.26', info: PENDING_MARK }),
+        toSparkasseRow({ day: '31.09.26' }),
+      );
+
+      expect(plan(toUtf8(text))).toMatchObject({ unreadableLines: [4, 6] });
+    });
+
+    it('every row', () => {
+      expect(planGiro(NO_DAY, CUT_SHORT, NO_DAY)).toMatchObject({
+        rows: [],
+        rowCount: 3,
+        unreadableLines: [4, 5, 6],
+      });
+    });
+
+    it('no row when each is readable', () => {
+      expect(planGiro(MARKET, FEE)).toMatchObject({ unreadableLines: [] });
     });
   });
 

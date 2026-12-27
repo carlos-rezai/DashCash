@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The import plan: rows and period
 

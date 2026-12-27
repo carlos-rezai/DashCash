@@ -9,7 +9,9 @@ import {
 
 // The rows of an import (design log Q14, E2 and E7): each is readable or an
 // Unreadable row, none is left out, and each carries its place among the rows
-// given. Every row is invented and every expected result written out by hand.
+// given. One with a filled cell beyond the Header row's last column, or without
+// a currency code in its currency column, is unreadable too (C13 and C14). Every
+// row is invented and every expected result written out by hand.
 
 const MAPPING: ColumnMapping = {
   date: 0,
@@ -18,6 +20,9 @@ const MAPPING: ColumnMapping = {
   purpose: 3,
   balance: 4,
 };
+
+// The Header row the mapping belongs to, without a currency column.
+const COLUMNS = ['Buchungstag', 'Betrag', 'Empfänger', 'Zweck', 'Saldo'];
 
 const MARKET = [
   '02.10.26',
@@ -73,9 +78,9 @@ const UNREADABLE_ROWS = [
 
 describe('readImportRows', () => {
   it('reads every field of two rows, in file order', () => {
-    expect(readImportRows([MARKET, SALARY], MAPPING)).toStrictEqual({
+    expect(readImportRows([MARKET, SALARY], MAPPING, COLUMNS)).toStrictEqual({
       rows: [marketAt(0), salaryAt(1)],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 
@@ -86,7 +91,10 @@ describe('readImportRows', () => {
     ]);
 
     expect(
-      readImportRows(rows, MAPPING).rows.map(({ day, place }) => [place, day]),
+      readImportRows(rows, MAPPING, COLUMNS).rows.map(({ day, place }) => [
+        place,
+        day,
+      ]),
     ).toStrictEqual([
       [0, '2026-10-02'],
       [1, '2026-10-05'],
@@ -95,18 +103,20 @@ describe('readImportRows', () => {
   });
 
   it('keeps two equal rows, each with its own place', () => {
-    expect(readImportRows([MARKET, [...MARKET]], MAPPING)).toStrictEqual({
+    expect(
+      readImportRows([MARKET, [...MARKET]], MAPPING, COLUMNS),
+    ).toStrictEqual({
       rows: [marketAt(0), marketAt(1)],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 
   it('reads an amount of zero', () => {
     const row = ['02.10.26', '0,00', ...MARKET.slice(2)];
 
-    expect(readImportRows([row], MAPPING)).toStrictEqual({
+    expect(readImportRows([row], MAPPING, COLUMNS)).toStrictEqual({
       rows: [{ ...marketAt(0), cents: 0 }],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 
@@ -116,9 +126,9 @@ describe('readImportRows', () => {
       const purpose = ' EINKAUF  im Oktober  ';
       const row = ['02.10.26', '-86,40', merchant, purpose, MARKET_BALANCE];
 
-      expect(readImportRows([row], MAPPING)).toStrictEqual({
+      expect(readImportRows([row], MAPPING, COLUMNS)).toStrictEqual({
         rows: [{ ...marketAt(0), merchant, purpose }],
-        unreadableCount: 0,
+        unreadablePlaces: [],
       });
     });
 
@@ -127,9 +137,9 @@ describe('readImportRows', () => {
       (balanceText) => {
         const row = [...MARKET.slice(0, 4), balanceText];
 
-        expect(readImportRows([row], MAPPING)).toStrictEqual({
+        expect(readImportRows([row], MAPPING, COLUMNS)).toStrictEqual({
           rows: [{ ...marketAt(0), balanceText }],
-          unreadableCount: 0,
+          unreadablePlaces: [],
         });
       },
     );
@@ -142,21 +152,24 @@ describe('readImportRows', () => {
         where: 'as the first row',
         rows: [row, MARKET, SALARY],
         expected: [marketAt(1), salaryAt(2)],
+        place: 0,
       },
       {
         where: 'between two readable rows',
         rows: [MARKET, row, SALARY],
         expected: [marketAt(0), salaryAt(2)],
+        place: 1,
       },
       {
         where: 'as the last row',
         rows: [MARKET, SALARY, row],
         expected: [marketAt(0), salaryAt(1)],
+        place: 2,
       },
-    ])('$where', ({ rows, expected }) => {
-      expect(readImportRows(rows, MAPPING)).toStrictEqual({
+    ])('$where', ({ rows, expected, place }) => {
+      expect(readImportRows(rows, MAPPING, COLUMNS)).toStrictEqual({
         rows: expected,
-        unreadableCount: 1,
+        unreadablePlaces: [place],
       });
     });
   });
@@ -164,25 +177,27 @@ describe('readImportRows', () => {
   it('counts every row when none is readable', () => {
     const rows = [ONLY_DAY, NEITHER, ONLY_AMOUNT, NEITHER];
 
-    expect(readImportRows(rows, MAPPING)).toStrictEqual({
+    expect(readImportRows(rows, MAPPING, COLUMNS)).toStrictEqual({
       rows: [],
-      unreadableCount: 4,
+      unreadablePlaces: [0, 1, 2, 3],
     });
   });
 
   it('accepts an empty merchant', () => {
     const row = ['02.10.26', '-86,40', '', 'Einkauf 4471', MARKET_BALANCE];
 
-    expect(readImportRows([row], MAPPING)).toStrictEqual({
+    expect(readImportRows([row], MAPPING, COLUMNS)).toStrictEqual({
       rows: [{ ...marketAt(0), merchant: '' }],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 
   it('reads the cells a short row does not have as empty', () => {
-    expect(readImportRows([MARKET.slice(0, 2)], MAPPING)).toStrictEqual({
+    expect(
+      readImportRows([MARKET.slice(0, 2)], MAPPING, COLUMNS),
+    ).toStrictEqual({
       rows: [{ ...marketAt(0), merchant: '', purpose: '', balanceText: '' }],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 
@@ -194,13 +209,11 @@ describe('readImportRows', () => {
       ['01.10.26', '-12,00', '04.10.26', 'Seeblick Verlag'],
     ];
     const readPlaces = (date: number) =>
-      readImportRows(rows, {
-        date,
-        amount: 1,
-        merchant: 3,
-        purpose: null,
-        balance: null,
-      }).rows.map(({ place, merchant }) => [place, merchant]);
+      readImportRows(
+        rows,
+        { date, amount: 1, merchant: 3, purpose: null, balance: null },
+        COLUMNS,
+      ).rows.map(({ place, merchant }) => [place, merchant]);
 
     expect(readPlaces(0)).toStrictEqual([
       [0, 'Nordwind Markt'],
@@ -233,10 +246,14 @@ describe('readImportRows', () => {
       };
 
       expect(
-        readImportRows([MARKET, SALARY].map(moveRound), mapping),
+        readImportRows(
+          [MARKET, SALARY].map(moveRound),
+          mapping,
+          moveRound(COLUMNS),
+        ),
       ).toStrictEqual({
         rows: [marketAt(0), salaryAt(1)],
-        unreadableCount: 0,
+        unreadablePlaces: [],
       });
     });
   });
@@ -248,12 +265,12 @@ describe('readImportRows', () => {
     ])('the $field', ({ field, empty }) => {
       const mapping = { ...MAPPING, [field]: null };
 
-      expect(readImportRows([MARKET, SALARY], mapping)).toStrictEqual({
+      expect(readImportRows([MARKET, SALARY], mapping, COLUMNS)).toStrictEqual({
         rows: [
           { ...marketAt(0), ...empty },
           { ...salaryAt(1), ...empty },
         ],
-        unreadableCount: 0,
+        unreadablePlaces: [],
       });
     });
   });
@@ -263,17 +280,134 @@ describe('readImportRows', () => {
     (field) => {
       const mapping = { ...MAPPING, [field]: null };
 
-      expect(readImportRows([MARKET, NEITHER, SALARY], mapping)).toStrictEqual({
+      expect(
+        readImportRows([MARKET, NEITHER, SALARY], mapping, COLUMNS),
+      ).toStrictEqual({
         rows: [],
-        unreadableCount: 3,
+        unreadablePlaces: [0, 1, 2],
       });
     },
   );
 
-  it('gives no row and a count of 0 for no rows', () => {
-    expect(readImportRows([], MAPPING)).toStrictEqual({
+  describe('with cells beyond the last column', () => {
+    it.each([
+      { case: 'one empty', beyond: [''] },
+      { case: 'several empty', beyond: ['', '', ''] },
+      { case: 'a blank one', beyond: ['  '] },
+      { case: 'a blank one behind an empty one', beyond: ['', ' '] },
+    ])('reads a row as without them: $case', ({ beyond }) => {
+      const rows = [[...MARKET, ...beyond], SALARY];
+
+      expect(readImportRows(rows, MAPPING, COLUMNS)).toStrictEqual({
+        rows: [marketAt(0), salaryAt(1)],
+        unreadablePlaces: [],
+      });
+    });
+
+    // The day and the amount of each such row can be read.
+    it.each([
+      { case: 'a filled one', beyond: ['EUR'] },
+      { case: 'a filled one behind an empty one', beyond: ['', 'EUR'] },
+      { case: 'a filled one before an empty one', beyond: ['EUR', ''] },
+    ])('takes a row for unreadable: $case', ({ beyond }) => {
+      const rows = [MARKET, [...MARKET, ...beyond], SALARY];
+
+      expect(readImportRows(rows, MAPPING, COLUMNS)).toStrictEqual({
+        rows: [marketAt(0), salaryAt(2)],
+        unreadablePlaces: [1],
+      });
+    });
+  });
+
+  describe('with a currency column', () => {
+    it.each(['Währung', 'Waehrung', 'WÄHRUNG', 'waehrung', '  Währung '])(
+      'finds it by the name "%s"',
+      (name) => {
+        const rows = [
+          [...MARKET, 'EUR'],
+          [...MARKET, '-86,40'],
+          [...SALARY, 'EUR'],
+        ];
+
+        expect(readImportRows(rows, MAPPING, [...COLUMNS, name])).toStrictEqual(
+          {
+            rows: [marketAt(0), salaryAt(2)],
+            unreadablePlaces: [1],
+          },
+        );
+      },
+    );
+
+    it('finds it wherever it stands', () => {
+      const mapping = {
+        date: 1,
+        amount: 2,
+        merchant: 3,
+        purpose: 4,
+        balance: 5,
+      };
+      const rows = [
+        ['EUR', ...MARKET],
+        ['', ...MARKET],
+        ['EUR', ...SALARY],
+      ];
+
+      expect(
+        readImportRows(rows, mapping, ['Waehrung', ...COLUMNS]),
+      ).toStrictEqual({
+        rows: [marketAt(0), salaryAt(2)],
+        unreadablePlaces: [1],
+      });
+    });
+
+    it.each(['EUR', 'CHF', 'eur', ' EUR '])(
+      'reads a row with the code "%s"',
+      (code) => {
+        expect(
+          readImportRows([[...MARKET, code]], MAPPING, [...COLUMNS, 'Währung']),
+        ).toStrictEqual({ rows: [marketAt(0)], unreadablePlaces: [] });
+      },
+    );
+
+    it.each([
+      { case: 'an amount', cells: ['-86,40'] },
+      { case: 'an amount of three characters', cells: ['1,5'] },
+      { case: 'an empty cell', cells: [''] },
+      { case: 'no cell', cells: [] },
+      { case: '"€"', cells: ['€'] },
+      { case: 'two letters', cells: ['EU'] },
+      { case: 'four letters', cells: ['EURO'] },
+    ])('takes a row for unreadable with $case there', ({ cells }) => {
+      const rows = [
+        [...MARKET, ...cells],
+        [...SALARY, 'EUR'],
+      ];
+
+      expect(
+        readImportRows(rows, MAPPING, [...COLUMNS, 'Währung']),
+      ).toStrictEqual({ rows: [salaryAt(1)], unreadablePlaces: [0] });
+    });
+  });
+
+  it.each(['Info', 'Währungskurs', 'Fremdwährung'])(
+    'checks no currency when the only other column is "%s"',
+    (name) => {
+      expect(
+        readImportRows([[...MARKET, '-86,40'], SALARY], MAPPING, [
+          ...COLUMNS,
+          name,
+        ]),
+      ).toStrictEqual({
+        rows: [marketAt(0), salaryAt(1)],
+        unreadablePlaces: [],
+      });
+    },
+  );
+
+  it('gives no row and no unreadable place for no rows', () => {
+    expect(readImportRows([], MAPPING, COLUMNS)).toStrictEqual({
       rows: [],
-      unreadableCount: 0,
+      unreadablePlaces: [],
     });
   });
 });

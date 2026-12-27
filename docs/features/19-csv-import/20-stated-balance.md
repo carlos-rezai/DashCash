@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The stated balance
 
@@ -57,14 +57,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: a file with the newest row first; one with it last; several rows of one
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: a file with the newest row first; one with it last; several rows of one
       day, the first; one row; a negative balance.
-- [ ] `null` for: an empty cell and an unreadable one in the newest row, with a
+- [x] `null` for: an empty cell and an unreadable one in the newest row, with a
       readable one in another row; no rows.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -77,4 +77,9 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+Nothing was left out, and the ticket and its tests settle every result.
+
+- `findStatedBalance` asks only the last row whether there are rows, and reads the
+  first as `rows[0] ?? last`. The fallback is there for the type alone and cannot
+  be reached, so no test decides it; a second `undefined` check would have left a
+  mutant no test could kill.

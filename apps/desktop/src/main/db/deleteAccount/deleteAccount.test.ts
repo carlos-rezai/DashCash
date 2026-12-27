@@ -9,13 +9,20 @@ import {
   storeAccount,
   storeCorrection,
 } from '../test-support/accountRows/accountRows.ts';
+import {
+  readStoredImports,
+  readStoredTransactions,
+  storeImport,
+  storeTransaction,
+} from '../test-support/importRows/importRows.ts';
 import { deleteAccount } from './deleteAccount.ts';
 
 // Deleting an account (11 design log Q27, Q28, A4) in an in-memory Database
 // with the committed Migrations: a request that fails isAccountDelete throws
 // and writes nothing; otherwise the account the id names is deleted, its
-// Balance corrections with it, and a credit card settled from it keeps no
-// Settlement account. An unknown id changes nothing and succeeds.
+// Balance corrections, Imports and Transactions (19 design log Q22) with it,
+// and a credit card settled from it keeps no Settlement account. An unknown id
+// changes nothing and succeeds.
 
 let db: DatabaseSync;
 
@@ -40,9 +47,47 @@ function storeThreeAccounts(): void {
   storeCorrection(db, 'acc-invented-a', '2026-10-20', toCents(4_000));
 }
 
+// An Import with one Transaction on the giro and one on another account, and a
+// Transaction without an Import on the giro.
+function storeImportsOfTwoAccounts(): void {
+  storeImport(db, 'import-invented-a', 'acc-invented-a');
+  storeImport(db, 'import-invented-b', 'acc-invented-b', 'invented-other.csv');
+  storeTransaction(
+    db,
+    'transaction-invented-a',
+    'acc-invented-a',
+    'import-invented-a',
+    '2026-10-24',
+    toCents(-4_210),
+    'Invented Grocery 12 GmbH',
+    'Invented purchase',
+  );
+  storeTransaction(
+    db,
+    'transaction-invented-b',
+    'acc-invented-b',
+    'import-invented-b',
+    '2026-10-20',
+    toCents(-999),
+    'Invented Bookshop',
+    'Invented order',
+  );
+  storeTransaction(
+    db,
+    'transaction-invented-c',
+    'acc-invented-a',
+    null,
+    '2026-10-01',
+    toCents(250_000),
+    'Invented Employer AG',
+    'Invented wages October',
+  );
+}
+
 describe('deleteAccount', () => {
-  it('deletes the account the id names and its Balance corrections, and nothing else', () => {
+  it('deletes the account the id names, its Balance corrections, its Imports and its Transactions, and nothing else', () => {
     storeThreeAccounts();
+    expect(storeImportsOfTwoAccounts).not.toThrow();
     const before = readAccountRows(db);
 
     deleteAccount(db, { id: 'acc-invented-a' });
@@ -54,6 +99,25 @@ describe('deleteAccount', () => {
         { account_id: 'acc-invented-c', day: '2026-10-12', cents: 700 },
       ],
     });
+    expect(readStoredImports(db)).toStrictEqual([
+      {
+        id: 'import-invented-b',
+        account_id: 'acc-invented-b',
+        file_name: 'invented-other.csv',
+        imported_day: '2026-10-26',
+      },
+    ]);
+    expect(readStoredTransactions(db)).toStrictEqual([
+      {
+        id: 'transaction-invented-b',
+        account_id: 'acc-invented-b',
+        import_id: 'import-invented-b',
+        day: '2026-10-20',
+        cents: -999,
+        merchant: 'Invented Bookshop',
+        purpose: 'Invented order',
+      },
+    ]);
     expect(listAccounts(db).map((account) => account.id)).toStrictEqual([
       'acc-invented-b',
       'acc-invented-c',

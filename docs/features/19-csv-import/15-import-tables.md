@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import tables
 
@@ -54,20 +54,20 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and the row helper and fails on them; the
+- [x] A RED commit adds the unit tests and the row helper and fails on them; the
       RED checks pass.
-- [ ] Tests: the list of versions and names with version 5; a new **Database** at
+- [x] Tests: the list of versions and names with version 5; a new **Database** at
       version 5 with the three tables, their columns, foreign keys and the index,
       all empty.
-- [ ] Tests: a version-4 **Database** keeps its accounts, corrections, categories,
+- [x] Tests: a version-4 **Database** keeps its accounts, corrections, categories,
       rules and settings; the older versions reach 5.
-- [ ] Tests: two profiles with one **Header row** fail, and so does an import or a
+- [x] Tests: two profiles with one **Header row** fail, and so does an import or a
       **Transaction** on an unknown account; a deleted import leaves its
       **Transactions** without an import.
-- [ ] `deleteAccount` removes the account's imports and **Transactions** and leaves
+- [x] `deleteAccount` removes the account's imports and **Transactions** and leaves
       another account's.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -80,3 +80,6 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing is left out. **Migration** 5 keeps the two column comments of Q22's
+  SQL, since the ticket asks for exactly that SQL.

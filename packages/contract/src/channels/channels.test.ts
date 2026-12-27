@@ -4,11 +4,15 @@ import * as contractByName from '@dashcash/contract';
 import type { AccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
 import type { CategoryColour } from '@dashcash/domain/categories/categoryColours/categoryColours';
 import type { CategoryKind } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
+import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
+import type { Transaction } from '@dashcash/domain/import/readImportRows/readImportRows';
+import type { MonthTotals } from '@dashcash/domain/import/sumMonths/sumMonths';
 import type { Cents } from '@dashcash/domain/money/cents/cents';
 import type { RuleField } from '@dashcash/domain/rules/ruleFields/ruleFields';
 import type { RuleMatch } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 import {
   CHANNELS,
+  MAX_IMPORT_BYTES,
   PAGE_IDS,
   isAccountDelete,
   isAccountDraft,
@@ -17,6 +21,7 @@ import {
   isCategoryMerge,
   isCategoryUpdate,
   isChannel,
+  isImportRequest,
   isIsoDay,
   isPageId,
   isRoute,
@@ -33,6 +38,10 @@ import {
   type CategoryMerge,
   type CategoryUpdate,
   type ChannelMap,
+  type DuplicateRow,
+  type ImportFile,
+  type ImportPreview,
+  type ImportRequest,
   type PageId,
   type Route,
   type Rule,
@@ -249,6 +258,76 @@ const RULE_DELETE_IS_EXPORTED: Exactly<contractByName.RuleDelete, RuleDelete> =
 const RULES_DELETE_IS_TYPED: Exactly<
   ChannelMap['rules:delete'],
   { request: RuleDelete; response: undefined }
+> = true;
+
+// Typecheck fails when ColumnMapping, MonthTotals or Transaction, by the package
+// name, are not the domain's.
+const COLUMN_MAPPING_IS_THE_DOMAINS: Exactly<
+  contractByName.ColumnMapping,
+  ColumnMapping
+> = true;
+const MONTH_TOTALS_ARE_THE_DOMAINS: Exactly<
+  contractByName.MonthTotals,
+  MonthTotals
+> = true;
+const TRANSACTION_IS_THE_DOMAINS: Exactly<
+  contractByName.Transaction,
+  Transaction
+> = true;
+
+// Typecheck fails when ImportFile, ImportRequest, DuplicateRow or ImportPreview,
+// by the package name too, differ from the Contract of 19 (design log Q7, with
+// E5, E7, C6 and C18).
+const IMPORT_FILE_IS_TYPED: Exactly<
+  ImportFile,
+  { name: string; content: Uint8Array }
+> = true;
+const IMPORT_FILE_IS_EXPORTED: Exactly<contractByName.ImportFile, ImportFile> =
+  true;
+const IMPORT_REQUEST_IS_TYPED: Exactly<
+  ImportRequest,
+  {
+    accountId: string;
+    file: ImportFile;
+    mapping: ColumnMapping | null;
+    keptDuplicates: number[];
+    today: string;
+  }
+> = true;
+const IMPORT_REQUEST_IS_EXPORTED: Exactly<
+  contractByName.ImportRequest,
+  ImportRequest
+> = true;
+const DUPLICATE_ROW_IS_TYPED: Exactly<
+  DuplicateRow,
+  Transaction & { place: number }
+> = true;
+const DUPLICATE_ROW_IS_EXPORTED: Exactly<
+  contractByName.DuplicateRow,
+  DuplicateRow
+> = true;
+const IMPORT_PREVIEW_IS_TYPED: Exactly<
+  ImportPreview,
+  {
+    columns: string[];
+    firstRow: string[];
+    profileName: string | null;
+    mapping: ColumnMapping;
+    rowCount: number;
+    unreadableLines: number[];
+    pendingCount: number;
+    period: { from: string; to: string } | null;
+    newCount: number;
+    duplicates: DuplicateRow[];
+    skippedCount: number;
+    totalSpending: Cents;
+    balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
+    months: { current: MonthTotals; previous: MonthTotals };
+  }
+> = true;
+const IMPORT_PREVIEW_IS_EXPORTED: Exactly<
+  contractByName.ImportPreview,
+  ImportPreview
 > = true;
 
 describe('PAGE_IDS', () => {
@@ -1473,6 +1552,152 @@ describe('isRuleDelete', () => {
   });
 });
 
+// An import:preview request (19 design log Q7, E7, C16): the id of an account as
+// a string, a named file of at most 5 MB as bytes, a Column mapping or null, the
+// places of the Kept duplicates and Today as a calendar day.
+const VALID_IMPORT_FILE = {
+  name: 'invented.csv',
+  content: new Uint8Array([68, 97, 121]),
+};
+const VALID_IMPORT_REQUEST = {
+  accountId: 'a101',
+  file: VALID_IMPORT_FILE,
+  mapping: { date: 0, amount: 4, merchant: 2, purpose: 3, balance: null },
+  keptDuplicates: [],
+  today: '2026-10-26',
+};
+
+// The size limit in bytes, as a number of its own: MAX_IMPORT_BYTES has to equal
+// it.
+const FIVE_MB = 5_242_880;
+
+const omitKey = (value: object, key: string) =>
+  Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+
+describe('MAX_IMPORT_BYTES', () => {
+  it('is 5 MB, with 1.024 bytes in a KB', () => {
+    expect(MAX_IMPORT_BYTES).toBe(FIVE_MB);
+  });
+});
+
+describe('isImportRequest', () => {
+  it('accepts a valid request with a mapping', () => {
+    expect(isImportRequest(VALID_IMPORT_REQUEST)).toBe(true);
+  });
+
+  it.each([
+    { case: 'null as the mapping', change: { mapping: null } },
+    { case: 'an account id of any text', change: { accountId: '' } },
+    {
+      case: 'two Kept duplicates, 0 among them',
+      change: { keptDuplicates: [0, 3] },
+    },
+    {
+      case: 'Kept duplicates in any order',
+      change: { keptDuplicates: [7, 3] },
+    },
+  ])('accepts $case', ({ change }) => {
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, ...change })).toBe(true);
+  });
+
+  it.each([
+    { case: 'no bytes', change: { content: new Uint8Array(0) } },
+    { case: 'exactly 5 MB', change: { content: new Uint8Array(FIVE_MB) } },
+    { case: 'outer spaces in its name', change: { name: ' invented.csv ' } },
+  ])('accepts a file with $case', ({ change }) => {
+    const file = { ...VALID_IMPORT_FILE, ...change };
+
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(true);
+  });
+
+  it.each([
+    { case: 'an account id that is no string', change: { accountId: 101 } },
+    { case: 'a null account id', change: { accountId: null } },
+    { case: 'a null file', change: { file: null } },
+    { case: 'a text as the file', change: { file: 'invented.csv' } },
+    {
+      case: 'the bytes alone as the file',
+      change: { file: VALID_IMPORT_FILE.content },
+    },
+    {
+      case: 'a mapping without one of its fields',
+      change: { mapping: omitKey(VALID_IMPORT_REQUEST.mapping, 'balance') },
+    },
+    {
+      case: 'a mapping with a negative place',
+      change: { mapping: { ...VALID_IMPORT_REQUEST.mapping, date: -1 } },
+    },
+    { case: 'an undefined mapping', change: { mapping: undefined } },
+    { case: 'a day that does not exist', change: { today: '2026-02-30' } },
+    { case: 'a Date as the day', change: { today: new Date(2026, 9, 26) } },
+  ])('refuses $case', ({ change }) => {
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, ...change })).toBe(false);
+  });
+
+  it.each([
+    { case: 'an empty name', change: { name: '' } },
+    { case: 'a name that is no string', change: { name: 42 } },
+    { case: 'a null name', change: { name: null } },
+    {
+      case: 'an array of numbers as bytes',
+      change: { content: [68, 97, 121] },
+    },
+    { case: 'a text as bytes', change: { content: 'Day' } },
+    {
+      case: 'an ArrayBuffer as bytes',
+      change: { content: new ArrayBuffer(3) },
+    },
+    {
+      case: 'one byte more than 5 MB',
+      change: { content: new Uint8Array(FIVE_MB + 1) },
+    },
+  ])('refuses a file with $case', ({ change }) => {
+    const file = { ...VALID_IMPORT_FILE, ...change };
+
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
+  });
+
+  it.each(['name', 'content'])('refuses a file without its %s', (key) => {
+    const file = omitKey(VALID_IMPORT_FILE, key);
+
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
+  });
+
+  it.each([
+    { case: 'null', keptDuplicates: null },
+    { case: 'a single place', keptDuplicates: 3 },
+    { case: 'a Set of places', keptDuplicates: new Set([0, 3]) },
+    { case: 'a negative place', keptDuplicates: [0, -1] },
+    { case: 'a fraction', keptDuplicates: [0, 1.5] },
+    { case: 'an infinite place', keptDuplicates: [0, Infinity] },
+    { case: 'a text as a place', keptDuplicates: [0, '3'] },
+    { case: 'the same place twice', keptDuplicates: [3, 5, 3] },
+  ])('refuses $case as the Kept duplicates', ({ keptDuplicates }) => {
+    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, keptDuplicates })).toBe(
+      false,
+    );
+  });
+
+  it.each(Object.keys(VALID_IMPORT_REQUEST))(
+    'refuses a request without %s',
+    (key) => {
+      expect(isImportRequest(omitKey(VALID_IMPORT_REQUEST, key))).toBe(false);
+    },
+  );
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'invented.csv' },
+    { case: 'an array holding a request', value: [VALID_IMPORT_REQUEST] },
+    {
+      case: 'an array carrying the request fields',
+      value: Object.assign([], VALID_IMPORT_REQUEST),
+    },
+  ])('refuses $case, which is no request', ({ value }) => {
+    expect(isImportRequest(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -1579,6 +1804,24 @@ describe('the @dashcash/contract package', () => {
     expect(RULE_DELETE_IS_EXPORTED).toBe(true);
     expect(typeof contractByName.isRuleDelete).toBe('function');
     expect(contractByName.isRuleDelete).toBe(isRuleDelete);
+  });
+
+  it('exports the types of an Import preview, the guard isImportRequest and its size limit', () => {
+    expect(COLUMN_MAPPING_IS_THE_DOMAINS).toBe(true);
+    expect(MONTH_TOTALS_ARE_THE_DOMAINS).toBe(true);
+    expect(TRANSACTION_IS_THE_DOMAINS).toBe(true);
+    expect(IMPORT_FILE_IS_TYPED).toBe(true);
+    expect(IMPORT_FILE_IS_EXPORTED).toBe(true);
+    expect(IMPORT_REQUEST_IS_TYPED).toBe(true);
+    expect(IMPORT_REQUEST_IS_EXPORTED).toBe(true);
+    expect(DUPLICATE_ROW_IS_TYPED).toBe(true);
+    expect(DUPLICATE_ROW_IS_EXPORTED).toBe(true);
+    expect(IMPORT_PREVIEW_IS_TYPED).toBe(true);
+    expect(IMPORT_PREVIEW_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isImportRequest).toBe('function');
+    expect(contractByName.isImportRequest).toBe(isImportRequest);
+    expect(typeof contractByName.MAX_IMPORT_BYTES).toBe('number');
+    expect(contractByName.MAX_IMPORT_BYTES).toBe(MAX_IMPORT_BYTES);
   });
 
   it('is private and an ES module package', () => {

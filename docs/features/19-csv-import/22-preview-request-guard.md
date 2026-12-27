@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The preview's types and guard
 

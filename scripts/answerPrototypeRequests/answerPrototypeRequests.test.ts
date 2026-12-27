@@ -63,7 +63,7 @@ describe('answerPrototypeRequests', { timeout: 30_000 }, () => {
     refused = await answerPrototypeRequests(context);
     page = await context.newPage();
     await page.goto(`${server.origin}/page.html`);
-  });
+  }, 30_000);
 
   afterEach(async () => {
     await page.context().close();

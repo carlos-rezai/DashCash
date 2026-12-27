@@ -2,19 +2,49 @@ import type { Cents } from '../../money/cents/cents.ts';
 import { parseBankAmount } from '../parseBankAmount/parseBankAmount.ts';
 import type { ImportRow } from '../readImportRows/readImportRows.ts';
 
-/** The balance the file states in its newest row, for that row's day. */
+type Booking = { day: string; cents: Cents; balance: Cents };
+
+// Whether each balance is the one before it plus the booking's amount.
+function isChain(bookings: readonly Booking[]): boolean {
+  return bookings.every((booking, at) => {
+    const before = bookings[at - 1];
+    return (
+      before === undefined || booking.balance === before.balance + booking.cents
+    );
+  });
+}
+
+/**
+ * The balance the file states in its newest row, for that row's day. The newest
+ * row has the latest day, wherever it stands. Several rows of that day are
+ * ordered by their balances, read downwards or upwards. Null when neither
+ * direction or both fit, or a balance of that day cannot be read.
+ */
 export function findStatedBalance(
   rows: readonly ImportRow[],
 ): { day: string; cents: Cents } | null {
-  const last = rows.at(-1);
-  if (last === undefined) return null;
-  // Rows with a last one have a first one: the fallback is for the type only.
-  const first = rows[0] ?? last;
+  // As ISO texts the days sort by time.
+  const latest = rows
+    .map(({ day }) => day)
+    .sort()
+    .at(-1);
 
-  // A file is newest first or oldest first, which only its two ends can tell.
-  // No other row is asked for a balance, also when this one has none.
-  const newest = first.day >= last.day ? first : last;
-  const cents = parseBankAmount(newest.balanceText);
+  // In file order. No row of an earlier day is asked for a balance.
+  const downwards: Booking[] = [];
+  for (const { day, cents, balanceText } of rows) {
+    if (day !== latest) continue;
+    const balance = parseBankAmount(balanceText);
+    if (balance === null) return null;
+    downwards.push({ day, cents, balance });
+  }
+  const upwards = downwards.toReversed();
 
-  return cents === null ? null : { day: newest.day, cents };
+  const fitsDownwards = isChain(downwards);
+  // One booking reads both ways, and has no order to tell.
+  if (downwards.length > 1 && fitsDownwards === isChain(upwards)) return null;
+
+  const newest = (fitsDownwards ? downwards : upwards).at(-1);
+  return newest === undefined
+    ? null
+    : { day: newest.day, cents: newest.balance };
 }

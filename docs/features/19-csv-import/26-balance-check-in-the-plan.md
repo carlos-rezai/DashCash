@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The import plan: balance check
 
@@ -65,28 +65,28 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: a file that agrees and one that differs, each with both numbers and
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: a file that agrees and one that differs, each with both numbers and
       the day; the **New rows** counted; an overlapping file with its **Duplicates**
       not counted twice, and the same with one of them kept, counted again.
-- [ ] Test: an invented Renault Bank file, by its **Header row** alone and no mapping
+- [x] Test: an invented Renault Bank file, by its **Header row** alone and no mapping
       in the request, is checked against the "Saldo nach Buchung" of its newest row.
-- [ ] Tests, C17, in `findStatedBalance.test.ts`: the latest day first, last and in the
+- [x] Tests, C17, in `findStatedBalance.test.ts`: the latest day first, last and in the
       middle of the file; a file of one day, and several rows of the latest day, each
       in both directions; `null` when no direction fits, when both do and when a
       balance of that day cannot be read. Of ticket 20's tests only those that pin its
       first-or-last rule change.
-- [ ] Test, C17, through the plan: a Renault Bank file of one day, oldest booking first,
+- [x] Test, C17, through the plan: a Renault Bank file of one day, oldest booking first,
       with 1.000,00 € after the first and −50,00 € as the second, states 950,00 €.
-- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+- [x] The **Mutation score** of the domain files this ticket changes, from a run with
       `--mutate` on them alone (correction C19), is at or above the **Break threshold**.
-- [ ] Tests: a correction up to the day counted and a later one not; a mortgage whose
+- [x] Tests: a correction up to the day counted and a later one not; a mortgage whose
       bank states a negative balance; no balance column, as in a Postbank and a
       Sparkasse file, `null`, a "Kontostand" line below the table included.
-- [ ] Test, left open by ticket 25: the plan's `rows` still hold the **Duplicates**.
-- [ ] Tests: a malformed stored correction and a malformed **Anchor day** each throw.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Test, left open by ticket 25: the plan's `rows` still hold the **Duplicates**.
+- [x] Tests: a malformed stored correction and a malformed **Anchor day** each throw.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -101,3 +101,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- "A stored correction or **Anchor day** that is malformed throws" has no condition,
+  so the account and its corrections are read before the file: they throw also when
+  the file states no balance, or is no CSV. No test decides that.
+- The whole account is checked (type, **Anchor**, **Anchor day**), as the sum needs
+  all three; the tests decide each.
+- Only the account's own corrections are read, so a malformed one of another account
+  does not throw here. No test decides the latter.
+- The rows of the latest day are chained in file order with the rows of earlier days
+  between them left out; the tests decide it. One row of that day needs no chain;
+  the tests decide it.
+- Limit of C17's chain, which assumes that the amount raises the stated balance: a
+  mortgage whose bank states the Restschuld without a sign while a payment has a plus.
+  Several payments of the latest day then fit no direction, so there is no **Balance
+  check**, unless all their amounts are equal: then the other direction fits and the
+  oldest of them is taken for the newest. No test decides it.

@@ -1,5 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { type ImportRequest, isIsoDay } from '@dashcash/contract';
+import { isAccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import type {
+  AnchoredAccount,
+  DatedCents,
+} from '@dashcash/domain/accounts/balanceToday/balanceToday';
+import { computeBalanceOn } from '@dashcash/domain/accounts/computeBalanceOn/computeBalanceOn';
 import { chooseNewRows } from '@dashcash/domain/import/chooseNewRows/chooseNewRows';
 import {
   canHoldAmount,
@@ -9,6 +15,7 @@ import {
 } from '@dashcash/domain/import/columnMapping/columnMapping';
 import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
 import { findDuplicates } from '@dashcash/domain/import/findDuplicates/findDuplicates';
+import { findStatedBalance } from '@dashcash/domain/import/findStatedBalance/findStatedBalance';
 import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
 import {
   type ImportRow,
@@ -17,7 +24,11 @@ import {
 } from '@dashcash/domain/import/readImportRows/readImportRows';
 import { splitPendingRows } from '@dashcash/domain/import/splitPendingRows/splitPendingRows';
 import { sumSpending } from '@dashcash/domain/import/sumSpending/sumSpending';
-import { type Cents, isCents } from '@dashcash/domain/money/cents/cents';
+import {
+  type Cents,
+  isCents,
+  toCents,
+} from '@dashcash/domain/money/cents/cents';
 
 export type ImportPlan = {
   columns: string[]; // the Header row
@@ -33,6 +44,8 @@ export type ImportPlan = {
   newRows: ImportRow[]; // with the Kept duplicates, in file order
   skippedCount: number; // the Duplicates not kept
   totalSpending: Cents; // of the New rows
+  // At the end of the Stated balance's day; null when the file states none.
+  balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
 };
 
 const isTextList = (value: unknown): value is string[] =>
@@ -57,6 +70,36 @@ function readBankProfiles(db: DatabaseSync) {
       throw new TypeError('A stored bank profile is malformed');
     }
     return { columns, profile: { id, name, mapping } };
+  });
+}
+
+// What the account of this id was created with. A missing account throws, and so
+// does a stored value that fails its guard.
+function readAccount(db: DatabaseSync, accountId: string): AnchoredAccount {
+  const row = db
+    .prepare('SELECT type, anchor_cents, anchor_day FROM accounts WHERE id = ?')
+    .get(accountId);
+  if (row === undefined) {
+    throw new Error('Refused an Import: no such account');
+  }
+  const { type, anchor_cents: anchor, anchor_day: anchorDay } = row;
+  if (!isAccountType(type) || !isCents(anchor) || !isIsoDay(anchorDay)) {
+    throw new TypeError('A stored account is malformed');
+  }
+  return { type, anchor, anchorDay };
+}
+
+// The account's stored Balance corrections. A stored value that fails its guard
+// throws.
+function readCorrections(db: DatabaseSync, accountId: string): DatedCents[] {
+  const rows = db
+    .prepare('SELECT day, cents FROM balance_corrections WHERE account_id = ?')
+    .all(accountId);
+  return rows.map(({ day, cents }) => {
+    if (!isIsoDay(day) || !isCents(cents)) {
+      throw new TypeError('A stored Balance correction is malformed');
+    }
+    return { day, cents };
   });
 }
 
@@ -88,12 +131,9 @@ export function planImport(
   db: DatabaseSync,
   request: ImportRequest,
 ): ImportPlan | null {
-  const account = db
-    .prepare('SELECT 1 FROM accounts WHERE id = ?')
-    .get(request.accountId);
-  if (account === undefined) {
-    throw new Error('Refused an Import: no such account');
-  }
+  // Read before the file, so that a malformed value throws for every file.
+  const account = readAccount(db, request.accountId);
+  const corrections = readCorrections(db, request.accountId);
 
   const table = parseCsv(decodeCsv(request.file.content));
   if (table === null) return null;
@@ -125,10 +165,8 @@ export function planImport(
     table.columns,
   );
   const unreadable = new Set(unreadablePlaces);
-  const duplicates = findDuplicates(
-    rows,
-    readTransactions(db, request.accountId),
-  );
+  const transactions = readTransactions(db, request.accountId);
+  const duplicates = findDuplicates(rows, transactions);
   const newRows = chooseNewRows(rows, duplicates, request.keptDuplicates);
   if (newRows === null) {
     throw new Error('Refused an Import: a kept row is no duplicate');
@@ -137,6 +175,21 @@ export function planImport(
   const days = rows.map(({ day }) => day).sort();
   const [from] = days;
   const to = days.at(-1);
+
+  // The newest row states it, also when that row is a Duplicate.
+  const stated = findStatedBalance(rows);
+  const balanceCheck = stated && {
+    day: stated.day,
+    // A Restschuld is positive, whatever sign the bank gives it.
+    stated:
+      account.type === 'mortgage'
+        ? toCents(Math.abs(stated.cents))
+        : stated.cents,
+    calculated: computeBalanceOn(stated.day, account, corrections, [
+      ...transactions,
+      ...newRows,
+    ]),
+  };
 
   return {
     columns: table.columns,
@@ -155,5 +208,6 @@ export function planImport(
     // Only Duplicates are left out of the New rows.
     skippedCount: rows.length - newRows.length,
     totalSpending: sumSpending(newRows),
+    balanceCheck,
   };
 }

@@ -83,6 +83,7 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] Tests: a correction up to the day counted and a later one not; a mortgage whose
       bank states a negative balance; no balance column, as in a Postbank and a
       Sparkasse file, `null`, a "Kontostand" line below the table included.
+- [ ] Test, left open by ticket 25: the plan's `rows` still hold the **Duplicates**.
 - [ ] Tests: a malformed stored correction and a malformed **Anchor day** each throw.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.

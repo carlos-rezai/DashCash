@@ -64,6 +64,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
       right before.
 - [ ] Tests, kept: one of two **Duplicates** kept is stored, the other not, and the
       same file imported again then has both as **Duplicates**.
+- [ ] Test: a row with an empty merchant and one with an empty purpose are stored, and
+      the same file planned again has both as **Duplicates** and does not throw.
 - [ ] Test: a Sparkasse file's **Pending rows** are not stored, nor under another
       mapping.
 - [ ] Tests, refusals: a request with `null` as its mapping, an unknown account, no

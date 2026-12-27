@@ -48,15 +48,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: "-1.234,56", "+20,00", "6,80 EUR", "6,80 €", "-6,80", "1234,56"
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: "-1.234,56", "+20,00", "6,80 EUR", "6,80 €", "-6,80", "1234,56"
       without grouping, a whole number, one decimal, millions with two full stops,
       a minus as U+2212, 0.
-- [ ] `null` for: "6.80", "1,234.56", "1,234", "1.23,00", "1.2345,00", three
+- [x] `null` for: "6.80", "1,234.56", "1,234", "1.23,00", "1.2345,00", three
       decimals, a trailing sign, two signs, an empty text, "€" alone, a word.
-- [ ] The **Mutation score** stays at or above the **Break threshold**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Mutation score** stays at or above the **Break threshold**.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -69,3 +69,16 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Nothing is left out.
+- A sign belongs to the number: "€ -6,80" is read, and a sign before the currency,
+  "-€6,80", is `null`. The ticket does not describe that form, so it is reported, not
+  guessed. No test covers it.
+- Between the currency and the amount there is nothing, one space or one no-break
+  space. Two or more, or any other blank, make the text `null`.
+- Outer spaces are dropped with `trim`, as `parseBankDay` does, so tabs and line
+  breaks at either end are dropped too.
+- The ticket's rule for full stops is only the groups of three, so a first group that
+  starts with 0 is read as written: "0.123" is 123 euros.
+- The plus is removed before `parseEuros`, which does not read one.
+- The same agents of the issue-loop wrote the code and its tests.

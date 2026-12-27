@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ImportRequest } from '@dashcash/contract';
-import { toCents } from '@dashcash/domain/money/cents/cents';
+import { toCents, type Cents } from '@dashcash/domain/money/cents/cents';
 import {
   POSTBANK_HEADER,
   RENAULT_BANK_HEADER,
@@ -21,11 +21,12 @@ import {
 } from '../test-support/importRows/importRows.ts';
 import { planImport, type ImportPlan } from './planImport.ts';
 
-// What an Import would do, worked out from its file and the stored Bank
-// profiles (19 design log Q6, Q14, Q28, P4, corrections C1 to C5, C13 to C15 and
-// C18, E2 to E5) in an in-memory Database with the committed Migrations. Only the
-// three Header rows are real; every other line is invented. No test here may
-// change the Database: afterEach compares every table with what it held.
+// What an Import would do, worked out from its file, the stored Bank profiles and
+// the account's Transactions (19 design log Q6, Q14 to Q16, Q28, P4, corrections
+// C1 to C6, C13 to C15 and C18, E2 to E5 and E7) in an in-memory Database with the
+// committed Migrations. Only the three Header rows are real; every other line is
+// invented. No test here may change the Database: afterEach compares every table
+// with what it held.
 
 const toText = (...lines: string[]) => lines.join('\r\n');
 
@@ -114,22 +115,24 @@ function plan(content: Uint8Array, request: Partial<ImportRequest> = {}) {
   });
 }
 
-// Plans a file of the invented bank whose Bank profile beforeEach stores. The
-// first of these lines is line 4 of the file.
-const planGiro = (...lines: string[]) =>
-  plan(
-    toUtf8(
-      toText(
-        'Umsätze Invented Giro',
-        '',
-        'Datum;Empfänger;Verwendungszweck;Betrag;Saldo',
-        ...lines,
-      ),
+// A file of the invented bank whose Bank profile beforeEach stores. The first of
+// these lines is line 4 of the file.
+const toGiroFile = (...lines: string[]) =>
+  toUtf8(
+    toText(
+      'Umsätze Invented Giro',
+      '',
+      'Datum;Empfänger;Verwendungszweck;Betrag;Saldo',
+      ...lines,
     ),
   );
 
+const planGiro = (...lines: string[]) => plan(toGiroFile(...lines));
+
 const MARKET = '24.10.2026;Nordwind Markt;Einkauf Filiale 12;-86,40;913,60';
 const FEE = '28.09.2026;Seeblick Verlag;Honorar September;1.000,00;1.000,00';
+const GARDEN = '20.10.2026;Gärtnerei Süd;Pflanzen;-35,20;';
+const TRAVEL = '05.10.2026;Möwe Reisen;Fahrkarte;-49,00;';
 // Two Unreadable rows: a day September lacks, and a row cut short in its day.
 const NO_DAY = '31.09.2026;Möwe Versand;Abo;-9,90;';
 const CUT_SHORT = '27.09';
@@ -156,6 +159,50 @@ function storePostbankProfile(mapping: object = POSTBANK_PROFILE.mapping) {
     POSTBANK_PROFILE.name,
     JSON.stringify(POSTBANK_COLUMNS),
     JSON.stringify(mapping),
+  );
+}
+
+// Stores a Transaction whose Import is gone.
+function storeBooked(
+  id: string,
+  day: string,
+  cents: Cents,
+  merchant: string,
+  purpose: string,
+  accountId = 'acc-invented-a',
+) {
+  storeTransaction(
+    db,
+    `transaction-invented-${id}`,
+    accountId,
+    null,
+    day,
+    cents,
+    merchant,
+    purpose,
+  );
+}
+
+// The Transactions of the rows MARKET and FEE.
+function storeMarket(accountId?: string) {
+  storeBooked(
+    'market',
+    '2026-10-24',
+    toCents(-8640),
+    'Nordwind Markt',
+    'Einkauf Filiale 12',
+    accountId,
+  );
+}
+
+function storeFee(accountId?: string) {
+  storeBooked(
+    'fee',
+    '2026-09-28',
+    toCents(100_000),
+    'Seeblick Verlag',
+    'Honorar September',
+    accountId,
   );
 }
 
@@ -290,6 +337,27 @@ describe('planImport', () => {
         unreadableLines: [],
         pendingCount: 0,
         period: { from: '2026-10-01', to: '2026-10-24' },
+        duplicates: [],
+        newRows: [
+          {
+            day: '2026-10-24',
+            cents: toCents(-680),
+            merchant: '',
+            purpose: 'Brötchen 0815',
+            place: 0,
+            balanceText: '',
+          },
+          {
+            day: '2026-10-01',
+            cents: toCents(125_000),
+            merchant: '',
+            purpose: 'Honorar September',
+            place: 1,
+            balanceText: '',
+          },
+        ],
+        skippedCount: 0,
+        totalSpending: toCents(-680),
       };
 
       expect(plan(toWindows1252(POSTBANK_TEXT))).toStrictEqual(expected);
@@ -557,6 +625,199 @@ describe('planImport', () => {
         period: null,
       });
     });
+
+    it('over all readable rows, the Duplicates included', () => {
+      storeMarket();
+      storeFee();
+
+      expect(planGiro(MARKET, GARDEN, FEE)).toMatchObject({
+        duplicates: [{ place: 0 }, { place: 2 }],
+        newRows: [{ place: 1, day: '2026-10-20' }],
+        period: { from: '2026-09-28', to: '2026-10-24' },
+      });
+    });
+  });
+
+  describe('tells the Duplicates from the New rows', () => {
+    it('in an account with nothing stored, where all are new', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+
+      expect(
+        plan(toGiroFile(MARKET, GARDEN), { accountId: 'acc-invented-b' }),
+      ).toMatchObject({
+        duplicates: [],
+        newRows: [{ place: 0 }, { place: 1 }],
+        skippedCount: 0,
+        totalSpending: -12_160,
+      });
+    });
+
+    // From row to row the days of the Duplicates rise and those of the New rows
+    // fall, and the Transactions are stored in another order than the file's.
+    it('of an overlapping file, each in file order', () => {
+      storeMarket();
+      storeFee();
+
+      expect(planGiro(FEE, GARDEN, MARKET, TRAVEL)).toMatchObject({
+        duplicates: [
+          {
+            day: '2026-09-28',
+            cents: 100_000,
+            merchant: 'Seeblick Verlag',
+            purpose: 'Honorar September',
+            place: 0,
+            balanceText: '1.000,00',
+          },
+          {
+            day: '2026-10-24',
+            cents: -8640,
+            merchant: 'Nordwind Markt',
+            purpose: 'Einkauf Filiale 12',
+            place: 2,
+            balanceText: '913,60',
+          },
+        ],
+        newRows: [
+          {
+            day: '2026-10-20',
+            cents: -3520,
+            merchant: 'Gärtnerei Süd',
+            purpose: 'Pflanzen',
+            place: 1,
+            balanceText: '',
+          },
+          {
+            day: '2026-10-05',
+            cents: -4900,
+            merchant: 'Möwe Reisen',
+            purpose: 'Fahrkarte',
+            place: 3,
+            balanceText: '',
+          },
+        ],
+        skippedCount: 2,
+        totalSpending: -8420,
+      });
+    });
+
+    it('of a file of only Duplicates, which brings and spends nothing', () => {
+      storeMarket();
+      storeFee();
+
+      expect(planGiro(MARKET, FEE)).toMatchObject({
+        duplicates: [{ place: 0 }, { place: 1 }],
+        newRows: [],
+        skippedCount: 2,
+        totalSpending: 0,
+      });
+    });
+
+    it('with the same rows stored in another account, where all are new', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+      storeMarket('acc-invented-b');
+      storeFee('acc-invented-b');
+
+      expect(planGiro(MARKET, FEE)).toMatchObject({
+        duplicates: [],
+        newRows: [{ place: 0 }, { place: 1 }],
+        skippedCount: 0,
+      });
+    });
+  });
+
+  it('gives a total spending without the income of the New rows', () => {
+    expect(planGiro(MARKET, FEE, GARDEN)).toMatchObject({
+      newRows: [{ cents: -8640 }, { cents: 100_000 }, { cents: -3520 }],
+      totalSpending: -12_160,
+    });
+  });
+
+  describe('with a Kept duplicate', () => {
+    it('brings and spends it, in file order, and still names it as a Duplicate', () => {
+      storeMarket();
+      storeFee();
+
+      expect(
+        plan(toGiroFile(FEE, GARDEN, MARKET, TRAVEL), { keptDuplicates: [2] }),
+      ).toMatchObject({
+        duplicates: [{ place: 0 }, { place: 2 }],
+        newRows: [{ place: 1 }, { place: 2 }, { place: 3 }],
+        skippedCount: 1,
+        totalSpending: -17_060,
+      });
+    });
+
+    // Every row of the file is counted exactly once: 2 new, 1 skipped, 1 pending
+    // and 1 unreadable.
+    it('counts in "Rows in file" once, as every New, skipped, Pending and Unreadable row does', () => {
+      const day = '2026-10-24';
+      const cents = toCents(-8640);
+      storeBooked('sparkasse-a', day, cents, 'Nordwind Markt', 'Einkauf');
+      storeBooked('sparkasse-b', day, cents, 'Möwe Versand', 'Einkauf');
+      const text = toText(
+        SPARKASSE_HEADER,
+        toSparkasseRow({ day: '26.10.26', info: PENDING_MARK }),
+        toSparkasseRow({ day: '24.10.26', merchant: 'Nordwind Markt' }),
+        toSparkasseRow({ day: '24.10.26', merchant: 'Möwe Versand' }),
+        toSparkasseRow({ day: '01.10.26', merchant: 'Seeblick Verlag' }),
+        toSparkasseRow({ day: '31.09.26' }),
+      );
+
+      expect(plan(toUtf8(text), { keptDuplicates: [0] })).toMatchObject({
+        duplicates: [{ place: 0 }, { place: 1 }],
+        newRows: [{ place: 0 }, { place: 2 }],
+        skippedCount: 1,
+        pendingCount: 1,
+        unreadableLines: [6],
+        rowCount: 5,
+      });
+    });
+  });
+
+  describe('throws for a kept place', () => {
+    const NO_DUPLICATE = 'Refused an Import: a kept row is no duplicate';
+
+    // The first place names a Duplicate, so that every place has to be checked.
+    it.each([
+      { what: 'a New row', place: 1 },
+      { what: 'an Unreadable row', place: 2 },
+      { what: 'no row', place: 3 },
+    ])('of $what', ({ place }) => {
+      storeMarket();
+
+      expect(() =>
+        plan(toGiroFile(MARKET, GARDEN, NO_DAY), {
+          keptDuplicates: [0, place],
+        }),
+      ).toThrow(NO_DUPLICATE);
+    });
+
+    it('of a Duplicate in another account', () => {
+      storeAccount(db, 'acc-invented-b', 'Invented B');
+      storeMarket();
+
+      expect(() =>
+        plan(toGiroFile(MARKET), {
+          accountId: 'acc-invented-b',
+          keptDuplicates: [0],
+        }),
+      ).toThrow(NO_DUPLICATE);
+    });
+
+    it("of a Duplicate by the profile's mapping, not by the request's", () => {
+      storeMarket();
+      const mapping = {
+        date: 0,
+        amount: 3,
+        merchant: 1,
+        purpose: null,
+        balance: 4,
+      };
+
+      expect(() =>
+        plan(toGiroFile(MARKET), { mapping, keptDuplicates: [0] }),
+      ).toThrow(NO_DUPLICATE);
+    });
   });
 
   describe('with cells beyond the last column', () => {
@@ -720,6 +981,32 @@ describe('planImport', () => {
       );
 
       expect(() => plan(toWindows1252(POSTBANK_TEXT))).toThrow(MALFORMED);
+    });
+  });
+
+  // The stored one is no row of the file, and SQLite keeps each value as it is.
+  describe('throws for a stored Transaction', () => {
+    it.each([
+      { why: 'whose day is no real one', column: 'day', value: '2026-09-31' },
+      { why: 'with a part of a cent', column: 'cents', value: -680.5 },
+      {
+        why: 'whose merchant is no text',
+        column: 'merchant',
+        value: toUtf8('Bäckerei Morgenrot'),
+      },
+      {
+        why: 'whose purpose is no text',
+        column: 'purpose',
+        value: toUtf8('Brötchen 0815'),
+      },
+    ])('$why', ({ column, value }) => {
+      db.prepare(
+        `UPDATE transactions SET ${column} = ? WHERE id = 'transaction-invented-a'`,
+      ).run(value);
+
+      expect(() => planGiro(MARKET)).toThrow(
+        'A stored transaction is malformed',
+      );
     });
   });
 });

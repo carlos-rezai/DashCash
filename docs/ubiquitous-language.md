@@ -184,7 +184,7 @@
 | **Kept duplicate** (new) | A **Duplicate** the user chose to import anyway; any other is skipped. | Forced row, approved duplicate |
 | **New row** (new) | A readable row of a CSV that becomes a **Transaction**: one that is no **Duplicate**, or a **Kept duplicate**. | Added row, fresh row |
 | **Pending row** (new) | A row of a CSV the bank marks as not booked yet ("Umsatz vorgemerkt" in its column Info); it is left out of the **Import**. | Open row, unbooked row, reservation |
-| **Unreadable row** (new) | A row of a CSV, no **Pending row**, in which the date or the amount cannot be read, or which has a filled cell beyond the **Header row**'s last column; it blocks the **Import**. | Bad row, invalid row, error row |
+| **Unreadable row** (new) | A row of a CSV, no **Pending row**, in which the date or the amount cannot be read, which has a filled cell beyond the **Header row**'s last column, or whose currency column holds no currency code; it blocks the **Import**. | Bad row, invalid row, error row |
 | **Stated balance** (new) | The balance the newest row of a CSV states, for that row's day. | CSV balance, bank balance |
 | **Balance check** (new) | The comparison of the **Stated balance** with the balance DashCash calculates for the same day, shown as a warning when they differ. | Reconciliation, balance test |
 | **Last import** (new) | The day of an **Account**'s newest **Import**. | Import date, last sync |

@@ -783,3 +783,18 @@ Given on 2026-12-27, during the build, after ticket 13; no assumption either:
   row.** Empty cells there are ignored, however many: bank exports often end every row
   with a semicolon. Reason: a semicolon in an unquoted text moves the cells after it one
   column on, and a wrong amount could be read silently. Adds to Q14 and E2. Ticket 24.
+- **C14. A row whose currency column holds no currency code is an Unreadable row.** The
+  column is the one named "Währung" or "Waehrung"; a code is one such as EUR. Reason:
+  C13 misses a shifted row whose last cell is empty, as in a Renault Bank row with the
+  unquoted purpose "Rechnung; 4471", read as +4.471,00 € instead of −86,40 €. Now it
+  blocks the **Import** visibly. Adds to Q14 and E2. Ticket 24.
+- **Accepted limit: a shifted row with more filled cells than the Header row.** Q10
+  takes the first of the rows with the most filled cells as the **Header row**, so such
+  a row would be taken for it and the rows above it dropped. Accepted, because a row of
+  the three banks would need all of its 17 or 18 columns filled. No ticket changes.
+
+**Assumption:** for C14, a code is three letters, in any case and without outer spaces,
+so an empty or missing cell and "€" are none. The column is found by its name in the
+**Header row**, in any case and without outer spaces, as Info is in E5; a file without
+one is not checked. Reason: the correction names the column and EUR only. Overturn by a
+list of codes, or by accepting "€".

@@ -31,9 +31,15 @@ period: { from: string; to: string } | null;
   every mapping.
 - Correction C13: a row with a filled cell beyond the **Header row**'s last column is an
   **Unreadable row**, even when its day and amount read; empty cells there, blank ones
-  included, are ignored. `readImportRows` takes the number of columns as a third
-  argument, `columnCount: number`, and decides this. The rows around such a row keep
-  their places. A **Pending row** stays one either way.
+  included, are ignored.
+- Correction C14: a row whose cell in the column named "Währung" or "Waehrung" is no
+  currency code is an **Unreadable row**, even when its day and amount read. A code is
+  three letters, in any case and without outer spaces; an empty or missing cell is
+  none. The column is found by its name, in any case and without outer spaces, not
+  through the mapping. A file without such a column is not checked.
+- `readImportRows` decides C13 and C14: it takes the **Header row** as a third argument,
+  `columns: readonly string[]`. The rows around such a row keep their places. A
+  **Pending row** stays one either way.
 - `rowCount` is every row of the table: readable, unreadable and pending.
 - `period` runs from the earliest to the latest day of the readable rows, whichever
   way the file runs; `null` without one.
@@ -41,7 +47,7 @@ period: { from: string; to: string } | null;
 **Read**: `planImport.ts` and `planImport.test.ts`, which this ticket extends and
 follows; `readImportRows.ts` and `splitPendingRows.ts` in
 `packages/domain/src/import/`; `bankHeaders.ts` in
-`packages/domain/src/test-support/bankHeaders/`; design log E5 and C13.
+`packages/domain/src/test-support/bankHeaders/`; design log E5, C13 and C14.
 
 Touches no gate file and nothing under `.claude/`. The issue-loop's agents write
 both the code and its tests (`CLAUDE.md`, Tests). **Stop and report**, without a
@@ -80,8 +86,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
       cell beyond the columns, with several and with a blank one is read as without
       them; a row with a filled cell there is unreadable though its day and amount read,
       also behind an empty one, and the next row keeps its place.
+- [ ] Test, C14, through the plan: a Renault Bank file, by its **Header row**, with an
+      invented row of −86,40 € whose unquoted purpose is "Rechnung; 4471" and whose last
+      column is empty: the row is unreadable, not read as +4.471,00 €; the same row
+      without that semicolon is read as −86,40 €.
+- [ ] Tests, C14, in `readImportRows.test.ts`: both names of the column, in another case
+      and with outer spaces; EUR, another code, "eur" and " EUR " read; an amount, an
+      empty cell, a missing one, "€", two letters and four are unreadable; without such a
+      column nothing is checked.
 - [ ] Ticket 13's tests change only by the new argument, ticket 23's only by the new
-      fields.
+      fields and, where a row's currency cell is empty, by EUR in it.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify` is green.
 

@@ -10,7 +10,9 @@ import {
   within,
 } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { Tag } from '../../../primitives/Tag/Tag.tsx';
 import { expectFocusRing } from '../../../test-support/expectFocusRing/expectFocusRing.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { createSampleFile } from '../../../test-support/fakeImport/fakeImport.ts';
@@ -36,6 +38,12 @@ const ACCENT = '#749dc4';
 // --color-accent-100: the ground while something is dragged over the zone
 const ACCENT_100 = '#22384d';
 const TRANSPARENT = 'transparent';
+// --color-divider: the border of the slot
+const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
+// --color-accent-600: the slot's icon
+const ACCENT_600 = '#94bce3';
+// --sb-text-faint, raised to 4.5:1: the slot's size line
+const TEXT_FAINT = 'color-mix(in srgb, #e9f1fa 60%, transparent)';
 
 // ImportWizard.dc.html, the block "CSV file".
 const ZONE_HEIGHT = 190;
@@ -52,6 +60,17 @@ const LINE_LINE = 20.15;
 const CARD_INSET = 20.4 + 1;
 const HEADER_GAP = 10.2;
 
+// ImportWizard.dc.html, the block after {{ file }}: the name and the size line
+// 2 px apart, the buttons --space-2 apart, and --space-4 at the slot's sides.
+const NAME_GAP = 2;
+const BUTTON_GAP = 6.8;
+const SLOT_PADDING = 13.6;
+const NAME_FONT_SIZE = '14px';
+const SIZE_FONT_SIZE = '12px';
+// No letter of the long name is wider at 14 px, so a full line of it leaves
+// less than this free.
+const WIDEST_LETTER = 14;
+
 // The card's width in a wide window, and a height its content does not need.
 const WIDTH = 480;
 const TALL_HEIGHT = 480;
@@ -60,11 +79,32 @@ const KICKER = 'Step 1';
 const TITLE = 'CSV file';
 const HEADING = 'Drop a bank CSV here';
 const LINE = 'or click to choose a file · any date range, overlaps are fine';
+const REPLACE = 'Replace file';
+const REMOVE = 'Remove';
+const NEW_FORMAT = 'New bank format';
 
-// The ticket's one prop, required, and no other. Typecheck fails when it is
+const KNOWN_BANK = 'Sparkasse CSV-CAMT V2';
+const SAMPLE_FILE = {
+  name: 'Umsaetze_Sparkasse_Giro_2026-10-25.csv',
+  size: createSampleFile().size,
+};
+const SAMPLE_SIZE = '8,4 KB · header row read';
+// Several lines long, without a space or a hyphen to break at.
+const LONG_FILE = {
+  name: `${'Umsaetze_Sparkasse_Giro_Gemeinschaftskonto_'.repeat(4)}2026.csv`,
+  size: 20_480,
+};
+const LONG_SIZE = '20,0 KB · header row read';
+
+// The tickets' props, each required, and no other. Typecheck fails when one is
 // missing, turns optional or changes its type, or when another is added.
 type FileCardProps = ComponentProps<typeof FileCard>;
-type ListedProps = { onFile: (file: File) => void };
+type ListedProps = {
+  file: { name: string; size: number } | null;
+  profileName: string | null;
+  onFile: (file: File) => void;
+  onRemove: () => void;
+};
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
     ? true
@@ -344,10 +384,199 @@ async function expectPartsCentred(zone: HTMLElement): Promise<void> {
   );
 }
 
+// The card shows a chosen file: its size line stands in it. Asserted before a
+// part of the slot is looked up.
+async function expectChosen(
+  canvasElement: HTMLElement,
+  size = SAMPLE_SIZE,
+): Promise<void> {
+  await expect(theCard(canvasElement), 'a chosen file').toHaveTextContent(size);
+}
+
+type SlotParts = {
+  icon: Element;
+  name: HTMLElement;
+  size: HTMLElement;
+  tag: Element;
+  replace: HTMLElement;
+  remove: HTMLElement;
+};
+
+function slotPartsOf(
+  canvasElement: HTMLElement,
+  tagLabel: string,
+  { name, size } = { name: SAMPLE_FILE.name, size: SAMPLE_SIZE },
+): SlotParts {
+  const card = within(theHolder(canvasElement));
+  const icon = theCard(canvasElement).querySelector('svg');
+  const tag = card.getByText(tagLabel).parentElement;
+  if (icon === null || tag === null) {
+    throw new Error('a slot without an icon or a Tag');
+  }
+  return {
+    icon,
+    name: card.getByText(name),
+    size: card.getByText(size),
+    tag,
+    replace: card.getByRole('button', { name: REPLACE }),
+    remove: card.getByRole('button', { name: REMOVE }),
+  };
+}
+
+// The slot: the smallest element around both its first part and its last.
+function theSlot({ icon, remove }: SlotParts): Element {
+  let slot = icon.parentElement;
+  while (slot !== null && !slot.contains(remove)) {
+    slot = slot.parentElement;
+  }
+  if (slot === null) {
+    throw new Error('no slot around the icon and the buttons');
+  }
+  return slot;
+}
+
+// Every text of the card in order, and its parts as the primitives draw them:
+// the file icon, the Tag and the two buttons, and no other button.
+async function expectSlotContent(
+  canvasElement: HTMLElement,
+  tagLabel: string,
+  tagReference: string,
+): Promise<void> {
+  await expect(theCard(canvasElement).textContent, 'every text').toBe(
+    [
+      KICKER,
+      TITLE,
+      SAMPLE_FILE.name,
+      SAMPLE_SIZE,
+      tagLabel,
+      REPLACE,
+      REMOVE,
+    ].join(''),
+  );
+  const { icon, tag, replace, remove } = slotPartsOf(canvasElement, tagLabel);
+  const drawn: [string, Element, string][] = [
+    ['the file icon', icon, 'file-icon-reference'],
+    ['the Tag', tag, tagReference],
+    ['Replace file', replace, 'replace-reference'],
+    ['Remove', remove, 'remove-reference'],
+  ];
+  for (const [label, part, reference] of drawn) {
+    await expect(
+      part.isEqualNode(findReference(canvasElement, reference)),
+      label,
+    ).toBe(true);
+  }
+  await expect(
+    within(theHolder(canvasElement)).getAllByRole('button').length,
+    'buttons',
+  ).toBe(2);
+}
+
+// How far an element's sides are from those of the card around it.
+function readPlace(card: Element, element: Element): Record<string, number> {
+  const outer = card.getBoundingClientRect();
+  const inner = element.getBoundingClientRect();
+  return {
+    top: inner.top - outer.top,
+    right: outer.right - inner.right,
+    bottom: outer.bottom - inner.bottom,
+    left: inner.left - outer.left,
+  };
+}
+
+// The slot has the place the zone has in the same card without a file.
+async function expectSlotInZonePlace(
+  canvasElement: HTMLElement,
+  height: number,
+): Promise<void> {
+  const slot = theSlot(slotPartsOf(canvasElement, NEW_FORMAT));
+  const emptyCard = findReference(canvasElement, 'empty-holder');
+  const zone = within(
+    within(canvasElement).getByTestId('empty-holder'),
+  ).getByRole('button');
+  const slotPlace = readPlace(theCard(canvasElement), slot);
+  for (const [side, room] of Object.entries(readPlace(emptyCard, zone))) {
+    await expect(slotPlace[side], side).toBeCloseTo(room, 1);
+  }
+  await expect(slot.getBoundingClientRect().height, 'height').toBeCloseTo(
+    height,
+    1,
+  );
+}
+
+// The icon, the name over its size line, the Tag and the buttons stand one
+// below the other, 10 px apart, and as a group in the middle of the slot, each
+// centred.
+async function expectSlotPartsCentred(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  const parts = slotPartsOf(canvasElement, NEW_FORMAT);
+  const slot = theSlot(parts).getBoundingClientRect();
+  const icon = parts.icon.getBoundingClientRect();
+  const name = parts.name.getBoundingClientRect();
+  const size = parts.size.getBoundingClientRect();
+  const tag = parts.tag.getBoundingClientRect();
+  const replace = parts.replace.getBoundingClientRect();
+  const remove = parts.remove.getBoundingClientRect();
+
+  const gaps: [string, number, number][] = [
+    ['icon to name', name.top - icon.bottom, PART_GAP],
+    ['name to size line', size.top - name.bottom, NAME_GAP],
+    ['size line to Tag', tag.top - size.bottom, PART_GAP],
+    ['Tag to buttons', replace.top - tag.bottom, PART_GAP],
+    ['Replace file to Remove', remove.left - replace.right, BUTTON_GAP],
+    ['the buttons in one row', remove.top - replace.top, 0],
+  ];
+  for (const [label, gap, expected] of gaps) {
+    await expect(gap, label).toBeCloseTo(expected, 1);
+  }
+  await expect(
+    icon.top - slot.top - (slot.bottom - remove.bottom),
+    'as much room above as below',
+  ).toBeCloseTo(0, 1);
+
+  const middles: [string, number][] = [
+    ['icon centred', middleX(icon)],
+    ['name centred', middleX(readTextBox(parts.name))],
+    ['size line centred', middleX(readTextBox(parts.size))],
+    ['Tag centred', middleX(tag)],
+    ['buttons centred', (replace.left + remove.right) / 2],
+  ];
+  for (const [label, middle] of middles) {
+    await expect(middle, label).toBeCloseTo(middleX(slot), 1);
+  }
+}
+
+// The card beside what its slot is made of.
+function renderWithSlotReferences(args: FileCardProps) {
+  return (
+    <>
+      <Holder data-testid="holder" data-resting="">
+        <FileCard {...args} />
+      </Holder>
+      <div data-testid="file-icon-reference" hidden>
+        <Icon glyph="file" size={ICON_SIZE} />
+      </div>
+      <div data-testid="known-tag-reference" hidden>
+        <Tag label={`${KNOWN_BANK} detected`} tone="accent" icon="check" />
+      </div>
+      <div data-testid="new-tag-reference" hidden>
+        <Tag label={NEW_FORMAT} tone="warning" icon="info" />
+      </div>
+      <div data-testid="replace-reference" hidden>
+        <Button label={REPLACE} variant="secondary" size="sm" icon="upload" />
+      </div>
+      <div data-testid="remove-reference" hidden>
+        <Button label={REMOVE} variant="ghost" size="sm" icon="trash" />
+      </div>
+    </>
+  );
+}
+
 const meta = {
   title: 'Features/FileCard',
   component: FileCard,
-  args: { onFile: fn() },
+  args: { file: null, profileName: null, onFile: fn(), onRemove: fn() },
   render: (args) => (
     <>
       <Holder data-testid="holder" data-resting="">
@@ -732,5 +961,166 @@ export const DragDropped: Story = {
     await expectTinted(zone, 'the next file');
     await crossDrag(zone, theHolder(canvasElement), load);
     await expectUntinted(zone, 'the next file gone');
+  },
+};
+
+// The sample file of a known bank takes the zone's place: its icon, name and
+// size, the accent Tag with the profile's name, and the two buttons.
+export const KnownBank: Story = {
+  args: { file: SAMPLE_FILE, profileName: KNOWN_BANK },
+  render: renderWithSlotReferences,
+  play: async ({ canvasElement }) => {
+    await expectSlotContent(
+      canvasElement,
+      `${KNOWN_BANK} detected`,
+      'known-tag-reference',
+    );
+  },
+};
+
+// Without a profile the Tag is the warning "New bank format".
+export const NewBankFormat: Story = {
+  args: { file: SAMPLE_FILE, profileName: null },
+  render: renderWithSlotReferences,
+  play: async ({ canvasElement }) => {
+    await expectSlotContent(canvasElement, NEW_FORMAT, 'new-tag-reference');
+  },
+};
+
+// An empty profile name is absent.
+export const EmptyProfileName: Story = {
+  args: { file: SAMPLE_FILE, profileName: '' },
+  render: renderWithSlotReferences,
+  play: async ({ canvasElement }) => {
+    await expectSlotContent(canvasElement, NEW_FORMAT, 'new-tag-reference');
+  },
+};
+
+// In a card of its own height the slot stands where the zone stood, 190 px
+// high.
+export const SlotOwnHeight: Story = {
+  args: { file: SAMPLE_FILE },
+  render: (args) => (
+    <>
+      <Holder data-testid="holder" data-resting="">
+        <FileCard {...args} />
+      </Holder>
+      <Holder data-testid="empty-holder" data-resting="">
+        <FileCard {...args} file={null} />
+      </Holder>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    await expectSlotInZonePlace(canvasElement, ZONE_HEIGHT);
+    await expectSlotPartsCentred(canvasElement);
+  },
+};
+
+// In a taller card the slot grows as the zone does and keeps its content in the
+// middle.
+export const SlotTallCard: Story = {
+  args: { file: SAMPLE_FILE },
+  render: (args) => (
+    <>
+      <TallHolder data-testid="holder" data-resting="">
+        <FileCard {...args} />
+      </TallHolder>
+      <TallHolder data-testid="empty-holder" data-resting="">
+        <FileCard {...args} file={null} />
+      </TallHolder>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    const title = within(theHolder(canvasElement))
+      .getByText(TITLE)
+      .getBoundingClientRect();
+    const card = theCard(canvasElement).getBoundingClientRect();
+    await expectSlotInZonePlace(
+      canvasElement,
+      card.bottom - CARD_INSET - (title.bottom + HEADER_GAP),
+    );
+    await expectSlotPartsCentred(canvasElement);
+  },
+};
+
+// At rest: no ground and a solid hairline in the divider colour; the icon in
+// accent 600, the name in the ink at 14 px, the size line faint at 12 px.
+export const SlotResting: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    const holder = theHolder(canvasElement);
+    const parts = slotPartsOf(canvasElement, NEW_FORMAT);
+    const slot = theSlot(parts);
+    await expect(holder.hasAttribute('data-resting'), 'held at rest').toBe(
+      true,
+    );
+    await expect(slot.matches(':hover'), 'slot hovered').toBe(false);
+
+    const style = getComputedStyle(slot);
+    await expect(style.backgroundColor, 'no ground').toBe(
+      readComputedColour(TRANSPARENT),
+    );
+    await expect(readBorder(style), 'border colour').toEqual(
+      fourSides(DIVIDER),
+    );
+    for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+      await expect(style[`border${side}Style`], `${side} style`).toBe('solid');
+      await expect(style[`border${side}Width`], `${side} width`).toBe(
+        `${String(BORDER)}px`,
+      );
+    }
+
+    await expect(getComputedStyle(parts.icon).color, 'icon colour').toBe(
+      readComputedColour(ACCENT_600),
+    );
+    await expectRestingColour(holder, SAMPLE_FILE.name, INK);
+    await expectRestingColour(holder, SAMPLE_SIZE, TEXT_FAINT);
+    await expect(getComputedStyle(parts.name).fontSize, 'name size').toBe(
+      NAME_FONT_SIZE,
+    );
+    await expect(getComputedStyle(parts.size).fontSize, 'size line size').toBe(
+      SIZE_FONT_SIZE,
+    );
+  },
+};
+
+// A name longer than the card is wide, without a place to break at, takes
+// several lines, each as wide as the slot's padding of --space-4 lets it be.
+export const LongName: Story = {
+  args: { file: LONG_FILE },
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement, LONG_SIZE);
+    const parts = slotPartsOf(canvasElement, NEW_FORMAT, {
+      name: LONG_FILE.name,
+      size: LONG_SIZE,
+    });
+    const slot = theSlot(parts).getBoundingClientRect();
+    const name = readTextBox(parts.name);
+    await expect(name.height, 'several lines').toBeGreaterThan(
+      2 * parseFloat(NAME_FONT_SIZE),
+    );
+    const room = slot.width - 2 * (BORDER + SLOT_PADDING);
+    await expect(name.width, 'inside the padding').toBeLessThanOrEqual(
+      room + 0.05,
+    );
+    await expect(name.width, 'up to the padding').toBeGreaterThan(
+      room - WIDEST_LETTER,
+    );
+    await expect(middleX(name), 'centred').toBeCloseTo(middleX(slot), 1);
+  },
+};
+
+// Remove reports once and chooses no file.
+export const Remove: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expectChosen(canvasElement);
+    release(canvasElement);
+    await userEvent.click(slotPartsOf(canvasElement, NEW_FORMAT).remove);
+    await expect(args.onRemove, 'removed').toHaveBeenCalledTimes(1);
+    await expectReported(args.onFile, [], 'removed');
   },
 };

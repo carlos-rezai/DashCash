@@ -30,8 +30,11 @@ const NEUTRAL_400 = '#5b6a7a';
 const INK = '#e9f1fa';
 // --sb-text-muted: the icon and the line
 const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
-// --color-accent: the border under the pointer
+// --color-accent: the border under the pointer, and while something is dragged
+// over the zone
 const ACCENT = '#749dc4';
+// --color-accent-100: the ground while something is dragged over the zone
+const ACCENT_100 = '#22384d';
 const TRANSPARENT = 'transparent';
 
 // ImportWizard.dc.html, the block "CSV file".
@@ -180,6 +183,88 @@ async function expectReported(
     reported.every((file, index) => file === files[index]),
     `${label}: which`,
   ).toBe(true);
+}
+
+function carryFiles(files: File[]): DataTransfer {
+  const load = new DataTransfer();
+  for (const file of files) {
+    load.items.add(file);
+  }
+  return load;
+}
+
+// Something dragged that is no file.
+function carryText(): DataTransfer {
+  const load = new DataTransfer();
+  load.setData('text/plain', 'a dragged text');
+  return load;
+}
+
+// One drag event as the browser sends it. `other` is the element the drag comes
+// from (dragenter) or goes to (dragleave), null outside the window. Only
+// dragleave cannot be prevented.
+async function sendDrag(
+  type: 'dragenter' | 'dragover' | 'dragleave' | 'drop',
+  target: Element,
+  load: DataTransfer,
+  other: Element | null = null,
+): Promise<DragEvent> {
+  const event = new DragEvent(type, {
+    bubbles: true,
+    cancelable: type !== 'dragleave',
+    composed: true,
+    dataTransfer: load,
+    relatedTarget: other,
+  });
+  await fireEvent(target, event);
+  return event;
+}
+
+// The drag crosses from one element to another: the browser reports the new one
+// entered before it reports the old one left.
+async function crossDrag(
+  from: Element,
+  to: Element,
+  load: DataTransfer,
+): Promise<void> {
+  await sendDrag('dragenter', to, load, from);
+  await sendDrag('dragleave', from, load, to);
+}
+
+// From beside the card onto the zone; gives the dragover there.
+async function dragOnto(
+  canvasElement: HTMLElement,
+  load: DataTransfer,
+): Promise<DragEvent> {
+  const zone = theZone(canvasElement);
+  await crossDrag(theHolder(canvasElement), zone, load);
+  return sendDrag('dragover', zone, load);
+}
+
+// The zone's ground and border, read while the pointer is not over it: under
+// the pointer the border is the accent anyway.
+async function expectZoneColours(
+  zone: HTMLElement,
+  ground: string,
+  border: string,
+  label: string,
+): Promise<void> {
+  await expect(zone.matches(':hover'), `${label}: hovered`).toBe(false);
+  const style = getComputedStyle(zone);
+  await expect(style.backgroundColor, `${label}: ground`).toBe(
+    readComputedColour(ground),
+  );
+  await expect(readBorder(style), `${label}: border`).toEqual(
+    fourSides(border),
+  );
+}
+
+async function expectTinted(zone: HTMLElement, label: string): Promise<void> {
+  await expectZoneColours(zone, ACCENT_100, ACCENT, label);
+}
+
+async function expectUntinted(zone: HTMLElement, label: string): Promise<void> {
+  await expectZoneColours(zone, TRANSPARENT, NEUTRAL_400, label);
 }
 
 function readBorder(style: CSSStyleDeclaration): string[] {
@@ -510,5 +595,142 @@ export const ClosedWithoutFile: Story = {
     await fireEvent(input, new Event('cancel', { bubbles: true }));
     await fireEvent.change(input);
     await expectReported(args.onFile, [], 'closed');
+  },
+};
+
+// A file dropped on the zone is reported once. The browser neither refuses the
+// drop, which it does unless dragover is prevented, nor opens the file.
+export const DropFile: Story = {
+  play: async ({ args, canvasElement }) => {
+    const file = createSampleFile();
+    const load = carryFiles([file]);
+    const zone = theZone(canvasElement);
+    const over = await dragOnto(canvasElement, load);
+    await expectReported(args.onFile, [], 'only dragged over');
+    const drop = await sendDrag('drop', zone, load);
+    await expectReported(args.onFile, [file], 'dropped');
+    await expect(over.defaultPrevented, 'the zone takes the drop').toBe(true);
+    await expect(drop.defaultPrevented, 'the browser leaves the file').toBe(
+      true,
+    );
+  },
+};
+
+// Of two dropped files the first is reported, and only that one.
+export const DropTwoFiles: Story = {
+  play: async ({ args, canvasElement }) => {
+    const first = createSampleFile();
+    const load = carryFiles([first, createSampleFile()]);
+    await dragOnto(canvasElement, load);
+    await sendDrag('drop', theZone(canvasElement), load);
+    await expectReported(args.onFile, [first], 'the first of two');
+  },
+};
+
+// The zone does not look at the name: a ".pdf" is reported too.
+export const DropPdf: Story = {
+  play: async ({ args, canvasElement }) => {
+    const pdf = new File([new Uint8Array(16)], 'Statement_2026-10.pdf', {
+      type: 'application/pdf',
+    });
+    const load = carryFiles([pdf]);
+    await dragOnto(canvasElement, load);
+    await sendDrag('drop', theZone(canvasElement), load);
+    await expectReported(args.onFile, [pdf], 'a .pdf');
+  },
+};
+
+// A dropped text brings no file: nothing is reported. The tint, which the text
+// gives the zone as a file does, goes with the drop.
+export const DropWithoutFile: Story = {
+  play: async ({ args, canvasElement }) => {
+    const load = carryText();
+    const zone = theZone(canvasElement);
+    await dragOnto(canvasElement, load);
+    await expectTinted(zone, 'a text over the zone');
+    const drop = await sendDrag('drop', zone, load);
+    await expectReported(args.onFile, [], 'no file');
+    await expect(drop.defaultPrevented, 'the browser leaves the text').toBe(
+      true,
+    );
+    await expectUntinted(zone, 'dropped');
+  },
+};
+
+// While a file is over the zone, its ground is accent 100 and its border the
+// accent. On the way over its heading, icon and line the tint never goes, not
+// even between leaving one part and the next dragover.
+export const DragOver: Story = {
+  play: async ({ canvasElement }) => {
+    const load = carryFiles([createSampleFile()]);
+    const zone = theZone(canvasElement);
+    const { icon, heading, line } = partsOf(zone);
+    await dragOnto(canvasElement, load);
+    await expectTinted(zone, 'over the zone');
+
+    const way: [string, Element][] = [
+      ['heading', heading],
+      ['zone again', zone],
+      ['icon', icon],
+      ['line', line],
+    ];
+    let from: Element = zone;
+    for (const [name, to] of way) {
+      await crossDrag(from, to, load);
+      await expectTinted(zone, `onto the ${name}`);
+      await sendDrag('dragover', to, load);
+      await expectTinted(zone, `over the ${name}`);
+      from = to;
+    }
+  },
+};
+
+// The tint goes when the file leaves the zone: from the zone itself, from a
+// text inside it, and out of the window, where nothing is entered.
+export const DragLeave: Story = {
+  play: async ({ canvasElement }) => {
+    const load = carryFiles([createSampleFile()]);
+    const outside = theHolder(canvasElement);
+    const zone = theZone(canvasElement);
+    const { heading } = partsOf(zone);
+
+    await dragOnto(canvasElement, load);
+    await expectTinted(zone, 'over the zone');
+    await crossDrag(zone, outside, load);
+    await expectUntinted(zone, 'left from the zone');
+
+    await dragOnto(canvasElement, load);
+    await crossDrag(zone, heading, load);
+    await sendDrag('dragover', heading, load);
+    await expectTinted(zone, 'over the heading');
+    await crossDrag(heading, outside, load);
+    await expectUntinted(zone, 'left from the heading');
+
+    await dragOnto(canvasElement, load);
+    await expectTinted(zone, 'over the zone again');
+    await sendDrag('dragleave', zone, load);
+    await expectUntinted(zone, 'left the window');
+  },
+};
+
+// The tint goes with the drop, here on a text inside the zone, and the next
+// file dragged over the zone and away again tints it only for that time.
+export const DragDropped: Story = {
+  play: async ({ canvasElement }) => {
+    const load = carryFiles([createSampleFile()]);
+    const zone = theZone(canvasElement);
+    const { heading } = partsOf(zone);
+
+    await dragOnto(canvasElement, load);
+    await crossDrag(zone, heading, load);
+    await sendDrag('dragover', heading, load);
+    await expectTinted(zone, 'over the heading');
+    await sendDrag('drop', heading, load);
+    await expectUntinted(zone, 'dropped');
+
+    await dragOnto(canvasElement, load);
+    await expectTinted(zone, 'the next file');
+    await crossDrag(zone, theHolder(canvasElement), load);
+    await expectUntinted(zone, 'the next file gone');
   },
 };

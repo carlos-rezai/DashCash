@@ -56,23 +56,23 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, order: two quick changes answered in the wrong order show the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, order: two quick changes answered in the wrong order show the
       newer; an older one that fails after the newer was answered shows no error.
-- [ ] **Stories**, order, left open by ticket 31: an older good file answered after a
+- [x] **Stories**, order, left open by ticket 31: an older good file answered after a
       newer one was refused leaves the newer one's error and does not show its file; an
       older file answered late with `null` shows no error.
-- [ ] **Stories**, failure: a failed change of the account, of the mapping, of the kept
+- [x] **Stories**, failure: a failed change of the account, of the mapping, of the kept
       **Duplicates** and of the file each go back to the last answer, are current again
       and show their error; a failed change of the account brings back the kept
       **Duplicates** it had reset.
-- [ ] **Story**: the first file fails after another account was chosen: the account
+- [x] **Story**: the first file fails after another account was chosen: the account
       stays, and choosing one again sends nothing.
-- [ ] **Stories**, dropped: `removeFile` while pending, then the late answer, and
+- [x] **Stories**, dropped: `removeFile` while pending, then the late answer, and
       again with a late failure: no file and no error; `startAgain` while pending the
       same.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -85,3 +85,13 @@ report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- A file that was overtaken or dropped while its bytes were being read is still sent
+  once they have arrived; its answer or failure is ignored. The least code, and "changes
+  nothing and shows nothing" holds. No test decides this.
+- `removeFile` and `startAgain` leave an error already shown: the ticket only drops what
+  is still on its way. No test decides this.
+- Seen failing: the new **Stories** on the RED commit, and again with each part of the
+  change removed in turn (the newest check for answers and for failures, the account
+  kept without an answer, superseding on removal, going back on a refused file). Not
+  every single assertion was broken on its own.

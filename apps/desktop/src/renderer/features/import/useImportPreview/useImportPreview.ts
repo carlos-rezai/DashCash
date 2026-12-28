@@ -3,7 +3,7 @@ import {
   type ColumnMapping,
   type ImportPreview,
 } from '@dashcash/contract';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
@@ -16,7 +16,8 @@ type ChosenFile = {
   content: Promise<Uint8Array>;
 };
 
-// What the user chose. Every change makes a new one.
+// What the user chose. Every change makes a new one; going back takes the one
+// last answered again.
 type Choice = {
   // null: the account the hook starts with.
   accountId: string | null;
@@ -68,9 +69,11 @@ function hasSameDuplicates(first: Choice, second: Choice): boolean {
 // once; the file and its preview change together once the answer has arrived, and
 // the import's error goes. Another account or mapping keeps no Duplicate; another
 // file does so with its answer, and until then the Kept duplicates are those of
-// the preview shown. A refused file is not chosen. A refused file, the answer
-// null and any failure leave the file and the preview shown as they were and show
-// that error.
+// the preview shown. Only the newest choice counts: an answer or failure for an
+// older, removed or restarted one changes nothing and shows nothing. A refused
+// file, the answer null and any failure show the import's error and go back to
+// the choice last answered, so the file, account, mapping and Kept duplicates are
+// those of the preview shown. Without an answer, only the account stays.
 export function useImportPreview(startAccountId: string): {
   accountId: string;
   file: Pick<ChosenFile, 'name' | 'size'> | null;
@@ -94,15 +97,37 @@ export function useImportPreview(startAccountId: string): {
   const { notify, dismissKey } = useSnackbars();
   const [choice, setChoice] = useState(NOTHING_CHOSEN);
   const [answered, setAnswered] = useState<Answered | null>(null);
+  // The newest choice and the one last answered as they are now, for an answer
+  // or failure that arrives in a later render than its request was made in.
+  const newestChoice = useRef(NOTHING_CHOSEN);
+  const answeredChoice = useRef<Choice | null>(null);
 
-  // Without a message the title stands alone: the reason is not known.
-  const showError = (name: string, message?: string): void => {
+  const takeChoice = (next: Choice): void => {
+    newestChoice.current = next;
+    setChoice(next);
+  };
+
+  const takeAnswer = (next: Answered | null): void => {
+    answeredChoice.current = next?.choice ?? null;
+    setAnswered(next);
+  };
+
+  // Shows the import's error and goes back to the choice last answered, so a
+  // request still on its way is then an old one. Without a message the title
+  // stands alone: the reason is not known.
+  const goBack = (name: string, message?: string): void => {
     notify({
       key: ERROR_KEY,
       tone: 'error',
       title: `Couldn't read ${name}`,
       message,
     });
+    takeChoice(
+      answeredChoice.current ?? {
+        ...NOTHING_CHOSEN,
+        accountId: newestChoice.current.accountId,
+      },
+    );
   };
 
   const askAbout = async (asked: Choice, file: ChosenFile): Promise<void> => {
@@ -113,33 +138,39 @@ export function useImportPreview(startAccountId: string): {
       keptDuplicates: [...(asked.keptDuplicates ?? [])],
       today: formatIsoDay(today),
     });
+    // The answer to an older choice.
+    if (newestChoice.current !== asked) {
+      return;
+    }
     if (preview === null) {
-      showError(file.name, NOT_CSV_MESSAGE);
+      goBack(file.name, NOT_CSV_MESSAGE);
       return;
     }
     dismissKey(ERROR_KEY);
-    setAnswered({ choice: asked, preview });
+    takeAnswer({ choice: asked, preview });
   };
 
   // Takes the new choice and, with a file, asks about it.
   const choose = (next: Choice): void => {
-    setChoice(next);
+    takeChoice(next);
     const { file } = next;
     if (file !== null) {
       askAbout(next, file).catch(() => {
-        showError(file.name);
+        if (newestChoice.current === next) {
+          goBack(file.name);
+        }
       });
     }
   };
 
   const chooseFile = (file: File): void => {
     if (!file.name.toLowerCase().endsWith('.csv')) {
-      showError(file.name, NOT_CSV_MESSAGE);
+      goBack(file.name, NOT_CSV_MESSAGE);
       return;
     }
     // Before the file is read, so that a large one never is.
     if (file.size > MAX_IMPORT_BYTES) {
-      showError(file.name, TOO_LARGE_MESSAGE);
+      goBack(file.name, TOO_LARGE_MESSAGE);
       return;
     }
     const { name, size } = file;
@@ -154,8 +185,8 @@ export function useImportPreview(startAccountId: string): {
   // Without a file and so without its preview, the mapping chosen for it and its
   // Kept duplicates.
   const drop = (accountId: string | null): void => {
-    setChoice({ ...NOTHING_CHOSEN, accountId });
-    setAnswered(null);
+    takeChoice({ ...NOTHING_CHOSEN, accountId });
+    takeAnswer(null);
   };
 
   return {

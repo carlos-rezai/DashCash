@@ -1,0 +1,501 @@
+import type { ComponentProps } from 'react';
+import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import styled from 'styled-components';
+import { expect, within } from 'storybook/test';
+import { Card } from '../../../components/Card/Card.tsx';
+import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
+import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
+import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
+import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
+import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
+import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { ColumnMappingCard } from './ColumnMappingCard.tsx';
+
+// ImportWizard.dc.html, the table of the mapping, apart from the Theme.
+// --color-text
+const INK = '#e9f1fa';
+// --sb-text-muted: a first value
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
+// The base styles of the table: --color-divider under the header cells, the
+// text colour at 8 % under a cell and at 4 % on a row under the pointer.
+const DIVIDER = 'color-mix(in srgb, #e9f1fa 16%, transparent)';
+const CELL_LINE = 'color-mix(in srgb, #e9f1fa 8%, transparent)';
+const ROW_HOVER = 'color-mix(in srgb, #e9f1fa 4%, transparent)';
+const TRANSPARENT = 'transparent';
+const TABLE_SIZE = '14px';
+const HEAD_SIZE = '11px';
+const CELL_PADDING = 6.8;
+
+const COLUMN_WIDTH = 280;
+const SELECT_HEIGHT = 28;
+// The Card's 1 px border and its padding lg, --space-6; the gap below its
+// header, --space-3.
+const CARD_INSET = 21.4;
+const HEADER_GAP = 10.2;
+
+const WIDE = { width: 1160, height: 1000 };
+
+const KICKER = 'Column mapping';
+const TITLE = 'Map the columns once for this bank';
+const HEADERS = ['DashCash field', 'CSV column', 'First row'];
+const FIELDS = ['Date', 'Amount', 'Merchant', 'Purpose', 'Balance (optional)'];
+const AMOUNT = 'Amount';
+const NONE = '(none)';
+
+// The sample's mapping: Buchungstag, Betrag, Beguenstigter/Zahlungspflichtiger,
+// Verwendungszweck, Saldo.
+const SAMPLE_MAPPING: ColumnMapping = {
+  date: 0,
+  amount: 2,
+  merchant: 3,
+  purpose: 4,
+  balance: 5,
+};
+
+// Postbank's Header row, and an invented first row below it.
+const POSTBANK_COLUMNS = [
+  'Buchungstag',
+  'Wert',
+  'Umsatzart',
+  'Begünstigter / Auftraggeber',
+  'Verwendungszweck',
+  'IBAN / Kontonummer',
+  'BIC',
+  'Kundenreferenz',
+  'Mandatsreferenz',
+  'Gläubiger ID',
+  'Fremde Gebühren',
+  'Betrag',
+  'Abweichender Empfänger',
+  'Anzahl der Aufträge',
+  'Anzahl der Schecks',
+  'Soll',
+  'Haben',
+  'Währung',
+];
+const POSTBANK_FIRST_ROW = [
+  '24.10.2026',
+  '25.10.2026',
+  'Kartenzahlung',
+  'Buchladen Beispiel',
+  'Einkauf Oktober',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '',
+  '-12,90',
+  '',
+  '1',
+  '',
+  '-12,90',
+  '',
+  'EUR',
+];
+const POSTBANK_MAPPING: ColumnMapping = {
+  date: 0,
+  amount: 11,
+  merchant: 3,
+  purpose: 4,
+  balance: null,
+};
+const DEBIT_AND_CREDIT = ['Soll', 'Haben'];
+const CURRENCY = 'Währung';
+const CURRENCY_PLACE = '17';
+
+// Two amounts of as many figures, which differ in width unless tabular.
+const ONES = '1.111,11';
+const EIGHTS = '8.888,88';
+
+// The ticket's three props, each required, and no other. Typecheck fails when
+// one is missing, turns optional or changes its type, or when another is added.
+type ColumnMappingCardProps = ComponentProps<typeof ColumnMappingCard>;
+type ListedProps = {
+  columns: string[];
+  firstRow: string[];
+  mapping: ColumnMapping;
+};
+type Exactly<Actual, Expected> = [Actual] extends [Expected]
+  ? [Expected] extends [Actual]
+    ? true
+    : false
+  : false;
+const ONLY_THE_LISTED_PROPS: Exactly<
+  keyof ColumnMappingCardProps,
+  keyof ListedProps
+> = true;
+const THE_LISTED_TYPES: Exactly<ColumnMappingCardProps, ListedProps> = true;
+
+// Holds the card out of the pointer's reach, for the resting colours: Chromium
+// on Linux can apply :hover without pointer movement.
+const Holder = styled.div`
+  pointer-events: none;
+`;
+
+function theHolder(canvasElement: HTMLElement): HTMLElement {
+  return within(canvasElement).getByTestId('holder');
+}
+
+function boxOf(element: Element): DOMRect {
+  return element.getBoundingClientRect();
+}
+
+async function findTable(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const tables = within(theHolder(canvasElement)).queryAllByRole('table');
+  await expect(tables, 'one table').toHaveLength(1);
+  const [table] = tables;
+  if (table === undefined) {
+    throw new Error('no table');
+  }
+  return table;
+}
+
+type Row = {
+  row: HTMLElement;
+  field: HTMLElement;
+  column: HTMLElement;
+  firstValue: HTMLElement;
+  select: HTMLSelectElement;
+};
+
+// The five rows below the header row, each with its three cells and the Select
+// in the second.
+async function findRows(canvasElement: HTMLElement): Promise<Row[]> {
+  const table = await findTable(canvasElement);
+  const [, ...rows] = within(table).getAllByRole('row');
+  await expect(rows, 'the rows').toHaveLength(FIELDS.length);
+  return rows.map((row) => {
+    const cells = within(row).getAllByRole('cell');
+    const [field, column, firstValue] = cells;
+    if (
+      field === undefined ||
+      column === undefined ||
+      firstValue === undefined ||
+      cells.length > 3
+    ) {
+      throw new Error(`a row with ${String(cells.length)} cells, not three`);
+    }
+    const select = within(column).getByRole<HTMLSelectElement>('combobox');
+    return { row, field, column, firstValue, select };
+  });
+}
+
+// A row as it reads: its field, the column its Select shows and its first
+// value.
+function readRow({ field, select, firstValue }: Row): (string | null)[] {
+  return [
+    field.textContent,
+    ...[...select.selectedOptions].map((option) => option.textContent),
+    firstValue.textContent,
+  ];
+}
+
+function optionNames(select: HTMLSelectElement): (string | null)[] {
+  return [...select.options].map((option) => option.textContent);
+}
+
+// The cell's text starts at its left padding.
+async function expectTextAtLeft(cell: HTMLElement): Promise<void> {
+  await expect(
+    readTextBox(cell).left - boxOf(cell).left,
+    `${cell.textContent} at the left`,
+  ).toBeCloseTo(CELL_PADDING, 1);
+}
+
+const meta = {
+  title: 'Features/ColumnMappingCard',
+  component: ColumnMappingCard,
+  args: {
+    columns: SAMPLE_PREVIEW.columns,
+    firstRow: SAMPLE_PREVIEW.firstRow,
+    mapping: SAMPLE_MAPPING,
+  },
+  render: (args) => (
+    <>
+      <Holder data-testid="holder">
+        <ColumnMappingCard {...args} />
+      </Holder>
+      <div data-testid="card-reference" hidden>
+        <Card kicker={KICKER} title={TITLE} padding="lg">
+          {null}
+        </Card>
+      </div>
+    </>
+  ),
+  beforeEach: async () => {
+    await setViewport(WIDE.width, WIDE.height);
+  },
+} satisfies Meta<typeof ColumnMappingCard>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+// The prototype's sample: the column names and the five fields, each with its
+// column and that column's first value as the file has it.
+export const Sample: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(ONLY_THE_LISTED_PROPS).toBe(true);
+    await expect(THE_LISTED_TYPES).toBe(true);
+
+    const rows = await findRows(canvasElement);
+    await expect(rows.map(readRow), 'the rows').toEqual([
+      ['Date', 'Buchungstag', '25.10.2026'],
+      ['Amount', 'Betrag', '-6,80'],
+      ['Merchant', 'Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'],
+      ['Purpose', 'Verwendungszweck', 'Kartenzahlung'],
+      ['Balance (optional)', 'Saldo', '1.529,60'],
+    ]);
+    const headers = within(await findTable(canvasElement))
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    await expect(headers, 'the column names').toEqual(HEADERS);
+  },
+};
+
+// A Card with padding lg, its kicker and its title; the table fills it below
+// them.
+export const CardAndTable: Story = {
+  play: async ({ canvasElement }) => {
+    const holder = theHolder(canvasElement);
+    await expect(readTexts(holder).slice(0, 2), 'the titles').toEqual([
+      KICKER,
+      TITLE,
+    ]);
+    const card = holder.firstElementChild;
+    const header = card?.firstElementChild;
+    if (!card || !header) {
+      throw new Error('no card with a header');
+    }
+    const reference = findReference(canvasElement, 'card-reference');
+    await expect(
+      card.cloneNode(false).isEqualNode(reference.cloneNode(false)),
+      'a Card with padding lg',
+    ).toBe(true);
+    await expect(
+      header.isEqualNode(reference.firstElementChild),
+      "the Card's kicker and title",
+    ).toBe(true);
+
+    const outer = boxOf(card);
+    const table = boxOf(await findTable(canvasElement));
+    await expect(table.top - boxOf(header).bottom, 'below them').toBeCloseTo(
+      HEADER_GAP,
+      1,
+    );
+    await expect(table.left - outer.left, 'to the left').toBeCloseTo(
+      CARD_INSET,
+      1,
+    );
+    await expect(outer.right - table.right, 'to the right').toBeCloseTo(
+      CARD_INSET,
+      1,
+    );
+  },
+};
+
+// Every Select is named by its field and offers the six columns in file order,
+// then "(none)". A column's value is its place in the file; that of "(none)" is
+// neither empty nor a place.
+export const Options: Story = {
+  play: async ({ canvasElement }) => {
+    const rows = await findRows(canvasElement);
+    for (const [index, { select }] of rows.entries()) {
+      const field = FIELDS[index] ?? '';
+      await expect(select, field).toHaveAccessibleName(field);
+      await expect(optionNames(select), `${field}: the options`).toEqual([
+        'Buchungstag',
+        'Valutadatum',
+        'Betrag',
+        'Beguenstigter/Zahlungspflichtiger',
+        'Verwendungszweck',
+        'Saldo',
+        NONE,
+      ]);
+      const values = [...select.options].map((option) => option.value);
+      const places = ['0', '1', '2', '3', '4', '5'];
+      await expect(values.slice(0, -1), `${field}: the places`).toEqual(places);
+      await expect(
+        ['', ...places],
+        `${field}: a value of its own for "(none)"`,
+      ).not.toContain(values.at(-1));
+    }
+  },
+};
+
+// Postbank: "Soll" and "Haben" are no choice for the amount, and the column
+// behind them keeps its own place. Every other field offers them.
+export const DebitAndCredit: Story = {
+  args: {
+    columns: POSTBANK_COLUMNS,
+    firstRow: POSTBANK_FIRST_ROW,
+    mapping: POSTBANK_MAPPING,
+  },
+  play: async ({ canvasElement }) => {
+    const rows = await findRows(canvasElement);
+    await expect(rows.map(readRow), 'the rows').toEqual([
+      ['Date', 'Buchungstag', '24.10.2026'],
+      ['Amount', 'Betrag', '-12,90'],
+      ['Merchant', 'Begünstigter / Auftraggeber', 'Buchladen Beispiel'],
+      ['Purpose', 'Verwendungszweck', 'Einkauf Oktober'],
+      ['Balance (optional)', NONE, ''],
+    ]);
+    for (const [index, { select }] of rows.entries()) {
+      const field = FIELDS[index] ?? '';
+      const offered =
+        field === AMOUNT
+          ? POSTBANK_COLUMNS.filter((name) => !DEBIT_AND_CREDIT.includes(name))
+          : POSTBANK_COLUMNS;
+      await expect(optionNames(select), `${field}: the options`).toEqual([
+        ...offered,
+        NONE,
+      ]);
+      const currency = within(select).getByRole<HTMLOptionElement>('option', {
+        name: CURRENCY,
+      });
+      await expect(currency.value, `${field}: the currency's place`).toBe(
+        CURRENCY_PLACE,
+      );
+    }
+  },
+};
+
+// A field without a column: its Select shows "(none)" in the text colour, like
+// any choice, and it has no first value.
+export const NoColumn: Story = {
+  args: { mapping: { ...SAMPLE_MAPPING, purpose: null } },
+  play: async ({ canvasElement }) => {
+    const rows = await findRows(canvasElement);
+    await expect(rows.map(readRow), 'the rows').toEqual([
+      ['Date', 'Buchungstag', '25.10.2026'],
+      ['Amount', 'Betrag', '-6,80'],
+      ['Merchant', 'Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'],
+      ['Purpose', NONE, ''],
+      ['Balance (optional)', 'Saldo', '1.529,60'],
+    ]);
+    for (const { field, select } of rows) {
+      const name = field.textContent;
+      await expect(select.matches(':hover'), `${name} hovered`).toBe(false);
+      await expect(getComputedStyle(select).color, `${name}: colour`).toBe(
+        readComputedColour(INK),
+      );
+    }
+  },
+};
+
+// A first row that ends before the last two columns: their fields keep their
+// column and have no first value.
+export const ShortFirstRow: Story = {
+  args: { firstRow: SAMPLE_PREVIEW.firstRow.slice(0, 4) },
+  play: async ({ canvasElement }) => {
+    const rows = await findRows(canvasElement);
+    await expect(rows.map(readRow), 'the rows').toEqual([
+      ['Date', 'Buchungstag', '25.10.2026'],
+      ['Amount', 'Betrag', '-6,80'],
+      ['Merchant', 'Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'],
+      ['Purpose', 'Verwendungszweck', ''],
+      ['Balance (optional)', 'Saldo', ''],
+    ]);
+  },
+};
+
+// The table has the base styles: 14 px cells over the 8 % line, 11 px header
+// cells in upper case over the divider, and a row tinted under the pointer. The
+// first values are muted, the fields are not.
+export const TableStyles: Story = {
+  play: async ({ canvasElement }) => {
+    const table = await findTable(canvasElement);
+    await expect(getComputedStyle(table).fontSize, 'text size').toBe(
+      TABLE_SIZE,
+    );
+    for (const header of within(table).getAllByRole('columnheader')) {
+      const name = header.textContent;
+      const style = getComputedStyle(header);
+      await expect(style.fontSize, `header ${name} size`).toBe(HEAD_SIZE);
+      // innerText is the text as it is shown, its case included.
+      await expect(header.innerText, `header ${name} in upper case`).toBe(
+        name.toUpperCase(),
+      );
+      await expect(style.borderBottomColor, `header ${name} divider`).toBe(
+        readComputedColour(DIVIDER),
+      );
+    }
+
+    for (const cells of await findRows(canvasElement)) {
+      const { row, field, column, firstValue } = cells;
+      const name = field.textContent;
+      for (const cell of [field, column, firstValue]) {
+        await expect(
+          getComputedStyle(cell).borderBottomColor,
+          `${name}: the line below`,
+        ).toBe(readComputedColour(CELL_LINE));
+      }
+      await expectRestingColour(row, name, INK);
+      await expectRestingColour(row, firstValue.textContent, TEXT_MUTED);
+
+      await expect(row.matches(':hover'), `${name} hovered`).toBe(false);
+      await expect(
+        getComputedStyle(row).backgroundColor,
+        `${name}: no tint at rest`,
+      ).toBe(readComputedColour(TRANSPARENT));
+      await expect(
+        readHoveredStyle(row, (style) => style.backgroundColor),
+        `${name}: the tint under the pointer`,
+      ).toBe(readComputedColour(ROW_HOVER));
+    }
+  },
+};
+
+// Where each column's content stands: every text at the left of its cell, and a
+// CSV column of 280 px, filled by Selects 28 px high.
+export const Columns: Story = {
+  play: async ({ canvasElement }) => {
+    for (const cells of await findRows(canvasElement)) {
+      const { field, column, firstValue, select } = cells;
+      const name = field.textContent;
+      const cell = boxOf(column);
+      const control = boxOf(select);
+      await expect(cell.width, `${name}: the CSV column`).toBeCloseTo(
+        COLUMN_WIDTH,
+        1,
+      );
+      await expect(
+        control.left - cell.left,
+        `${name}: the Select from the left`,
+      ).toBeCloseTo(CELL_PADDING, 1);
+      await expect(
+        cell.right - control.right,
+        `${name}: the Select to the right`,
+      ).toBeCloseTo(CELL_PADDING, 1);
+      await expect(control.height, `${name}: the Select's height`).toBeCloseTo(
+        SELECT_HEIGHT,
+        1,
+      );
+      await expectTextAtLeft(field);
+      await expectTextAtLeft(firstValue);
+    }
+    const table = within(await findTable(canvasElement));
+    for (const header of table.getAllByRole('columnheader')) {
+      await expectTextAtLeft(header);
+    }
+  },
+};
+
+// The first values are set in figures of one width, so 1.111,11 is as wide as
+// 8.888,88.
+export const TabularFigures: Story = {
+  args: { firstRow: ['25.10.2026', '25.10.2026', ONES, '', '', EIGHTS] },
+  play: async ({ canvasElement }) => {
+    const table = within(await findTable(canvasElement));
+    const ones = readTextBox(table.getByRole('cell', { name: ONES }));
+    const eights = readTextBox(table.getByRole('cell', { name: EIGHTS }));
+    await expect(ones.width, 'one width for all figures').toBeCloseTo(
+      eights.width,
+      1,
+    );
+  },
+};

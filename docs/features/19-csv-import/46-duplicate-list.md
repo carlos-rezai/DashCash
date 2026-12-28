@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # DuplicateList, the table
 
@@ -70,18 +70,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample's five, with the card's titles, the three heads and every
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample's five, with the card's titles, the three heads and every
       text and amount in order; one with an empty purpose; two that are equal, both
       shown; none, nothing at all.
-- [ ] **Story**: 60 of them, all in the card and the card as high as its table.
-- [ ] **Stories**, measured: the amounts and their head at the right, the purpose below
+- [x] **Story**: 60 of them, all in the card and the card as high as its table.
+- [x] **Stories**, measured: the amounts and their head at the right, the purpose below
       the merchant in its size and colour, the date's colour and its one line in a
       narrow card.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -97,3 +97,9 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None: the list uses every rule of the prototype's parts that the ticket asks for.
+- The guard that leaves out the element of an empty purpose changes nothing
+  visible: an empty element in a flex column has no height, so the `EmptyPurpose`
+  **Story** passes without the guard. It stays, because an empty string is absent
+  (`CLAUDE.md`, Design). The **Story** does fail on a second line with a height.

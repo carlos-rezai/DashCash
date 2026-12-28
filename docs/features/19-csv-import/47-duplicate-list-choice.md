@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # DuplicateList, the choice per row
 

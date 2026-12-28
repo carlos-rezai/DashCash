@@ -1,11 +1,12 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { DuplicateRow } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
 import { Amount } from '../../../primitives/Amount/Amount.tsx';
+import { Checkbox } from '../../../primitives/Checkbox/Checkbox.tsx';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { expectTextAtRight } from '../../../test-support/expectTextAtRight/expectTextAtRight.ts';
 import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
@@ -15,6 +16,7 @@ import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHov
 import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { DuplicateList } from './DuplicateList.tsx';
 
 // styles.css with dashcash-dark.css over it: the text colours, the lines of
@@ -43,10 +45,15 @@ const HEADER_GAP = 10.2;
 const WIDE = { width: 1160, height: 1000 };
 const LESS_WIDE = { width: 760, height: 1000 };
 const NARROW = { width: 400, height: 1000 };
+// Room for the four columns with "Import anyway" on one line, but not for all
+// of a long merchant: the columns compete for the width.
+const NARROW_CHOICE = { width: 480, height: 1000 };
 
 const KICKER = 'Suspected duplicates';
 const TITLE = 'Skipped unless you import them anyway';
-const HEADERS = ['Date', 'Merchant · purpose', 'Amount'];
+const HEADERS = ['Date', 'Merchant · purpose', 'Amount', 'Choice'];
+const RIGHT_HEADERS = ['Amount', 'Choice'];
+const CHOICE_LABEL = 'Import anyway';
 
 const BAKERY: DuplicateRow = {
   place: 20,
@@ -110,10 +117,18 @@ const MANY: DuplicateRow[] = Array.from({ length: MANY_COUNT }, (_, index) => ({
   merchant: `Kiosk ${String(index + 1)}`,
 }));
 
-// The one prop, required, and no other. Typecheck fails when it is missing,
-// turns optional or changes its type, or when another is added.
+// Two equal ones, known apart by their places alone.
+const EQUAL_CINEMA: DuplicateRow = { ...CINEMA, place: 25 };
+const EQUAL_ROWS = [MARKET, CINEMA, BAKERY, EQUAL_CINEMA];
+
+// The three props, required, and no other. Typecheck fails when one is
+// missing, turns optional or changes its type, or when another is added.
 type DuplicateListProps = ComponentProps<typeof DuplicateList>;
-type ListedProps = { duplicates: DuplicateRow[] };
+type ListedProps = {
+  duplicates: DuplicateRow[];
+  kept: readonly number[];
+  onKept: (kept: readonly number[]) => void;
+};
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
     ? true
@@ -130,6 +145,30 @@ const THE_LISTED_TYPES: Exactly<DuplicateListProps, ListedProps> = true;
 const Holder = styled.div`
   pointer-events: none;
 `;
+
+// The list within the pointer's reach, for the stories that click.
+function renderInReach(args: DuplicateListProps) {
+  return (
+    <div data-testid="holder">
+      <DuplicateList {...args} />
+    </div>
+  );
+}
+
+// The list as the wizard uses it: kept follows what onKept reports.
+function ControlledList(args: DuplicateListProps) {
+  const [kept, setKept] = useState(args.kept);
+  return (
+    <DuplicateList
+      {...args}
+      kept={kept}
+      onKept={(next) => {
+        setKept(next);
+        args.onKept(next);
+      }}
+    />
+  );
+}
 
 function theHolder(canvasElement: HTMLElement): HTMLElement {
   return within(canvasElement).getByTestId('holder');
@@ -163,9 +202,10 @@ type Row = {
   date: HTMLElement;
   texts: HTMLElement;
   amount: HTMLElement;
+  choice: HTMLElement;
 };
 
-// The rows below the header row, one per Duplicate, each with its three cells.
+// The rows below the header row, one per Duplicate, each with its four cells.
 async function findRows(
   canvasElement: HTMLElement,
   duplicates: DuplicateRow[],
@@ -173,27 +213,99 @@ async function findRows(
   const table = await findTable(canvasElement);
   const [, ...rows] = within(table).getAllByRole('row');
   await expect(rows, 'the rows').toHaveLength(duplicates.length);
+  await expect(
+    rows.map((row) => within(row).getAllByRole('cell').length),
+    'the cells of each row',
+  ).toEqual(duplicates.map(() => HEADERS.length));
   return duplicates.map((duplicate, index) => {
     const row = rows[index];
     if (row === undefined) {
       throw new Error(`no row ${String(index + 1)}`);
     }
-    const cells = within(row).getAllByRole('cell');
-    const [date, texts, amount] = cells;
+    const [date, texts, amount, choice] = within(row).getAllByRole('cell');
     if (
       date === undefined ||
       texts === undefined ||
       amount === undefined ||
-      cells.length > 3
+      choice === undefined
     ) {
-      throw new Error(`a row with ${String(cells.length)} cells, not three`);
+      throw new Error(`row ${String(index + 1)} lacks a cell`);
     }
-    return { duplicate, row, date, texts, amount };
+    return { duplicate, row, date, texts, amount, choice };
   });
 }
 
-// The card shows its titles, the heads and these rows' texts, in this order,
-// and nothing else.
+// The checkboxes "Import anyway", one per Duplicate, in the order of the rows.
+async function findBoxes(
+  canvasElement: HTMLElement,
+  duplicates: DuplicateRow[],
+): Promise<HTMLElement[]> {
+  const boxes = within(theHolder(canvasElement)).queryAllByRole('checkbox', {
+    name: CHOICE_LABEL,
+  });
+  await expect(boxes, 'one checkbox per row').toHaveLength(duplicates.length);
+  return boxes;
+}
+
+// The checkbox in the row with this place.
+async function findBoxAt(
+  canvasElement: HTMLElement,
+  duplicates: DuplicateRow[],
+  place: number,
+): Promise<HTMLElement> {
+  const boxes = await findBoxes(canvasElement, duplicates);
+  const box = boxes[duplicates.findIndex((row) => row.place === place)];
+  if (box === undefined) {
+    throw new Error(`no row with place ${String(place)}`);
+  }
+  return box;
+}
+
+// The boxes of the rows with these places are checked, and no other.
+async function expectChecked(
+  canvasElement: HTMLElement,
+  duplicates: DuplicateRow[],
+  places: number[],
+): Promise<void> {
+  const boxes = await findBoxes(canvasElement, duplicates);
+  await expect(
+    boxes.map((box) => box.getAttribute('aria-checked')),
+    'which are checked',
+  ).toEqual(duplicates.map(({ place }) => String(places.includes(place))));
+}
+
+// This choice was reported once, and the list still shows the one it was
+// given.
+async function expectOnlyReported(
+  canvasElement: HTMLElement,
+  { duplicates, kept, onKept }: DuplicateListProps,
+  reported: number[],
+): Promise<void> {
+  await waitTwoFrames();
+  await expect(onKept, 'reported once').toHaveBeenCalledTimes(1);
+  await expect(onKept, 'the whole choice').toHaveBeenCalledWith(reported);
+  await expectChecked(canvasElement, duplicates, [...kept]);
+}
+
+// Moves the focus with Tab alone, from the top of the page to the checkbox of
+// this place: one press for each row down to it.
+async function tabToBoxAt(
+  canvasElement: HTMLElement,
+  duplicates: DuplicateRow[],
+  place: number,
+): Promise<void> {
+  const box = await findBoxAt(canvasElement, duplicates, place);
+  for (const row of duplicates) {
+    await userEvent.tab();
+    if (row.place === place) {
+      break;
+    }
+  }
+  await expect(box, 'the checkbox reached').toHaveFocus();
+}
+
+// The card shows its titles, the heads and these rows' texts, each row ending
+// with its checkbox's label, in this order, and nothing else.
 async function expectTexts(
   canvasElement: HTMLElement,
   rows: string[][],
@@ -202,7 +314,7 @@ async function expectTexts(
     KICKER,
     TITLE,
     ...HEADERS,
-    ...rows.flat(),
+    ...rows.flatMap((texts) => [...texts, CHOICE_LABEL]),
   ]);
 }
 
@@ -244,7 +356,7 @@ function readHeadWidths(table: HTMLElement): number[] {
 const meta = {
   title: 'Features/DuplicateList',
   component: DuplicateList,
-  args: { duplicates: SAMPLE_PREVIEW.duplicates },
+  args: { duplicates: SAMPLE_PREVIEW.duplicates, kept: [], onKept: fn() },
   render: (args) => (
     <Holder data-testid="holder">
       <DuplicateList {...args} />
@@ -259,7 +371,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// The sample's five Duplicates under the card's titles and the three heads.
+// The sample's five Duplicates under the card's titles and the four heads.
 export const Sample: Story = {
   play: async ({ canvasElement }) => {
     await expect(ONLY_THE_LISTED_PROPS).toBe(true);
@@ -331,7 +443,7 @@ export const CardAndTable: Story = {
 // Two equal ones are both shown, and the rows stand in the order given, which
 // is neither that of their days nor that of their places.
 export const EqualOnes: Story = {
-  args: { duplicates: [MARKET, CINEMA, BAKERY, { ...CINEMA, place: 25 }] },
+  args: { duplicates: EQUAL_ROWS },
   play: async ({ canvasElement }) => {
     await expectTexts(canvasElement, [
       MARKET_TEXTS,
@@ -440,9 +552,9 @@ export const TableStyles: Story = {
     }
 
     for (const cells of await findRows(canvasElement, args.duplicates)) {
-      const { duplicate, row, date, texts, amount } = cells;
+      const { duplicate, row, date, texts, amount, choice } = cells;
       const name = duplicate.merchant;
-      for (const cell of [date, texts, amount]) {
+      for (const cell of [date, texts, amount, choice]) {
         await expect(
           getComputedStyle(cell).borderBottomColor,
           `${name}: the line below`,
@@ -500,7 +612,7 @@ export const DateAndTexts: Story = {
 };
 
 // Each amount is an Amount in its Polarity colour, at the right of its cell and
-// below its head; the other two heads stand at the left.
+// below its head, as the choice's head does; the other two stand at the left.
 export const Amounts: Story = {
   render: (args) => (
     <>
@@ -530,7 +642,7 @@ export const Amounts: Story = {
 
     const table = within(await findTable(canvasElement));
     for (const header of table.getAllByRole('columnheader')) {
-      if (header.textContent === 'Amount') {
+      if (RIGHT_HEADERS.includes(header.textContent)) {
         await expectTextAtRight(header, CELL_PADDING);
       } else {
         await expectTextAtLeft(header);
@@ -577,6 +689,239 @@ export const Narrow: Story = {
       );
       await expect(countLines(purpose), 'the purpose wraps').toBeGreaterThan(1);
       await expect(countLines(date), 'the date on one line').toBe(1);
+    }
+  },
+};
+
+// Skipping is the default: with none kept no box is checked.
+export const NoneKept: Story = {
+  play: async ({ canvasElement, args }) => {
+    await expectChecked(canvasElement, args.duplicates, []);
+  },
+};
+
+// Each row ends with a Checkbox "Import anyway"; the kept one's alone is
+// checked.
+export const OneKept: Story = {
+  args: { kept: [MARKET.place] },
+  render: (args) => (
+    <>
+      <Holder data-testid="holder">
+        <DuplicateList {...args} />
+      </Holder>
+      {[true, false].map((checked) => (
+        <div
+          key={String(checked)}
+          data-testid={`checked-${String(checked)}`}
+          hidden
+        >
+          <Checkbox
+            checked={checked}
+            label={CHOICE_LABEL}
+            onChange={() => undefined}
+          />
+        </div>
+      ))}
+    </>
+  ),
+  play: async ({ canvasElement, args }) => {
+    await expectChecked(canvasElement, args.duplicates, [MARKET.place]);
+    for (const { duplicate, choice } of await findRows(
+      canvasElement,
+      args.duplicates,
+    )) {
+      const isKept = duplicate.place === MARKET.place;
+      await expect(
+        within(choice)
+          .getByRole('checkbox')
+          .isEqualNode(
+            findReference(canvasElement, `checked-${String(isKept)}`),
+          ),
+        `${duplicate.merchant}: a Checkbox`,
+      ).toBe(true);
+    }
+  },
+};
+
+// Of two equal ones the second is kept: its own box is checked, not the
+// first's.
+export const EqualOneKept: Story = {
+  args: { duplicates: EQUAL_ROWS, kept: [EQUAL_CINEMA.place] },
+  play: async ({ canvasElement, args }) => {
+    await expectChecked(canvasElement, args.duplicates, [EQUAL_CINEMA.place]);
+  },
+};
+
+// A click on an unchecked box reports the places kept so far with its own.
+export const KeepByMouse: Story = {
+  args: { kept: [BAKERY.place] },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      await findBoxAt(canvasElement, args.duplicates, CINEMA.place),
+    );
+    await expectOnlyReported(canvasElement, args, [BAKERY.place, CINEMA.place]);
+  },
+};
+
+// A click on a checked box reports the places kept so far without its own.
+export const SkipByMouse: Story = {
+  args: { kept: [BAKERY.place, MARKET.place, CINEMA.place] },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      await findBoxAt(canvasElement, args.duplicates, MARKET.place),
+    );
+    await expectOnlyReported(canvasElement, args, [BAKERY.place, CINEMA.place]);
+  },
+};
+
+// The same by keyboard: Tab goes from box to box, Space keeps the row.
+export const KeepByKeyboard: Story = {
+  args: { kept: [BAKERY.place] },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await tabToBoxAt(canvasElement, args.duplicates, CINEMA.place);
+    await userEvent.keyboard(' ');
+    await expectOnlyReported(canvasElement, args, [BAKERY.place, CINEMA.place]);
+  },
+};
+
+// Space on a checked box skips the row again.
+export const SkipByKeyboard: Story = {
+  args: { kept: [BAKERY.place, MARKET.place, CINEMA.place] },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await tabToBoxAt(canvasElement, args.duplicates, MARKET.place);
+    await userEvent.keyboard(' ');
+    await expectOnlyReported(canvasElement, args, [BAKERY.place, CINEMA.place]);
+  },
+};
+
+// The second of two equal ones reports its own place; the first stays kept.
+export const KeepEqualOne: Story = {
+  args: { duplicates: EQUAL_ROWS, kept: [CINEMA.place] },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      await findBoxAt(canvasElement, args.duplicates, EQUAL_CINEMA.place),
+    );
+    await expectOnlyReported(canvasElement, args, [
+      CINEMA.place,
+      EQUAL_CINEMA.place,
+    ]);
+  },
+};
+
+// Skipping the second of two equal ones again leaves the first kept.
+export const SkipEqualOne: Story = {
+  args: {
+    duplicates: EQUAL_ROWS,
+    kept: [CINEMA.place, EQUAL_CINEMA.place],
+  },
+  render: renderInReach,
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(
+      await findBoxAt(canvasElement, args.duplicates, EQUAL_CINEMA.place),
+    );
+    await expectOnlyReported(canvasElement, args, [CINEMA.place]);
+  },
+};
+
+// The boxes follow kept as it changes, and each click builds on it.
+export const FollowsKept: Story = {
+  render: (args) => (
+    <div data-testid="holder">
+      <ControlledList {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const steps = [
+      { clicked: BAKERY.place, kept: [BAKERY.place] },
+      { clicked: CINEMA.place, kept: [BAKERY.place, CINEMA.place] },
+      { clicked: BAKERY.place, kept: [CINEMA.place] },
+    ];
+    for (const { clicked, kept } of steps) {
+      await userEvent.click(
+        await findBoxAt(canvasElement, args.duplicates, clicked),
+      );
+      await waitTwoFrames();
+      await expect(args.onKept, 'the whole choice').toHaveBeenLastCalledWith(
+        kept,
+      );
+      await expectChecked(canvasElement, args.duplicates, kept);
+    }
+  },
+};
+
+// In a narrow card, where the merchant wraps, "Import anyway" stays on one
+// line. The checkbox ends the row: right of the amount and level with it, at
+// the card's right padding, below its head.
+export const NarrowChoice: Story = {
+  args: { duplicates: [LONG] },
+  beforeEach: async () => {
+    await setViewport(NARROW_CHOICE.width, NARROW_CHOICE.height);
+  },
+  play: async ({ canvasElement, args }) => {
+    const rows = await findRows(canvasElement, args.duplicates);
+    const head = within(await findTable(canvasElement)).getByRole(
+      'columnheader',
+      { name: 'Choice' },
+    );
+    for (const { duplicate, texts, amount, choice } of rows) {
+      const box = within(choice).getByRole('checkbox');
+      const label = within(box).getByText(CHOICE_LABEL);
+      const merchant = within(texts).getByText(duplicate.merchant);
+      await loadFontsOf(head, merchant, amount, label);
+      await expect(countLines(merchant), 'the merchant wraps').toBeGreaterThan(
+        1,
+      );
+      await expect(countLines(label), 'the label on one line').toBe(1);
+
+      const own = boxOf(box);
+      const rowEnd = boxOf(theCard(canvasElement)).right - CARD_INSET;
+      await expect(own.right, 'at the right end of the row').toBeCloseTo(
+        rowEnd - CELL_PADDING,
+        1,
+      );
+      const headText = readTextBox(head);
+      await expect(headText.right, 'its head above it').toBeCloseTo(
+        own.right,
+        1,
+      );
+      await expect(own.top, 'below its head').toBeGreaterThan(headText.bottom);
+
+      const cents = readTextBox(amount);
+      await expect(own.left, 'right of the amount').toBeGreaterThan(
+        cents.right,
+      );
+      const middle = (cents.top + cents.bottom) / 2;
+      await expect(own.top, 'level with the amount').toBeLessThan(middle);
+      await expect(own.bottom, 'level with the amount').toBeGreaterThan(middle);
+    }
+  },
+};
+
+// In a wide card, with room to spare in every column, each checkbox still ends
+// its row.
+export const WideChoice: Story = {
+  play: async ({ canvasElement, args }) => {
+    for (const { duplicate, choice } of await findRows(
+      canvasElement,
+      args.duplicates,
+    )) {
+      const box = within(choice).getByRole('checkbox');
+      await loadFontsOf(within(box).getByText(CHOICE_LABEL));
+      const own = boxOf(box);
+      const cell = boxOf(choice);
+      await expect(
+        own.left - cell.left,
+        `${duplicate.merchant}: room beside the checkbox`,
+      ).toBeGreaterThan(CELL_PADDING + 10);
+      await expect(
+        cell.right - own.right,
+        `${duplicate.merchant}: the checkbox at the right`,
+      ).toBeCloseTo(CELL_PADDING, 1);
     }
   },
 };

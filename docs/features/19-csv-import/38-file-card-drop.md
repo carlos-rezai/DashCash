@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # FileCard, dropping a file
 
@@ -50,17 +50,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, drop: one file reported once and the event's default prevented;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, drop: one file reported once and the event's default prevented;
       the first of two; a ".pdf" reported too; a drop without a file reporting
       nothing.
-- [ ] **Stories**, tint: ground and border while a file is over the zone, also over a
+- [x] **Stories**, tint: ground and border while a file is over the zone, also over a
       text inside it; gone after leaving, after a drop and after a drop without a
       file.
-- [ ] Ticket 37's **Stories** are unchanged and green.
-- [ ] Every style rule has a **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 37's **Stories** are unchanged and green.
+- [x] Every style rule has a **Story** that fails without it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -74,3 +74,5 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out: the tint's ground and its border both show, and both are built.

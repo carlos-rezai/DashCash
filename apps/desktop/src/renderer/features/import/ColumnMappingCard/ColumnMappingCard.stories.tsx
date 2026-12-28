@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
 import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
@@ -37,10 +38,20 @@ const SELECT_HEIGHT = 28;
 const CARD_INSET = 21.4;
 const HEADER_GAP = 10.2;
 
+// The folded row: at least --space-3 between its line and its button.
+const LINE_SIZE = '14px';
+const ROW_GAP = 10.2;
+
 const WIDE = { width: 1160, height: 1000 };
+const NARROW = { width: 400, height: 1000 };
 
 const KICKER = 'Column mapping';
 const TITLE = 'Map the columns once for this bank';
+const KNOWN_BANK = 'Sparkasse CSV-CAMT V2';
+const SAVED_TITLE = `Saved profile · ${KNOWN_BANK}`;
+const LINE =
+  'The saved profile is used. Mapping is only asked the first time per bank.';
+const SHOW = 'Show mapping';
 const HEADERS = ['DashCash field', 'CSV column', 'First row'];
 const FIELDS = ['Date', 'Amount', 'Merchant', 'Purpose', 'Balance (optional)'];
 const AMOUNT = 'Amount';
@@ -55,6 +66,15 @@ const SAMPLE_MAPPING: ColumnMapping = {
   purpose: 4,
   balance: 5,
 };
+
+// The five rows that mapping gives, as they read.
+const SAMPLE_ROWS = [
+  ['Date', 'Buchungstag', '25.10.2026'],
+  ['Amount', 'Betrag', '-6,80'],
+  ['Merchant', 'Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'],
+  ['Purpose', 'Verwendungszweck', 'Kartenzahlung'],
+  ['Balance (optional)', 'Saldo', '1.529,60'],
+];
 
 // Postbank's Header row, and an invented first row below it.
 const POSTBANK_COLUMNS = [
@@ -157,14 +177,17 @@ const TWIN_MAPPING: ColumnMapping = {
   balance: null,
 };
 
-// The four props, each required, and no other. Typecheck fails when one is
+// The seven props, each required, and no other. Typecheck fails when one is
 // missing, turns optional or changes its type, or when another is added.
 type ColumnMappingCardProps = ComponentProps<typeof ColumnMappingCard>;
 type ListedProps = {
   columns: string[];
   firstRow: string[];
   mapping: ColumnMapping;
+  profileName: string | null;
+  shown: boolean;
   onMapping: (mapping: ColumnMapping) => void;
+  onShow: () => void;
 };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
@@ -284,6 +307,101 @@ async function expectReports(
   }
 }
 
+type FoldedRow = { line: HTMLElement; button: HTMLElement };
+
+// The folded card shows its titles, the line and the button, and nothing else.
+async function findFoldedRow(canvasElement: HTMLElement): Promise<FoldedRow> {
+  const holder = theHolder(canvasElement);
+  await expect(readTexts(holder), 'every text').toEqual([
+    KICKER,
+    SAVED_TITLE,
+    LINE,
+    SHOW,
+  ]);
+  await expect(within(holder).queryAllByRole('table'), 'no table').toHaveLength(
+    0,
+  );
+  return {
+    line: within(holder).getByText(LINE),
+    button: within(holder).getByRole('button', { name: SHOW }),
+  };
+}
+
+// Texts are measured in their own fonts, never in the fallback.
+async function loadFontsOf(...elements: HTMLElement[]): Promise<void> {
+  for (const element of elements) {
+    const faces = await document.fonts.load(getComputedStyle(element).font);
+    await expect(
+      faces,
+      `the loaded faces of ${element.textContent}`,
+    ).not.toHaveLength(0);
+  }
+}
+
+function middleOf(box: DOMRect): number {
+  return (box.top + box.bottom) / 2;
+}
+
+// The line at the left of the card and the button at its right, level with each
+// other, and at least the gap between them.
+async function expectFoldedPlaces(
+  canvasElement: HTMLElement,
+  { line, button }: FoldedRow,
+): Promise<void> {
+  const card = theHolder(canvasElement).firstElementChild;
+  if (!card) {
+    throw new Error('no card');
+  }
+  const outer = boxOf(card);
+  const text = readTextBox(line);
+  const control = boxOf(button);
+  await expect(text.left - outer.left, 'the line at the left').toBeCloseTo(
+    CARD_INSET,
+    1,
+  );
+  await expect(
+    outer.right - control.right,
+    'the button at the right',
+  ).toBeCloseTo(CARD_INSET, 1);
+  await expect(
+    control.left - text.right,
+    'the gap between them',
+  ).toBeGreaterThan(ROW_GAP - 0.1);
+  await expect(
+    Math.abs(middleOf(text) - middleOf(control)),
+    'level with each other',
+  ).toBeLessThan(1);
+}
+
+// The table is open under this title, without the line and the button of the
+// folded card.
+async function expectOpenUnder(
+  canvasElement: HTMLElement,
+  title: string,
+): Promise<void> {
+  const holder = theHolder(canvasElement);
+  await expect(readTexts(holder).slice(0, 2), 'the titles').toEqual([
+    KICKER,
+    title,
+  ]);
+  await expect(
+    (await findRows(canvasElement)).map(readRow),
+    'the rows',
+  ).toEqual(SAMPLE_ROWS);
+  await expect(within(holder).queryByText(LINE), 'no line').toBeNull();
+  await expect(
+    within(holder).queryAllByRole('button'),
+    'no button',
+  ).toHaveLength(0);
+
+  const table = boxOf(await findTable(canvasElement));
+  const titleBox = boxOf(within(holder).getByText(title));
+  await expect(table.top - titleBox.bottom, 'below the title').toBeCloseTo(
+    HEADER_GAP,
+    1,
+  );
+}
+
 // Gives the card each mapping it reports, as the page will.
 function CardWithPage({
   mapping: first,
@@ -312,7 +430,10 @@ const meta = {
     columns: SAMPLE_PREVIEW.columns,
     firstRow: SAMPLE_PREVIEW.firstRow,
     mapping: SAMPLE_MAPPING,
+    profileName: null,
+    shown: false,
     onMapping: fn(),
+    onShow: fn(),
   },
   render: (args) => (
     <>
@@ -726,5 +847,121 @@ export const TwoColumnsOfOneName: Story = {
       await readRowOf(canvasElement, 'Merchant'),
       'the row after it',
     ).toEqual(['Merchant', TWIN, 'Einkauf Oktober']);
+  },
+};
+
+// A known bank: the mapping is folded away under the profile's name. The row
+// stands where the table would, 14 px and muted, with a ghost sm Button.
+export const Folded: Story = {
+  args: { profileName: KNOWN_BANK },
+  render: (args) => (
+    <>
+      <Holder data-testid="holder">
+        <ColumnMappingCard {...args} />
+      </Holder>
+      <div data-testid="show-reference" hidden>
+        <Button
+          variant="ghost"
+          size="sm"
+          label={SHOW}
+          iconRight="chevronDown"
+        />
+      </div>
+    </>
+  ),
+  play: async ({ canvasElement }) => {
+    const row = await findFoldedRow(canvasElement);
+    await expect(
+      row.button.isEqualNode(findReference(canvasElement, 'show-reference')),
+      'a ghost sm Button with chevronDown after its label',
+    ).toBe(true);
+    await expect(getComputedStyle(row.line).fontSize, 'text size').toBe(
+      LINE_SIZE,
+    );
+    await expectRestingColour(theHolder(canvasElement), LINE, TEXT_MUTED);
+
+    await loadFontsOf(row.line, row.button);
+    await expectFoldedPlaces(canvasElement, row);
+    const title = within(theHolder(canvasElement)).getByText(SAVED_TITLE);
+    await expect(
+      boxOf(row.button).top - boxOf(title).bottom,
+      'below the title',
+    ).toBeCloseTo(HEADER_GAP, 1);
+  },
+};
+
+// In a narrow card the line wraps and the button stays whole at the right,
+// level with the middle of the lines.
+export const FoldedNarrow: Story = {
+  args: { profileName: KNOWN_BANK },
+  beforeEach: async () => {
+    await setViewport(NARROW.width, NARROW.height);
+  },
+  play: async ({ canvasElement }) => {
+    const row = await findFoldedRow(canvasElement);
+    await loadFontsOf(row.line, row.button);
+    await expect(
+      readTextBox(row.line).height,
+      'the line wraps, higher than the button',
+    ).toBeGreaterThan(boxOf(row.button).height);
+    await expectFoldedPlaces(canvasElement, row);
+  },
+};
+
+// A card with room for the line and the button beside each other, but for only
+// half the gap: the line wraps before the gap gives way.
+export const FoldedGapKept: Story = {
+  args: { profileName: KNOWN_BANK },
+  play: async ({ canvasElement }) => {
+    const row = await findFoldedRow(canvasElement);
+    await loadFontsOf(row.line, row.button);
+    const content = readTextBox(row.line).width + boxOf(row.button).width;
+    const width = 2 * CARD_INSET + content + ROW_GAP / 2;
+    theHolder(canvasElement).style.width = `${String(width)}px`;
+
+    await expectFoldedPlaces(canvasElement, row);
+  },
+};
+
+// "Show mapping" reports once. The card keeps no state: the page still says the
+// mapping is not shown, and so it stays folded.
+export const ShowMapping: Story = {
+  args: { profileName: KNOWN_BANK },
+  render: (args) => (
+    <div data-testid="holder">
+      <ColumnMappingCard {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const { button } = await findFoldedRow(canvasElement);
+
+    await userEvent.click(button);
+
+    await expect(args.onShow, 'after the click').toHaveBeenCalledTimes(1);
+    await findFoldedRow(canvasElement);
+  },
+};
+
+// A known bank whose mapping is shown.
+export const Shown: Story = {
+  args: { profileName: KNOWN_BANK, shown: true },
+  play: async ({ canvasElement }) => {
+    await expectOpenUnder(canvasElement, SAVED_TITLE);
+  },
+};
+
+// A New bank format is open though the page does not say so.
+export const NewBankFormat: Story = {
+  args: { profileName: null, shown: false },
+  play: async ({ canvasElement }) => {
+    await expectOpenUnder(canvasElement, TITLE);
+  },
+};
+
+// An empty profile name is none.
+export const EmptyProfileName: Story = {
+  args: { profileName: '', shown: false },
+  play: async ({ canvasElement }) => {
+    await expectOpenUnder(canvasElement, TITLE);
   },
 };

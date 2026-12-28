@@ -490,6 +490,10 @@ export const Columns: Story = {
 export const TabularFigures: Story = {
   args: { firstRow: ['25.10.2026', '25.10.2026', ONES, '', '', EIGHTS] },
   play: async ({ canvasElement }) => {
+    // Loaded first: the fallback font's figures have one width without the rule.
+    const faces = await document.fonts.load('400 14px Barlow');
+    await expect(faces, 'the loaded faces').not.toHaveLength(0);
+
     const table = within(await findTable(canvasElement));
     const ones = readTextBox(table.getByRole('cell', { name: ONES }));
     const eights = readTextBox(table.getByRole('cell', { name: EIGHTS }));

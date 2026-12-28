@@ -141,6 +141,14 @@ const UNREADABLE_ERROR: ImportError = {
   id: 'unreadable-error',
   title: "Couldn't read Invented_Unreadable.csv",
 };
+const FAILED_CHANGE_ERROR: ImportError = {
+  id: 'failed-change-error',
+  title: "Couldn't read Invented_Giro.csv",
+};
+const FAILED_HELD_FILE_ERROR: ImportError = {
+  id: 'failed-held-file-error',
+  title: "Couldn't read Invented_Held.csv",
+};
 
 const ERRORS = [
   PDF_ERROR,
@@ -150,6 +158,8 @@ const ERRORS = [
   UNREAD_LARGE_PDF_ERROR,
   FAILED_REQUEST_ERROR,
   UNREADABLE_ERROR,
+  FAILED_CHANGE_ERROR,
+  FAILED_HELD_FILE_ERROR,
 ];
 
 // What the consumer calls the hook's values, and shows for null.
@@ -184,6 +194,7 @@ const PLACES = [PLACE, OTHER_PLACE];
 const NONE_KEPT = '[]';
 const PLACE_KEPT = '[20]';
 const BOTH_KEPT = '[21,20]';
+const OTHER_PLACE_JOINED = '[20,21]';
 const FIGURES_NONE_KEPT = '20 new, 5 skipped';
 const FIGURES_ONE_KEPT = '21 new, 4 skipped';
 const FIGURES_BOTH_KEPT = '22 new, 3 skipped';
@@ -426,12 +437,24 @@ async function clickButton(
   await userEvent.click(within(canvasElement).getByRole('button', { name }));
 }
 
-// From here on a request is answered with the preview, once the story releases
-// it.
-function holdNextAnswer(preview: ImportPreview): void {
+// From here on a request is answered with the preview, or with null, once the
+// story releases it.
+function holdNextAnswer(preview: ImportPreview | null): void {
   bridge = installFakeBridge(answerImport(preview), {
     pending: ['import:preview'],
   });
+}
+
+// From here on a request fails, once the story releases it.
+function holdNextFailure(): void {
+  bridge = installFakeBridge(
+    {
+      'import:preview': () => {
+        throw new Error('the held request fails');
+      },
+    },
+    { pending: ['import:preview'] },
+  );
 }
 
 async function waitForCurrent(canvasElement: HTMLElement): Promise<void> {
@@ -1558,5 +1581,488 @@ export const DuplicateWithoutFile: Story = {
     await showGiroFile(canvasElement);
     await expectOneRequest(ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
     await expectText(canvasElement, KEPT, NONE_KEPT);
+  },
+};
+
+// Once anything still on its way has arrived.
+async function expectNoError(canvasElement: HTMLElement): Promise<void> {
+  await settle();
+  await expect(
+    readTexts(findNotifications(canvasElement)),
+    'the snackbars',
+  ).toEqual([]);
+  await expect(unhandledRejections).toEqual([]);
+}
+
+// Changes the account and then the mapping. The mapping is answered first, and
+// what the story holds back for the account after it changes nothing.
+async function expectNewerChangeStays(
+  canvasElement: HTMLElement,
+  holdOlder: () => void,
+): Promise<void> {
+  await showGiroFile(canvasElement);
+  holdOlder();
+  await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+  await waitForOneRequest();
+  const older = bridge;
+
+  bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+  await clickButton(canvasElement, CHOOSE_MAPPING);
+  await waitForShown(canvasElement, GIRO_ASKED_AGAIN);
+
+  older.release('import:preview');
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, GIRO_ASKED_AGAIN);
+  await expectText(canvasElement, CURRENT, 'true');
+  await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+  await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+}
+
+export const OlderAnswerLast: Story = {
+  play: async ({ canvasElement }) => {
+    await expectNewerChangeStays(canvasElement, () => {
+      holdNextAnswer(SAMPLE_PREVIEW);
+    });
+  },
+};
+
+export const OlderFailureLast: Story = {
+  play: async ({ canvasElement }) => {
+    await expectNewerChangeStays(canvasElement, holdNextFailure);
+  },
+};
+
+// The older file is no CSV, which its answer says only after the newer file's.
+export const OlderNullAnswerLast: Story = {
+  play: async ({ canvasElement }) => {
+    holdNextAnswer(null);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    const older = bridge;
+
+    bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+    await showGiroFile(canvasElement);
+
+    older.release('import:preview');
+
+    await expectNoError(canvasElement);
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectText(canvasElement, CURRENT, 'true');
+  },
+};
+
+// The older file is asked about last, as its bytes arrive after the newer file's
+// answer: the order is that of the choices, not of the requests.
+export const OlderFileReadLast: Story = {
+  play: async ({ canvasElement }) => {
+    await chooseFile(canvasElement, HELD_FILE);
+
+    bridge = installFakeBridge(answerImport(PENDING_PREVIEW));
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+
+    bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+    reading.release();
+
+    await expectNoError(canvasElement);
+    await expectShown(canvasElement, SAVINGS_SHOWN);
+    await expectText(canvasElement, CURRENT, 'true');
+  },
+};
+
+// The answer for another account arrives while the bytes of a newer file are
+// read. It is not the last answer either: the newer file fails, and the choice
+// goes back to the one before both.
+export const OlderAnswerWhileFileBeingRead: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    holdNextAnswer(OTHER_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForOneRequest();
+    const older = bridge;
+
+    bridge = installFakeBridge({}, { failing: ['import:preview'] });
+    await chooseFile(canvasElement, HELD_FILE);
+    older.release('import:preview');
+    await settle();
+
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectText(canvasElement, MAPPING, SAMPLE_COLUMNS);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    reading.release();
+
+    await waitForOnlyError(canvasElement, FAILED_HELD_FILE_ERROR);
+    await settle();
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectText(canvasElement, ACCOUNT, ACCOUNT_ID);
+    await expectText(canvasElement, CURRENT, 'true');
+  },
+};
+
+// The newer file is still the choice, for the account that failed before it.
+export const OlderFailureWhileFileBeingRead: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    holdNextFailure();
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForOneRequest();
+    const older = bridge;
+
+    bridge = installFakeBridge(answerImport(OTHER_PREVIEW));
+    await chooseFile(canvasElement, HELD_FILE);
+    older.release('import:preview');
+
+    await expectNoError(canvasElement);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectText(canvasElement, CURRENT, 'false');
+
+    reading.release();
+
+    await waitForShown(canvasElement, {
+      file: 'Invented_Held.csv, 7 bytes',
+      preview: '27 rows',
+    });
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Held.csv',
+      SAVINGS_BYTES,
+    );
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectText(canvasElement, CURRENT, 'true');
+  },
+};
+
+// No file is chosen: the account given shows as chosen, but asks about nothing.
+async function expectNoFileChosen(
+  canvasElement: HTMLElement,
+  accountId: string,
+): Promise<void> {
+  bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+  await clickButton(canvasElement, accountId);
+  await settle();
+
+  await expectText(canvasElement, ACCOUNT, accountId);
+  await expectNoRequest();
+  await expectShown(canvasElement, NOTHING);
+}
+
+// Refused at once by its name, while the first file has no answer yet: the late
+// answer neither shows that file nor removes the error.
+export const OtherExtensionWhileFilePending: Story = {
+  play: async ({ canvasElement }) => {
+    holdNextAnswer(SAMPLE_PREVIEW);
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForOneRequest();
+    await chooseFile(canvasElement, PDF_FILE);
+    await waitForOnlyError(canvasElement, PDF_ERROR);
+
+    bridge.release('import:preview');
+
+    await expectFirstFileRefused(canvasElement, PDF_ERROR);
+    await expectNoFileChosen(canvasElement, OTHER_ACCOUNT_ID);
+  },
+};
+
+// Has another account and one Duplicate chosen and answered.
+async function chooseAccountAndDuplicate(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+  await waitForCurrent(canvasElement);
+  await clickKeep(canvasElement, PLACE);
+  await waitForCurrent(canvasElement);
+}
+
+// The first file with that account, that Duplicate and these columns.
+async function expectLastAnswer(
+  canvasElement: HTMLElement,
+  columns: string,
+): Promise<void> {
+  await expectShown(canvasElement, GIRO_SHOWN);
+  await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+  await expectText(canvasElement, MAPPING, columns);
+  await expectText(canvasElement, KEPT, PLACE_KEPT);
+  await expectText(canvasElement, FIGURES, FIGURES_ONE_KEPT);
+  await expectText(canvasElement, CURRENT, 'true');
+}
+
+// Shows the first file with a mapping, an account and a Duplicate, all chosen
+// and answered.
+async function showAllChosen(canvasElement: HTMLElement): Promise<void> {
+  await showChosenMapping(canvasElement);
+  await chooseAccountAndDuplicate(canvasElement);
+  await expectLastAnswer(canvasElement, CHOSEN_COLUMNS);
+}
+
+// The newest change failed with the error, and all of the last answer is back.
+async function expectWentBack(
+  canvasElement: HTMLElement,
+  error: ImportError,
+  columns: string = CHOSEN_COLUMNS,
+): Promise<void> {
+  await settle();
+  await waitForOnlyError(canvasElement, error);
+  await expectLastAnswer(canvasElement, columns);
+  await expect(unhandledRejections).toEqual([]);
+}
+
+// The list shown is that of the choice again: another Duplicate joins the one
+// kept, and is asked about with the account, the file and the mapping.
+async function expectDuplicateJoins(
+  canvasElement: HTMLElement,
+  mapping: ColumnMapping | null,
+): Promise<void> {
+  bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+  await clickKeep(canvasElement, OTHER_PLACE);
+
+  await expectText(canvasElement, KEPT, OTHER_PLACE_JOINED);
+  await waitForCurrent(canvasElement);
+  await expectOneRequest(
+    OTHER_ACCOUNT_ID,
+    'Invented_Giro.csv',
+    GIRO_BYTES,
+    mapping,
+    PLACES,
+  );
+}
+
+// Refused at once by its size, while another account has no answer yet: that
+// account goes as well, and its late failure does not replace the error.
+export const TooLargeWhileAccountPending: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+    holdNextFailure();
+    await clickButton(canvasElement, ACCOUNT_ID);
+    await waitForOneRequest();
+    await chooseFile(canvasElement, TOO_LARGE_FILE);
+
+    await expectWentBack(canvasElement, TOO_LARGE_ERROR);
+
+    bridge.release('import:preview');
+
+    await expectWentBack(canvasElement, TOO_LARGE_ERROR);
+  },
+};
+
+// The Kept duplicate the account had reset is back.
+export const FailedAccountGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+
+    holdNextFailure();
+    await clickButton(canvasElement, ACCOUNT_ID);
+    await waitForOneRequest();
+    await expectText(canvasElement, ACCOUNT, ACCOUNT_ID);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, CURRENT, 'false');
+    bridge.release('import:preview');
+
+    await expectWentBack(canvasElement, FAILED_CHANGE_ERROR);
+    await expectDuplicateJoins(canvasElement, CHOSEN_MAPPING);
+  },
+};
+
+// The mapping before it was the answer's: it shows again and is not sent.
+export const FailedMappingGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showGiroFile(canvasElement);
+    await chooseAccountAndDuplicate(canvasElement);
+    await expectLastAnswer(canvasElement, SAMPLE_COLUMNS);
+
+    holdNextFailure();
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+    await waitForOneRequest();
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, CURRENT, 'false');
+    bridge.release('import:preview');
+
+    await expectWentBack(canvasElement, FAILED_CHANGE_ERROR, SAMPLE_COLUMNS);
+    await expectDuplicateJoins(canvasElement, null);
+  },
+};
+
+export const FailedDuplicateGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+
+    holdNextFailure();
+    await clickKeep(canvasElement, OTHER_PLACE);
+    await waitForOneRequest();
+    await expectText(canvasElement, KEPT, OTHER_PLACE_JOINED);
+    await expectText(canvasElement, CURRENT, 'false');
+    bridge.release('import:preview');
+
+    await expectWentBack(canvasElement, FAILED_CHANGE_ERROR);
+    await expectDuplicateJoins(canvasElement, CHOSEN_MAPPING);
+  },
+};
+
+// The file just chosen fails. Another account then asks about the last answered
+// file, with its mapping.
+async function expectFileGoesBack(
+  canvasElement: HTMLElement,
+  error: ImportError,
+): Promise<void> {
+  await expectWentBack(canvasElement, error);
+
+  bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW));
+  await clickButton(canvasElement, ACCOUNT_ID);
+
+  await waitForCurrent(canvasElement);
+  await expectOneRequest(
+    ACCOUNT_ID,
+    'Invented_Giro.csv',
+    GIRO_BYTES,
+    CHOSEN_MAPPING,
+  );
+}
+
+export const FailedFileGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+
+    holdNextFailure();
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await expectText(canvasElement, CURRENT, 'false');
+    bridge.release('import:preview');
+
+    await expectFileGoesBack(canvasElement, FAILED_REQUEST_ERROR);
+  },
+};
+
+export const NullAnswerGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+
+    holdNextAnswer(null);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await expectText(canvasElement, CURRENT, 'false');
+    bridge.release('import:preview');
+
+    await expectFileGoesBack(canvasElement, NULL_ANSWER_ERROR);
+  },
+};
+
+export const UnreadableFileGoesBack: Story = {
+  play: async ({ canvasElement }) => {
+    await showAllChosen(canvasElement);
+    await chooseFile(canvasElement, UNREADABLE_FILE);
+
+    await expectFileGoesBack(canvasElement, UNREADABLE_ERROR);
+  },
+};
+
+// There is no answer to go back to: no file is left, and the account stays.
+export const FirstFileFailsAfterOtherAccount: Story = {
+  play: async ({ canvasElement }) => {
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    holdNextFailure();
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    bridge.release('import:preview');
+
+    await expectFirstFileRefused(canvasElement, FAILED_REQUEST_ERROR);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectNoFileChosen(canvasElement, ACCOUNT_ID);
+  },
+};
+
+// The account and the mapping are chosen while the first file has no answer: all
+// three requests fail, and only the account stays.
+export const FirstFileFailsWithMapping: Story = {
+  play: async ({ canvasElement }) => {
+    holdNextFailure();
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+    await waitFor(async () => {
+      await expect(bridge.requests).toHaveLength(3);
+    });
+    await expectText(canvasElement, MAPPING, CHOSEN_COLUMNS);
+    bridge.release('import:preview');
+
+    await expectFirstFileRefused(canvasElement, FAILED_REQUEST_ERROR);
+    await expectText(canvasElement, MAPPING, NONE);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectNoFileChosen(canvasElement, ACCOUNT_ID);
+  },
+};
+
+// Drops the first file and a second one on its way: what the story holds back
+// for the second brings neither of them and no error.
+async function expectPendingDropped(
+  canvasElement: HTMLElement,
+  button: string,
+  holdLate: () => void,
+): Promise<void> {
+  await showGiroFile(canvasElement);
+  holdLate();
+  await chooseFile(canvasElement, SAVINGS_FILE);
+  await waitForOneRequest();
+  await clickButton(canvasElement, button);
+
+  bridge.release('import:preview');
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, NOTHING);
+}
+
+export const RemovedBeforeAnswer: Story = {
+  play: async ({ canvasElement }) => {
+    await expectPendingDropped(canvasElement, REMOVE_FILE, () => {
+      holdNextAnswer(PENDING_PREVIEW);
+    });
+  },
+};
+
+export const RemovedBeforeFailure: Story = {
+  play: async ({ canvasElement }) => {
+    await expectPendingDropped(canvasElement, REMOVE_FILE, holdNextFailure);
+  },
+};
+
+export const StartedAgainBeforeAnswer: Story = {
+  play: async ({ canvasElement }) => {
+    await expectPendingDropped(canvasElement, START_AGAIN, () => {
+      holdNextAnswer(PENDING_PREVIEW);
+    });
+  },
+};
+
+export const StartedAgainBeforeFailure: Story = {
+  play: async ({ canvasElement }) => {
+    await expectPendingDropped(canvasElement, START_AGAIN, holdNextFailure);
+  },
+};
+
+// The same while the bytes of the file are still being read.
+async function expectReadingDropped(
+  canvasElement: HTMLElement,
+  button: string,
+): Promise<void> {
+  await chooseFile(canvasElement, HELD_FILE);
+  await clickButton(canvasElement, button);
+
+  reading.release();
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, NOTHING);
+}
+
+export const RemovedWhileFileBeingRead: Story = {
+  play: async ({ canvasElement }) => {
+    await expectReadingDropped(canvasElement, REMOVE_FILE);
+  },
+};
+
+export const StartedAgainWhileFileBeingRead: Story = {
+  play: async ({ canvasElement }) => {
+    await expectReadingDropped(canvasElement, START_AGAIN);
   },
 };

@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Late and failed previews
 

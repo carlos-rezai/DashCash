@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import type { Account } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
@@ -12,6 +13,7 @@ import { findReference } from '../../../test-support/findReference/findReference
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readComputedShadow } from '../../../test-support/readComputedShadow/readComputedShadow.ts';
 import { readFirstFamily } from '../../../test-support/readFirstFamily/readFirstFamily.ts';
+import { readHoveredStyle } from '../../../test-support/readHoveredStyle/readHoveredStyle.ts';
 import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { TargetAccountCard } from './TargetAccountCard.tsx';
@@ -27,6 +29,14 @@ const INK = '#e9f1fa';
 // --sb-text-faint: the type
 const TEXT_FAINT = 'color-mix(in srgb, #e9f1fa 60%, transparent)';
 const TRANSPARENT = 'transparent';
+// --color-accent-100: the chosen tile's ground
+const ACCENT_100 = '#22384d';
+// --color-accent-400: the chosen tile's border
+const ACCENT_400 = '#597ea3';
+// --color-accent: the chosen mark's border and fill
+const ACCENT = '#749dc4';
+// --sb-hover: a tile's ground under the pointer
+const HOVER_FILL = 'color-mix(in srgb, #e9f1fa 6%, transparent)';
 // The ring of the page's ground (--color-bg) inside the mark.
 const MARK_RING = 'inset 0 0 0 3px #1b2a39';
 
@@ -166,6 +176,97 @@ function pressedStates(canvasElement: HTMLElement): (string | null)[] {
   );
 }
 
+// The four colours that tell the chosen tile from another; a border holds one
+// colour per side.
+type Look = {
+  ground: string;
+  border: string[];
+  markBorder: string[];
+  markFill: string;
+};
+
+function describeLook(
+  ground: string,
+  border: string,
+  mark: string,
+  markFill: string,
+): Look {
+  return {
+    ground: readComputedColour(ground),
+    border: Array.from({ length: 4 }, () => readComputedColour(border)),
+    markBorder: Array.from({ length: 4 }, () => readComputedColour(mark)),
+    markFill: readComputedColour(markFill),
+  };
+}
+
+function chosenLook(ground = ACCENT_100): Look {
+  return describeLook(ground, ACCENT_400, ACCENT, ACCENT);
+}
+
+function otherLook(ground = TRANSPARENT): Look {
+  return describeLook(ground, DIVIDER, NEUTRAL_400, TRANSPARENT);
+}
+
+type ReadStyle = <Value>(
+  element: Element,
+  read: (style: CSSStyleDeclaration) => Value,
+) => Value;
+
+function readOwnStyle<Value>(
+  element: Element,
+  read: (style: CSSStyleDeclaration) => Value,
+): Value {
+  return read(getComputedStyle(element));
+}
+
+function readFill(style: CSSStyleDeclaration): string {
+  return style.backgroundColor;
+}
+
+function readBorder(style: CSSStyleDeclaration): string[] {
+  return [
+    style.borderTopColor,
+    style.borderRightColor,
+    style.borderBottomColor,
+    style.borderLeftColor,
+  ];
+}
+
+function lookOf(tile: HTMLElement, readStyle: ReadStyle): Look {
+  const { mark } = partsOf(tile);
+  return {
+    ground: readStyle(tile, readFill),
+    border: readStyle(tile, readBorder),
+    markBorder: readStyle(mark, readBorder),
+    markFill: readStyle(mark, readFill),
+  };
+}
+
+// At rest, the tile at this place has the chosen look and every other tile the
+// other one.
+async function expectOnlyChosenLook(
+  canvasElement: HTMLElement,
+  chosen: number,
+): Promise<void> {
+  await expect(
+    theHolder(canvasElement).hasAttribute('data-resting'),
+    'held at rest',
+  ).toBe(true);
+  const tiles = tilesOf(canvasElement);
+  await expect(
+    tiles.filter((tile) => tile.matches(':hover')),
+    'no tile hovered',
+  ).toEqual([]);
+  await expect(
+    tiles.map((tile) => lookOf(tile, readOwnStyle)),
+    `the look of tile ${String(chosen)} alone`,
+  ).toEqual(
+    SAMPLE_ACCOUNTS.map((_, index) =>
+      index === chosen ? chosenLook() : otherLook(),
+    ),
+  );
+}
+
 function middleY(box: DOMRect): number {
   return (box.top + box.bottom) / 2;
 }
@@ -183,6 +284,27 @@ async function expectTitledCard(canvasElement: HTMLElement): Promise<void> {
     card.firstElementChild?.isEqualNode(reference.firstElementChild),
     'the kicker and the title',
   ).toBe(true);
+}
+
+// The card as the wizard holds it: the account chosen last is the chosen one.
+function CardWithChoice({
+  accounts,
+  accountId,
+  onChoose,
+}: TargetAccountCardProps) {
+  const [chosenId, setChosenId] = useState(accountId);
+  return (
+    <Holder data-testid="holder" data-resting="">
+      <TargetAccountCard
+        accounts={accounts}
+        accountId={chosenId}
+        onChoose={(id) => {
+          onChoose(id);
+          setChosenId(id);
+        }}
+      />
+    </Holder>
+  );
 }
 
 const meta = {
@@ -406,6 +528,41 @@ export const Resting: Story = {
         );
       }
     }
+  },
+};
+
+// The chosen tile at rest: the accent-100 ground, the accent-400 border and a
+// mark with the accent as its border and its fill. The tiles beside it have no
+// fill, the divider as their border and an empty neutral-400 mark.
+export const Chosen: Story = {
+  play: async ({ canvasElement }) => {
+    await expectOnlyChosenLook(canvasElement, 1);
+  },
+};
+
+// Another account chosen: its tile takes the chosen look, the first one loses
+// it.
+export const ChoiceMoves: Story = {
+  render: (args) => <CardWithChoice {...args} />,
+  play: async ({ canvasElement }) => {
+    release(canvasElement);
+    await userEvent.click(theTile(canvasElement, 3));
+    theHolder(canvasElement).setAttribute('data-resting', '');
+    await expectOnlyChosenLook(canvasElement, 3);
+  },
+};
+
+// Under the pointer a tile's ground is the --sb-hover fill, the chosen one's
+// too (ImportWizard.dc.html, style-hover). Its border and its mark stay.
+export const Hover: Story = {
+  play: async ({ canvasElement }) => {
+    release(canvasElement);
+    await expect(
+      [1, 2].map((index) =>
+        lookOf(theTile(canvasElement, index), readHoveredStyle),
+      ),
+      'the chosen tile hovered, then another',
+    ).toEqual([chosenLook(HOVER_FILL), otherLook(HOVER_FILL)]);
   },
 };
 

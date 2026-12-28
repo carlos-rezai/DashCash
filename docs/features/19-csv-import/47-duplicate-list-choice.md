@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # DuplicateList, the choice per row
 
@@ -58,18 +58,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: none kept, no box checked; one kept, its box alone checked.
-- [ ] **Stories**: a click on an unchecked and on a checked box, by mouse and by
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: none kept, no box checked; one kept, its box alone checked.
+- [x] **Stories**: a click on an unchecked and on a checked box, by mouse and by
       keyboard, each reporting the whole new choice once and changing nothing by itself;
       the second of two equal rows kept, its own place reported.
-- [ ] **Story**, by position: the checkboxes below their head and on one line in a
+- [x] **Story**, by position: the checkboxes below their head and on one line in a
       narrow card.
-- [ ] Ticket 46's **Stories** change only by the new props and the fourth column.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Ticket 46's **Stories** change only by the new props and the fourth column.
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -83,3 +83,9 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None: the box is the `Checkbox` as it is, and its column adds only the alignment
+  at the right and the one line.
+- The two assertions that the merchant wraps and that a wide card leaves room beside
+  the checkbox guard what their **Stories** measure; no change to the list's own
+  rules was made to fail them.

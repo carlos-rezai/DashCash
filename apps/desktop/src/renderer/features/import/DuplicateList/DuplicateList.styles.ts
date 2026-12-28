@@ -8,6 +8,12 @@ export const DateCell = styled(Cell)`
   white-space: nowrap;
 `;
 
+// The Checkbox "Import anyway" ends the row, as one ends a row of the Recurring
+// & transfers step: at the right, on one line.
+export const ChoiceCell = styled(Cell).attrs({ $align: 'right' })`
+  white-space: nowrap;
+`;
+
 // The merchant and below it the purpose.
 export const Texts = styled.div`
   display: flex;

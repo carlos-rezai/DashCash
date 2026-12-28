@@ -18,6 +18,8 @@ The running app reads a bank's file and shows what an **Import** would do (plan 
 - ImportPage still takes no props, and `App.tsx` does not change: `onNavigate` comes
   with the first button that navigates, in `75-done-card-navigation.md`.
 - The wizard's state lives in the wizard, so it ends when the user leaves the page.
+  `useImportPreview.ts` in `features/import/useImportPreview/` then drops a request
+  still on its way, as `removeFile` does: its failure shows no error on another page.
 - The App's **Stories** compare the page with a second, hidden copy of it, ids
   included (`holdsInRow`). Nothing in the wizard may therefore carry a generated id.
 
@@ -59,6 +61,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 - [ ] App **Stories**: the Import **Page** with the wizard and the sample accounts in
       order, and still one `accounts:list`; a chosen file gone after leaving the page
       and coming back.
+- [ ] **Story**, left open by ticket 34: the page left while a preview is pending, which
+      then fails: no error on the page shown.
 - [ ] `NavigateToImport` and every other App **Story** are unchanged and green.
 - [ ] Every new assertion was seen failing without its change.
 - [ ] `npm run verify:full` is green.

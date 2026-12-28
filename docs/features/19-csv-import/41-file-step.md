@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # FileStep
 
@@ -62,17 +62,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, by position: the widths 5 to 7 and the 20,4 px between the cards;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, by position: the widths 5 to 7 and the 20,4 px between the cards;
       both equally high with the five sample accounts and with none; the drop zone
       and the slot each filling the right card.
-- [ ] **Stories**: another account, a chosen file and *Remove* each reaching their
+- [x] **Stories**: another account, a chosen file and *Remove* each reaching their
       callback with their value; the accounts, the chosen one, the file and the
       profile's name shown as passed.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -86,3 +86,15 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+Left out of the grid of `s0`, no **Story** failing without them:
+
+- `align-items: stretch`, which is a grid's default.
+- The `display: grid; min-width: 0` wrapper around each card: the Card takes the
+  full height and shrinks by itself.
+
+Kept without a failing **Story**, as this ticket names it: each `minmax(0, …)`.
+The Card's `min-width: 0` already lets both columns shrink; without that too,
+plain `fr` columns fail `NarrowColumns` and `LongNames`. A chosen file with a long
+unbreakable name in the narrow window does not make a **Story** fail without
+`minmax(0, …)` either, tried one column at a time.

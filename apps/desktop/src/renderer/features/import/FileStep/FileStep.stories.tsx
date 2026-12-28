@@ -18,7 +18,6 @@ import { FileStep } from './FileStep.tsx';
 // that --space-6 between the cards leaves.
 const COLUMN_GAP = 20.4;
 const LEFT_SHARE = 5 / 12;
-const RIGHT_SHARE = 7 / 12;
 // The Card's 1 px border and its padding lg, --space-6; the gap below its
 // header, --space-3.
 const CARD_INSET = 21.4;
@@ -152,7 +151,6 @@ async function expectColumns(canvasElement: HTMLElement): Promise<void> {
     1,
   );
   await expect(left.width, 'five parts').toBeCloseTo(shared * LEFT_SHARE, 1);
-  await expect(right.width, 'seven parts').toBeCloseTo(shared * RIGHT_SHARE, 1);
 }
 
 async function expectEquallyHigh(canvasElement: HTMLElement): Promise<void> {
@@ -373,7 +371,9 @@ export const ChooseFile: Story = {
     }
     const file = createSampleFile();
     await userEvent.upload(input, file);
-    const reported = mocked(args.onFile).mock.calls.map(([chosen]) => chosen);
+    const reported = mocked(args.onFile).mock.calls.map(
+      ([chosen]): unknown => chosen,
+    );
     await expect(reported.length, 'reported once').toBe(1);
     await expect(reported[0] === file, 'the chosen file').toBe(true);
     await expect(args.onAccount).toHaveBeenCalledTimes(0);

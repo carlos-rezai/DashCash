@@ -81,20 +81,20 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample's titles, column names and five rows, each with its
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample's titles, column names and five rows, each with its
       field, its chosen column and its first value; a field mapped to "(none)" with
       an empty third cell; a first row shorter than the header.
-- [ ] **Story**: a Select's options in file order with "(none)" last, and each
+- [x] **Story**: a Select's options in file order with "(none)" last, and each
       Select's accessible name.
-- [ ] **Story**, Postbank's columns: "Soll" and "Haben" missing from the Amount Select
+- [x] **Story**, Postbank's columns: "Soll" and "Haben" missing from the Amount Select
       alone, "Betrag" chosen there and "Währung" behind them with its own place.
-- [ ] **Stories**: the column's 280 px and the Selects filling it, by position; the
+- [x] **Stories**: the column's 280 px and the Selects filling it, by position; the
       28 px of a Select; the muted, tabular first values.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -109,3 +109,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None left out: the `width: 280px` of the second cell and the muted colour and
+  tabular figures of the third each have a **Story** that fails without it.

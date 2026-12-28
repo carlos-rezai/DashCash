@@ -25,15 +25,31 @@ type FileCardProps = {
   onRemove: () => void;
 };
 
-type ChosenFileProps = Pick<FileCardProps, 'profileName' | 'onRemove'> & {
-  file: NonNullable<FileCardProps['file']>;
+// What the zone and the slot each need to take a drop and show its tint.
+type DropTarget = {
+  $dragging: boolean;
+  onDragOver: (event: DragEvent) => void;
+  onDragLeave: (event: DragEvent) => void;
+  onDrop: (event: DragEvent) => void;
 };
 
-function ChosenFile({ file, profileName, onRemove }: ChosenFileProps) {
+type ChosenFileProps = Pick<FileCardProps, 'profileName' | 'onRemove'> & {
+  file: NonNullable<FileCardProps['file']>;
+  dropTarget: DropTarget;
+  onReplace: () => void;
+};
+
+function ChosenFile({
+  file,
+  profileName,
+  dropTarget,
+  onReplace,
+  onRemove,
+}: ChosenFileProps) {
   const bank = profileName ?? undefined;
 
   return (
-    <Slot>
+    <Slot {...dropTarget}>
       <FileMark>
         <Icon glyph="file" size={26} />
       </FileMark>
@@ -54,6 +70,7 @@ function ChosenFile({ file, profileName, onRemove }: ChosenFileProps) {
           variant="secondary"
           size="sm"
           icon="upload"
+          onClick={onReplace}
         />
         <Button
           label="Remove"
@@ -67,8 +84,8 @@ function ChosenFile({ file, profileName, onRemove }: ChosenFileProps) {
   );
 }
 
-// The import's first step: the drop zone, which takes a dropped file and opens
-// the file dialog, or in its place the chosen file.
+// The import's first step: the drop zone, or in its place the chosen file. Both
+// take a dropped file and open the file dialog.
 export function FileCard({
   file,
   profileName,
@@ -91,13 +108,17 @@ export function FileCard({
     report(file);
   }
 
-  // Prevented, the zone takes the drop.
+  function openDialog() {
+    input.current?.click();
+  }
+
+  // Prevented, the target takes the drop.
   function dragOver(event: DragEvent) {
     event.preventDefault();
     setDragging(true);
   }
 
-  // Going from one part of the zone to another is not leaving it.
+  // Going from one part of the target to another is not leaving it.
   function dragLeave(event: DragEvent) {
     const to = event.relatedTarget;
     if (!(to instanceof Node && event.currentTarget.contains(to))) {
@@ -112,17 +133,17 @@ export function FileCard({
     report(event.dataTransfer.files[0]);
   }
 
+  const dropTarget: DropTarget = {
+    $dragging: dragging,
+    onDragOver: dragOver,
+    onDragLeave: dragLeave,
+    onDrop: drop,
+  };
+
   return (
     <Card kicker="Step 1" title="CSV file" padding="lg">
       {file === null ? (
-        <Zone
-          type="button"
-          $dragging={dragging}
-          onClick={() => input.current?.click()}
-          onDragOver={dragOver}
-          onDragLeave={dragLeave}
-          onDrop={drop}
-        >
+        <Zone type="button" {...dropTarget} onClick={openDialog}>
           <Icon glyph="upload" size={26} />
           <Heading>Drop a bank CSV here</Heading>
           <Line>
@@ -130,7 +151,13 @@ export function FileCard({
           </Line>
         </Zone>
       ) : (
-        <ChosenFile file={file} profileName={profileName} onRemove={onRemove} />
+        <ChosenFile
+          file={file}
+          profileName={profileName}
+          dropTarget={dropTarget}
+          onReplace={openDialog}
+          onRemove={onRemove}
+        />
       )}
       <input ref={input} type="file" accept=".csv" hidden onChange={choose} />
     </Card>

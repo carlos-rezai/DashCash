@@ -1,10 +1,20 @@
-import { styled } from 'styled-components';
+import { css, styled } from 'styled-components';
+
+// While something is dragged over the zone or the slot, its ground is accent 100
+// and its border the accent. It goes after the resting ground and border.
+const dragTint = css<{ $dragging: boolean }>`
+  ${({ theme, $dragging }) =>
+    $dragging &&
+    css`
+      background: ${theme.color.accent[100]};
+      border-color: ${theme.color.accent[500]};
+    `}
+`;
 
 // ImportWizard.dc.html, the block "CSV file": the drop zone takes the rest of
 // the card, its icon, heading and line one below the other in the middle,
 // inside a dashed hairline. Under the pointer the border is the accent and the
-// muted parts are the ink; while something is dragged over it the ground is
-// accent 100 and the border the accent.
+// muted parts are the ink.
 export const Zone = styled.button<{ $dragging: boolean }>`
   flex: 1;
   min-height: ${({ theme }) => theme.size.fileCardZoneMinHeight};
@@ -13,14 +23,13 @@ export const Zone = styled.button<{ $dragging: boolean }>`
   align-items: center;
   justify-content: center;
   gap: ${({ theme }) => theme.space.fileCardGap};
-  background: ${({ theme, $dragging }) =>
-    $dragging ? theme.color.accent[100] : 'transparent'};
+  background: transparent;
   border: ${({ theme }) => theme.size.hairline} dashed
-    ${({ theme, $dragging }) =>
-      $dragging ? theme.color.accent[500] : theme.color.neutral[400]};
+    ${({ theme }) => theme.color.neutral[400]};
   color: ${({ theme }) => theme.color.textMuted};
   font: inherit;
   cursor: pointer;
+  ${dragTint}
 
   &:hover {
     border-color: ${({ theme }) => theme.color.accent[500]};
@@ -42,7 +51,7 @@ export const Line = styled.span`
 // ImportWizard.dc.html, the block after {{ file }}: a chosen file takes the
 // zone's place and size, inside a solid hairline, its parts one below the
 // other in the middle.
-export const Slot = styled.div`
+export const Slot = styled.div<{ $dragging: boolean }>`
   flex: 1;
   min-height: ${({ theme }) => theme.size.fileCardZoneMinHeight};
   display: flex;
@@ -54,6 +63,7 @@ export const Slot = styled.div`
   border: ${({ theme }) => theme.size.hairline} solid
     ${({ theme }) => theme.color.divider};
   text-align: center;
+  ${dragTint}
 `;
 
 export const FileMark = styled.span`

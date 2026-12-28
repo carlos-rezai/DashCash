@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # FileCard, another file in its place
 
@@ -50,15 +50,15 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: *Replace file* opening the input and the chosen file reported once;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: *Replace file* opening the input and the chosen file reported once;
       a drop onto the slot reported, the first of two, none without a file.
-- [ ] **Story**: the slot's tint and border while a file is over it, gone after
+- [x] **Story**: the slot's tint and border while a file is over it, gone after
       leaving and after the drop.
-- [ ] The earlier **Stories** of FileCard are unchanged and green.
-- [ ] Every style rule has a **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The earlier **Stories** of FileCard are unchanged and green.
+- [x] Every style rule has a **Story** that fails without it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -72,3 +72,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- `background: {{ fileBg }}` on the slot at rest: it is transparent, as a `div`
+  is without a rule. Only the tint of a dragged file sets a ground.

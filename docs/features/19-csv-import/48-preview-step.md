@@ -80,19 +80,19 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample with every label, value and hint in order and the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample with every label, value and hint in order and the
       spending in red; counts of 1.234; no period, no hint; no spending, 0,00 €.
-- [ ] **Stories**, by position: tiles, notice, list and mapping in this order, 20,4 px
+- [x] **Stories**, by position: tiles, notice, list and mapping in this order, 20,4 px
       apart; the mapping right below the tiles without a notice and without a
       **Duplicate**.
-- [ ] **Stories**: a mapping shown that is not the preview's own, and a choice that is
+- [x] **Stories**: a mapping shown that is not the preview's own, and a choice that is
       not the preview's yet; a column chosen, *Show mapping* of a known bank and "Import
       anyway" each reaching their callback; `mappingShown` opening the table.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -109,3 +109,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None. The step's stack takes all three rules of the prototype's column that holds each
+step, and the tiles' grid is `StatTileRow`.

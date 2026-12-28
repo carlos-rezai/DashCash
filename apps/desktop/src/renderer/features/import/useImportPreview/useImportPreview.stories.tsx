@@ -1994,6 +1994,62 @@ export const FirstFileFailsWithMapping: Story = {
   },
 };
 
+// The account is chosen while the first file has no answer, and nothing after
+// it: both requests fail, and it stays.
+export const FirstFileFailsWithAccountPending: Story = {
+  play: async ({ canvasElement }) => {
+    holdNextFailure();
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitFor(async () => {
+      await expect(bridge.requests).toHaveLength(2);
+    });
+    bridge.release('import:preview');
+
+    await expectFirstFileRefused(canvasElement, FAILED_REQUEST_ERROR);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+  },
+};
+
+// A dropped file is not gone back to: the file refused after it leaves no file
+// and no mapping, and the account chosen then asks about nothing.
+async function expectDroppedForGood(
+  canvasElement: HTMLElement,
+  button: string,
+  accountLeft: string,
+  nextAccountId: string,
+): Promise<void> {
+  await dropFile(canvasElement, button, accountLeft);
+  await chooseFile(canvasElement, PDF_FILE);
+
+  await expectFirstFileRefused(canvasElement, PDF_ERROR);
+  await expectText(canvasElement, MAPPING, NONE);
+  await expectNoFileChosen(canvasElement, nextAccountId);
+}
+
+export const RefusedAfterRemoval: Story = {
+  play: async ({ canvasElement }) => {
+    await expectDroppedForGood(
+      canvasElement,
+      REMOVE_FILE,
+      OTHER_ACCOUNT_ID,
+      ACCOUNT_ID,
+    );
+  },
+};
+
+export const RefusedAfterStart: Story = {
+  play: async ({ canvasElement }) => {
+    await expectDroppedForGood(
+      canvasElement,
+      START_AGAIN,
+      ACCOUNT_ID,
+      OTHER_ACCOUNT_ID,
+    );
+  },
+};
+
 // Drops the first file and a second one on its way: what the story holds back
 // for the second brings neither of them and no error.
 async function expectPendingDropped(

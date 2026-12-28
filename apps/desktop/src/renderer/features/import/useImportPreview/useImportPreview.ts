@@ -23,12 +23,20 @@ type Choice = {
   // null: the user chose no Column mapping.
   mapping: ColumnMapping | null;
   file: ChosenFile | null;
+  // The places of the Duplicates to import anyway. null: none chosen since the
+  // file was; none are sent, and until its answer those of the last one show.
+  keptDuplicates: readonly number[] | null;
 };
 
 // The choice last answered, with its answer.
 type Answered = { choice: Choice; preview: ImportPreview };
 
-const NOTHING_CHOSEN: Choice = { accountId: null, mapping: null, file: null };
+const NOTHING_CHOSEN: Choice = {
+  accountId: null,
+  mapping: null,
+  file: null,
+  keptDuplicates: null,
+};
 
 // The one key of the import's error: a newer error replaces the one shown.
 const ERROR_KEY = 'import-error';
@@ -44,12 +52,25 @@ async function readBytes(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer());
 }
 
+// Which rows are suspected as Duplicates depends on these three, so a place of
+// one choice names the same row in the other only when all of them are the same.
+function hasSameDuplicates(first: Choice, second: Choice): boolean {
+  return (
+    first.file === second.file &&
+    first.accountId === second.accountId &&
+    first.mapping === second.mapping
+  );
+}
+
 // The import of one file into the target account. A chosen file is read and asked
-// about, and another account or Column mapping asks about it again. The account
-// and the mapping show what was chosen at once; the file and its preview change
-// together once the answer has arrived, and the import's error goes. A refused
-// file is not chosen. A refused file, the answer null and any failure leave the
-// file and the preview shown as they were and show that error.
+// about, and another account, Column mapping or choice of Duplicates asks about it
+// again. The account, the mapping and the Kept duplicates show what was chosen at
+// once; the file and its preview change together once the answer has arrived, and
+// the import's error goes. Another account or mapping keeps no Duplicate; another
+// file does so with its answer, and until then the Kept duplicates are those of
+// the preview shown. A refused file is not chosen. A refused file, the answer
+// null and any failure leave the file and the preview shown as they were and show
+// that error.
 export function useImportPreview(startAccountId: string): {
   accountId: string;
   file: Pick<ChosenFile, 'name' | 'size'> | null;
@@ -58,9 +79,14 @@ export function useImportPreview(startAccountId: string): {
   preview: ImportPreview | null;
   // Whether the preview is the answer to what was chosen last.
   isCurrent: boolean;
+  // The places of the Duplicates to import anyway, as chosen.
+  keptDuplicates: readonly number[];
   chooseFile: (file: File) => void;
   chooseAccount: (accountId: string) => void;
   chooseMapping: (mapping: ColumnMapping) => void;
+  // Takes the whole new choice. Does nothing while the preview shown is not that
+  // of the chosen file, account and mapping.
+  chooseDuplicates: (places: readonly number[]) => void;
   removeFile: () => void;
   startAgain: () => void;
 } {
@@ -84,7 +110,7 @@ export function useImportPreview(startAccountId: string): {
       accountId: asked.accountId ?? startAccountId,
       file: { name: file.name, content: await file.content },
       mapping: asked.mapping,
-      keptDuplicates: [],
+      keptDuplicates: [...(asked.keptDuplicates ?? [])],
       today: formatIsoDay(today),
     });
     if (preview === null) {
@@ -121,10 +147,12 @@ export function useImportPreview(startAccountId: string): {
       ...choice,
       mapping: null,
       file: { name, size, content: readBytes(file) },
+      keptDuplicates: null,
     });
   };
 
-  // Without a file and so without its preview and the mapping chosen for it.
+  // Without a file and so without its preview, the mapping chosen for it and its
+  // Kept duplicates.
   const drop = (accountId: string | null): void => {
     setChoice({ ...NOTHING_CHOSEN, accountId });
     setAnswered(null);
@@ -136,12 +164,21 @@ export function useImportPreview(startAccountId: string): {
     mapping: choice.mapping ?? answered?.preview.mapping ?? null,
     preview: answered?.preview ?? null,
     isCurrent: answered?.choice === choice,
+    keptDuplicates:
+      choice.keptDuplicates ?? answered?.choice.keptDuplicates ?? [],
     chooseFile,
     chooseAccount: (accountId) => {
-      choose({ ...choice, accountId });
+      choose({ ...choice, accountId, keptDuplicates: [] });
     },
     chooseMapping: (mapping) => {
-      choose({ ...choice, mapping });
+      choose({ ...choice, mapping, keptDuplicates: [] });
+    },
+    chooseDuplicates: (places) => {
+      // The places are those of the list shown.
+      if (answered === null || !hasSameDuplicates(answered.choice, choice)) {
+        return;
+      }
+      choose({ ...choice, keptDuplicates: places });
     },
     removeFile: () => {
       drop(choice.accountId);

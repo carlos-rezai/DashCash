@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The choice per duplicate
 
@@ -62,18 +62,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: none kept at first; one kept, shown at once, sent with the same
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: none kept at first; one kept, shown at once, sent with the same
       bytes, account and chosen mapping, and then the new figures; a second one kept
       while the first answer is pending, sent with both; one given back.
-- [ ] **Stories**, resets: another account, another column and another file each show
+- [x] **Stories**, resets: another account, another column and another file each show
       and send `[]`; `removeFile` and `startAgain` leave none.
-- [ ] **Stories**, an old list: a **Duplicate** chosen while the answer for another
+- [x] **Stories**, an old list: a **Duplicate** chosen while the answer for another
       account, another column and another file is pending changes and sends nothing, and
       one chosen after that answer is sent; one chosen without a file does nothing.
-- [ ] Ticket 32's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 32's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -86,3 +86,14 @@ report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Another file chosen while a choice of **Duplicates** is unanswered: until the file's
+  answer, `keptDuplicates` are those of the preview shown, not the unanswered ones, as
+  the mapping falls back to the preview's. Places and figures then always belong
+  together, also when the earlier answer arrives meanwhile. No test decides this.
+- "Another account or mapping" is the choice's own value: a mapping chosen again, or the
+  start account named after it was only implied, blocks `chooseDuplicates` until it is
+  answered. No test decides this.
+- Left to ticket 34: only the newest request counts, dropped requests, and going back to
+  the last answer after a failure. Until then a failed choice of **Duplicates** stays
+  shown, and `isCurrent` stays false.

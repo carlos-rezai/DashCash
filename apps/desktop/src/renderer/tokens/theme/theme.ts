@@ -410,6 +410,10 @@ export const theme = {
     // between that file's name and size line
     fileCardGap: '10px',
     fileCardNameGap: '2px',
+    // ImportWizard.dc.html: the drop of the balance check's alert icon, and the
+    // gap between its title and message
+    balanceCheckNoticeIconDrop: '2px',
+    balanceCheckNoticeTextGap: '2px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element

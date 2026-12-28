@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # BalanceCheckNotice
 
@@ -65,15 +65,15 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample's check with both texts, verbatim; a positive
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample's check with both texts, verbatim; a positive
       difference; equal balances and `null` each rendering nothing.
-- [ ] **Stories**: the border, the ground, the icon's colour, size and place, and the
+- [x] **Stories**: the border, the ground, the icon's colour, size and place, and the
       gaps, measured; the second text wrapping beside the icon in a narrow box.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -88,3 +88,14 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+Left out, no **Story** failing without them:
+
+- `position: relative` of `blueprint`.
+- `display: flex` of the icon's wrapper: the wrapper is a flex item and the Icon
+  a block, so the layout is the same.
+
+Kept without a failing **Story**, as this ticket names them: the parts at the top
+(`align-items: flex-start`; the texts are the tallest part, and the icon keeps its
+own height) and the square corners (`border-radius` from `size.radius`, design log
+D13 of the design system; a `div` has none anyway).

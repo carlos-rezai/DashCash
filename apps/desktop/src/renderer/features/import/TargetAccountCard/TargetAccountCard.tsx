@@ -18,20 +18,24 @@ export function TargetAccountCard({
   return (
     <Card kicker="Step 1" title="Target account" padding="lg">
       <Tiles>
-        {accounts.map((account) => (
-          <Tile
-            key={account.id}
-            type="button"
-            aria-pressed={account.id === accountId}
-            onClick={() => {
-              onChoose(account.id);
-            }}
-          >
-            <Mark />
-            <Name>{account.name}</Name>
-            <Type>{ACCOUNT_TYPE_DETAILS[account.type].label}</Type>
-          </Tile>
-        ))}
+        {accounts.map((account) => {
+          const chosen = account.id === accountId;
+          return (
+            <Tile
+              key={account.id}
+              type="button"
+              aria-pressed={chosen}
+              $chosen={chosen}
+              onClick={() => {
+                onChoose(account.id);
+              }}
+            >
+              <Mark $chosen={chosen} />
+              <Name>{account.name}</Name>
+              <Type>{ACCOUNT_TYPE_DETAILS[account.type].label}</Type>
+            </Tile>
+          );
+        })}
       </Tiles>
     </Card>
   );

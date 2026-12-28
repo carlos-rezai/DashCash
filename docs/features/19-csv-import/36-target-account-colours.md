@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # TargetAccountCard, the chosen tile
 
@@ -52,18 +52,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, at rest inside a `pointer-events: none` container: the chosen
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, at rest inside a `pointer-events: none` container: the chosen
       tile's ground, border and mark, and another's beside it.
-- [ ] **Story**: another account chosen moves the look to its tile and takes it from
+- [x] **Story**: another account chosen moves the look to its tile and takes it from
       the first.
-- [ ] **Story**: the hover ground of a chosen and of another tile, read from the
+- [x] **Story**: the hover ground of a chosen and of another tile, read from the
       `:hover` rule.
-- [ ] Ticket 35's **Stories** change only where they read the chosen tile's look.
-- [ ] Every style rule has a **Story** that fails without it; the **Accessibility
+- [x] Ticket 35's **Stories** change only where they read the chosen tile's look.
+- [x] Every style rule has a **Story** that fails without it; the **Accessibility
       check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -77,3 +77,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out: the chosen tile's ground, border, mark border and mark fill, and
+the hover ground, each show and each has a **Story** that fails without it.

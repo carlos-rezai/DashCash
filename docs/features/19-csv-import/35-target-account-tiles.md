@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # TargetAccountCard, the tiles
 
@@ -72,17 +72,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the five sample accounts with the second chosen, every text in
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the five sample accounts with the second chosen, every text in
       order and `aria-pressed` on that one alone; no account, the titles alone.
-- [ ] **Stories**: a click, and Enter on the focused tile, each reporting that
+- [x] **Stories**: a click, and Enter on the focused tile, each reporting that
       account's id once; the focus ring, driven with `userEvent.tab()`.
-- [ ] **Stories**, by position: the tiles fill the card's width, 6 px apart; the mark
+- [x] **Stories**, by position: the tiles fill the card's width, 6 px apart; the mark
       16 px at the left, the type at the right, the paddings.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -96,3 +96,14 @@ None, can start immediately.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- Left out: the mark's `background: {{ t.dotFill }}`, transparent on a tile that
+  is not chosen, which a `span` already is. Ticket 36 adds the chosen fill.
+- Without accounts the empty column stays, as in the prototype, so the card keeps
+  its gap below the titles: no test decides this.
+- The tiles have `type="button"`, as in the prototype and the other tiles: no
+  test decides this.
+- The chosen tile takes the same colours as the others until ticket 36: no test
+  decides this.
+- A name that cannot break and is longer than its tile runs past it, as the
+  prototype's rules give it: no test decides this.

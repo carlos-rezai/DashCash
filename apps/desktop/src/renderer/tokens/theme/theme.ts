@@ -396,6 +396,13 @@ export const theme = {
     tableActionsGap: '2px',
     // CategoryList.dc.html: the gap between the Colour picker's buttons
     colourPickerGap: '6px',
+    // ImportWizard.dc.html: the gap between the Target account card's tiles;
+    // the padding of a tile above and below, and at the sides; and the gap
+    // between its mark, name and type
+    targetAccountCardGap: '6px',
+    targetAccountCardPaddingY: '10px',
+    targetAccountCardPaddingX: '12px',
+    targetAccountCardPartGap: '10px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -487,6 +494,11 @@ export const theme = {
     ruleListSearchMinWidth: '200px',
     // CategoriesPage.dc.html: the least width of a column of the grid
     categoriesPageColumnMin: '520px',
+    // ImportWizard.dc.html: the round mark of a Target account tile, its
+    // border and the width of the ring inside it
+    targetAccountCardMark: '16px',
+    targetAccountCardMarkBorder: '1.5px',
+    targetAccountCardMarkRing: '3px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

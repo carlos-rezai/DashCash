@@ -1,9 +1,10 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
@@ -111,13 +112,59 @@ const CURRENCY_PLACE = '17';
 const ONES = '1.111,11';
 const EIGHTS = '8.888,88';
 
-// The ticket's three props, each required, and no other. Typecheck fails when
-// one is missing, turns optional or changes its type, or when another is added.
+// An invented Header row with two columns without a name, one empty and one of
+// spaces, between the others.
+const NAMELESS_COLUMNS = [
+  'Buchungstag',
+  '',
+  'Betrag',
+  '   ',
+  'Empfänger',
+  'Verwendungszweck',
+  'Saldo',
+];
+const NAMELESS_FIRST_ROW = [
+  '24.10.2026',
+  '',
+  '-12,90',
+  '',
+  'Buchladen Beispiel',
+  'Einkauf Oktober',
+  '87,10',
+];
+const NAMELESS_MAPPING: ColumnMapping = {
+  date: 0,
+  amount: 2,
+  merchant: 4,
+  purpose: null,
+  balance: null,
+};
+
+// An invented Header row with two columns of one name.
+const TWIN = 'Text';
+const TWIN_COLUMNS = ['Datum', TWIN, 'Betrag', TWIN];
+const TWIN_FIRST_ROW = [
+  '24.10.2026',
+  'Buchladen Beispiel',
+  '-12,90',
+  'Einkauf Oktober',
+];
+const TWIN_MAPPING: ColumnMapping = {
+  date: 0,
+  amount: 2,
+  merchant: 1,
+  purpose: null,
+  balance: null,
+};
+
+// The four props, each required, and no other. Typecheck fails when one is
+// missing, turns optional or changes its type, or when another is added.
 type ColumnMappingCardProps = ComponentProps<typeof ColumnMappingCard>;
 type ListedProps = {
   columns: string[];
   firstRow: string[];
   mapping: ColumnMapping;
+  onMapping: (mapping: ColumnMapping) => void;
 };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
@@ -206,6 +253,58 @@ async function expectTextAtLeft(cell: HTMLElement): Promise<void> {
   ).toBeCloseTo(CELL_PADDING, 1);
 }
 
+function selectOf(canvasElement: HTMLElement, field: string): HTMLElement {
+  return within(theHolder(canvasElement)).getByRole('combobox', {
+    name: field,
+  });
+}
+
+// The row of one field, as it reads.
+async function readRowOf(
+  canvasElement: HTMLElement,
+  field: string,
+): Promise<(string | null)[] | undefined> {
+  const rows = await findRows(canvasElement);
+  return rows.map(readRow).find(([name]) => name === field);
+}
+
+// These mappings were reported, in this order, each once and no other.
+async function expectReports(
+  onMapping: ColumnMappingCardProps['onMapping'],
+  reports: ColumnMapping[],
+): Promise<void> {
+  await expect(onMapping, 'the number of reports').toHaveBeenCalledTimes(
+    reports.length,
+  );
+  for (const [index, report] of reports.entries()) {
+    await expect(
+      onMapping,
+      `report ${String(index + 1)}`,
+    ).toHaveBeenNthCalledWith(index + 1, report);
+  }
+}
+
+// Gives the card each mapping it reports, as the page will.
+function CardWithPage({
+  mapping: first,
+  onMapping,
+  ...rest
+}: ColumnMappingCardProps) {
+  const [mapping, setMapping] = useState(first);
+  return (
+    <div data-testid="holder">
+      <ColumnMappingCard
+        {...rest}
+        mapping={mapping}
+        onMapping={(next) => {
+          onMapping(next);
+          setMapping(next);
+        }}
+      />
+    </div>
+  );
+}
+
 const meta = {
   title: 'Features/ColumnMappingCard',
   component: ColumnMappingCard,
@@ -213,6 +312,7 @@ const meta = {
     columns: SAMPLE_PREVIEW.columns,
     firstRow: SAMPLE_PREVIEW.firstRow,
     mapping: SAMPLE_MAPPING,
+    onMapping: fn(),
   },
   render: (args) => (
     <>
@@ -501,5 +601,130 @@ export const TabularFigures: Story = {
       eights.width,
       1,
     );
+  },
+};
+
+// Each field put on another column, one of them the first of the file: every
+// choice reports the whole mapping once, the other four fields as they were.
+// The page keeps the mapping it had here, and so the card still shows it.
+export const OtherColumns: Story = {
+  render: (args) => (
+    <div data-testid="holder">
+      <ColumnMappingCard {...args} />
+    </div>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const before = (await findRows(canvasElement)).map(readRow);
+
+    await chooseOption(selectOf(canvasElement, 'Date'), 'Valutadatum');
+    await chooseOption(selectOf(canvasElement, AMOUNT), 'Saldo');
+    await chooseOption(selectOf(canvasElement, 'Merchant'), 'Verwendungszweck');
+    await chooseOption(selectOf(canvasElement, 'Purpose'), 'Buchungstag');
+    await chooseOption(selectOf(canvasElement, 'Balance (optional)'), 'Betrag');
+
+    await expectReports(args.onMapping, [
+      { ...SAMPLE_MAPPING, date: 1 },
+      { ...SAMPLE_MAPPING, amount: 5 },
+      { ...SAMPLE_MAPPING, merchant: 4 },
+      { ...SAMPLE_MAPPING, purpose: 0 },
+      { ...SAMPLE_MAPPING, balance: 2 },
+    ]);
+    await expect(
+      (await findRows(canvasElement)).map(readRow),
+      'the mapping the card is given',
+    ).toEqual(before);
+  },
+};
+
+// "(none)" chosen: the field has no column any more.
+export const NoneChosen: Story = {
+  render: (args) => <CardWithPage {...args} />,
+  play: async ({ args, canvasElement }) => {
+    await chooseOption(selectOf(canvasElement, 'Purpose'), NONE);
+
+    await expectReports(args.onMapping, [{ ...SAMPLE_MAPPING, purpose: null }]);
+    await expect(
+      await readRowOf(canvasElement, 'Purpose'),
+      'the row after it',
+    ).toEqual(['Purpose', NONE, '']);
+  },
+};
+
+// From "(none)" back to a column.
+export const ColumnAfterNone: Story = {
+  args: { mapping: { ...SAMPLE_MAPPING, purpose: null } },
+  render: (args) => <CardWithPage {...args} />,
+  play: async ({ args, canvasElement }) => {
+    await chooseOption(selectOf(canvasElement, 'Purpose'), 'Verwendungszweck');
+
+    await expectReports(args.onMapping, [SAMPLE_MAPPING]);
+    await expect(
+      await readRowOf(canvasElement, 'Purpose'),
+      'the row after it',
+    ).toEqual(['Purpose', 'Verwendungszweck', 'Kartenzahlung']);
+  },
+};
+
+// A column without a name is no choice for any field, whether its name is empty
+// or only spaces. The columns behind it keep their own place.
+export const NamelessColumns: Story = {
+  args: {
+    columns: NAMELESS_COLUMNS,
+    firstRow: NAMELESS_FIRST_ROW,
+    mapping: NAMELESS_MAPPING,
+  },
+  render: (args) => <CardWithPage {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const offered = (await findRows(canvasElement)).map(({ select }) =>
+      optionNames(select),
+    );
+    await expect(offered, 'the options of each field').toEqual(
+      FIELDS.map(() => [
+        'Buchungstag',
+        'Betrag',
+        'Empfänger',
+        'Verwendungszweck',
+        'Saldo',
+        NONE,
+      ]),
+    );
+
+    await chooseOption(selectOf(canvasElement, 'Balance (optional)'), 'Saldo');
+
+    await expectReports(args.onMapping, [{ ...NAMELESS_MAPPING, balance: 6 }]);
+    await expect(
+      await readRowOf(canvasElement, 'Balance (optional)'),
+      'the row after it',
+    ).toEqual(['Balance (optional)', 'Saldo', '87,10']);
+  },
+};
+
+// Two columns of one name: the second reports its own place, is the one shown
+// as chosen and gives its own first value.
+export const TwoColumnsOfOneName: Story = {
+  args: {
+    columns: TWIN_COLUMNS,
+    firstRow: TWIN_FIRST_ROW,
+    mapping: TWIN_MAPPING,
+  },
+  render: (args) => <CardWithPage {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const select = selectOf(canvasElement, 'Merchant');
+    const [, second] = within(select).getAllByRole<HTMLOptionElement>(
+      'option',
+      { name: TWIN },
+    );
+    if (second === undefined) {
+      throw new Error('no second column of that name');
+    }
+
+    await userEvent.selectOptions(select, second);
+
+    await expectReports(args.onMapping, [{ ...TWIN_MAPPING, merchant: 3 }]);
+    await expect(second.selected, 'the second is chosen').toBe(true);
+    await expect(
+      await readRowOf(canvasElement, 'Merchant'),
+      'the row after it',
+    ).toEqual(['Merchant', TWIN, 'Einkauf Oktober']);
   },
 };

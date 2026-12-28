@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ColumnMappingCard, folded
 
@@ -61,18 +61,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: folded, with every text, the button at the right and no table, by
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: folded, with every text, the button at the right and no table, by
       position; the same in a narrow card, the gap kept.
-- [ ] **Stories**: *Show mapping* reporting once; shown, the table under the
+- [x] **Stories**: *Show mapping* reporting once; shown, the table under the
       profile's name without the line and the button.
-- [ ] **Stories**: a **New bank format** open with `shown` false; an empty profile
+- [x] **Stories**: a **New bank format** open with `shown` false; an empty profile
       name the same.
-- [ ] The earlier **Stories** of the card change only by the new props.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] The earlier **Stories** of the card change only by the new props.
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -86,3 +86,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None left out: each rule of the folded row has a **Story** that fails without
+  it.

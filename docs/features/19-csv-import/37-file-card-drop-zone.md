@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # FileCard, the drop zone
 
@@ -63,18 +63,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: every text, the icon and the resting colours; the zone 190 px high
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: every text, the icon and the resting colours; the zone 190 px high
       in a card of its own height and filling a taller one, by size.
-- [ ] **Stories**: a click and Enter each opening the input, seen by its `click`
+- [x] **Stories**: a click and Enter each opening the input, seen by its `click`
       event, and its ".csv" filter; a chosen file reported once, the same one chosen
       twice reported twice.
-- [ ] **Stories**: hover by its `:hover` rule, focus with `userEvent.tab()`, which
+- [x] **Stories**: hover by its `:hover` rule, focus with `userEvent.tab()`, which
       reaches the zone and nothing else.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -88,3 +88,9 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- `box-sizing: border-box` on the zone: a button's box is border-box already.
+- `width: 100%` on the zone: the card's column stretches it to its width.
+
+The drag handlers and the ground and border colour they switch belong to
+`38-file-card-drop.md`.

@@ -251,6 +251,8 @@ export const theme = {
     splashWordmark: '28px',
     // AccountList.dc.html: the New account tile's heading
     accountListTileHeading: '18px',
+    // ImportWizard.dc.html: the heading of the CSV file card's drop zone
+    fileCardHeading: '19px',
   },
   space: {
     // SPEC section 2: --space-1, -2, -3, -4, -6 and -8 (0.85x density), the
@@ -403,6 +405,9 @@ export const theme = {
     targetAccountCardPaddingY: '10px',
     targetAccountCardPaddingX: '12px',
     targetAccountCardPartGap: '10px',
+    // ImportWizard.dc.html: the gap between the icon, heading and line of the
+    // CSV file card's drop zone
+    fileCardGap: '10px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -499,6 +504,8 @@ export const theme = {
     targetAccountCardMark: '16px',
     targetAccountCardMarkBorder: '1.5px',
     targetAccountCardMarkRing: '3px',
+    // ImportWizard.dc.html: the least height of the CSV file card's drop zone
+    fileCardZoneMinHeight: '190px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

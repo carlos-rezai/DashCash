@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ColumnMappingCard, choosing a column
 
@@ -50,17 +50,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: each of the five fields put on another column, each reporting the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: each of the five fields put on another column, each reporting the
       whole mapping once; "(none)" chosen, `null` in that field; from "(none)" back to
       a column.
-- [ ] **Stories**: a nameless column not offered, a column behind it still reporting
+- [x] **Stories**: a nameless column not offered, a column behind it still reporting
       its own place; the second of two columns of one name chosen, with its own first
       value shown.
-- [ ] Ticket 42's **Stories** change only by the new prop.
-- [ ] Every prop has a **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 42's **Stories** change only by the new prop.
+- [x] Every prop has a **Story** that fails without it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -74,3 +74,5 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None left out: this ticket adds no styling.

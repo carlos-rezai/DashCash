@@ -11,6 +11,7 @@ type ColumnMappingCardProps = {
   columns: string[];
   firstRow: string[];
   mapping: ColumnMapping;
+  onMapping: (mapping: ColumnMapping) => void;
 };
 
 const FIELDS: { field: keyof ColumnMapping; label: string }[] = [
@@ -30,11 +31,12 @@ export function ColumnMappingCard({
   columns,
   firstRow,
   mapping,
+  onMapping,
 }: ColumnMappingCardProps) {
-  const choices = columns.map((name, place) => ({
-    value: String(place),
-    label: name,
-  }));
+  // A column without a name is no choice; the others keep their places.
+  const choices = columns
+    .map((name, place) => ({ value: String(place), label: name }))
+    .filter(({ label }) => label.trim() !== '');
   const amountChoices = choices.filter(({ label }) => canHoldAmount(label));
   return (
     <Card
@@ -63,7 +65,12 @@ export function ColumnMappingCard({
                     ariaLabel={label}
                     value={place === null ? NONE.value : String(place)}
                     options={[...offered, NONE]}
-                    onChange={() => undefined}
+                    onChange={(value) => {
+                      onMapping({
+                        ...mapping,
+                        [field]: value === NONE.value ? null : Number(value),
+                      });
+                    }}
                   />
                 </ColumnCell>
                 <FirstValueCell>

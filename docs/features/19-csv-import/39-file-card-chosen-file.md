@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # FileCard, the chosen file
 
@@ -66,18 +66,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample file of a known bank and of a **New bank format**, each
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample file of a known bank and of a **New bank format**, each
       with every text in order, the Tag's tone and icon and the two buttons; an empty
       profile name as a **New bank format**.
-- [ ] **Stories**: *Remove* reporting once; a long name wrapping inside the card.
-- [ ] **Story**, by size and position: the slot exactly where the zone was, in a card
+- [x] **Stories**: *Remove* reporting once; a long name wrapping inside the card.
+- [x] **Story**, by size and position: the slot exactly where the zone was, in a card
       of its own height and in a taller one.
-- [ ] Tickets 37's and 38's **Stories** change only by the new props.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Tickets 37's and 38's **Stories** change only by the new props.
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -93,3 +93,13 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- `box-sizing: border-box` on the slot: the global style sets it on every
+  element.
+- `background: {{ fileBg }}` on the slot: at rest it is transparent, as a `div`
+  is without a rule. The tint of a dragged file comes with ticket 40.
+- `display: flex` on the icon's `span`: the slot's flex layout already makes the
+  `span` a block, around an icon that is a block, so it has the icon's height
+  either way.
+- `max-width: 100%` on the group of name and size line: with
+  `overflow-wrap: anywhere` the name already breaks at the slot's padding.

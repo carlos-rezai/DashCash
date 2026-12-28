@@ -406,8 +406,10 @@ export const theme = {
     targetAccountCardPaddingX: '12px',
     targetAccountCardPartGap: '10px',
     // ImportWizard.dc.html: the gap between the icon, heading and line of the
-    // CSV file card's drop zone
+    // CSV file card's drop zone, and between the parts of its chosen file; and
+    // between that file's name and size line
     fileCardGap: '10px',
+    fileCardNameGap: '2px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -505,6 +507,7 @@ export const theme = {
     targetAccountCardMarkBorder: '1.5px',
     targetAccountCardMarkRing: '3px',
     // ImportWizard.dc.html: the least height of the CSV file card's drop zone
+    // and of the chosen file in its place
     fileCardZoneMinHeight: '190px',
   },
   shadow: {

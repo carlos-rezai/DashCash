@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import {
@@ -95,6 +95,11 @@ const LONG_FILE = {
   size: 20_480,
 };
 const LONG_SIZE = '20,0 KB · header row read';
+// The file that replaces the sample file.
+const OTHER_NAME = 'Umsaetze_Sparkasse_Giro_2026-11-25.csv';
+const OTHER_BYTES = 10_240;
+const OTHER_SIZE = '10,0 KB · header row read';
+const PASS_ON = 'Pass the file on';
 
 // The tickets' props, each required, and no other. Typecheck fails when one is
 // missing, turns optional or changes its type, or when another is added.
@@ -271,26 +276,26 @@ async function crossDrag(
   await sendDrag('dragleave', from, load, to);
 }
 
-// From beside the card onto the zone; gives the dragover there.
+// From beside the card onto the zone or the slot; gives the dragover there.
 async function dragOnto(
   canvasElement: HTMLElement,
   load: DataTransfer,
+  target: Element = theZone(canvasElement),
 ): Promise<DragEvent> {
-  const zone = theZone(canvasElement);
-  await crossDrag(theHolder(canvasElement), zone, load);
-  return sendDrag('dragover', zone, load);
+  await crossDrag(theHolder(canvasElement), target, load);
+  return sendDrag('dragover', target, load);
 }
 
-// The zone's ground and border, read while the pointer is not over it: under
-// the pointer the border is the accent anyway.
-async function expectZoneColours(
-  zone: HTMLElement,
+// The ground and border of the zone or the slot, read while the pointer is not
+// over it: under the pointer the zone's border is the accent anyway.
+async function expectGroundAndBorder(
+  target: Element,
   ground: string,
   border: string,
   label: string,
 ): Promise<void> {
-  await expect(zone.matches(':hover'), `${label}: hovered`).toBe(false);
-  const style = getComputedStyle(zone);
+  await expect(target.matches(':hover'), `${label}: hovered`).toBe(false);
+  const style = getComputedStyle(target);
   await expect(style.backgroundColor, `${label}: ground`).toBe(
     readComputedColour(ground),
   );
@@ -300,11 +305,26 @@ async function expectZoneColours(
 }
 
 async function expectTinted(zone: HTMLElement, label: string): Promise<void> {
-  await expectZoneColours(zone, ACCENT_100, ACCENT, label);
+  await expectGroundAndBorder(zone, ACCENT_100, ACCENT, label);
 }
 
 async function expectUntinted(zone: HTMLElement, label: string): Promise<void> {
-  await expectZoneColours(zone, TRANSPARENT, NEUTRAL_400, label);
+  await expectGroundAndBorder(zone, TRANSPARENT, NEUTRAL_400, label);
+}
+
+// The slot's border stays solid under the tint, where the zone's is dashed.
+async function expectSlotTinted(slot: Element, label: string): Promise<void> {
+  await expectGroundAndBorder(slot, ACCENT_100, ACCENT, label);
+  const style = getComputedStyle(slot);
+  for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+    await expect(style[`border${side}Style`], `${label}: ${side} style`).toBe(
+      'solid',
+    );
+  }
+}
+
+async function expectSlotUntinted(slot: Element, label: string): Promise<void> {
+  await expectGroundAndBorder(slot, TRANSPARENT, DIVIDER, label);
 }
 
 function readBorder(style: CSSStyleDeclaration): string[] {
@@ -472,6 +492,33 @@ async function expectSlotContent(
   ).toBe(2);
 }
 
+// The card shows this file: its name, and right after it its size line.
+async function expectShown(
+  canvasElement: HTMLElement,
+  name: string,
+  size: string,
+): Promise<void> {
+  await expect(theCard(canvasElement), `shows ${name}`).toHaveTextContent(
+    `${name}${size}`,
+  );
+}
+
+// A click on Replace file opens the dialog once, then this file is chosen in it.
+async function replaceFile(
+  canvasElement: HTMLElement,
+  file: File,
+  label: string,
+): Promise<void> {
+  const replace = within(theHolder(canvasElement)).getByRole('button', {
+    name: REPLACE,
+  });
+  await expect(
+    await countOpenings(canvasElement, () => userEvent.click(replace)),
+    `${label}: dialogs opened`,
+  ).toBe(1);
+  await userEvent.upload(theInput(canvasElement), file);
+}
+
 // How far an element's sides are from those of the card around it.
 function readPlace(card: Element, element: Element): Record<string, number> {
   const outer = card.getBoundingClientRect();
@@ -569,6 +616,35 @@ function renderWithSlotReferences(args: FileCardProps) {
       <div data-testid="remove-reference" hidden>
         <Button label={REMOVE} variant="ghost" size="sm" icon="trash" />
       </div>
+    </>
+  );
+}
+
+// A caller that passes the last reported file only when its button is pressed.
+function SlowCaller({ file, onFile, ...others }: FileCardProps) {
+  const [shown, setShown] = useState(file);
+  const [reported, setReported] = useState(file);
+
+  return (
+    <>
+      <Holder data-testid="holder">
+        <FileCard
+          {...others}
+          file={shown}
+          onFile={(next) => {
+            onFile(next);
+            setReported(next);
+          }}
+        />
+      </Holder>
+      <button
+        type="button"
+        onClick={() => {
+          setShown(reported);
+        }}
+      >
+        {PASS_ON}
+      </button>
     </>
   );
 }
@@ -1122,5 +1198,186 @@ export const Remove: Story = {
     await userEvent.click(slotPartsOf(canvasElement, NEW_FORMAT).remove);
     await expect(args.onRemove, 'removed').toHaveBeenCalledTimes(1);
     await expectReported(args.onFile, [], 'removed');
+  },
+};
+
+// Replace file opens the dialog once and reports nothing by itself; the file
+// chosen in it is reported once.
+export const Replace: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expectChosen(canvasElement);
+    release(canvasElement);
+    const { replace } = slotPartsOf(canvasElement, NEW_FORMAT);
+    await expect(
+      await countOpenings(canvasElement, () => userEvent.click(replace)),
+      'dialogs opened',
+    ).toBe(1);
+    await expectReported(args.onFile, [], 'a click alone');
+
+    const file = createSampleFile();
+    await userEvent.upload(theInput(canvasElement), file);
+    await expectReported(args.onFile, [file], 'chosen');
+  },
+};
+
+// The old file stays in the card until the caller passes the chosen one. That
+// one, now shown, is reported again when it is chosen again.
+export const ReplaceShown: Story = {
+  args: { file: SAMPLE_FILE },
+  render: (args) => <SlowCaller {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const other = new File([new Uint8Array(OTHER_BYTES)], OTHER_NAME, {
+      type: 'text/csv',
+    });
+    await replaceFile(canvasElement, other, 'another');
+    await expectReported(args.onFile, [other], 'another');
+    await expectShown(canvasElement, SAMPLE_FILE.name, SAMPLE_SIZE);
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: PASS_ON }),
+    );
+    await expectShown(canvasElement, OTHER_NAME, OTHER_SIZE);
+
+    await replaceFile(canvasElement, other, 'the one shown');
+    await expectReported(args.onFile, [other, other], 'the one shown');
+  },
+};
+
+// A file dropped on the slot is reported once. The browser neither refuses the
+// drop nor opens the file.
+export const SlotDropFile: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expectChosen(canvasElement);
+    const file = createSampleFile();
+    const load = carryFiles([file]);
+    const slot = theSlot(slotPartsOf(canvasElement, NEW_FORMAT));
+    const over = await dragOnto(canvasElement, load, slot);
+    await expectReported(args.onFile, [], 'only dragged over');
+    const drop = await sendDrag('drop', slot, load);
+    await expectReported(args.onFile, [file], 'dropped');
+    await expect(over.defaultPrevented, 'the slot takes the drop').toBe(true);
+    await expect(drop.defaultPrevented, 'the browser leaves the file').toBe(
+      true,
+    );
+  },
+};
+
+// Of two files dropped on the slot the first is reported, and only that one.
+export const SlotDropTwoFiles: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expectChosen(canvasElement);
+    const first = createSampleFile();
+    const load = carryFiles([first, createSampleFile()]);
+    const slot = theSlot(slotPartsOf(canvasElement, NEW_FORMAT));
+    await dragOnto(canvasElement, load, slot);
+    await sendDrag('drop', slot, load);
+    await expectReported(args.onFile, [first], 'the first of two');
+  },
+};
+
+// A text dropped on the slot brings no file: nothing is reported. It tints the
+// slot as a file does, until the drop.
+export const SlotDropWithoutFile: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expectChosen(canvasElement);
+    const load = carryText();
+    const slot = theSlot(slotPartsOf(canvasElement, NEW_FORMAT));
+    await dragOnto(canvasElement, load, slot);
+    await expectSlotTinted(slot, 'a text over the slot');
+    const drop = await sendDrag('drop', slot, load);
+    await expectReported(args.onFile, [], 'no file');
+    await expect(drop.defaultPrevented, 'the browser leaves the text').toBe(
+      true,
+    );
+    await expectSlotUntinted(slot, 'dropped');
+  },
+};
+
+// While a file is over the slot, its ground is accent 100 and its border the
+// accent, solid. On the way over its parts the tint never goes, not even
+// between leaving one part and the next dragover.
+export const SlotDragOver: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    const load = carryFiles([createSampleFile()]);
+    const parts = slotPartsOf(canvasElement, NEW_FORMAT);
+    const slot = theSlot(parts);
+    await dragOnto(canvasElement, load, slot);
+    await expectSlotTinted(slot, 'over the slot');
+
+    const way: [string, Element][] = [
+      ['name', parts.name],
+      ['slot again', slot],
+      ['icon', parts.icon],
+      ['Tag', parts.tag],
+      ['Replace file', parts.replace],
+    ];
+    let from: Element = slot;
+    for (const [name, to] of way) {
+      await crossDrag(from, to, load);
+      await expectSlotTinted(slot, `onto the ${name}`);
+      await sendDrag('dragover', to, load);
+      await expectSlotTinted(slot, `over the ${name}`);
+      from = to;
+    }
+  },
+};
+
+// The tint goes when the file leaves the slot: from the slot itself, from the
+// name inside it, and out of the window, where nothing is entered.
+export const SlotDragLeave: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    const load = carryFiles([createSampleFile()]);
+    const outside = theHolder(canvasElement);
+    const parts = slotPartsOf(canvasElement, NEW_FORMAT);
+    const slot = theSlot(parts);
+
+    await dragOnto(canvasElement, load, slot);
+    await expectSlotTinted(slot, 'over the slot');
+    await crossDrag(slot, outside, load);
+    await expectSlotUntinted(slot, 'left from the slot');
+
+    await dragOnto(canvasElement, load, slot);
+    await crossDrag(slot, parts.name, load);
+    await sendDrag('dragover', parts.name, load);
+    await expectSlotTinted(slot, 'over the name');
+    await crossDrag(parts.name, outside, load);
+    await expectSlotUntinted(slot, 'left from the name');
+
+    await dragOnto(canvasElement, load, slot);
+    await expectSlotTinted(slot, 'over the slot again');
+    await sendDrag('dragleave', slot, load);
+    await expectSlotUntinted(slot, 'left the window');
+  },
+};
+
+// The tint goes with the drop, here on the name inside the slot, and the next
+// file dragged over the slot and away again tints it only for that time.
+export const SlotDragDropped: Story = {
+  args: { file: SAMPLE_FILE },
+  play: async ({ canvasElement }) => {
+    await expectChosen(canvasElement);
+    const load = carryFiles([createSampleFile()]);
+    const parts = slotPartsOf(canvasElement, NEW_FORMAT);
+    const slot = theSlot(parts);
+
+    await dragOnto(canvasElement, load, slot);
+    await crossDrag(slot, parts.name, load);
+    await sendDrag('dragover', parts.name, load);
+    await expectSlotTinted(slot, 'over the name');
+    await sendDrag('drop', parts.name, load);
+    await expectSlotUntinted(slot, 'dropped');
+
+    await dragOnto(canvasElement, load, slot);
+    await expectSlotTinted(slot, 'the next file');
+    await crossDrag(slot, theHolder(canvasElement), load);
+    await expectSlotUntinted(slot, 'the next file gone');
   },
 };

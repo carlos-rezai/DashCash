@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # FileCard, another file in its place
 

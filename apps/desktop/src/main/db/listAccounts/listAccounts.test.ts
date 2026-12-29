@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toCents, type Cents } from '@dashcash/domain/money/cents/cents';
 import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
+import { storeTransaction } from '../test-support/importRows/importRows.ts';
 import { listAccounts } from './listAccounts.ts';
 
 // Reading the stored Accounts (11 design log Q27, Q28) from an in-memory
 // Database with the committed Migrations: every account in creation order, its
-// Balance today the Anchor plus its Balance corrections, its Goal and its
-// Settlement account, null when it has none.
+// Balance today the Anchor plus its Balance corrections plus its Transactions
+// after the Anchor day (19 design log Q20, Q21), its Goal and its Settlement
+// account, null when it has none.
 
 let db: DatabaseSync;
 
@@ -58,6 +60,22 @@ function storeCorrections(accountId: string, ...cents: Cents[]): void {
   }
 }
 
+// Stores a Transaction of one account, with an invented merchant and purpose
+// and no Import. Its id is made of its account and day, so an account has at
+// most one a day.
+function storeBooking(accountId: string, day: string, cents: Cents): void {
+  storeTransaction(
+    db,
+    `transaction-${accountId}-${day}`,
+    accountId,
+    null,
+    day,
+    cents,
+    'Invented Grocery',
+    'Invented purchase',
+  );
+}
+
 const GIRO: StoredAccount = {
   id: 'acc-invented-giro',
   name: 'Postbank Giro',
@@ -81,6 +99,14 @@ const CARD: StoredAccount = {
   anchorCents: toCents(-8_640),
   goalCents: toCents(15_000),
   settledFrom: 'acc-invented-giro',
+};
+
+const MORTGAGE: StoredAccount = {
+  id: 'acc-invented-mortgage',
+  name: 'Invented Baufinanzierung',
+  type: 'mortgage',
+  anchorCents: toCents(18_450_000),
+  goalCents: toCents(0),
 };
 
 describe('listAccounts', () => {
@@ -131,6 +157,40 @@ describe('listAccounts', () => {
     ]);
   });
 
+  // The Anchor day is 1 October 2026, and the Anchor holds at its end. No two
+  // of these amounts make the same sum, so each one counted wrongly shows.
+  it('adds the Transactions after the Anchor day, not those before or on it, beside a Balance correction', () => {
+    storeAccounts(GIRO);
+    storeCorrections(GIRO.id, toCents(2_500));
+    storeBooking(GIRO.id, '2026-09-30', toCents(-1_111));
+    storeBooking(GIRO.id, '2026-10-01', toCents(250_000));
+    storeBooking(GIRO.id, '2026-10-02', toCents(-4_210));
+    storeBooking(GIRO.id, '2026-10-24', toCents(-680));
+
+    expect(listAccounts(db)[0]?.balanceToday).toBe(352_222);
+  });
+
+  it('adds to each account only its own Transactions', () => {
+    storeAccounts(GIRO, SAVINGS);
+    storeBooking(GIRO.id, '2026-10-05', toCents(-4_210));
+    storeBooking(SAVINGS.id, '2026-10-06', toCents(30_000));
+    storeBooking(GIRO.id, '2026-10-07', toCents(-680));
+
+    expect(
+      listAccounts(db).map(({ id, balanceToday }) => ({ id, balanceToday })),
+    ).toStrictEqual([
+      { id: GIRO.id, balanceToday: 349_722 },
+      { id: SAVINGS.id, balanceToday: 1_218_000 },
+    ]);
+  });
+
+  it("lowers a mortgage's Restschuld by a payment", () => {
+    storeAccounts(MORTGAGE);
+    storeBooking(MORTGAGE.id, '2026-10-15', toCents(95_000));
+
+    expect(listAccounts(db)[0]?.balanceToday).toBe(18_355_000);
+  });
+
   it('reads a stored Settlement account as its id, and none as null', () => {
     storeAccounts(GIRO, CARD);
 
@@ -169,6 +229,21 @@ describe('listAccounts', () => {
 
       expect(() => listAccounts(db)).toThrow(
         'A stored Balance correction is no Cents value',
+      );
+    });
+
+    // SQLite keeps each value as it is. The part of a cent is dated before the
+    // Anchor day, so that no sum ever meets it.
+    it.each([
+      { why: 'day is no real one', day: '2026-10-32', cents: -680 },
+      { why: 'cents are no whole number', day: '2026-09-30', cents: -680.5 },
+    ])('rejects a Transaction whose $why', ({ day, cents }) => {
+      storeAccounts(GIRO);
+      storeBooking(GIRO.id, '2026-10-24', toCents(-680));
+      db.prepare('UPDATE transactions SET day = ?, cents = ?').run(day, cents);
+
+      expect(() => listAccounts(db)).toThrow(
+        'A stored transaction is malformed',
       );
     });
 

@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { ImportPreview } from '@dashcash/contract';
 import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
 import { toCents } from '@dashcash/domain/money/cents/cents';
@@ -6,10 +6,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import {
   KNOWN_BANK_PREVIEW,
+  PENDING_PREVIEW,
   SAMPLE_PREVIEW,
 } from '../../../test-support/fakeImport/fakeImport.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
@@ -41,6 +43,11 @@ const LIST_KICKER = 'Suspected duplicates';
 const MAPPING_KICKER = 'Column mapping';
 // One text of each part, in the order of the parts.
 const PART_TEXTS = [ROWS_LABEL, NOTICE_TITLE, LIST_KICKER, MAPPING_KICKER];
+
+const PENDING_TITLE = '2 rows left out';
+const PENDING_MESSAGE =
+  'Marked “Umsatz vorgemerkt” by your bank: not booked yet. A later file brings what is booked.';
+const OTHER_FILE = 'Another file';
 
 const SAVED_TITLE = 'Saved profile · Sparkasse CSV-CAMT V2';
 const SHOW = 'Show mapping';
@@ -270,6 +277,62 @@ async function expectOnlyCalled(
       name === called ? 1 : 0,
     );
   }
+}
+
+function theSnackbars(canvasElement: HTMLElement): HTMLElement[] {
+  return within(theHolder(canvasElement)).queryAllByRole('status');
+}
+
+// The step holds one Snackbar, which says this title and why the rows were left
+// out: the info one, without an action or a close button.
+async function expectLeftOut(
+  canvasElement: HTMLElement,
+  title: string,
+): Promise<void> {
+  const snackbars = theSnackbars(canvasElement);
+  await expect(snackbars.map(readTexts), 'the Snackbar').toEqual([
+    [title, PENDING_MESSAGE],
+  ]);
+  const reference = findReference(canvasElement, 'snackbar-reference');
+  await expect(
+    snackbars[0]?.isEqualNode(reference),
+    'the info Snackbar with its texts alone',
+  ).toBe(true);
+}
+
+// The step beside the Snackbar it is compared with, which has this title.
+function renderBesideSnackbar(args: PreviewStepProps, title: string) {
+  return (
+    <>
+      <div data-testid="holder">
+        <PreviewStep {...args} />
+      </div>
+      <div data-testid="snackbar-reference" hidden>
+        <Snackbar tone="info" title={title} message={PENDING_MESSAGE} />
+      </div>
+    </>
+  );
+}
+
+// The step with the preview it was given until the button is pressed, then with
+// the sample's, which has no Pending row.
+function StepOfTwoFiles(args: PreviewStepProps) {
+  const [preview, setPreview] = useState(args.preview);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setPreview(SAMPLE_PREVIEW);
+        }}
+      >
+        {OTHER_FILE}
+      </button>
+      <div data-testid="holder">
+        <PreviewStep {...args} preview={preview} />
+      </div>
+    </>
+  );
 }
 
 const meta = {
@@ -535,5 +598,64 @@ export const KeepDuplicate: Story = {
     await expectOnlyCalled(args, 'onKeptDuplicates');
     await expect(args.onKeptDuplicates).toHaveBeenCalledWith([24, 21]);
     await expect(readChoices(canvasElement), 'after').toEqual(given);
+  },
+};
+
+// Two of the file's 27 rows are marked as not booked yet.
+export const PendingRows: Story = {
+  args: { preview: PENDING_PREVIEW },
+  render: (args) => renderBesideSnackbar(args, PENDING_TITLE),
+  play: async ({ canvasElement }) => {
+    await expectLeftOut(canvasElement, PENDING_TITLE);
+  },
+};
+
+export const OnePendingRow: Story = {
+  args: { preview: { ...SAMPLE_PREVIEW, rowCount: 26, pendingCount: 1 } },
+  render: (args) => renderBesideSnackbar(args, '1 row left out'),
+  play: async ({ canvasElement }) => {
+    await expectLeftOut(canvasElement, '1 row left out');
+  },
+};
+
+// The rows left out are not what the other counts leave of the rows in the
+// file: the number is the preview's own.
+export const ManyPendingRows: Story = {
+  args: {
+    preview: { ...SAMPLE_PREVIEW, rowCount: 3_702, pendingCount: 1_234 },
+  },
+  render: (args) => renderBesideSnackbar(args, '1.234 rows left out'),
+  play: async ({ canvasElement }) => {
+    await expectLeftOut(canvasElement, '1.234 rows left out');
+  },
+};
+
+// A preview without a Pending row takes the Snackbar away again.
+export const NoPendingRow: Story = {
+  args: { preview: PENDING_PREVIEW },
+  render: (args) => <StepOfTwoFiles {...args} />,
+  play: async ({ canvasElement }) => {
+    await expect(theSnackbars(canvasElement), 'before').toHaveLength(1);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OTHER_FILE }),
+    );
+    await waitTwoFrames();
+    await expect(theSnackbars(canvasElement), 'after').toHaveLength(0);
+  },
+};
+
+// Below the notice and above the list, 20,4 px from both.
+export const PendingRowsOrder: Story = {
+  args: { preview: PENDING_PREVIEW },
+  play: async ({ canvasElement }) => {
+    const snackbars = theSnackbars(canvasElement);
+    await expect(snackbars, 'the Snackbar').toHaveLength(1);
+    await expectStack(canvasElement, [
+      theTileRow(canvasElement),
+      theNotice(canvasElement),
+      ...snackbars,
+      theCard(canvasElement, LIST_KICKER),
+      theCard(canvasElement, MAPPING_KICKER),
+    ]);
   },
 };

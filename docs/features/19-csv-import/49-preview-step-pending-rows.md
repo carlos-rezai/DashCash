@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # PreviewStep, pending rows
 

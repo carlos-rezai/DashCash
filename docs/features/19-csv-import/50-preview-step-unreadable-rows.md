@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # PreviewStep, unreadable rows
 
@@ -57,18 +57,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: 3 of 25 rows with a known bank and `mappingShown` false, the
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: 3 of 25 rows with a known bank and `mappingShown` false, the
       Snackbar's two texts and the table open; every row unreadable; 1 of 1.234 rows.
-- [ ] **Stories**, C18, the whole message: one line; two apart; two consecutive; single
+- [x] **Stories**, C18, the whole message: one line; two apart; two consecutive; single
       lines and a run mixed; every row; a line number over 1000.
-- [ ] **Story**, by position: the list of **Duplicates**, the Snackbar and the mapping
+- [x] **Story**, by position: the list of **Duplicates**, the Snackbar and the mapping
       in this order, 20,4 px apart.
-- [ ] **Story**: the last **Unreadable row** gone, no Snackbar and the mapping folded
+- [x] **Story**: the last **Unreadable row** gone, no Snackbar and the mapping folded
       again.
-- [ ] The **Stories** of tickets 48 and 49 are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The **Stories** of tickets 48 and 49 are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -82,3 +82,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None: the prototype has no Snackbar for **Unreadable rows**, so there is no rule of
+its own to leave out.

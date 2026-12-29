@@ -28,6 +28,30 @@ type PreviewStepProps = {
 const PENDING_MESSAGE =
   'Marked “Umsatz vorgemerkt” by your bank: not booked yet. A later file brings what is booked.';
 
+// What to check for the Unreadable rows; their lines follow.
+const UNREADABLE_MESSAGE =
+  'Check the column mapping, or the file for a stray semicolon.';
+
+// The lines in the file, ascending, consecutive ones joined: "Line 17." or
+// "Lines 3, 7 and 11–13.". No thousands separator, as in an editor.
+function describeLines(lines: readonly number[]): string {
+  const runs: { first: number; last: number }[] = [];
+  for (const line of lines) {
+    const run = runs.at(-1);
+    if (run !== undefined && line === run.last + 1) {
+      run.last = line;
+    } else {
+      runs.push({ first: line, last: line });
+    }
+  }
+  const listed = new Intl.ListFormat('en-GB').format(
+    runs.map(({ first, last }) =>
+      first === last ? String(first) : `${String(first)}–${String(last)}`,
+    ),
+  );
+  return `${lines.length === 1 ? 'Line' : 'Lines'} ${listed}.`;
+}
+
 // The first and the last day the file holds; empty without a period.
 function describePeriod(period: ImportPreview['period']): string {
   if (period === null) {
@@ -49,6 +73,8 @@ export function PreviewStep({
   onShowMapping,
   onKeptDuplicates,
 }: PreviewStepProps) {
+  const unreadableCount = preview.unreadableLines.length;
+
   return (
     <Stack>
       <StatTileRow>
@@ -86,12 +112,20 @@ export function PreviewStep({
         kept={keptDuplicates}
         onKept={onKeptDuplicates}
       />
+      {unreadableCount > 0 ? (
+        <Snackbar
+          tone="error"
+          title={`Couldn't read ${formatCount(unreadableCount)} of ${describeCount(preview.rowCount, 'row', 'rows')}`}
+          message={`${UNREADABLE_MESSAGE} ${describeLines(preview.unreadableLines)}`}
+        />
+      ) : null}
       <ColumnMappingCard
         columns={preview.columns}
         firstRow={preview.firstRow}
         mapping={mapping}
         profileName={preview.profileName}
-        shown={mappingShown}
+        // An Unreadable row's cause is in the mapping, so it is open.
+        shown={mappingShown || unreadableCount > 0}
         onMapping={onMapping}
         onShow={onShowMapping}
       />

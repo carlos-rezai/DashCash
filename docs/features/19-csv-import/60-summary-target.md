@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # SummaryStep, the target account
 
@@ -49,16 +49,16 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the line verbatim, 14 px and muted, 20,4 px below the tiles;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the line verbatim, 14 px and muted, 20,4 px below the tiles;
       another account's name; a long name wrapping inside the step.
-- [ ] **Story**: the step's whole text is that of the three tiles and this line:
+- [x] **Story**: the step's whole text is that of the three tiles and this line:
       nothing about rules, recurring items or transfers, and no card.
-- [ ] Ticket 59's **Stories** change only by the new prop.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Ticket 59's **Stories** change only by the new prop.
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -72,3 +72,14 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- Left out, changing nothing visible: the `gap: 6px` of the prototype card's column,
+  which has no second line to set apart once the recurring and transfer lines are
+  gone, and with it that column's `display: flex` and `flex-direction: column`. The
+  line carries the column's 14 px and muted colour itself.
+- Left out, visible in the prototype: the card "Recurring and transfers" with its
+  recurring and transfer lines (C7, E10).
+- `SummaryStep`'s own column, `--space-6` between the tiles and the line, is the
+  wizard's column of `ImportWizard.dc.html`.
+- Known and left as in the prototype: no rule breaks a word, so a very long account
+  name without spaces runs out of the step.

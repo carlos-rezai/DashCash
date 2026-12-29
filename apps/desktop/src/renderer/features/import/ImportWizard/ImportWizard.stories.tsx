@@ -99,6 +99,16 @@ const OTHER_MERCHANT_PREVIEW: ImportPreview = {
 };
 const OTHER_MERCHANT_FIGURES = ['25', '0', '\u2212654,77\u00a0€'];
 
+// Two of the sample's Duplicates with their places, and what the sample shows
+// with the first of them kept: 42,15 € more spending.
+const IMPORT_ANYWAY = 'Import anyway';
+const MARKET = 'REWE Markt';
+const MARKET_PLACE = 21;
+const MUSIC = 'Spotify';
+const MUSIC_PLACE = 23;
+const MARKET_KEPT_FIGURES = ['21', '4', '\u2212599,98\u00a0€'];
+const IMPORT_WITH_MARKET = 'Import 21 rows';
+
 // A known bank's file of 25 rows, three of them damaged.
 const UNREADABLE_PREVIEW: ImportPreview = {
   ...KNOWN_BANK_PREVIEW,
@@ -454,6 +464,84 @@ async function expectImportDisabled(
     within(theHolder(canvasElement)).getByRole('button', { name: label }),
     `${label}, disabled`,
   ).toBeDisabled();
+}
+
+// Presses "Import anyway" in the row of the Duplicate with this merchant.
+async function pressImportAnyway(
+  canvasElement: HTMLElement,
+  merchant: string,
+): Promise<void> {
+  const row = within(theHolder(canvasElement))
+    .getByText(merchant)
+    .closest('tr');
+  if (row === null) {
+    throw new Error(`${merchant} is in no row`);
+  }
+  await userEvent.click(
+    within(row).getByRole('checkbox', { name: IMPORT_ANYWAY }),
+  );
+}
+
+// The merchants of the Duplicates whose box is checked. Throws without a list.
+function readKept(canvasElement: HTMLElement): (string | undefined)[] {
+  return within(theHolder(canvasElement))
+    .getAllByRole('checkbox', { name: IMPORT_ANYWAY })
+    .filter((box) => box.getAttribute('aria-checked') === 'true')
+    .map((box) => {
+      const cell = box.closest('tr')?.cells[1];
+      return cell && readTexts(cell)[0];
+    });
+}
+
+// One preview asked for since the bridge was installed, for this account and
+// with exactly these places kept.
+async function waitForOneKeptAsked(
+  accountId: string,
+  places: number[],
+): Promise<void> {
+  await waitForOnePreview(accountId);
+  await expect(
+    bridge?.requests.at(-1)?.request,
+    'the places kept',
+  ).toHaveProperty('keptDuplicates', places);
+}
+
+async function waitForFigures(
+  canvasElement: HTMLElement,
+  figures: string[],
+): Promise<void> {
+  await waitFor(async () => {
+    await expect(readFigures(canvasElement), 'the new figures').toEqual(
+      figures,
+    );
+  });
+}
+
+// No Duplicate kept, the first figures, and the button counting their rows.
+async function expectNoneKept(canvasElement: HTMLElement): Promise<void> {
+  await expect(readKept(canvasElement), 'none kept').toEqual([]);
+  await expect(readFigures(canvasElement), 'all skipped').toEqual(
+    SAMPLE_FIGURES,
+  );
+  await expectImportEnabled(canvasElement, IMPORT);
+}
+
+// The market's row alone kept, its figures, and the button counting it.
+async function expectMarketKept(canvasElement: HTMLElement): Promise<void> {
+  await expect(readKept(canvasElement), 'the one kept').toEqual([MARKET]);
+  await expect(readFigures(canvasElement), 'one more New row').toEqual(
+    MARKET_KEPT_FIGURES,
+  );
+  await expectImportEnabled(canvasElement, IMPORT_WITH_MARKET);
+}
+
+// Keeps the market's row and waits for the answer to the one request.
+async function keepMarket(canvasElement: HTMLElement): Promise<void> {
+  installPreview(SAMPLE_PREVIEW);
+  await pressImportAnyway(canvasElement, MARKET);
+  await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE]);
+  await waitForFigures(canvasElement, MARKET_KEPT_FIGURES);
+  await expectMarketKept(canvasElement);
 }
 
 const meta = {
@@ -1230,5 +1318,115 @@ export const FailedColumn: Story = {
       'the figures answered last',
     ).toEqual(SAMPLE_FIGURES);
     await expectImportEnabled(canvasElement, IMPORT);
+  },
+};
+
+// A Duplicate kept is asked about once, by its place, and becomes a New row;
+// given back, it is skipped again.
+export const DuplicateKept: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expectNoneKept(canvasElement);
+
+    await keepMarket(canvasElement);
+    await waitTwoFrames();
+    await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE]);
+
+    installPreview(SAMPLE_PREVIEW);
+    await pressImportAnyway(canvasElement, MARKET);
+    await waitForOneKeptAsked(FIRST_ACCOUNT, []);
+    await waitForFigures(canvasElement, SAMPLE_FIGURES);
+    await expectNoneKept(canvasElement);
+    await waitTwoFrames();
+    await waitForOneKeptAsked(FIRST_ACCOUNT, []);
+  },
+};
+
+// While the answer is on its way the box is checked already, the figures are
+// the old ones and the button is disabled.
+export const DuplicatePending: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    holdNextPreview(SAMPLE_PREVIEW);
+    await pressImportAnyway(canvasElement, MARKET);
+    await expect(readKept(canvasElement), 'the choice at once').toEqual([
+      MARKET,
+    ]);
+    await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE]);
+    await waitTwoFrames();
+    await expect(readFigures(canvasElement), 'not answered yet').toEqual(
+      SAMPLE_FIGURES,
+    );
+    await expectImportDisabled(canvasElement, IMPORT);
+
+    bridge?.release('import:preview');
+    await waitForFigures(canvasElement, MARKET_KEPT_FIGURES);
+    await expectMarketKept(canvasElement);
+  },
+};
+
+// The Kept duplicate is still there after going back and forth, and nothing is
+// asked again.
+export const DuplicateStillKept: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await keepMarket(canvasElement);
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await goForward(canvasElement);
+    await expectMarketKept(canvasElement);
+    await waitTwoFrames();
+    await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE]);
+  },
+};
+
+// Another account chosen on the first step: which rows are suspected depends on
+// it, so none is kept any more.
+export const NoneKeptForAnotherAccount: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await keepMarket(canvasElement);
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    installPreview(SAMPLE_PREVIEW);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByText(OTHER_ACCOUNT_NAME),
+    );
+    await waitForOneKeptAsked(OTHER_ACCOUNT, []);
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'answered').toBeEnabled();
+    });
+    await goForward(canvasElement);
+    await expectNoneKept(canvasElement);
+  },
+};
+
+// A choice that fails: its error with the title alone, the Kept duplicate and
+// the figures of the last answer, and the button enabled again.
+export const FailedDuplicate: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await keepMarket(canvasElement);
+
+    holdNextFailure();
+    await pressImportAnyway(canvasElement, MUSIC);
+    await expect(readKept(canvasElement), 'both at once').toEqual([
+      MARKET,
+      MUSIC,
+    ]);
+    await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE, MUSIC_PLACE]);
+    await waitTwoFrames();
+    await expectImportDisabled(canvasElement, IMPORT_WITH_MARKET);
+
+    bridge?.release('import:preview');
+    await waitForSnackbars(canvasElement, [`Couldn't read ${FILE_NAME}`]);
+    await expectMarketKept(canvasElement);
   },
 };

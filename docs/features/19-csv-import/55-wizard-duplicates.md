@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportWizard, duplicates on the Preview step
 

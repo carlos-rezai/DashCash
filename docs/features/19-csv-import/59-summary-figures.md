@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # SummaryStep, the figures
 
@@ -72,23 +72,23 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] A second RED commit adds the unit tests of `compareSpending` and fails on them:
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] A second RED commit adds the unit tests of `compareSpending` and fails on them:
       less, more and equal spending, and no spending in this month, in the last and in
       either, with 0 told apart from -0.
-- [ ] The mutation run over `compareSpending.ts` alone, with `--mutate`, leaves no
+- [x] The mutation run over `compareSpending.ts` alone, with `--mutate`, leaves no
       surviving mutant.
-- [ ] **Stories**: the sample with every label, value and hint in order, the spending
+- [x] **Stories**: the sample with every label, value and hint in order, the spending
       in red, "Left uncategorised" 20 in the warning tone; exactly these three tiles,
       sharing the row's width equally, and no text about rules.
-- [ ] **Stories**, the hint: more than last month; equal months; no spending in
+- [x] **Stories**, the hint: more than last month; equal months; no spending in
       either.
-- [ ] **Stories**: a **Today** in January naming "Jan" and "December"; no **New row**,
+- [x] **Stories**: a **Today** in January naming "Jan" and "December"; no **New row**,
       0 without the tone; 1.234 of them.
-- [ ] Every prop has a **Story** that fails without it; the **Accessibility check**
+- [x] Every prop has a **Story** that fails without it; the **Accessibility check**
       passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -104,3 +104,20 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- `compareSpending` was approved by the human during the build: the spending tile
+  needs the spending as a negative amount and the distance between the two months,
+  no domain function fitted (`computeBalanceCorrection` is about balances), and money
+  math does not belong in the component.
+- Left out, changing nothing visible: the `hint-size` attributes, the design tool's
+  placeholders.
+- Left out, visible in the prototype: the tile "Rules to save" and the cards "Rules
+  that will be saved" and "Recurring and transfers" (C7, E10). The latter card's
+  "Target:" line is `60-summary-target.md`'s. The four named columns give way to
+  `StatTileRow`, one equal column for each tile.
+- Not as in the prototype: the months come from **Today**, not the fixed "Oct" and
+  "September", and the difference reads "more" when this month's spending is higher.
+- Shown failing on their own by temporary changes: width and left of tiles 2 and 3,
+  "December" in January's spending hint, and the two type assertions (`npm run
+  typecheck`). Their runtime `expect(…).toBe(true)` lines cannot fail at run time:
+  the check is the type of each constant.

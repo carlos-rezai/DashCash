@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportWizard, choosing account and file
 

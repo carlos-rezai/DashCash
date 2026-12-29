@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import type { Account } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
@@ -14,12 +14,18 @@ import {
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
 import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
-import { answerImport } from '../../../test-support/fakeImport/fakeImport.ts';
+import {
+  answerImport,
+  createSampleFile,
+  KNOWN_BANK_PREVIEW,
+} from '../../../test-support/fakeImport/fakeImport.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
+import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitForSnackbars.ts';
 import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { AccountsProvider } from '../../accounts/index.ts';
 import { FileStep } from '../FileStep/FileStep.tsx';
@@ -46,6 +52,19 @@ const STEP_LINE = 'Step 1 of 2';
 const NEXT = 'Preview';
 const READ_ERROR = "Couldn't load your accounts";
 const FIRST_ACCOUNT = 'postbank';
+const OTHER_ACCOUNT = 'sparkasse';
+const OTHER_ACCOUNT_NAME = 'Sparkasse Giro';
+
+const { name: FILE_NAME, size: FILE_SIZE } = createSampleFile();
+const FILE_DETAILS = '8,4 KB · header row read';
+const NEW_FORMAT = 'New bank format';
+const KNOWN_BANK = 'Sparkasse CSV-CAMT V2 detected';
+const PDF_NAME = 'Invented_Giro.pdf';
+// The hook's error for a file that is no CSV: its title and its message.
+const PDF_ERROR = [
+  `Couldn't read ${PDF_NAME}`,
+  "This isn't a CSV export. Download the CSV from your bank's online banking and try again.",
+];
 
 // The wizard takes no prop. Typecheck fails when one is added.
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -59,10 +78,12 @@ const NO_PROPS: Exactly<keyof ComponentProps<typeof ImportWizard>, never> =
 // The Fake bridge of the running story.
 let bridge: FakeBridge | undefined;
 
-// The wizard's place in the canvas, out of the pointer's reach: Chromium on
-// Linux can apply :hover without pointer movement.
+// The wizard's place in the canvas. While it rests, it is out of the pointer's
+// reach: Chromium on Linux can apply :hover without pointer movement.
 const Holder = styled.div`
-  pointer-events: none;
+  &[data-resting] {
+    pointer-events: none;
+  }
 `;
 
 function noop(): void {
@@ -121,6 +142,81 @@ async function expectNextDisabled(canvasElement: HTMLElement): Promise<void> {
   ).toBe(true);
 }
 
+// The same button, enabled.
+async function expectNextEnabled(canvasElement: HTMLElement): Promise<void> {
+  const next = nextButton(canvasElement);
+  await expect(next, 'a file read').toBeEnabled();
+  await expect(
+    next.isEqualNode(findReference(canvasElement, 'enabled-next-reference')),
+    'the primary button with its arrow',
+  ).toBe(true);
+}
+
+// The wizard once the accounts are read, within the pointer's reach.
+async function openWizard(canvasElement: HTMLElement): Promise<void> {
+  await findStepLine(canvasElement);
+  theHolder(canvasElement).removeAttribute('data-resting');
+}
+
+// The one file input, which no role finds because it is hidden.
+function theInput(canvasElement: HTMLElement): HTMLInputElement {
+  const inputs =
+    theHolder(canvasElement).querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    );
+  const [input] = inputs;
+  if (input === undefined || inputs.length > 1) {
+    throw new Error(`${String(inputs.length)} file inputs instead of one`);
+  }
+  return input;
+}
+
+async function chooseSampleFile(canvasElement: HTMLElement): Promise<void> {
+  await userEvent.upload(theInput(canvasElement), createSampleFile());
+}
+
+// The previews asked for so far: this one alone, of the sample file for this
+// account.
+async function waitForOnePreview(accountId: string): Promise<void> {
+  await waitFor(async () => {
+    const previews = (bridge?.requests ?? []).filter(
+      ({ channel }) => channel === 'import:preview',
+    );
+    await expect(
+      previews.map(({ request }) => request),
+      'the previews asked for',
+    ).toMatchObject([{ accountId, file: { name: FILE_NAME } }]);
+  });
+}
+
+// The slot in the zone's place, with the sample file's name, its size and this
+// Tag, and the button enabled.
+async function expectFileShown(
+  canvasElement: HTMLElement,
+  tag: string,
+  testId: string,
+): Promise<void> {
+  const wizard = within(theHolder(canvasElement));
+  await expect(await wizard.findByText(FILE_NAME)).toBeVisible();
+  await expect(wizard.getByText(FILE_DETAILS)).toBeVisible();
+  await expect(wizard.getByText(tag)).toBeVisible();
+  await expect(
+    theCopy(canvasElement, testId),
+    'the file step with the file',
+  ).toBeVisible();
+  await expectNextEnabled(canvasElement);
+}
+
+// The file step with the first account and the empty zone, and the button
+// disabled.
+async function expectNoFile(canvasElement: HTMLElement): Promise<void> {
+  await expect(
+    theCopy(canvasElement, 'sample-step-reference'),
+    'the file step without a file',
+  ).toBeVisible();
+  await expectNextDisabled(canvasElement);
+}
+
 function middleY(box: DOMRect): number {
   return box.top + box.height / 2;
 }
@@ -137,9 +233,10 @@ const meta = {
     <TodayProvider today={TODAY}>
       <SnackbarsProvider>
         <AccountsProvider>
-          <Holder data-testid="holder">
+          <Holder data-testid="holder" data-resting>
             <ImportWizard />
           </Holder>
+          <Notifications />
           {/* What the wizard is made of, for the comparison; never shown. */}
           <div hidden data-testid="stepper-reference">
             <Stepper steps={STEPS} current={0} onStep={noop} />
@@ -166,6 +263,28 @@ const meta = {
               onRemove={noop}
             />
           </div>
+          <div hidden data-testid="new-format-reference">
+            <FileStep
+              accounts={SAMPLE_ACCOUNTS}
+              accountId={FIRST_ACCOUNT}
+              file={{ name: FILE_NAME, size: FILE_SIZE }}
+              profileName={null}
+              onAccount={noop}
+              onFile={noop}
+              onRemove={noop}
+            />
+          </div>
+          <div hidden data-testid="known-bank-reference">
+            <FileStep
+              accounts={SAMPLE_ACCOUNTS}
+              accountId={FIRST_ACCOUNT}
+              file={{ name: FILE_NAME, size: FILE_SIZE }}
+              profileName={KNOWN_BANK_PREVIEW.profileName}
+              onAccount={noop}
+              onFile={noop}
+              onRemove={noop}
+            />
+          </div>
           <div hidden data-testid="next-reference">
             <Button
               variant="primary"
@@ -173,6 +292,9 @@ const meta = {
               label={NEXT}
               disabled
             />
+          </div>
+          <div hidden data-testid="enabled-next-reference">
+            <Button variant="primary" iconRight="arrowRight" label={NEXT} />
           </div>
           <div hidden data-testid="error-reference">
             <Snackbar tone="error" title={READ_ERROR} />
@@ -370,5 +492,119 @@ export const FooterColours: Story = {
     await expect(getComputedStyle(line).fontSize, 'line size').toBe(
       LINE_FONT_SIZE,
     );
+  },
+};
+
+// A file chosen: asked about for the first account, it takes the zone's place
+// as a New bank format, and the button is enabled.
+export const FileChosen: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview(FIRST_ACCOUNT);
+    await expectFileShown(canvasElement, NEW_FORMAT, 'new-format-reference');
+  },
+};
+
+// The file of a bank with a stored profile: the slot names it.
+export const KnownBank: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(KNOWN_BANK_PREVIEW),
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview(FIRST_ACCOUNT);
+    await expectFileShown(canvasElement, KNOWN_BANK, 'known-bank-reference');
+  },
+};
+
+// Another account chosen shows as the only chosen one, and the file is asked
+// about for it.
+export const OtherAccount: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByText(OTHER_ACCOUNT_NAME),
+    );
+    await expect(chosenNames(canvasElement), 'the account clicked').toEqual([
+      OTHER_ACCOUNT_NAME,
+    ]);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview(OTHER_ACCOUNT);
+  },
+};
+
+// Without any account the file is asked about for none.
+export const NoAccountFileChosen: Story = {
+  beforeEach: () => {
+    bridge = install([]);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview('');
+  },
+};
+
+// While the first answer is on its way there is no file yet; it comes with the
+// answer.
+export const AnswerPending: Story = {
+  beforeEach: () => {
+    bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(),
+      pending: ['import:preview'],
+    });
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview(FIRST_ACCOUNT);
+    await waitTwoFrames();
+    await expectNoFile(canvasElement);
+
+    bridge?.release('import:preview');
+    await expectFileShown(canvasElement, NEW_FORMAT, 'new-format-reference');
+  },
+};
+
+// Remove brings the zone back and disables the button.
+export const FileRemoved: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitForOnePreview(FIRST_ACCOUNT);
+    await expectFileShown(canvasElement, NEW_FORMAT, 'new-format-reference');
+
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: 'Remove' }),
+    );
+    await expectNoFile(canvasElement);
+  },
+};
+
+// A dropped PDF is refused: the hook's error is the only snackbar, the zone
+// stays and so does the disabled button.
+export const PdfDropped: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    const load = new DataTransfer();
+    load.items.add(new File(['invented'], PDF_NAME));
+    const zone = within(theHolder(canvasElement)).getByRole('button', {
+      name: /^Drop a bank CSV here/,
+    });
+    await fireEvent(
+      zone,
+      new DragEvent('drop', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        dataTransfer: load,
+      }),
+    );
+    await waitForSnackbars(canvasElement, PDF_ERROR);
+    await expectNoFile(canvasElement);
   },
 };

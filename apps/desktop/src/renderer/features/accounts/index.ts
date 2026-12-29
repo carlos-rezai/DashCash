@@ -1,2 +1,2 @@
 export { AccountList } from './AccountList/AccountList.tsx';
-export { AccountsProvider } from './useAccounts/useAccounts.tsx';
+export { AccountsProvider, useAccounts } from './useAccounts/useAccounts.tsx';

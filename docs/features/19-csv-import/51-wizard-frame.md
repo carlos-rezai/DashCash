@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, its frame
 
@@ -71,18 +71,18 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the sample accounts: the two steps with "File" current, the first
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the sample accounts: the two steps with "File" current, the first
       account chosen, "Step 1 of 2" and the disabled button "Preview"; no account,
       the empty card and the disabled button.
-- [ ] **Stories**: loading, nothing at all; a failed read, the Snackbar alone.
-- [ ] **Story**, by position and colour: the three parts 20,4 px apart, the hairline
+- [x] **Stories**: loading, nothing at all; a failed read, the Snackbar alone.
+- [x] **Story**, by position and colour: the three parts 20,4 px apart, the hairline
       over the whole width with 13,6 px below it, the line at the left and the button
       at the right.
-- [ ] Every style rule has a **Story** that fails without it; the **Accessibility
+- [x] Every style rule has a **Story** that fails without it; the **Accessibility
       check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -101,3 +101,5 @@ visible.
 middle of its box: without `align-items: center` the box stretches and keeps its
 middle while the text moves up. The tolerance is 0,5 px, since 0,05 px is too tight
 for the text: it is 0,08 px off with the rule and 8 px off without it.
+
+No prototype rule was left out.

@@ -47,15 +47,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: **Transactions** before, on and after the **Anchor day**, beside a
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: **Transactions** before, on and after the **Anchor day**, beside a
       correction; two accounts, each with only its own; a payment lowering a
       mortgage's **Restschuld**.
-- [ ] Tests: a stored **Transaction** with a malformed day, and one whose cents are
+- [x] Tests: a stored **Transaction** with a malformed day, and one whose cents are
       no whole number, each throw.
-- [ ] The existing tests are unchanged and green: every other value and the order.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] The existing tests are unchanged and green: every other value and the order.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -70,3 +70,11 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The shared check of a stored **Transaction** lives in
+  `apps/desktop/src/main/db/readTransactions/readTransactions.ts`, moved out of
+  `planImport.ts`. `planImport` and `listAccounts` both call it, so
+  `listAccounts` also throws for a merchant or purpose that is no text, as
+  `planImport` does. The build wrote both this module and its test.
+- `listAccounts` reads each account's **Transactions** with one query per
+  account, so that no account can meet another's.

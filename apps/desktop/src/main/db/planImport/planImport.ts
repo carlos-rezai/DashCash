@@ -20,7 +20,6 @@ import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
 import {
   type ImportRow,
   readImportRows,
-  type Transaction,
 } from '@dashcash/domain/import/readImportRows/readImportRows';
 import { splitPendingRows } from '@dashcash/domain/import/splitPendingRows/splitPendingRows';
 import {
@@ -33,6 +32,7 @@ import {
   isCents,
   toCents,
 } from '@dashcash/domain/money/cents/cents';
+import { readTransactions } from '../readTransactions/readTransactions.ts';
 
 export type ImportPlan = {
   columns: string[]; // the Header row
@@ -106,27 +106,6 @@ function readCorrections(db: DatabaseSync, accountId: string): DatedCents[] {
       throw new TypeError('A stored Balance correction is malformed');
     }
     return { day, cents };
-  });
-}
-
-// The account's stored Transactions, in creation order (rowid). A stored value
-// that fails its guard throws: values are checked here, never by SQLite.
-function readTransactions(db: DatabaseSync, accountId: string): Transaction[] {
-  const rows = db
-    .prepare(
-      'SELECT day, cents, merchant, purpose FROM transactions WHERE account_id = ? ORDER BY rowid',
-    )
-    .all(accountId);
-  return rows.map(({ day, cents, merchant, purpose }) => {
-    if (
-      !isIsoDay(day) ||
-      !isCents(cents) ||
-      typeof merchant !== 'string' ||
-      typeof purpose !== 'string'
-    ) {
-      throw new TypeError('A stored transaction is malformed');
-    }
-    return { day, cents, merchant, purpose };
   });
 }
 

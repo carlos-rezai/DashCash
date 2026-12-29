@@ -3,11 +3,12 @@ import type { Account } from '@dashcash/contract';
 import { isAccountType } from '@dashcash/domain/accounts/accountTypes/accountTypes';
 import { computeBalanceToday } from '@dashcash/domain/accounts/balanceToday/balanceToday';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
+import { readTransactions } from '../readTransactions/readTransactions.ts';
 
 // Reads every row of the accounts table, in creation order (rowid). Each
-// account's Balance today is its Anchor plus its Balance corrections, as no
-// Transactions are passed yet; its Settlement account is the stored id, null
-// when it has none. A stored value that fails its guard throws: values are
+// account's Balance today is worked out from its Anchor, its Balance
+// corrections and its Transactions; its Settlement account is the stored id,
+// null when it has none. A stored value that fails its guard throws: values are
 // checked here, never by SQLite.
 export function listAccounts(db: DatabaseSync): Account[] {
   const corrections = new Map<unknown, Cents[]>();
@@ -54,7 +55,7 @@ export function listAccounts(db: DatabaseSync): Account[] {
       balanceToday: computeBalanceToday(
         { type, anchor, anchorDay },
         corrections.get(id) ?? [],
-        [],
+        readTransactions(db, id),
       ),
       goal,
       settledFrom,

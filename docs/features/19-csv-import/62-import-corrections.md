@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Corrections of an import
 

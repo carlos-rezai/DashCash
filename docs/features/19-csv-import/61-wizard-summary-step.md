@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, the Summary step
 
@@ -52,20 +52,20 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds and changes the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds and changes the **Stories** and fails on them; the RED checks
       pass.
-- [ ] **Story**: from File over Preview to Summary, with each step line, each button's
+- [x] **Story**: from File over Preview to Summary, with each step line, each button's
       label and icon, and the figures of the last step.
-- [ ] **Stories**: back from Summary by *Back*, step by step, and by each of the two
+- [x] **Stories**: back from Summary by *Back*, step by step, and by each of the two
       ticked steps.
-- [ ] **Story**: one **Duplicate** kept on the Preview step gives "Import 21 rows" and 21
+- [x] **Story**: one **Duplicate** kept on the Preview step gives "Import 21 rows" and 21
       left uncategorised on the last one (correction C6 of the design log, "Corrections
       by the human").
-- [ ] **Stories**: "Import 1 row" on the last step; another target account chosen
+- [x] **Stories**: "Import 1 row" on the last step; another target account chosen
       first, named in "Target: …".
-- [ ] The earlier **Stories** change only as said above.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The earlier **Stories** change only as said above.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -80,3 +80,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- No prototype rule is left out: the ticket adds no styling. The third step is the
+  SummaryStep as it is.
+- A missing target account has no fallback: the SummaryStep is rendered for the
+  account found. There is no preview without a stored account, since main refuses to
+  preview one it does not store, and the chosen account cannot change on the last
+  step.
+- The last step's button still does nothing; ticket 72 gives it its work.
+- What disables the button is unchanged and is the same rule on the Preview and the
+  Summary step.

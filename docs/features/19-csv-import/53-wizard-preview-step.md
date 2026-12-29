@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, to the Preview step and back
 
@@ -57,19 +57,19 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: forward to the sample's figures with "Step 2 of 2", *Back* and
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: forward to the sample's figures with "Step 2 of 2", *Back* and
       "Import 20 rows" enabled beside the notice, its icon; no *Back* on the first
       step.
-- [ ] **Stories**: back by *Back* and by the Stepper, each with the file and the
+- [x] **Stories**: back by *Back* and by the Stepper, each with the file and the
       account kept and nothing asked again.
-- [ ] **Stories**: "Import 1 row", "Import 0 rows" and "Import 1.234 rows".
-- [ ] **Story**: a known bank's mapping opened with *Show mapping* and still open
+- [x] **Stories**: "Import 1 row", "Import 0 rows" and "Import 1.234 rows".
+- [x] **Story**: a known bank's mapping opened with *Show mapping* and still open
       after going back and forth.
-- [ ] Ticket 52's **Stories** are unchanged and green; every style rule has a
+- [x] Ticket 52's **Stories** are unchanged and green; every style rule has a
       **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -84,6 +84,8 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out: this ticket adds no style rule.
 
 `Forward` looks up the notice's title exactly as written: the default lookup loses
 the amount's no-break space on the page and could never match. Its notice check and

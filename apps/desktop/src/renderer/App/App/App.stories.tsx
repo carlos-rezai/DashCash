@@ -831,7 +831,8 @@ async function settle(): Promise<void> {
   }
 }
 
-// Keeps the preview of the running story back until the story lets it fail.
+// Keeps the preview of the running story back until the story lets it fail or
+// answer.
 let failure: Hold = holdAnswer();
 
 // The user leaves the Import Page while a preview is still on its way, and it
@@ -867,7 +868,8 @@ export const ImportFailsAfterLeaving: Story = {
     ).toBeVisible();
 
     failure.release();
-    // The failure has reached the App, and an error it shows has rendered.
+    // The failure or answer has reached the App, and an error it shows has
+    // rendered.
     await settle();
     await waitTwoFrames();
 
@@ -876,6 +878,22 @@ export const ImportFailsAfterLeaving: Story = {
       'no error on the Dashboard',
     ).toEqual([]);
     await expect(unhandledRejections, 'the failure handled').toEqual([]);
+  },
+};
+
+// The same, but the preview then answers null, as main does for a file that is
+// no CSV.
+export const ImportAnswersNullAfterLeaving: Story = {
+  ...ImportFailsAfterLeaving,
+  beforeEach: () => {
+    failure = holdAnswer();
+    bridge = answerImportWith({
+      'import:preview': async () => {
+        await failure.released;
+        return null;
+      },
+    });
+    return recordUnhandledRejections();
   },
 };
 

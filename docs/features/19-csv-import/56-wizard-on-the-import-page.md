@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The wizard on the Import page
 
@@ -82,3 +82,5 @@ The build lists here the prototype rules it left out because they change nothing
 visible.
 
 None left out: `ImportPage.dc.html` puts no rule of its own around the wizard.
+
+Added by the review: the App **Story** `ImportAnswersNullAfterLeaving`, the page left while a preview is pending, which then answers `null`: no error shown.

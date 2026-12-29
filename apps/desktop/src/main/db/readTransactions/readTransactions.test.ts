@@ -26,7 +26,11 @@ afterEach(() => {
 
 // Stores a Transaction of one account, with an invented merchant and purpose
 // and no Import.
-function storeBooking(id: string, accountId: string, day: string): void {
+function storeInventedTransaction(
+  id: string,
+  accountId: string,
+  day: string,
+): void {
   storeTransaction(
     db,
     id,
@@ -41,9 +45,21 @@ function storeBooking(id: string, accountId: string, day: string): void {
 
 describe('readTransactions', () => {
   it("reads the account's Transactions alone, in creation order", () => {
-    storeBooking('transaction-invented-c', 'acc-invented-a', '2026-10-24');
-    storeBooking('transaction-invented-b', 'acc-invented-b', '2026-10-05');
-    storeBooking('transaction-invented-a', 'acc-invented-a', '2026-10-02');
+    storeInventedTransaction(
+      'transaction-invented-c',
+      'acc-invented-a',
+      '2026-10-24',
+    );
+    storeInventedTransaction(
+      'transaction-invented-b',
+      'acc-invented-b',
+      '2026-10-05',
+    );
+    storeInventedTransaction(
+      'transaction-invented-a',
+      'acc-invented-a',
+      '2026-10-02',
+    );
 
     expect(readTransactions(db, 'acc-invented-a')).toStrictEqual([
       {
@@ -72,7 +88,11 @@ describe('readTransactions', () => {
     },
     { why: 'purpose is no text', column: 'purpose', value: new Uint8Array(1) },
   ])('rejects a Transaction whose $why', ({ column, value }) => {
-    storeBooking('transaction-invented-a', 'acc-invented-a', '2026-10-24');
+    storeInventedTransaction(
+      'transaction-invented-a',
+      'acc-invented-a',
+      '2026-10-24',
+    );
     db.prepare(`UPDATE transactions SET ${column} = ?`).run(value);
 
     expect(() => readTransactions(db, 'acc-invented-a')).toThrow(

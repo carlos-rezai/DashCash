@@ -63,7 +63,11 @@ function storeCorrections(accountId: string, ...cents: Cents[]): void {
 // Stores a Transaction of one account, with an invented merchant and purpose
 // and no Import. Its id is made of its account and day, so an account has at
 // most one a day.
-function storeBooking(accountId: string, day: string, cents: Cents): void {
+function storeInventedTransaction(
+  accountId: string,
+  day: string,
+  cents: Cents,
+): void {
   storeTransaction(
     db,
     `transaction-${accountId}-${day}`,
@@ -162,19 +166,19 @@ describe('listAccounts', () => {
   it('adds the Transactions after the Anchor day, not those before or on it, beside a Balance correction', () => {
     storeAccounts(GIRO);
     storeCorrections(GIRO.id, toCents(2_500));
-    storeBooking(GIRO.id, '2026-09-30', toCents(-1_111));
-    storeBooking(GIRO.id, '2026-10-01', toCents(250_000));
-    storeBooking(GIRO.id, '2026-10-02', toCents(-4_210));
-    storeBooking(GIRO.id, '2026-10-24', toCents(-680));
+    storeInventedTransaction(GIRO.id, '2026-09-30', toCents(-1_111));
+    storeInventedTransaction(GIRO.id, '2026-10-01', toCents(250_000));
+    storeInventedTransaction(GIRO.id, '2026-10-02', toCents(-4_210));
+    storeInventedTransaction(GIRO.id, '2026-10-24', toCents(-680));
 
     expect(listAccounts(db)[0]?.balanceToday).toBe(352_222);
   });
 
   it('adds to each account only its own Transactions', () => {
     storeAccounts(GIRO, SAVINGS);
-    storeBooking(GIRO.id, '2026-10-05', toCents(-4_210));
-    storeBooking(SAVINGS.id, '2026-10-06', toCents(30_000));
-    storeBooking(GIRO.id, '2026-10-07', toCents(-680));
+    storeInventedTransaction(GIRO.id, '2026-10-05', toCents(-4_210));
+    storeInventedTransaction(SAVINGS.id, '2026-10-06', toCents(30_000));
+    storeInventedTransaction(GIRO.id, '2026-10-07', toCents(-680));
 
     expect(
       listAccounts(db).map(({ id, balanceToday }) => ({ id, balanceToday })),
@@ -186,7 +190,7 @@ describe('listAccounts', () => {
 
   it("lowers a mortgage's Restschuld by a payment", () => {
     storeAccounts(MORTGAGE);
-    storeBooking(MORTGAGE.id, '2026-10-15', toCents(95_000));
+    storeInventedTransaction(MORTGAGE.id, '2026-10-15', toCents(95_000));
 
     expect(listAccounts(db)[0]?.balanceToday).toBe(18_355_000);
   });
@@ -239,7 +243,7 @@ describe('listAccounts', () => {
       { why: 'cents are no whole number', day: '2026-09-30', cents: -680.5 },
     ])('rejects a Transaction whose $why', ({ day, cents }) => {
       storeAccounts(GIRO);
-      storeBooking(GIRO.id, '2026-10-24', toCents(-680));
+      storeInventedTransaction(GIRO.id, '2026-10-24', toCents(-680));
       db.prepare('UPDATE transactions SET day = ?, cents = ?').run(day, cents);
 
       expect(() => listAccounts(db)).toThrow(

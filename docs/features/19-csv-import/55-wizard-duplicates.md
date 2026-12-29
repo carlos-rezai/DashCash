@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, duplicates on the Preview step
 
@@ -50,19 +50,19 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: one **Duplicate** kept, one request with its place, then 21 new rows,
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: one **Duplicate** kept, one request with its place, then 21 new rows,
       4 skipped, the new total spending and "Import 21 rows"; given back, the first
       figures again.
-- [ ] **Story**: the button disabled while the answer is pending, the box checked
+- [x] **Story**: the button disabled while the answer is pending, the box checked
       already.
-- [ ] **Stories**: the choice still there after going back and forth; none after
+- [x] **Stories**: the choice still there after going back and forth; none after
       another account was chosen on the first step.
-- [ ] **Story**: a failed choice shows the title-only error, and the box and the figures
+- [x] **Story**: a failed choice shows the title-only error, and the box and the figures
       are those of the last answer.
-- [ ] Ticket 54's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 54's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -76,3 +76,5 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None: the build adds no styling.

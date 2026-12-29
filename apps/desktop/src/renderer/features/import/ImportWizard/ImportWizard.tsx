@@ -13,11 +13,6 @@ import { Footer, Frame, StepLine } from './ImportWizard.styles.ts';
 const STEPS = ['File', 'Preview'];
 const FILE_STEP = 0;
 
-// What a kept Duplicate would change is not built yet.
-function ignore(): void {
-  return undefined;
-}
-
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read.
 export function ImportWizard() {
@@ -28,9 +23,11 @@ export function ImportWizard() {
     mapping,
     preview,
     isCurrent,
+    keptDuplicates,
     chooseAccount,
     chooseFile,
     chooseMapping,
+    chooseDuplicates,
     removeFile,
   } = useImportPreview(accounts[0]?.id ?? '');
   const [step, setStep] = useState(FILE_STEP);
@@ -68,12 +65,12 @@ export function ImportWizard() {
           preview={previewed}
           mapping={mapping ?? previewed.mapping}
           mappingShown={mappingShown}
-          keptDuplicates={[]}
+          keptDuplicates={keptDuplicates}
           onMapping={chooseMapping}
           onShowMapping={() => {
             setMappingShown(true);
           }}
-          onKeptDuplicates={ignore}
+          onKeptDuplicates={chooseDuplicates}
         />
       )}
       <Footer>

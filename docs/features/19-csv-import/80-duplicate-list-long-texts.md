@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # DuplicateList, long texts without spaces
 
@@ -68,3 +68,9 @@ ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+Guards in `UnbrokenMerchant` and `UnbrokenPurpose`, which pass before and after the
+rule: the date, the amount and "Import anyway" on one line. Each was seen failing: the
+date without `DateCell`'s `white-space: nowrap`, the label without `ChoiceCell`'s, and
+the amount without `Amount`'s own `white-space: nowrap` while its cell had
+`overflow-wrap: anywhere`.

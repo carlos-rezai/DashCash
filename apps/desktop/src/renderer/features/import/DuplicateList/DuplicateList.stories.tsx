@@ -110,6 +110,20 @@ const LONG: DuplicateRow = {
   purpose: 'Abschlag fuer den Monat September laut Vertrag vom letzten Jahr',
 };
 
+// One text each without a space, far wider than a narrow card; the other one is
+// short. The amount is wider than its head, which would hold a short one on one
+// line whatever its cell allows.
+const UNBROKEN_MERCHANT: DuplicateRow = {
+  ...BAKERY,
+  cents: toCents(-123_456),
+  merchant: 'STADTWERKEMUSTERSTADTSTROMGASUNDWASSERKUNDENDIENST',
+};
+const UNBROKEN_PURPOSE: DuplicateRow = {
+  ...BAKERY,
+  cents: toCents(-123_456),
+  purpose: 'ABSCHLAGFUERDENMONATSEPTEMBERLAUTVERTRAGNUMMER08150816',
+};
+
 const MANY_COUNT = 60;
 const MANY: DuplicateRow[] = Array.from({ length: MANY_COUNT }, (_, index) => ({
   ...BAKERY,
@@ -345,6 +359,34 @@ function countLines(textHolder: HTMLElement): number {
   const range = document.createRange();
   range.selectNodeContents(textHolder);
   return range.getClientRects().length;
+}
+
+// This text without spaces wraps, so the table ends at the card's padding; the
+// date, the amount and "Import anyway" beside it stay on one line.
+async function expectWrapsInCard(
+  canvasElement: HTMLElement,
+  duplicate: DuplicateRow,
+  unbroken: string,
+): Promise<void> {
+  const table = await findTable(canvasElement);
+  for (const cells of await findRows(canvasElement, [duplicate])) {
+    const text = within(cells.texts).getByText(unbroken);
+    const date = within(cells.row).getByText('19 Sep 2026');
+    const amount = within(cells.amount).getByText('\u22121.234,56\u00a0€', {
+      normalizer: (content) => content,
+    });
+    const label = within(cells.choice).getByText(CHOICE_LABEL);
+    await loadFontsOf(text, date, cells.amount, label);
+
+    await expect(countLines(date), 'the date on one line').toBe(1);
+    await expect(countLines(amount), 'the amount on one line').toBe(1);
+    await expect(countLines(label), 'the label on one line').toBe(1);
+    await expect(
+      boxOf(theCard(canvasElement)).right - boxOf(table).right,
+      "the table inside the card's padding",
+    ).toBeCloseTo(CARD_INSET, 1);
+    await expect(countLines(text), `${unbroken} wraps`).toBeGreaterThan(1);
+  }
 }
 
 function readHeadWidths(table: HTMLElement): number[] {
@@ -899,6 +941,37 @@ export const NarrowChoice: Story = {
       await expect(own.top, 'level with the amount').toBeLessThan(middle);
       await expect(own.bottom, 'level with the amount').toBeGreaterThan(middle);
     }
+  },
+};
+
+// A long merchant without spaces wraps inside a narrow card, instead of pushing
+// the table beyond it.
+export const UnbrokenMerchant: Story = {
+  args: { duplicates: [UNBROKEN_MERCHANT] },
+  beforeEach: async () => {
+    await setViewport(NARROW_CHOICE.width, NARROW_CHOICE.height);
+  },
+  play: async ({ canvasElement }) => {
+    await expectWrapsInCard(
+      canvasElement,
+      UNBROKEN_MERCHANT,
+      UNBROKEN_MERCHANT.merchant,
+    );
+  },
+};
+
+// So does a long purpose without spaces.
+export const UnbrokenPurpose: Story = {
+  args: { duplicates: [UNBROKEN_PURPOSE] },
+  beforeEach: async () => {
+    await setViewport(NARROW_CHOICE.width, NARROW_CHOICE.height);
+  },
+  play: async ({ canvasElement }) => {
+    await expectWrapsInCard(
+      canvasElement,
+      UNBROKEN_PURPOSE,
+      UNBROKEN_PURPOSE.purpose,
+    );
   },
 };
 

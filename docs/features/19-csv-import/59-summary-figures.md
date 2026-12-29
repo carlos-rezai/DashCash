@@ -33,6 +33,13 @@ The StatTiles in `StatTileRow`:
 - The difference is a positive amount with "less", or "more" when this month's
   spending is above the last; equal months read "0,00 € less". It is worked out in
   **Cents**, never as a float, and never shown as -0.
+- Both amounts of the spending tile come from a new domain function, approved by the
+  human during the build: `packages/domain/src/import/compareSpending/compareSpending.ts`
+  with `compareSpending(current: Cents, previous: Cents): { spent: Cents; difference:
+  Cents; isMore: boolean }`. `current` and `previous` are the months' spending as
+  `sumMonths` gives it, 0 or above. `spent` is `current` as a negative amount, 0 and
+  never -0 for no spending; `difference` is the distance between the two, never
+  negative and never -0; `isMore` is true only when `current` is above `previous`.
 - Until 20 every **New row** is uncategorised: a true count, so its tile stays.
 
 **Read**: the grid of `s4` with `spendHint` and `incomeHint` in
@@ -66,6 +73,11 @@ report lists the ones left.
 ## Acceptance criteria
 
 - [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [ ] A second RED commit adds the unit tests of `compareSpending` and fails on them:
+      less, more and equal spending, and no spending in this month, in the last and in
+      either, with 0 told apart from -0.
+- [ ] The mutation run over `compareSpending.ts` alone, with `--mutate`, leaves no
+      surviving mutant.
 - [ ] **Stories**: the sample with every label, value and hint in order, the spending
       in red, "Left uncategorised" 20 in the warning tone; exactly these three tiles,
       sharing the row's width equally, and no text about rules.

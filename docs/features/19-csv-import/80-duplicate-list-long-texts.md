@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # DuplicateList, long texts without spaces
 
@@ -45,16 +45,16 @@ ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, by position: a long merchant without spaces, and a long purpose
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, by position: a long merchant without spaces, and a long purpose
       without spaces, each wrap onto several lines, and the table ends inside the card's
       padding; the date, the amount and "Import anyway" stay on one line.
-- [ ] The **Stories** of tickets 46 to 50 are unchanged and green.
-- [ ] Every style rule added has a **Story** that fails without it; the
+- [x] The **Stories** of tickets 46 to 50 are unchanged and green.
+- [x] Every style rule added has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change, or guards what its
+- [x] Every new assertion was seen failing without its change, or guards what its
       **Story** measures and is listed in the Notes.
-- [ ] `npm run verify` is green.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -74,3 +74,6 @@ rule: the date, the amount and "Import anyway" on one line. Each was seen failin
 date without `DateCell`'s `white-space: nowrap`, the label without `ChoiceCell`'s, and
 the amount without `Amount`'s own `white-space: nowrap` while its cell had
 `overflow-wrap: anywhere`.
+
+Prototype rule left out: the `min-width: 0` of `ImportedFiles.dc.html`, because `Texts`
+is not a flex item.

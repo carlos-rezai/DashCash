@@ -14,10 +14,13 @@ export const ChoiceCell = styled(Cell).attrs({ $align: 'right' })`
   white-space: nowrap;
 `;
 
-// The merchant and below it the purpose.
+// The merchant and below it the purpose. A text without spaces wraps inside the
+// card, as the long texts do in the tables of ImportedFiles.dc.html and
+// BankProfiles.dc.html.
 export const Texts = styled.div`
   display: flex;
   flex-direction: column;
+  overflow-wrap: anywhere;
 `;
 
 export const Purpose = styled.span`

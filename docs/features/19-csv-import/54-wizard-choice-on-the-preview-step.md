@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportWizard, mapping on the Preview step
 

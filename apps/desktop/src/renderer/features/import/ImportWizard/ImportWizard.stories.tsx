@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
-import type { Account, ImportPreview } from '@dashcash/contract';
+import type { Account, ColumnMapping, ImportPreview } from '@dashcash/contract';
+import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
@@ -8,6 +9,7 @@ import { Stepper } from '../../../components/Stepper/Stepper.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
+import { chooseOption } from '../../../test-support/chooseOption/chooseOption.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import {
   installFakeAccounts,
@@ -72,6 +74,38 @@ const PDF_ERROR = [
   `Couldn't read ${PDF_NAME}`,
   "This isn't a CSV export. Download the CSV from your bank's online banking and try again.",
 ];
+
+// The labels of the figures another column can change, and what they read.
+const FIGURE_LABELS = ['New rows', 'Duplicates skipped', 'Total spending'];
+const SAMPLE_FIGURES = ['20', '5', '\u2212557,83\u00a0€'];
+const SAMPLE_MERCHANT = ['Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'];
+
+// The purpose's column chosen for the merchant: no row is a Duplicate any more,
+// so the five are New rows and the spending of four of them counts.
+const OTHER_MERCHANT = 'Verwendungszweck';
+const OTHER_MERCHANT_MAPPING: ColumnMapping = {
+  date: 0,
+  amount: 2,
+  merchant: 4,
+  purpose: 4,
+  balance: 5,
+};
+const OTHER_MERCHANT_PREVIEW: ImportPreview = {
+  ...SAMPLE_PREVIEW,
+  newCount: 25,
+  duplicates: [],
+  skippedCount: 0,
+  totalSpending: toCents(-65_477),
+};
+const OTHER_MERCHANT_FIGURES = ['25', '0', '\u2212654,77\u00a0€'];
+
+// A known bank's file of 25 rows, three of them damaged.
+const UNREADABLE_PREVIEW: ImportPreview = {
+  ...KNOWN_BANK_PREVIEW,
+  unreadableLines: [3, 7, 9],
+  newCount: 17,
+};
+const UNREADABLE_TITLE = "Couldn't read 3 of 25 rows";
 
 // The wizard takes no prop. Typecheck fails when one is added.
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -328,6 +362,98 @@ function previewWithNewRows(newCount: number): ImportPreview {
     rowCount: newCount + SAMPLE_PREVIEW.skippedCount,
     newCount,
   };
+}
+
+// From here on a file is answered with this preview, once the story releases it.
+function holdNextPreview(preview: ImportPreview): void {
+  bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+    handlers: answerImport(preview),
+    pending: ['import:preview'],
+  });
+}
+
+// From here on a preview fails, once the story releases it.
+function holdNextFailure(): void {
+  bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+    handlers: {
+      'import:preview': () => {
+        throw new Error('the held preview fails');
+      },
+    },
+    pending: ['import:preview'],
+  });
+}
+
+// The Select of this field in the mapping.
+function theSelect(
+  canvasElement: HTMLElement,
+  field: string,
+): HTMLSelectElement {
+  return within(theHolder(canvasElement)).getByRole<HTMLSelectElement>(
+    'combobox',
+    { name: field },
+  );
+}
+
+async function chooseColumn(
+  canvasElement: HTMLElement,
+  field: string,
+  column: string,
+): Promise<void> {
+  await chooseOption(theSelect(canvasElement, field), column);
+}
+
+// The column this field's Select shows, and its first value.
+function readColumn(
+  canvasElement: HTMLElement,
+  field: string,
+): (string | undefined)[] {
+  const select = theSelect(canvasElement, field);
+  return [
+    select.selectedOptions[0]?.textContent,
+    select.closest('tr')?.cells[2]?.textContent,
+  ];
+}
+
+// The three figures another column can change, each the text after its label.
+function readFigures(canvasElement: HTMLElement): (string | undefined)[] {
+  const texts = readTexts(theHolder(canvasElement));
+  return FIGURE_LABELS.map((label) => texts[texts.indexOf(label) + 1]);
+}
+
+// One preview asked for since the bridge was installed, with this whole mapping.
+async function waitForOneMappingAsked(mapping: ColumnMapping): Promise<void> {
+  await waitForOnePreview(FIRST_ACCOUNT);
+  await expect(
+    bridge?.requests.at(-1)?.request,
+    'the whole new mapping',
+  ).toHaveProperty('mapping', mapping);
+}
+
+// The other merchant column with its first value and its answer's figures, and
+// the button counting its rows.
+async function waitForOtherMerchant(canvasElement: HTMLElement): Promise<void> {
+  await waitFor(async () => {
+    await expect(readFigures(canvasElement), 'the new figures').toEqual(
+      OTHER_MERCHANT_FIGURES,
+    );
+  });
+  await expect(
+    readColumn(canvasElement, 'Merchant'),
+    'the new column and its first value',
+  ).toEqual([OTHER_MERCHANT, 'Kartenzahlung']);
+  await expectImportEnabled(canvasElement, 'Import 25 rows');
+}
+
+// The last step's button reads this and is disabled.
+async function expectImportDisabled(
+  canvasElement: HTMLElement,
+  label: string,
+): Promise<void> {
+  await expect(
+    within(theHolder(canvasElement)).getByRole('button', { name: label }),
+    `${label}, disabled`,
+  ).toBeDisabled();
 }
 
 const meta = {
@@ -907,5 +1033,202 @@ export const MappingStaysOpen: Story = {
       theCopy(canvasElement, 'open-mapping-reference'),
       'the mapping still open',
     ).toBeVisible();
+  },
+};
+
+// Another column chosen: the Select shows it at once, the figures follow with
+// the answer to the one request.
+export const ColumnChosen: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expect(readFigures(canvasElement), 'the first figures').toEqual(
+      SAMPLE_FIGURES,
+    );
+
+    holdNextPreview(OTHER_MERCHANT_PREVIEW);
+    await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
+    await expect(
+      theSelect(canvasElement, 'Merchant'),
+      'the choice at once',
+    ).toHaveDisplayValue(OTHER_MERCHANT);
+    await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
+    await waitTwoFrames();
+    await expect(readFigures(canvasElement), 'not answered yet').toEqual(
+      SAMPLE_FIGURES,
+    );
+
+    bridge?.release('import:preview');
+    await waitForOtherMerchant(canvasElement);
+    await waitTwoFrames();
+    await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
+  },
+};
+
+// The chosen column is still there after going back and forth, and nothing is
+// asked again.
+export const ColumnKept: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    installPreview(OTHER_MERCHANT_PREVIEW);
+    await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
+    await waitForOtherMerchant(canvasElement);
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await goForward(canvasElement);
+    await waitForOtherMerchant(canvasElement);
+    await waitTwoFrames();
+    await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
+  },
+};
+
+// While the answer for a new column is on its way, the button is disabled on
+// both steps.
+export const ColumnPending: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    holdNextPreview(OTHER_MERCHANT_PREVIEW);
+    await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
+    await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
+    await waitTwoFrames();
+    await expectImportDisabled(canvasElement, IMPORT);
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await expect(
+      nextButton(canvasElement),
+      'the first step, the column not answered yet',
+    ).toBeDisabled();
+
+    bridge?.release('import:preview');
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'answered').toBeEnabled();
+    });
+    await goForward(canvasElement);
+    await expectImportEnabled(canvasElement, 'Import 25 rows');
+  },
+};
+
+// The same on the first step while the answer for a new account is.
+export const AccountPending: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'a file read').toBeEnabled();
+    });
+
+    holdNextPreview(SAMPLE_PREVIEW);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByText(OTHER_ACCOUNT_NAME),
+    );
+    await waitForOnePreview(OTHER_ACCOUNT);
+    await waitTwoFrames();
+    await expect(
+      nextButton(canvasElement),
+      'the account not answered yet',
+    ).toBeDisabled();
+
+    bridge?.release('import:preview');
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'answered').toBeEnabled();
+    });
+  },
+};
+
+// An Unreadable row disables the last step's button, but not the way to the
+// mapping.
+export const UnreadableRow: Story = {
+  beforeEach: () => {
+    installPreview(UNREADABLE_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expectImportDisabled(canvasElement, 'Import 17 rows');
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await expectNextEnabled(canvasElement);
+  },
+};
+
+// A mapping the user opened stays open while Unreadable rows come and go.
+export const OpenedMappingAfterUnreadableRow: Story = {
+  beforeEach: () => {
+    installPreview(KNOWN_BANK_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', {
+        name: SHOW_MAPPING,
+      }),
+    );
+
+    installPreview(UNREADABLE_PREVIEW);
+    await chooseColumn(canvasElement, 'Amount', 'Saldo');
+    await expect(
+      await within(theHolder(canvasElement)).findByText(UNREADABLE_TITLE),
+    ).toBeVisible();
+
+    installPreview(KNOWN_BANK_PREVIEW);
+    await chooseColumn(canvasElement, 'Amount', 'Betrag');
+    await waitFor(async () => {
+      await expect(
+        theCopy(canvasElement, 'open-mapping-reference'),
+        'no Unreadable row, the mapping still open',
+      ).toBeVisible();
+    });
+  },
+};
+
+// One that only an Unreadable row opened folds again after it.
+export const MappingFoldsAfterUnreadableRow: Story = {
+  beforeEach: () => {
+    installPreview(UNREADABLE_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+
+    installPreview(KNOWN_BANK_PREVIEW);
+    await chooseColumn(canvasElement, 'Amount', 'Saldo');
+    await waitFor(async () => {
+      await expect(
+        theCopy(canvasElement, 'folded-mapping-reference'),
+        'no Unreadable row, the mapping folded',
+      ).toBeVisible();
+    });
+  },
+};
+
+// A change that fails: its error with the title alone, the column and the
+// figures of the last answer, and the button enabled again.
+export const FailedColumn: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    holdNextFailure();
+    await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
+    await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
+    await waitTwoFrames();
+    await expectImportDisabled(canvasElement, IMPORT);
+
+    bridge?.release('import:preview');
+    await waitForSnackbars(canvasElement, [`Couldn't read ${FILE_NAME}`]);
+    await expect(
+      readColumn(canvasElement, 'Merchant'),
+      'the column answered last',
+    ).toEqual(SAMPLE_MERCHANT);
+    await expect(
+      readFigures(canvasElement),
+      'the figures answered last',
+    ).toEqual(SAMPLE_FIGURES);
+    await expectImportEnabled(canvasElement, IMPORT);
   },
 };

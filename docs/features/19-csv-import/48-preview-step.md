@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # PreviewStep
 
@@ -112,3 +112,7 @@ visible.
 
 None. The step's stack takes all three rules of the prototype's column that holds each
 step, and the tiles' grid is `StatTileRow`.
+
+Deliberate deviation, decided by the human after the first review: the four tiles are
+equally high. The prototype's uneven heights come from its preview tool, which puts a
+wrapper around each tile, as accepted in `41-file-step.md`. No code changes for it.

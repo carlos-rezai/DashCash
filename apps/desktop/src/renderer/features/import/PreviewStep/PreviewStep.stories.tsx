@@ -49,6 +49,11 @@ const PENDING_MESSAGE =
   'Marked “Umsatz vorgemerkt” by your bank: not booked yet. A later file brings what is booked.';
 const OTHER_FILE = 'Another file';
 
+const UNREADABLE_TITLE = "Couldn't read 3 of 25 rows";
+// Followed by the lines of the Unreadable rows.
+const UNREADABLE_MESSAGE =
+  'Check the column mapping, or the file for a stray semicolon.';
+
 const SAVED_TITLE = 'Saved profile · Sparkasse CSV-CAMT V2';
 const SHOW = 'Show mapping';
 const FOLDED_TEXTS = [
@@ -108,6 +113,29 @@ const CLEAN_PREVIEW: ImportPreview = {
     calculated: toCents(152_960),
   },
 };
+
+// A known bank's file of 25 rows, three of them damaged.
+const UNREADABLE_PREVIEW: ImportPreview = {
+  ...KNOWN_BANK_PREVIEW,
+  unreadableLines: [3, 7, 9],
+  newCount: 17,
+};
+
+// A known bank's file of this many rows, none of them readable: the header row
+// is its first line.
+function previewWithoutReadableRow(rowCount: number): ImportPreview {
+  return {
+    ...KNOWN_BANK_PREVIEW,
+    rowCount,
+    unreadableLines: Array.from({ length: rowCount }, (_, place) => place + 2),
+    period: null,
+    newCount: 0,
+    duplicates: [],
+    skippedCount: 0,
+    totalSpending: toCents(0),
+    balanceCheck: null,
+  };
+}
 
 // The ticket's seven props, each required, and no other. Typecheck fails when
 // one is missing, turns optional or changes its type, or when another is added.
@@ -314,16 +342,64 @@ function renderBesideSnackbar(args: PreviewStepProps, title: string) {
   );
 }
 
+function theAlerts(canvasElement: HTMLElement): HTMLElement[] {
+  return within(theHolder(canvasElement)).queryAllByRole('alert');
+}
+
+// The step holds one alert, which says this title, what to check and these
+// lines: the error Snackbar, without an action or a close button.
+async function expectUnreadable(
+  canvasElement: HTMLElement,
+  title: string,
+  lines: string,
+): Promise<void> {
+  const alerts = theAlerts(canvasElement);
+  await expect(alerts.map(readTexts), 'the Snackbar').toEqual([
+    [title, `${UNREADABLE_MESSAGE} ${lines}`],
+  ]);
+  const reference = findReference(canvasElement, 'error-reference');
+  await expect(
+    alerts[0]?.isEqualNode(reference),
+    'the error Snackbar with its texts alone',
+  ).toBe(true);
+}
+
+// The step beside the error Snackbar it is compared with, which has this title
+// and names these lines.
+function renderBesideError(
+  args: PreviewStepProps,
+  title: string,
+  lines: string,
+) {
+  return (
+    <>
+      <div data-testid="holder">
+        <PreviewStep {...args} />
+      </div>
+      <div data-testid="error-reference" hidden>
+        <Snackbar
+          tone="error"
+          title={title}
+          message={`${UNREADABLE_MESSAGE} ${lines}`}
+        />
+      </div>
+    </>
+  );
+}
+
 // The step with the preview it was given until the button is pressed, then with
-// the sample's, which has no Pending row.
-function StepOfTwoFiles(args: PreviewStepProps) {
+// the next one: the sample's, which has no Pending row, unless another is given.
+function StepOfTwoFiles({
+  next = SAMPLE_PREVIEW,
+  ...args
+}: PreviewStepProps & { next?: ImportPreview }) {
   const [preview, setPreview] = useState(args.preview);
   return (
     <>
       <button
         type="button"
         onClick={() => {
-          setPreview(SAMPLE_PREVIEW);
+          setPreview(next);
         }}
       >
         {OTHER_FILE}
@@ -657,5 +733,195 @@ export const PendingRowsOrder: Story = {
       theCard(canvasElement, LIST_KICKER),
       theCard(canvasElement, MAPPING_KICKER),
     ]);
+  },
+};
+
+// Three of a known bank's 25 rows: the mapping is open though the caller does
+// not show it.
+export const UnreadableRows: Story = {
+  args: { preview: UNREADABLE_PREVIEW, mappingShown: false },
+  render: (args) =>
+    renderBesideError(args, UNREADABLE_TITLE, 'Lines 3, 7 and 9.'),
+  play: async ({ canvasElement }) => {
+    await expect(readMapping(canvasElement), 'the open mapping').toEqual(
+      SAMPLE_ROWS,
+    );
+    await expectUnreadable(
+      canvasElement,
+      UNREADABLE_TITLE,
+      'Lines 3, 7 and 9.',
+    );
+  },
+};
+
+export const EveryRowUnreadable: Story = {
+  args: { preview: previewWithoutReadableRow(25), mappingShown: false },
+  render: (args) =>
+    renderBesideError(args, "Couldn't read 25 of 25 rows", 'Lines 2–26.'),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 25 of 25 rows",
+      'Lines 2–26.',
+    );
+    await expect(readMapping(canvasElement), 'the open mapping').toEqual(
+      SAMPLE_ROWS,
+    );
+  },
+};
+
+// The rows are counted with a thousands separator, the line is named without
+// one, as an editor shows it.
+export const OneUnreadableRowOfMany: Story = {
+  args: {
+    preview: {
+      ...KNOWN_BANK_PREVIEW,
+      rowCount: 1_234,
+      unreadableLines: [1_021],
+    },
+  },
+  render: (args) =>
+    renderBesideError(args, "Couldn't read 1 of 1.234 rows", 'Line 1021.'),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 1 of 1.234 rows",
+      'Line 1021.',
+    );
+  },
+};
+
+// Both counts have a thousands separator, the last line of the run has none.
+export const EveryRowOfManyUnreadable: Story = {
+  args: { preview: previewWithoutReadableRow(1_234) },
+  render: (args) =>
+    renderBesideError(
+      args,
+      "Couldn't read 1.234 of 1.234 rows",
+      'Lines 2–1235.',
+    ),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 1.234 of 1.234 rows",
+      'Lines 2–1235.',
+    );
+  },
+};
+
+export const OneUnreadableLine: Story = {
+  args: { preview: { ...UNREADABLE_PREVIEW, unreadableLines: [17] } },
+  render: (args) =>
+    renderBesideError(args, "Couldn't read 1 of 25 rows", 'Line 17.'),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 1 of 25 rows",
+      'Line 17.',
+    );
+  },
+};
+
+export const TwoUnreadableLinesApart: Story = {
+  args: { preview: { ...UNREADABLE_PREVIEW, unreadableLines: [17, 21] } },
+  render: (args) =>
+    renderBesideError(args, "Couldn't read 2 of 25 rows", 'Lines 17 and 21.'),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 2 of 25 rows",
+      'Lines 17 and 21.',
+    );
+  },
+};
+
+export const TwoConsecutiveUnreadableLines: Story = {
+  args: { preview: { ...UNREADABLE_PREVIEW, unreadableLines: [17, 18] } },
+  render: (args) =>
+    renderBesideError(args, "Couldn't read 2 of 25 rows", 'Lines 17–18.'),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 2 of 25 rows",
+      'Lines 17–18.',
+    );
+  },
+};
+
+// The correction's own example: a single line and a run.
+export const UnreadableLineAndRun: Story = {
+  args: {
+    preview: { ...UNREADABLE_PREVIEW, unreadableLines: [17, 21, 22, 23] },
+  },
+  render: (args) =>
+    renderBesideError(
+      args,
+      "Couldn't read 4 of 25 rows",
+      'Lines 17 and 21–23.',
+    ),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 4 of 25 rows",
+      'Lines 17 and 21–23.',
+    );
+  },
+};
+
+// A run between single lines.
+export const UnreadableRunBetweenLines: Story = {
+  args: {
+    preview: { ...UNREADABLE_PREVIEW, unreadableLines: [3, 7, 11, 12, 13, 20] },
+  },
+  render: (args) =>
+    renderBesideError(
+      args,
+      "Couldn't read 6 of 25 rows",
+      'Lines 3, 7, 11–13 and 20.',
+    ),
+  play: async ({ canvasElement }) => {
+    await expectUnreadable(
+      canvasElement,
+      "Couldn't read 6 of 25 rows",
+      'Lines 3, 7, 11–13 and 20.',
+    );
+  },
+};
+
+// Below the list and right above the mapping, 20,4 px from both.
+export const UnreadableRowsOrder: Story = {
+  args: { preview: UNREADABLE_PREVIEW },
+  play: async ({ canvasElement }) => {
+    const alerts = theAlerts(canvasElement);
+    await expect(alerts, 'the Snackbar').toHaveLength(1);
+    await expectStack(canvasElement, [
+      theTileRow(canvasElement),
+      theNotice(canvasElement),
+      theCard(canvasElement, LIST_KICKER),
+      ...alerts,
+      theCard(canvasElement, MAPPING_KICKER),
+    ]);
+  },
+};
+
+// A preview without an Unreadable row takes the Snackbar away again, and the
+// caller's choice folds the mapping.
+export const NoUnreadableRow: Story = {
+  args: { preview: UNREADABLE_PREVIEW, mappingShown: false },
+  render: (args) => <StepOfTwoFiles {...args} next={KNOWN_BANK_PREVIEW} />,
+  play: async ({ canvasElement }) => {
+    await expect(theAlerts(canvasElement), 'before').toHaveLength(1);
+    await expect(readMapping(canvasElement), 'open before').toEqual(
+      SAMPLE_ROWS,
+    );
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OTHER_FILE }),
+    );
+    await waitTwoFrames();
+    await expect(theAlerts(canvasElement), 'after').toHaveLength(0);
+    await expect(
+      readTexts(theHolder(canvasElement)).slice(-FOLDED_TEXTS.length),
+      'folded after',
+    ).toEqual(FOLDED_TEXTS);
   },
 };

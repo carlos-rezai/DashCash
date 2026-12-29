@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportWizard, the Summary step
 

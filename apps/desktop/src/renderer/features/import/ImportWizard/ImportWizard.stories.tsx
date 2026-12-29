@@ -51,10 +51,12 @@ const WIDE = { width: 1160, height: 1000 };
 
 const TODAY = new Date(2026, 9, 26);
 
-const STEPS = ['File', 'Preview'];
-const STEP_LINE = 'Step 1 of 2';
+const STEPS = ['File', 'Preview', 'Summary'];
+const STEP_LINE = 'Step 1 of 3';
 const NEXT = 'Preview';
-const SECOND_STEP_LINE = 'Step 2 of 2';
+const SECOND_STEP_LINE = 'Step 2 of 3';
+const SECOND_NEXT = 'Summary';
+const THIRD_STEP_LINE = 'Step 3 of 3';
 const BACK = 'Back';
 const IMPORT = 'Import 20 rows';
 const SHOW_MAPPING = 'Show mapping';
@@ -108,6 +110,15 @@ const MUSIC = 'Spotify';
 const MUSIC_PLACE = 23;
 const MARKET_KEPT_FIGURES = ['21', '4', '\u2212599,98\u00a0€'];
 const IMPORT_WITH_MARKET = 'Import 21 rows';
+
+// The labels of the last step's figures, and what they read for the sample.
+const UNCATEGORISED_LABEL = 'Left uncategorised';
+const SUMMARY_LABELS = [
+  'Spending · Oct to date',
+  'Income · Oct to date',
+  UNCATEGORISED_LABEL,
+];
+const SUMMARY_FIGURES = ['\u2212382,40\u00a0€', '500,00\u00a0€', '20'];
 
 // A known bank's file of 25 rows, three of them damaged.
 const UNREADABLE_PREVIEW: ImportPreview = {
@@ -301,6 +312,28 @@ async function openPreview(
   return goForward(canvasElement);
 }
 
+// The second step's button.
+function summaryButton(canvasElement: HTMLElement): HTMLElement {
+  return within(theHolder(canvasElement)).getByRole('button', {
+    name: SECOND_NEXT,
+  });
+}
+
+// From the second step on to the last one: its step line, and the first two
+// steps ticked.
+async function openSummary(canvasElement: HTMLElement): Promise<void> {
+  const next = summaryButton(canvasElement);
+  await expect(next, 'on to the last step').toBeEnabled();
+  await userEvent.click(next);
+  await expect(
+    await within(theHolder(canvasElement)).findByText(THIRD_STEP_LINE),
+  ).toBeVisible();
+  await expect(
+    theCopy(canvasElement, 'third-stepper-reference'),
+    'the steps, the first two done',
+  ).toBeVisible();
+}
+
 // The last step's button reads this and is enabled.
 async function expectImportEnabled(
   canvasElement: HTMLElement,
@@ -319,6 +352,18 @@ async function pressBack(canvasElement: HTMLElement): Promise<void> {
   );
 }
 
+// From the second step on to the last one, whose button reads this and is
+// enabled, and back to the second.
+async function expectImportAhead(
+  canvasElement: HTMLElement,
+  label: string,
+): Promise<void> {
+  await openSummary(canvasElement);
+  await expectImportEnabled(canvasElement, label);
+  await pressBack(canvasElement);
+  await expectSecondStep(canvasElement);
+}
+
 // The first step as it was left with the other account and the sample file,
 // without a Back button, and the file asked about only once.
 async function expectFirstStepKept(canvasElement: HTMLElement): Promise<void> {
@@ -335,6 +380,17 @@ async function expectFirstStepKept(canvasElement: HTMLElement): Promise<void> {
     within(theHolder(canvasElement)).queryByRole('button', { name: BACK }),
     'nothing to go back to',
   ).toBeNull();
+  await waitTwoFrames();
+  await waitForOnePreview(OTHER_ACCOUNT);
+}
+
+// The second step as it was left, and the file asked about only once.
+async function expectPreviewKept(canvasElement: HTMLElement): Promise<void> {
+  await expectSecondStep(canvasElement);
+  await expect(
+    theCopy(canvasElement, 'preview-reference'),
+    'the preview step',
+  ).toBeVisible();
   await waitTwoFrames();
   await waitForOnePreview(OTHER_ACCOUNT);
 }
@@ -431,6 +487,15 @@ function readFigures(canvasElement: HTMLElement): (string | undefined)[] {
   return FIGURE_LABELS.map((label) => texts[texts.indexOf(label) + 1]);
 }
 
+// The last step's figure with this label, the text after it.
+function readSummaryFigure(
+  canvasElement: HTMLElement,
+  label: string,
+): string | undefined {
+  const texts = readTexts(theHolder(canvasElement));
+  return texts[texts.indexOf(label) + 1];
+}
+
 // One preview asked for since the bridge was installed, with this whole mapping.
 async function waitForOneMappingAsked(mapping: ColumnMapping): Promise<void> {
   await waitForOnePreview(FIRST_ACCOUNT);
@@ -441,7 +506,7 @@ async function waitForOneMappingAsked(mapping: ColumnMapping): Promise<void> {
 }
 
 // The other merchant column with its first value and its answer's figures, and
-// the button counting its rows.
+// the last step's button counting its rows.
 async function waitForOtherMerchant(canvasElement: HTMLElement): Promise<void> {
   await waitFor(async () => {
     await expect(readFigures(canvasElement), 'the new figures').toEqual(
@@ -452,17 +517,16 @@ async function waitForOtherMerchant(canvasElement: HTMLElement): Promise<void> {
     readColumn(canvasElement, 'Merchant'),
     'the new column and its first value',
   ).toEqual([OTHER_MERCHANT, 'Kartenzahlung']);
-  await expectImportEnabled(canvasElement, 'Import 25 rows');
+  await expectImportAhead(canvasElement, 'Import 25 rows');
 }
 
-// The last step's button reads this and is disabled.
-async function expectImportDisabled(
+// The second step's button is disabled, so nothing leads to the last step.
+async function expectSummaryDisabled(
   canvasElement: HTMLElement,
-  label: string,
 ): Promise<void> {
   await expect(
-    within(theHolder(canvasElement)).getByRole('button', { name: label }),
-    `${label}, disabled`,
+    summaryButton(canvasElement),
+    `${SECOND_NEXT}, disabled`,
   ).toBeDisabled();
 }
 
@@ -517,22 +581,24 @@ async function waitForFigures(
   });
 }
 
-// No Duplicate kept, the first figures, and the button counting their rows.
+// No Duplicate kept, the first figures, and the last step's button counting
+// their rows.
 async function expectNoneKept(canvasElement: HTMLElement): Promise<void> {
   await expect(readKept(canvasElement), 'none kept').toEqual([]);
   await expect(readFigures(canvasElement), 'all skipped').toEqual(
     SAMPLE_FIGURES,
   );
-  await expectImportEnabled(canvasElement, IMPORT);
+  await expectImportAhead(canvasElement, IMPORT);
 }
 
-// The market's row alone kept, its figures, and the button counting it.
+// The market's row alone kept, its figures, and the last step's button counting
+// it.
 async function expectMarketKept(canvasElement: HTMLElement): Promise<void> {
   await expect(readKept(canvasElement), 'the one kept').toEqual([MARKET]);
   await expect(readFigures(canvasElement), 'one more New row').toEqual(
     MARKET_KEPT_FIGURES,
   );
-  await expectImportEnabled(canvasElement, IMPORT_WITH_MARKET);
+  await expectImportAhead(canvasElement, IMPORT_WITH_MARKET);
 }
 
 // Keeps the market's row and waits for the answer to the one request.
@@ -618,6 +684,9 @@ const meta = {
           <div hidden data-testid="second-stepper-reference">
             <Stepper steps={STEPS} current={1} onStep={noop} />
           </div>
+          <div hidden data-testid="third-stepper-reference">
+            <Stepper steps={STEPS} current={2} onStep={noop} />
+          </div>
           <div hidden data-testid="preview-reference">
             <PreviewStep
               preview={SAMPLE_PREVIEW}
@@ -654,6 +723,13 @@ const meta = {
           <div hidden data-testid="back-reference">
             <Button variant="secondary" icon="arrowLeft" label={BACK} />
           </div>
+          <div hidden data-testid="summary-reference">
+            <Button
+              variant="primary"
+              iconRight="arrowRight"
+              label={SECOND_NEXT}
+            />
+          </div>
           <div hidden data-testid="import-reference">
             <Button variant="primary" iconRight="check" label={IMPORT} />
           </div>
@@ -685,7 +761,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-// The two steps with "File" current, the first stored account chosen, no file,
+// The three steps with "File" current, the first stored account chosen, no file,
 // and so a disabled button.
 export const SampleAccounts: Story = {
   play: async ({ canvasElement }) => {
@@ -698,6 +774,8 @@ export const SampleAccounts: Story = {
       'File',
       '2',
       'Preview',
+      '3',
+      'Summary',
     ]);
     const current = stepper.querySelectorAll('[aria-current="step"]');
     await expect(
@@ -982,7 +1060,7 @@ export const PdfDropped: Story = {
 };
 
 // On to the second step: the sample's figures in the file step's place, and
-// "Import 20 rows" enabled although the balances differ.
+// "Summary" enabled although the balances differ.
 export const Forward: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
@@ -997,6 +1075,49 @@ export const Forward: Story = {
     await expect(
       wizard.getByText(NOTICE_TITLE, { normalizer: (text) => text }),
     ).toBeVisible();
+    const button = summaryButton(canvasElement);
+    await expect(button, 'on to the last step').toBeEnabled();
+    await expect(
+      button.isEqualNode(findReference(canvasElement, 'summary-reference')),
+      'the primary button with its arrow',
+    ).toBe(true);
+  },
+};
+
+// All the way from "File" over "Preview" to "Summary": each step's line and
+// button, and on the last step its figures, its line and Back.
+export const ForwardToSummary: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await chooseSampleFile(canvasElement);
+    await expectFileShown(canvasElement, NEW_FORMAT, 'new-format-reference');
+
+    await goForward(canvasElement);
+    await expect(
+      summaryButton(canvasElement).isEqualNode(
+        findReference(canvasElement, 'summary-reference'),
+      ),
+      'the primary button with its arrow',
+    ).toBe(true);
+
+    await openSummary(canvasElement);
+    const wizard = within(theHolder(canvasElement));
+    await expect(
+      SUMMARY_LABELS.map((label) => readSummaryFigure(canvasElement, label)),
+      'the figures of the last step',
+    ).toEqual(SUMMARY_FIGURES);
+    await expect(wizard.getByText('Target: Postbank Giro')).toBeVisible();
+    await expect(
+      wizard.queryByText('Rows in file'),
+      'the preview step',
+    ).toBeNull();
+    await expect(
+      wizard
+        .getByRole('button', { name: BACK })
+        .isEqualNode(findReference(canvasElement, 'back-reference')),
+      'the secondary button with its arrow',
+    ).toBe(true);
     const button = await expectImportEnabled(canvasElement, IMPORT);
     await expect(
       button.isEqualNode(findReference(canvasElement, 'import-reference')),
@@ -1005,8 +1126,8 @@ export const Forward: Story = {
   },
 };
 
-// The second step's footer: Back at the left, then the line, and the last
-// step's button at the right.
+// The second step's footer: Back at the left, then the line, and the button on
+// to the last step at the right.
 export const SecondStepFooter: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
@@ -1019,7 +1140,8 @@ export const SecondStepFooter: Story = {
       'the secondary button with its arrow',
     ).toBe(true);
 
-    const button = await expectImportEnabled(canvasElement, IMPORT);
+    const button = summaryButton(canvasElement);
+    await expect(button, 'on to the last step').toBeEnabled();
     const foot = footerOf(line).getBoundingClientRect();
     const backBox = back.getBoundingClientRect();
     await expect(backBox.left, 'Back at the left').toBeCloseTo(foot.left, 1);
@@ -1029,7 +1151,7 @@ export const SecondStepFooter: Story = {
     ).toBeCloseTo(FOOTER_GAP, 1);
     await expect(
       button.getBoundingClientRect().right,
-      'the last button at the right',
+      'the button at the right',
     ).toBeCloseTo(foot.right, 1);
   },
 };
@@ -1054,6 +1176,58 @@ export const BackByStepper: Story = {
   },
 };
 
+// Back leads from the last step to the second and from there to the first, with
+// the account and the file kept and nothing asked again.
+export const BackFromSummaryByButton: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await openSummary(canvasElement);
+
+    await pressBack(canvasElement);
+    await expectPreviewKept(canvasElement);
+
+    await pressBack(canvasElement);
+    await expectFirstStepKept(canvasElement);
+  },
+};
+
+// A click on the ticked "Preview" leads to the second step.
+export const BackFromSummaryToPreview: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await openSummary(canvasElement);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: 'Preview' }),
+    );
+    await expectPreviewKept(canvasElement);
+  },
+};
+
+// One on the ticked "File" leads straight to the first.
+export const BackFromSummaryToFile: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await openSummary(canvasElement);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: 'File' }),
+    );
+    await expectFirstStepKept(canvasElement);
+  },
+};
+
+// Another account chosen first: the last step names it as the target.
+export const OtherAccountsSummary: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await openSummary(canvasElement);
+    await expect(
+      within(theHolder(canvasElement)).getByText(
+        `Target: ${OTHER_ACCOUNT_NAME}`,
+      ),
+    ).toBeVisible();
+  },
+};
+
 // One New row: the singular.
 export const OneNewRow: Story = {
   beforeEach: () => {
@@ -1062,6 +1236,7 @@ export const OneNewRow: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
     await openPreview(canvasElement, FIRST_ACCOUNT);
+    await openSummary(canvasElement);
     await expectImportEnabled(canvasElement, 'Import 1 row');
   },
 };
@@ -1074,6 +1249,7 @@ export const NoNewRow: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
     await openPreview(canvasElement, FIRST_ACCOUNT);
+    await openSummary(canvasElement);
     await expectImportEnabled(canvasElement, 'Import 0 rows');
   },
 };
@@ -1086,6 +1262,7 @@ export const ManyNewRows: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
     await openPreview(canvasElement, FIRST_ACCOUNT);
+    await openSummary(canvasElement);
     await expectImportEnabled(canvasElement, 'Import 1.234 rows');
   },
 };
@@ -1182,7 +1359,7 @@ export const ColumnPending: Story = {
     await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
     await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
     await waitTwoFrames();
-    await expectImportDisabled(canvasElement, IMPORT);
+    await expectSummaryDisabled(canvasElement);
 
     await pressBack(canvasElement);
     await expect(await findStepLine(canvasElement)).toBeVisible();
@@ -1196,6 +1373,7 @@ export const ColumnPending: Story = {
       await expect(nextButton(canvasElement), 'answered').toBeEnabled();
     });
     await goForward(canvasElement);
+    await openSummary(canvasElement);
     await expectImportEnabled(canvasElement, 'Import 25 rows');
   },
 };
@@ -1227,7 +1405,7 @@ export const AccountPending: Story = {
   },
 };
 
-// An Unreadable row disables the last step's button, but not the way to the
+// An Unreadable row disables the second step's button, but not the way to the
 // mapping.
 export const UnreadableRow: Story = {
   beforeEach: () => {
@@ -1236,7 +1414,7 @@ export const UnreadableRow: Story = {
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
     await openPreview(canvasElement, FIRST_ACCOUNT);
-    await expectImportDisabled(canvasElement, 'Import 17 rows');
+    await expectSummaryDisabled(canvasElement);
 
     await pressBack(canvasElement);
     await expect(await findStepLine(canvasElement)).toBeVisible();
@@ -1305,7 +1483,7 @@ export const FailedColumn: Story = {
     await chooseColumn(canvasElement, 'Merchant', OTHER_MERCHANT);
     await waitForOneMappingAsked(OTHER_MERCHANT_MAPPING);
     await waitTwoFrames();
-    await expectImportDisabled(canvasElement, IMPORT);
+    await expectSummaryDisabled(canvasElement);
 
     bridge?.release('import:preview');
     await waitForSnackbars(canvasElement, [`Couldn't read ${FILE_NAME}`]);
@@ -1317,6 +1495,7 @@ export const FailedColumn: Story = {
       readFigures(canvasElement),
       'the figures answered last',
     ).toEqual(SAMPLE_FIGURES);
+    await openSummary(canvasElement);
     await expectImportEnabled(canvasElement, IMPORT);
   },
 };
@@ -1343,6 +1522,23 @@ export const DuplicateKept: Story = {
   },
 };
 
+// On the last step a Kept duplicate counts: it is imported, and left
+// uncategorised like every New row.
+export const DuplicateOnSummary: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await keepMarket(canvasElement);
+
+    await openSummary(canvasElement);
+    await expect(
+      readSummaryFigure(canvasElement, UNCATEGORISED_LABEL),
+      'the rows left uncategorised',
+    ).toBe('21');
+    await expectImportEnabled(canvasElement, IMPORT_WITH_MARKET);
+  },
+};
+
 // While the answer is on its way the box is checked already, the figures are
 // the old ones and the button is disabled.
 export const DuplicatePending: Story = {
@@ -1359,7 +1555,7 @@ export const DuplicatePending: Story = {
     await expect(readFigures(canvasElement), 'not answered yet').toEqual(
       SAMPLE_FIGURES,
     );
-    await expectImportDisabled(canvasElement, IMPORT);
+    await expectSummaryDisabled(canvasElement);
 
     bridge?.release('import:preview');
     await waitForFigures(canvasElement, MARKET_KEPT_FIGURES);
@@ -1423,7 +1619,7 @@ export const FailedDuplicate: Story = {
     ]);
     await waitForOneKeptAsked(FIRST_ACCOUNT, [MARKET_PLACE, MUSIC_PLACE]);
     await waitTwoFrames();
-    await expectImportDisabled(canvasElement, IMPORT_WITH_MARKET);
+    await expectSummaryDisabled(canvasElement);
 
     bridge?.release('import:preview');
     await waitForSnackbars(canvasElement, [`Couldn't read ${FILE_NAME}`]);

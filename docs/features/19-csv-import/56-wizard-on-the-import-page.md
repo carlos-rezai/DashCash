@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The wizard on the Import page
 

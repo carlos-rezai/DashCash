@@ -21,6 +21,7 @@ import {
   isCategoryMerge,
   isCategoryUpdate,
   isChannel,
+  isImportCommit,
   isImportRequest,
   isIsoDay,
   isPageId,
@@ -39,6 +40,7 @@ import {
   type CategoryUpdate,
   type ChannelMap,
   type DuplicateRow,
+  type ImportCommit,
   type ImportFile,
   type ImportPreview,
   type ImportRequest,
@@ -328,6 +330,29 @@ const IMPORT_PREVIEW_IS_TYPED: Exactly<
 const IMPORT_PREVIEW_IS_EXPORTED: Exactly<
   contractByName.ImportPreview,
   ImportPreview
+> = true;
+
+// Typecheck fails when ImportCommit, by the package name too, differs from the
+// Contract of 19 (design log Q7, with E7 and C6): an ImportRequest whose mapping
+// is never null. The keys are compared too, since Exactly lets an extra optional
+// one pass.
+const IMPORT_COMMIT_IS_TYPED: Exactly<
+  ImportCommit,
+  {
+    accountId: string;
+    file: ImportFile;
+    mapping: ColumnMapping;
+    keptDuplicates: number[];
+    today: string;
+  }
+> = true;
+const IMPORT_COMMIT_HAS_THE_KEYS_OF_A_REQUEST: Exactly<
+  keyof ImportCommit,
+  keyof ImportRequest
+> = true;
+const IMPORT_COMMIT_IS_EXPORTED: Exactly<
+  contractByName.ImportCommit,
+  ImportCommit
 > = true;
 
 // Typecheck fails when the import:preview Channel differs from the Contract of
@@ -1588,6 +1613,72 @@ const FIVE_MB = 5_242_880;
 const omitKey = (value: object, key: string) =>
   Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
 
+// What makes a valid import:preview request fail isImportRequest, and a valid
+// commit fail isImportCommit: each change to one of the request's values, each
+// change to its file, each malformed list of Kept duplicates, and each value
+// that is no request at all.
+const IMPORT_FAILURES: { case: string; change: Record<string, unknown> }[] = [
+  { case: 'an account id that is no string', change: { accountId: 101 } },
+  { case: 'a null account id', change: { accountId: null } },
+  { case: 'a null file', change: { file: null } },
+  { case: 'a text as the file', change: { file: 'invented.csv' } },
+  {
+    case: 'the bytes alone as the file',
+    change: { file: VALID_IMPORT_FILE.content },
+  },
+  {
+    case: 'a mapping without one of its fields',
+    change: { mapping: omitKey(VALID_IMPORT_REQUEST.mapping, 'balance') },
+  },
+  {
+    case: 'a mapping with a negative place',
+    change: { mapping: { ...VALID_IMPORT_REQUEST.mapping, date: -1 } },
+  },
+  { case: 'an undefined mapping', change: { mapping: undefined } },
+  { case: 'a day that does not exist', change: { today: '2026-02-30' } },
+  { case: 'a Date as the day', change: { today: new Date(2026, 9, 26) } },
+];
+const IMPORT_FILE_FAILURES: {
+  case: string;
+  change: Record<string, unknown>;
+}[] = [
+  { case: 'an empty name', change: { name: '' } },
+  { case: 'a name that is no string', change: { name: 42 } },
+  { case: 'a null name', change: { name: null } },
+  {
+    case: 'an array of numbers as bytes',
+    change: { content: [68, 97, 121] },
+  },
+  { case: 'a text as bytes', change: { content: 'Day' } },
+  {
+    case: 'an ArrayBuffer as bytes',
+    change: { content: new ArrayBuffer(3) },
+  },
+  {
+    case: 'one byte more than 5 MB',
+    change: { content: new Uint8Array(FIVE_MB + 1) },
+  },
+];
+const KEPT_DUPLICATES_FAILURES: { case: string; keptDuplicates: unknown }[] = [
+  { case: 'null', keptDuplicates: null },
+  { case: 'a single place', keptDuplicates: 3 },
+  { case: 'a Set of places', keptDuplicates: new Set([0, 3]) },
+  { case: 'a negative place', keptDuplicates: [0, -1] },
+  { case: 'a fraction', keptDuplicates: [0, 1.5] },
+  { case: 'an infinite place', keptDuplicates: [0, Infinity] },
+  { case: 'a text as a place', keptDuplicates: [0, '3'] },
+  { case: 'the same place twice', keptDuplicates: [3, 5, 3] },
+];
+const NON_REQUESTS: { case: string; value: unknown }[] = [
+  ...NON_OBJECTS,
+  { case: 'a string', value: 'invented.csv' },
+  { case: 'an array holding a request', value: [VALID_IMPORT_REQUEST] },
+  {
+    case: 'an array carrying the request fields',
+    value: Object.assign([], VALID_IMPORT_REQUEST),
+  },
+];
+
 describe('MAX_IMPORT_BYTES', () => {
   it('is 5 MB, with 1.024 bytes in a KB', () => {
     expect(MAX_IMPORT_BYTES).toBe(FIVE_MB);
@@ -1624,48 +1715,11 @@ describe('isImportRequest', () => {
     expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(true);
   });
 
-  it.each([
-    { case: 'an account id that is no string', change: { accountId: 101 } },
-    { case: 'a null account id', change: { accountId: null } },
-    { case: 'a null file', change: { file: null } },
-    { case: 'a text as the file', change: { file: 'invented.csv' } },
-    {
-      case: 'the bytes alone as the file',
-      change: { file: VALID_IMPORT_FILE.content },
-    },
-    {
-      case: 'a mapping without one of its fields',
-      change: { mapping: omitKey(VALID_IMPORT_REQUEST.mapping, 'balance') },
-    },
-    {
-      case: 'a mapping with a negative place',
-      change: { mapping: { ...VALID_IMPORT_REQUEST.mapping, date: -1 } },
-    },
-    { case: 'an undefined mapping', change: { mapping: undefined } },
-    { case: 'a day that does not exist', change: { today: '2026-02-30' } },
-    { case: 'a Date as the day', change: { today: new Date(2026, 9, 26) } },
-  ])('refuses $case', ({ change }) => {
+  it.each(IMPORT_FAILURES)('refuses $case', ({ change }) => {
     expect(isImportRequest({ ...VALID_IMPORT_REQUEST, ...change })).toBe(false);
   });
 
-  it.each([
-    { case: 'an empty name', change: { name: '' } },
-    { case: 'a name that is no string', change: { name: 42 } },
-    { case: 'a null name', change: { name: null } },
-    {
-      case: 'an array of numbers as bytes',
-      change: { content: [68, 97, 121] },
-    },
-    { case: 'a text as bytes', change: { content: 'Day' } },
-    {
-      case: 'an ArrayBuffer as bytes',
-      change: { content: new ArrayBuffer(3) },
-    },
-    {
-      case: 'one byte more than 5 MB',
-      change: { content: new Uint8Array(FIVE_MB + 1) },
-    },
-  ])('refuses a file with $case', ({ change }) => {
+  it.each(IMPORT_FILE_FAILURES)('refuses a file with $case', ({ change }) => {
     const file = { ...VALID_IMPORT_FILE, ...change };
 
     expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
@@ -1677,20 +1731,14 @@ describe('isImportRequest', () => {
     expect(isImportRequest({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
   });
 
-  it.each([
-    { case: 'null', keptDuplicates: null },
-    { case: 'a single place', keptDuplicates: 3 },
-    { case: 'a Set of places', keptDuplicates: new Set([0, 3]) },
-    { case: 'a negative place', keptDuplicates: [0, -1] },
-    { case: 'a fraction', keptDuplicates: [0, 1.5] },
-    { case: 'an infinite place', keptDuplicates: [0, Infinity] },
-    { case: 'a text as a place', keptDuplicates: [0, '3'] },
-    { case: 'the same place twice', keptDuplicates: [3, 5, 3] },
-  ])('refuses $case as the Kept duplicates', ({ keptDuplicates }) => {
-    expect(isImportRequest({ ...VALID_IMPORT_REQUEST, keptDuplicates })).toBe(
-      false,
-    );
-  });
+  it.each(KEPT_DUPLICATES_FAILURES)(
+    'refuses $case as the Kept duplicates',
+    ({ keptDuplicates }) => {
+      expect(isImportRequest({ ...VALID_IMPORT_REQUEST, keptDuplicates })).toBe(
+        false,
+      );
+    },
+  );
 
   it.each(Object.keys(VALID_IMPORT_REQUEST))(
     'refuses a request without %s',
@@ -1699,16 +1747,64 @@ describe('isImportRequest', () => {
     },
   );
 
-  it.each([
-    ...NON_OBJECTS,
-    { case: 'a string', value: 'invented.csv' },
-    { case: 'an array holding a request', value: [VALID_IMPORT_REQUEST] },
-    {
-      case: 'an array carrying the request fields',
-      value: Object.assign([], VALID_IMPORT_REQUEST),
-    },
-  ])('refuses $case, which is no request', ({ value }) => {
+  it.each(NON_REQUESTS)('refuses $case, which is no request', ({ value }) => {
     expect(isImportRequest(value)).toBe(false);
+  });
+});
+
+// A commit (19 design log Q7, Q8, C6): an import:preview request whose mapping
+// is a Column mapping, never null.
+describe('isImportCommit', () => {
+  it('accepts a valid commit', () => {
+    expect(isImportCommit(VALID_IMPORT_REQUEST)).toBe(true);
+  });
+
+  it('accepts a commit with two Kept duplicates, 0 among them', () => {
+    expect(
+      isImportCommit({ ...VALID_IMPORT_REQUEST, keptDuplicates: [0, 3] }),
+    ).toBe(true);
+  });
+
+  it('refuses null as the mapping', () => {
+    expect(isImportCommit({ ...VALID_IMPORT_REQUEST, mapping: null })).toBe(
+      false,
+    );
+  });
+
+  it.each(IMPORT_FAILURES)('refuses $case', ({ change }) => {
+    expect(isImportCommit({ ...VALID_IMPORT_REQUEST, ...change })).toBe(false);
+  });
+
+  it.each(IMPORT_FILE_FAILURES)('refuses a file with $case', ({ change }) => {
+    const file = { ...VALID_IMPORT_FILE, ...change };
+
+    expect(isImportCommit({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
+  });
+
+  it.each(['name', 'content'])('refuses a file without its %s', (key) => {
+    const file = omitKey(VALID_IMPORT_FILE, key);
+
+    expect(isImportCommit({ ...VALID_IMPORT_REQUEST, file })).toBe(false);
+  });
+
+  it.each(KEPT_DUPLICATES_FAILURES)(
+    'refuses $case as the Kept duplicates',
+    ({ keptDuplicates }) => {
+      expect(isImportCommit({ ...VALID_IMPORT_REQUEST, keptDuplicates })).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(Object.keys(VALID_IMPORT_REQUEST))(
+    'refuses a commit without %s',
+    (key) => {
+      expect(isImportCommit(omitKey(VALID_IMPORT_REQUEST, key))).toBe(false);
+    },
+  );
+
+  it.each(NON_REQUESTS)('refuses $case, which is no commit', ({ value }) => {
+    expect(isImportCommit(value)).toBe(false);
   });
 });
 
@@ -1836,6 +1932,14 @@ describe('the @dashcash/contract package', () => {
     expect(contractByName.isImportRequest).toBe(isImportRequest);
     expect(typeof contractByName.MAX_IMPORT_BYTES).toBe('number');
     expect(contractByName.MAX_IMPORT_BYTES).toBe(MAX_IMPORT_BYTES);
+  });
+
+  it('exports the type ImportCommit and the guard isImportCommit', () => {
+    expect(IMPORT_COMMIT_IS_TYPED).toBe(true);
+    expect(IMPORT_COMMIT_HAS_THE_KEYS_OF_A_REQUEST).toBe(true);
+    expect(IMPORT_COMMIT_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isImportCommit).toBe('function');
+    expect(contractByName.isImportCommit).toBe(isImportCommit);
   });
 
   it('is private and an ES module package', () => {

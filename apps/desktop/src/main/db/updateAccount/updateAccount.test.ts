@@ -9,6 +9,7 @@ import {
   storeAccount,
   storeCorrection,
 } from '../test-support/accountRows/accountRows.ts';
+import { storeTransaction } from '../test-support/importRows/importRows.ts';
 import { updateAccount } from './updateAccount.ts';
 
 // Changing an account (11 design log Q11, Q27, Q28, A5) in an in-memory
@@ -17,7 +18,9 @@ import { updateAccount } from './updateAccount.ts';
 // the name, type, Goal and Settlement account are stored, and a changed
 // balance adds one Balance correction dated Today of the difference to the
 // Balance today, none when it is 0. The Anchor and Anchor day stay; an
-// unknown id is refused: it throws and writes nothing.
+// unknown id is refused: it throws and writes nothing. That Balance today is
+// the one under the new type (19 design log Q21), as a mortgage subtracts its
+// Transactions.
 
 let db: DatabaseSync;
 
@@ -40,6 +43,30 @@ const GIRO_UPDATE = {
   settledFrom: null,
   today: '2026-10-26',
 };
+
+// Stores 'acc-invented-a' under the type, with a Transaction on its Anchor day,
+// 1 October 2026, and two after it, which sum to 912,90 €. Its Balance today is
+// 1.529,60 € plus this sum, 2.442,50 €, and for a mortgage less it, 616,70 €.
+function storeAccountWithTransactions(type: string): void {
+  storeAccount(db, 'acc-invented-a', 'Invented A', type);
+  const transactions = [
+    { day: '2026-10-01', cents: toCents(250_000) },
+    { day: '2026-10-15', cents: toCents(95_500) },
+    { day: '2026-10-24', cents: toCents(-4_210) },
+  ];
+  for (const { day, cents } of transactions) {
+    storeTransaction(
+      db,
+      `transaction-invented-${day}`,
+      'acc-invented-a',
+      null,
+      day,
+      cents,
+      'Invented Merchant',
+      'Invented purpose',
+    );
+  }
+}
 
 describe('updateAccount', () => {
   it('stores the name, type and Goal, and keeps the Anchor and Anchor day', () => {
@@ -129,6 +156,64 @@ describe('updateAccount', () => {
       { account_id: 'acc-invented-a', day: '2026-10-10', cents: -2_500 },
     ]);
   });
+
+  it.each([
+    {
+      from: 'spending',
+      to: 'mortgage',
+      entered: 18_450_000,
+      correction: 18_388_330,
+    },
+    {
+      from: 'mortgage',
+      to: 'spending',
+      entered: 164_720,
+      correction: -79_530,
+    },
+  ])(
+    'measures the Balance correction under the new type when a $from account with Transactions becomes a $to account, and listAccounts shows the balance entered',
+    ({ from, to, entered, correction }) => {
+      storeAccountWithTransactions(from);
+
+      updateAccount(db, { ...GIRO_UPDATE, type: to, balanceToday: entered });
+
+      expect(listAccounts(db)[0]?.balanceToday).toBe(entered);
+      expect(readAccountRows(db).corrections).toStrictEqual([
+        { account_id: 'acc-invented-a', day: '2026-10-26', cents: correction },
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      from: 'spending',
+      to: 'mortgage',
+      shown: 244_250,
+      correction: 182_580,
+    },
+    {
+      from: 'mortgage',
+      to: 'spending',
+      shown: 61_670,
+      correction: -182_580,
+    },
+  ])(
+    'keeps the balance shown, left unchanged in the form, when a $from account with Transactions becomes a $to account',
+    ({ from, to, shown, correction }) => {
+      storeAccountWithTransactions(from);
+
+      updateAccount(db, {
+        ...GIRO_UPDATE,
+        type: to,
+        balanceToday: listAccounts(db)[0]?.balanceToday,
+      });
+
+      expect(listAccounts(db)[0]?.balanceToday).toBe(shown);
+      expect(readAccountRows(db).corrections).toStrictEqual([
+        { account_id: 'acc-invented-a', day: '2026-10-26', cents: correction },
+      ]);
+    },
+  );
 
   it('stores the Settlement account a credit card names, and clears it when the update names none', () => {
     storeAccount(db, 'acc-invented-giro', 'Postbank Giro', 'income');

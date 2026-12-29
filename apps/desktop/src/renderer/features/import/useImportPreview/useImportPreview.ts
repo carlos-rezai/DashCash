@@ -3,7 +3,7 @@ import {
   type ColumnMapping,
   type ImportPreview,
 } from '@dashcash/contract';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
@@ -70,10 +70,11 @@ function hasSameDuplicates(first: Choice, second: Choice): boolean {
 // the import's error goes. Another account or mapping keeps no Duplicate; another
 // file does so with its answer, and until then the Kept duplicates are those of
 // the preview shown. Only the newest choice counts: an answer or failure for an
-// older, removed or restarted one changes nothing and shows nothing. A refused
-// file, the answer null and any failure show the import's error and go back to
-// the choice last answered, so the file, account, mapping and Kept duplicates are
-// those of the preview shown. Without an answer, only the account stays.
+// older, removed or restarted one changes nothing and shows nothing, and neither
+// does one that arrives after the hook has unmounted. A refused file, the answer
+// null and any failure show the import's error and go back to the choice last
+// answered, so the file, account, mapping and Kept duplicates are those of the
+// preview shown. Without an answer, only the account stays.
 export function useImportPreview(startAccountId: string): {
   accountId: string;
   file: Pick<ChosenFile, 'name' | 'size'> | null;
@@ -101,6 +102,20 @@ export function useImportPreview(startAccountId: string): {
   // or failure that arrives in a later render than its request was made in.
   const newestChoice = useRef(NOTHING_CHOSEN);
   const answeredChoice = useRef<Choice | null>(null);
+  const isMounted = useRef(true);
+
+  // Set again on every setup: React may run an effect's cleanup and then the
+  // effect again while the hook stays mounted.
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  // Whether an answer or failure for this choice still counts.
+  const isAwaited = (asked: Choice): boolean =>
+    isMounted.current && newestChoice.current === asked;
 
   const takeChoice = (next: Choice): void => {
     newestChoice.current = next;
@@ -138,8 +153,8 @@ export function useImportPreview(startAccountId: string): {
       keptDuplicates: [...(asked.keptDuplicates ?? [])],
       today: formatIsoDay(today),
     });
-    // The answer to an older choice.
-    if (newestChoice.current !== asked) {
+    // The answer to an older choice, or one the user has left behind.
+    if (!isAwaited(asked)) {
       return;
     }
     if (preview === null) {
@@ -156,7 +171,7 @@ export function useImportPreview(startAccountId: string): {
     const { file } = next;
     if (file !== null) {
       askAbout(next, file).catch(() => {
-        if (newestChoice.current === next) {
+        if (isAwaited(next)) {
           goBack(file.name);
         }
       });

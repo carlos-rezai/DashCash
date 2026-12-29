@@ -55,17 +55,17 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] ImportPage **Story**: the title, the subtitle and, below them, the wizard with
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] ImportPage **Story**: the title, the subtitle and, below them, the wizard with
       the sample accounts; still no props.
-- [ ] App **Stories**: the Import **Page** with the wizard and the sample accounts in
+- [x] App **Stories**: the Import **Page** with the wizard and the sample accounts in
       order, and still one `accounts:list`; a chosen file gone after leaving the page
       and coming back.
-- [ ] **Story**, left open by ticket 34: the page left while a preview is pending, which
+- [x] **Story**, left open by ticket 34: the page left while a preview is pending, which
       then fails: no error on the page shown.
-- [ ] `NavigateToImport` and every other App **Story** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] `NavigateToImport` and every other App **Story** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -80,3 +80,5 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out: `ImportPage.dc.html` puts no rule of its own around the wizard.

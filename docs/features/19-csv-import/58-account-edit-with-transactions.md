@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # An account edit with transactions
 
@@ -49,17 +49,17 @@ two edits that change the type are what fails.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: an account with **Transactions** after its **Anchor day** edited to a
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: an account with **Transactions** after its **Anchor day** edited to a
       mortgage, and a mortgage edited to a spending account, each read by
       `listAccounts` with the balance entered; the same with the shown balance left
       unchanged in the form.
-- [ ] Tests: a refused **Settlement account** together with a new type leaves type,
+- [x] Tests: a refused **Settlement account** together with a new type leaves type,
       corrections and **Transactions** as they were.
-- [ ] The existing tests are unchanged and green; under the same type an unchanged
+- [x] The existing tests are unchanged and green; under the same type an unchanged
       balance still adds no correction.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -72,3 +72,17 @@ two edits that change the type are what fails.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- Two tests came with the build, not with the RED commit, since they pass on the
+  old code: the refused **Settlement account** together with a new type, and an
+  account with **Transactions** that keeps its type and the balance shown.
+- Seen failing, each by a temporary change to the built code, restored
+  afterwards:
+  - The four RED tests: with the **Balance today** read before the UPDATE their
+    balances fail; with the correction dated another day their corrections fail.
+  - The refusal test: without the database transaction and with the
+    **Settlement account** stored after the correction, the new type and an extra
+    correction remain; with the account's **Transactions** changed outside the
+    transaction, they differ; with no **Settlement account** stored, nothing
+    throws.
+  - The same-type test: with the correction always inserted, one of 0 is stored.

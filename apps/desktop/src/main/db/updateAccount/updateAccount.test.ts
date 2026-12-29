@@ -9,7 +9,10 @@ import {
   storeAccount,
   storeCorrection,
 } from '../test-support/accountRows/accountRows.ts';
-import { storeTransaction } from '../test-support/importRows/importRows.ts';
+import {
+  readStoredTransactions,
+  storeTransaction,
+} from '../test-support/importRows/importRows.ts';
 import { updateAccount } from './updateAccount.ts';
 
 // Changing an account (11 design log Q11, Q27, Q28, A5) in an in-memory
@@ -155,6 +158,18 @@ describe('updateAccount', () => {
     expect(readAccountRows(db).corrections).toStrictEqual([
       { account_id: 'acc-invented-a', day: '2026-10-10', cents: -2_500 },
     ]);
+  });
+
+  it('adds no Balance correction when an account with Transactions keeps its type and the balance shown', () => {
+    storeAccountWithTransactions('mortgage');
+
+    updateAccount(db, {
+      ...GIRO_UPDATE,
+      type: 'mortgage',
+      balanceToday: 61_670,
+    });
+
+    expect(readAccountRows(db).corrections).toStrictEqual([]);
   });
 
   it.each([
@@ -331,6 +346,28 @@ describe('updateAccount', () => {
       });
     }).toThrow();
     expect(readAccountRows(db)).toStrictEqual(before);
+  });
+
+  it('refuses a Settlement account that names no account together with a new type: it throws and leaves the type, Balance corrections and Transactions as they were', () => {
+    storeAccountWithTransactions('mortgage');
+    storeCorrection(db, 'acc-invented-a', '2026-10-10', toCents(-2_500));
+    const before = {
+      ...readAccountRows(db),
+      transactions: readStoredTransactions(db),
+    };
+
+    expect(() => {
+      updateAccount(db, {
+        ...GIRO_UPDATE,
+        type: 'card',
+        balanceToday: 164_720,
+        settledFrom: 'acc-invented-unknown',
+      });
+    }).toThrow('FOREIGN KEY constraint failed');
+    expect({
+      ...readAccountRows(db),
+      transactions: readStoredTransactions(db),
+    }).toStrictEqual(before);
   });
 
   it('throws the original error when SQLite has already rolled back, and leaves the stored data unchanged', () => {

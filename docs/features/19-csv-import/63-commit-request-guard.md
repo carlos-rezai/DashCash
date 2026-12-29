@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The commit's type and guard
 
@@ -51,13 +51,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] A valid commit passes; the same with `null` as its mapping is refused.
-- [ ] Refused: each failure ticket 22 lists for the preview's request, those of
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] A valid commit passes; the same with `null` as its mapping is refused.
+- [x] Refused: each failure ticket 22 lists for the preview's request, those of
       `keptDuplicates` included.
-- [ ] The package exports the type and the guard, checked as its neighbours are.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The package exports the type and the guard, checked as its neighbours are.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -70,3 +70,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The package's entry is `channels.ts` itself (`package.json`, `exports`), so the two
+  `export` keywords there export the type and the guard. No barrel to add to.
+- The RED step moved four case lists of `describe('isImportRequest')` into shared
+  constants (`IMPORT_FAILURES`, `IMPORT_FILE_FAILURES`, `KEPT_DUPLICATES_FAILURES`,
+  `NON_REQUESTS`), so `describe('isImportCommit')` runs the same ones. No case and no
+  assertion changed.
+- Seen failing by temporary changes, all restored: a guard checking the mapping alone
+  (29 tests), `isImportRequest` alone (`refuses null as the mapping`), a guard that
+  accepts everything (every refusal of `isImportCommit`), the guard not exported (the
+  `typeof` line), and for typecheck a nullable mapping, an extra optional key and the
+  type not exported.
+- Two kinds of assertion cannot be seen failing on their own. The export identity
+  check, `toBe(isImportCommit)`, stands behind the `typeof` line: the package name
+  and the relative path are one module. The runtime lines of the type constants,
+  `toBe(true)`, always pass: those constants fail in typecheck.

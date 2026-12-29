@@ -133,6 +133,10 @@ export type ImportRequest = {
   today: string;
 };
 
+// An Import the page asks to store: an Import preview request whose Column
+// mapping is never null.
+export type ImportCommit = ImportRequest & { mapping: ColumnMapping };
+
 // A suspected Duplicate as the page reads it, with its place in the file.
 export type DuplicateRow = Transaction & { place: number };
 
@@ -491,6 +495,11 @@ export function isImportRequest(value: unknown): value is ImportRequest {
     isPlaces(keptDuplicates) &&
     isIsoDay(today)
   );
+}
+
+// A commit: an import preview request with a Column mapping.
+export function isImportCommit(value: unknown): value is ImportCommit {
+  return isImportRequest(value) && value.mapping !== null;
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

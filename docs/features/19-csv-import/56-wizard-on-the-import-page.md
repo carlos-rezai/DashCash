@@ -70,6 +70,7 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Blocked by
 
 - Blocked by `55-wizard-duplicates.md`
+- Blocked by `80-duplicate-list-long-texts.md`
 
 ## User stories addressed
 

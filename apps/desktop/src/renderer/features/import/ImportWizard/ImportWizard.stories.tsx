@@ -780,7 +780,9 @@ export const Forward: Story = {
     ).toBeVisible();
     await expect(wizard.queryByText(FILE_NAME), 'the file step').toBeNull();
 
-    await expect(wizard.getByText(NOTICE_TITLE)).toBeVisible();
+    await expect(
+      wizard.getByText(NOTICE_TITLE, { normalizer: (text) => text }),
+    ).toBeVisible();
     const button = await expectImportEnabled(canvasElement, IMPORT);
     await expect(
       button.isEqualNode(findReference(canvasElement, 'import-reference')),

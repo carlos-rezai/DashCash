@@ -84,3 +84,8 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+`Forward` looks up the notice's title exactly as written: the default lookup loses
+the amount's no-break space on the page and could never match. Its notice check and
+its icon check were both seen failing, without the notice and without the `check`
+icon.

@@ -1,7 +1,9 @@
 import type { ImportPreview } from '@dashcash/contract';
 import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
+import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { StatTile } from '../../../components/StatTile/StatTile.tsx';
 import { StatTileRow } from '../../../styles/statTileRow/statTileRow.ts';
+import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
 import { formatDay } from '../../../utils/formatDay/formatDay.ts';
 import { readIsoDay } from '../../../utils/readIsoDay/readIsoDay.ts';
@@ -21,6 +23,10 @@ type PreviewStepProps = {
   onShowMapping: () => void;
   onKeptDuplicates: (kept: readonly number[]) => void;
 };
+
+// Why the Pending rows are left out.
+const PENDING_MESSAGE =
+  'Marked “Umsatz vorgemerkt” by your bank: not booked yet. A later file brings what is booked.';
 
 // The first and the last day the file holds; empty without a period.
 function describePeriod(period: ImportPreview['period']): string {
@@ -68,6 +74,13 @@ export function PreviewStep({
         />
       </StatTileRow>
       <BalanceCheckNotice check={preview.balanceCheck} />
+      {preview.pendingCount > 0 ? (
+        <Snackbar
+          tone="info"
+          title={`${describeCount(preview.pendingCount, 'row', 'rows')} left out`}
+          message={PENDING_MESSAGE}
+        />
+      ) : null}
       <DuplicateList
         duplicates={preview.duplicates}
         kept={keptDuplicates}

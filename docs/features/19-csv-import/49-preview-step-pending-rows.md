@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # PreviewStep, pending rows
 
@@ -57,14 +57,14 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: 2 of 27 rows with both texts verbatim and the info tone; one; 1.234;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: 2 of 27 rows with both texts verbatim and the info tone; one; 1.234;
       none, no Snackbar.
-- [ ] **Story**, by position: the notice, the Snackbar and the list in this order,
+- [x] **Story**, by position: the notice, the Snackbar and the list in this order,
       20,4 px apart.
-- [ ] Ticket 48's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 48's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -78,3 +78,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None: the notice is the Snackbar component as it is (correction C3), and the step's
+column already gives the `--space-6` around it.

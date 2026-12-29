@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # An import stores its rows
 
@@ -56,24 +56,24 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: the import's row and each **Transaction** as stored, in file order, the
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: the import's row and each **Transaction** as stored, in file order, the
       spaces and capitals of merchant and purpose kept; ids that differ.
-- [ ] Tests: the same file again adds an import and no **Transaction**; an overlapping
+- [x] Tests: the same file again adds an import and no **Transaction**; an overlapping
       one only its new rows; the number stored is the `newCount` `previewImport` gave
       right before.
-- [ ] Tests, kept: one of two **Duplicates** kept is stored, the other not, and the
+- [x] Tests, kept: one of two **Duplicates** kept is stored, the other not, and the
       same file imported again then has both as **Duplicates**.
-- [ ] Test: a row with an empty merchant and one with an empty purpose are stored, and
+- [x] Test: a row with an empty merchant and one with an empty purpose are stored, and
       the same file planned again has both as **Duplicates** and does not throw.
-- [ ] Test: a Sparkasse file's **Pending rows** are not stored, nor under another
+- [x] Test: a Sparkasse file's **Pending rows** are not stored, nor under another
       mapping.
-- [ ] Tests, refusals: a request with `null` as its mapping, an unknown account, no
+- [x] Tests, refusals: a request with `null` as its mapping, an unknown account, no
       CSV, an **Unreadable row** and the kept place of a new row each throw and leave
       every table as it was.
-- [ ] Test: a write that fails after the import's row was stored leaves nothing.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Test: a write that fails after the import's row was stored leaves nothing.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -87,3 +87,18 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The plan is made inside the same database transaction as the writes: the account,
+  the stored **Transactions** and so the **New rows** are read in the state they are
+  written into, and a refusal inside it rolls back. Planned before it, another write
+  could come between, and a row stored meanwhile would be stored twice.
+- A request that fails `isImportCommit` throws a `TypeError`, as in `previewImport`;
+  no CSV and an **Unreadable row** throw "Refused an Import: …", without anything from
+  the file. An unknown account and a kept place that names no **Duplicate** are refused
+  by `planImport`, so `commitImport` does not check them again. An error from the
+  Database comes through as it is.
+- Not built here: the **Channel** (65), the **Bank profile** (66), the corrections (67).
+- For the refactor: `readTables` now stands in three test files (`commitImport`,
+  `planImport`, `previewImport`). Unchanged here.
+- The build wrote the code; the tests are the RED step's, both by the issue-loop's
+  agents.

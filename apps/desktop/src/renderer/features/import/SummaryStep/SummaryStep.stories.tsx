@@ -7,6 +7,8 @@ import { expect, within } from 'storybook/test';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
+import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
+import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
 import { setViewport } from '../../../test-support/setViewport/setViewport.ts';
 import { SummaryStep } from './SummaryStep.tsx';
@@ -21,8 +23,15 @@ const POSITIVE = '#7cc59a';
 const WARNING = '#e0b469';
 // --color-text: a value without a tone.
 const INK = '#e9f1fa';
+// --sb-text-muted: the line with the target account.
+const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
+const TARGET_SIZE = 14;
 
 const WIDE = { width: 1160, height: 1000 };
+const NARROW = { width: 400, height: 1000 };
+
+const LONG_NAME =
+  'Gemeinschaftskonto für Urlaube, Geschenke, Reparaturen am Haus und den Garten';
 
 const TODAY = new Date(2026, 9, 26);
 
@@ -46,10 +55,10 @@ function previewWithSpending(current: number, previous: number): ImportPreview {
   };
 }
 
-// The ticket's one prop, required, and no other. Typecheck fails when it turns
+// The tickets' two props, required, and no other. Typecheck fails when one turns
 // optional or changes its type, or when another is added.
 type SummaryStepProps = ComponentProps<typeof SummaryStep>;
-type ListedProps = { preview: ImportPreview };
+type ListedProps = { preview: ImportPreview; accountName: string };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
     ? true
@@ -102,10 +111,21 @@ function readTile(canvasElement: HTMLElement, label: string): string[] {
   return start === -1 ? [] : texts.slice(start, start + 3);
 }
 
+// The line that names the target account, checked to be there.
+async function findTargetLine(
+  canvasElement: HTMLElement,
+  accountName: string,
+): Promise<HTMLElement> {
+  const holder = theHolder(canvasElement);
+  const line = `Target: ${accountName}`;
+  await expect(readTexts(holder).join(''), 'the target line').toContain(line);
+  return within(holder).getByText(line);
+}
+
 const meta = {
   title: 'Features/SummaryStep',
   component: SummaryStep,
-  args: { preview: SAMPLE_PREVIEW },
+  args: { preview: SAMPLE_PREVIEW, accountName: 'Sparkasse Giro' },
   render: (args) => renderOn(TODAY, args),
   beforeEach: async () => {
     await setViewport(WIDE.width, WIDE.height);
@@ -273,5 +293,107 @@ export const ManyNewRows: Story = {
       readTile(canvasElement, UNCATEGORISED_LABEL),
       'left uncategorised',
     ).toEqual([UNCATEGORISED_LABEL, '1.234', UNCATEGORISED_HINT]);
+  },
+};
+
+// The target account below the tiles, from the step's left edge: 14 px, muted.
+export const Target: Story = {
+  play: async ({ canvasElement }) => {
+    const line = await findTargetLine(canvasElement, 'Sparkasse Giro');
+    const row = theTileRow(canvasElement, [
+      SPENDING_LABEL,
+      INCOME_LABEL,
+      UNCATEGORISED_LABEL,
+    ]);
+    // Read at once, so no late font moves one of them between two readings.
+    const tiles = row.getBoundingClientRect();
+    const target = line.getBoundingClientRect();
+    await expect(target.top - tiles.bottom, 'below the tiles').toBeCloseTo(
+      GAP,
+      1,
+    );
+    await expect(target.left - tiles.left, 'its left edge').toBeCloseTo(0, 1);
+
+    await expect(getComputedStyle(line).fontSize, 'its size').toBe(
+      `${String(TARGET_SIZE)}px`,
+    );
+    await expectRestingColour(
+      theHolder(canvasElement),
+      'Target: Sparkasse Giro',
+      TEXT_MUTED,
+    );
+  },
+};
+
+export const TargetOfAnotherAccount: Story = {
+  args: { accountName: 'Renault Bank Tagesgeld' },
+  play: async ({ canvasElement }) => {
+    await expect(
+      readTexts(theHolder(canvasElement)).slice(9).join(''),
+      'the text below the tiles',
+    ).toBe('Target: Renault Bank Tagesgeld');
+  },
+};
+
+// Too long for one line of a narrow step: the name wraps and stays inside.
+export const LongAccountName: Story = {
+  args: { accountName: LONG_NAME },
+  beforeEach: async () => {
+    await setViewport(NARROW.width, NARROW.height);
+  },
+  play: async ({ canvasElement }) => {
+    const line = await findTargetLine(canvasElement, LONG_NAME);
+    const step = theHolder(canvasElement).getBoundingClientRect();
+    const text = readTextBox(line);
+    // One line is less than twice its text size high.
+    await expect(text.height, 'several lines').toBeGreaterThan(2 * TARGET_SIZE);
+    await expect(text.right, 'its right edge').toBeLessThanOrEqual(step.right);
+  },
+};
+
+// The tiles and the line are the whole step: nothing about rules, recurring
+// items or transfers (C7), and the line stands on the page's own ground.
+export const NothingElse: Story = {
+  play: async ({ canvasElement }) => {
+    const holder = theHolder(canvasElement);
+    const texts = readTexts(holder);
+    await expect(
+      [...texts.slice(0, 9), texts.slice(9).join('')],
+      'the texts of the step',
+    ).toEqual([
+      SPENDING_LABEL,
+      '\u2212382,40\u00a0€',
+      'vs 441,20\u00a0€ in September (58,80\u00a0€ less)',
+      INCOME_LABEL,
+      '500,00\u00a0€',
+      'vs 500,00\u00a0€ in September',
+      UNCATEGORISED_LABEL,
+      '20',
+      UNCATEGORISED_HINT,
+      'Target: Sparkasse Giro',
+    ]);
+
+    const line = await findTargetLine(canvasElement, 'Sparkasse Giro');
+    // Read at once, so no late font moves one of them between two readings.
+    const end = holder.getBoundingClientRect().bottom;
+    const lineEnd = line.getBoundingClientRect().bottom;
+    await expect(end - lineEnd, 'nothing below the line').toBeCloseTo(0, 1);
+
+    for (
+      let part: HTMLElement | null = line;
+      part && part !== holder;
+      part = part.parentElement
+    ) {
+      const style = getComputedStyle(part);
+      await expect(style.backgroundColor, 'no ground').toBe(
+        readComputedColour('transparent'),
+      );
+      await expect(style.boxShadow, 'no shadow').toBe('none');
+      for (const side of ['Top', 'Right', 'Bottom', 'Left'] as const) {
+        await expect(style[`border${side}Width`], `no ${side} border`).toBe(
+          '0px',
+        );
+      }
+    }
   },
 };

@@ -347,10 +347,11 @@ export const Layout: Story = {
       FOOTER_GAP,
       1,
     );
-    await expect(middleY(lineBox), 'line level with the button').toBeCloseTo(
-      middleY(next),
-      1,
-    );
+    // The text, since a stretched box keeps its middle; within half a pixel.
+    await expect(
+      middleY(readTextBox(line)),
+      'line level with the button',
+    ).toBeCloseTo(middleY(next), 0);
   },
 };
 

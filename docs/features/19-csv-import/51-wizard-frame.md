@@ -96,3 +96,8 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+`Layout` compares the middle of the step line's text with the button's, not the
+middle of its box: without `align-items: center` the box stretches and keeps its
+middle while the text moves up. The tolerance is 0,5 px, since 0,05 px is too tight
+for the text: it is 0,08 px off with the rule and 8 px off without it.

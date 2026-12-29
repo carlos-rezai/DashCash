@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, choosing account and file
 
@@ -54,17 +54,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: another account chosen, and it is the one asked for; a file chosen,
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: another account chosen, and it is the one asked for; a file chosen,
       its slot with name, size and "New bank format", and the button enabled; a known
       bank's name in the slot.
-- [ ] **Stories**: the button still disabled while the first answer is pending;
+- [x] **Stories**: the button still disabled while the first answer is pending;
       *Remove* bringing back the zone and disabling it.
-- [ ] **Story**: a dropped ".pdf" with its error snackbar, the zone and a disabled
+- [x] **Story**: a dropped ".pdf" with its error snackbar, the zone and a disabled
       button.
-- [ ] Ticket 51's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 51's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -79,3 +79,5 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None: this ticket adds no style rule.

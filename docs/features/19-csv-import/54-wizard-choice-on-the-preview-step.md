@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, mapping on the Preview step
 
@@ -53,20 +53,20 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: a column chosen, one request with the whole new mapping, and other
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: a column chosen, one request with the whole new mapping, and other
       figures and another first value after its answer; the choice kept after going
       back and forth.
-- [ ] **Stories**, the button: disabled while a new mapping's answer is pending, and
+- [x] **Stories**, the button: disabled while a new mapping's answer is pending, and
       on the first step while a new account's is; disabled on the Preview step with
       an **Unreadable row**, enabled on the first step.
-- [ ] **Stories**, the mapping card: opened by the user and still open after the
+- [x] **Stories**, the mapping card: opened by the user and still open after the
       **Unreadable rows** are gone.
-- [ ] **Story**: a failed change shows the title-only error, the Select and the
+- [x] **Story**: a failed change shows the title-only error, the Select and the
       figures are those of the last answer, and the button is enabled again.
-- [ ] Ticket 53's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 53's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -80,3 +80,5 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None: the ticket adds no styling.

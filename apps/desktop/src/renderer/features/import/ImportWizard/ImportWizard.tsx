@@ -13,7 +13,7 @@ import { Footer, Frame, StepLine } from './ImportWizard.styles.ts';
 const STEPS = ['File', 'Preview'];
 const FILE_STEP = 0;
 
-// What another Column mapping or a kept Duplicate would change is not built yet.
+// What a kept Duplicate would change is not built yet.
 function ignore(): void {
   return undefined;
 }
@@ -27,8 +27,10 @@ export function ImportWizard() {
     file,
     mapping,
     preview,
+    isCurrent,
     chooseAccount,
     chooseFile,
+    chooseMapping,
     removeFile,
   } = useImportPreview(accounts[0]?.id ?? '');
   const [step, setStep] = useState(FILE_STEP);
@@ -43,6 +45,10 @@ export function ImportWizard() {
 
   // The second step's preview. Only a file that has been read leads on to it.
   const previewed = step === FILE_STEP ? null : preview;
+  // Nothing can be imported that is not read. The first step stays open for a
+  // file with an Unreadable row: the mapping is on the second.
+  const hasUnreadableRow =
+    previewed !== null && previewed.unreadableLines.length > 0;
 
   return (
     <Frame>
@@ -63,7 +69,7 @@ export function ImportWizard() {
           mapping={mapping ?? previewed.mapping}
           mappingShown={mappingShown}
           keptDuplicates={[]}
-          onMapping={ignore}
+          onMapping={chooseMapping}
           onShowMapping={() => {
             setMappingShown(true);
           }}
@@ -90,7 +96,8 @@ export function ImportWizard() {
               ? STEPS[step + 1]
               : `Import ${describeCount(previewed.newCount, 'row', 'rows')}`
           }
-          disabled={file === null}
+          // Without a file there is no answer, so nothing is current.
+          disabled={!isCurrent || hasUnreadableRow}
           // The last step's button does nothing yet.
           onClick={
             previewed === null

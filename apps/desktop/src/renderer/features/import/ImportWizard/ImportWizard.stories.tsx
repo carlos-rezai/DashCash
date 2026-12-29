@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { Account } from '@dashcash/contract';
+import type { Account, ImportPreview } from '@dashcash/contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
@@ -18,6 +18,7 @@ import {
   answerImport,
   createSampleFile,
   KNOWN_BANK_PREVIEW,
+  SAMPLE_PREVIEW,
 } from '../../../test-support/fakeImport/fakeImport.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
@@ -29,6 +30,7 @@ import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitFor
 import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { AccountsProvider } from '../../accounts/index.ts';
 import { FileStep } from '../FileStep/FileStep.tsx';
+import { PreviewStep } from '../PreviewStep/PreviewStep.tsx';
 import { ImportWizard } from './ImportWizard.tsx';
 
 // ImportWizard.dc.html, the outer div: --space-6 between the Stepper, the step
@@ -50,6 +52,11 @@ const TODAY = new Date(2026, 9, 26);
 const STEPS = ['File', 'Preview'];
 const STEP_LINE = 'Step 1 of 2';
 const NEXT = 'Preview';
+const SECOND_STEP_LINE = 'Step 2 of 2';
+const BACK = 'Back';
+const IMPORT = 'Import 20 rows';
+const SHOW_MAPPING = 'Show mapping';
+const NOTICE_TITLE = 'Balance check: difference of \u22121,50\u00a0€';
 const READ_ERROR = "Couldn't load your accounts";
 const FIRST_ACCOUNT = 'postbank';
 const OTHER_ACCOUNT = 'sparkasse';
@@ -217,12 +224,110 @@ async function expectNoFile(canvasElement: HTMLElement): Promise<void> {
   await expectNextDisabled(canvasElement);
 }
 
+// The step line of the second step, once the wizard shows it.
+async function expectSecondStep(
+  canvasElement: HTMLElement,
+): Promise<HTMLElement> {
+  const wizard = within(theHolder(canvasElement));
+  const line = await wizard.findByText(SECOND_STEP_LINE);
+  await expect(line).toBeVisible();
+  await expect(
+    theCopy(canvasElement, 'second-stepper-reference'),
+    'the steps, the first one done',
+  ).toBeVisible();
+  return line;
+}
+
+// From the first step with the sample file on to the second.
+async function goForward(canvasElement: HTMLElement): Promise<HTMLElement> {
+  await userEvent.click(nextButton(canvasElement));
+  return expectSecondStep(canvasElement);
+}
+
+// The sample file chosen for this account, and on to the second step.
+async function openPreview(
+  canvasElement: HTMLElement,
+  accountId: string,
+): Promise<HTMLElement> {
+  await chooseSampleFile(canvasElement);
+  await waitForOnePreview(accountId);
+  await waitFor(async () => {
+    await expect(nextButton(canvasElement), 'a file read').toBeEnabled();
+  });
+  return goForward(canvasElement);
+}
+
+// The last step's button reads this and is enabled.
+async function expectImportEnabled(
+  canvasElement: HTMLElement,
+  label: string,
+): Promise<HTMLElement> {
+  const button = within(theHolder(canvasElement)).getByRole('button', {
+    name: label,
+  });
+  await expect(button, label).toBeEnabled();
+  return button;
+}
+
+async function pressBack(canvasElement: HTMLElement): Promise<void> {
+  await userEvent.click(
+    within(theHolder(canvasElement)).getByRole('button', { name: BACK }),
+  );
+}
+
+// The first step as it was left with the other account and the sample file,
+// without a Back button, and the file asked about only once.
+async function expectFirstStepKept(canvasElement: HTMLElement): Promise<void> {
+  await expect(await findStepLine(canvasElement)).toBeVisible();
+  await expect(
+    theCopy(canvasElement, 'stepper-reference'),
+    'the steps, none done',
+  ).toBeVisible();
+  await expect(chosenNames(canvasElement), 'the account kept').toEqual([
+    OTHER_ACCOUNT_NAME,
+  ]);
+  await expectFileShown(canvasElement, NEW_FORMAT, 'other-account-reference');
+  await expect(
+    within(theHolder(canvasElement)).queryByRole('button', { name: BACK }),
+    'nothing to go back to',
+  ).toBeNull();
+  await waitTwoFrames();
+  await waitForOnePreview(OTHER_ACCOUNT);
+}
+
+// The other account and the sample file chosen, and on to the second step.
+async function openOtherAccountsPreview(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  await openWizard(canvasElement);
+  await userEvent.click(
+    within(theHolder(canvasElement)).getByText(OTHER_ACCOUNT_NAME),
+  );
+  await openPreview(canvasElement, OTHER_ACCOUNT);
+}
+
 function middleY(box: DOMRect): number {
   return box.top + box.height / 2;
 }
 
 function install(accounts: Account[]): FakeBridge {
   return installFakeAccounts(accounts, { handlers: answerImport() });
+}
+
+// The sample accounts, and this answer for every file.
+function installPreview(preview: ImportPreview): void {
+  bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+    handlers: answerImport(preview),
+  });
+}
+
+// The sample with this many New rows beside its five Duplicates.
+function previewWithNewRows(newCount: number): ImportPreview {
+  return {
+    ...SAMPLE_PREVIEW,
+    rowCount: newCount + SAMPLE_PREVIEW.skippedCount,
+    newCount,
+  };
 }
 
 const meta = {
@@ -284,6 +389,59 @@ const meta = {
               onFile={noop}
               onRemove={noop}
             />
+          </div>
+          <div hidden data-testid="other-account-reference">
+            <FileStep
+              accounts={SAMPLE_ACCOUNTS}
+              accountId={OTHER_ACCOUNT}
+              file={{ name: FILE_NAME, size: FILE_SIZE }}
+              profileName={null}
+              onAccount={noop}
+              onFile={noop}
+              onRemove={noop}
+            />
+          </div>
+          <div hidden data-testid="second-stepper-reference">
+            <Stepper steps={STEPS} current={1} onStep={noop} />
+          </div>
+          <div hidden data-testid="preview-reference">
+            <PreviewStep
+              preview={SAMPLE_PREVIEW}
+              mapping={SAMPLE_PREVIEW.mapping}
+              mappingShown={false}
+              keptDuplicates={[]}
+              onMapping={noop}
+              onShowMapping={noop}
+              onKeptDuplicates={noop}
+            />
+          </div>
+          <div hidden data-testid="folded-mapping-reference">
+            <PreviewStep
+              preview={KNOWN_BANK_PREVIEW}
+              mapping={KNOWN_BANK_PREVIEW.mapping}
+              mappingShown={false}
+              keptDuplicates={[]}
+              onMapping={noop}
+              onShowMapping={noop}
+              onKeptDuplicates={noop}
+            />
+          </div>
+          <div hidden data-testid="open-mapping-reference">
+            <PreviewStep
+              preview={KNOWN_BANK_PREVIEW}
+              mapping={KNOWN_BANK_PREVIEW.mapping}
+              mappingShown
+              keptDuplicates={[]}
+              onMapping={noop}
+              onShowMapping={noop}
+              onKeptDuplicates={noop}
+            />
+          </div>
+          <div hidden data-testid="back-reference">
+            <Button variant="secondary" icon="arrowLeft" label={BACK} />
+          </div>
+          <div hidden data-testid="import-reference">
+            <Button variant="primary" iconRight="check" label={IMPORT} />
           </div>
           <div hidden data-testid="next-reference">
             <Button
@@ -606,5 +764,146 @@ export const PdfDropped: Story = {
     );
     await waitForSnackbars(canvasElement, PDF_ERROR);
     await expectNoFile(canvasElement);
+  },
+};
+
+// On to the second step: the sample's figures in the file step's place, and
+// "Import 20 rows" enabled although the balances differ.
+export const Forward: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    const wizard = within(theHolder(canvasElement));
+    await expect(
+      theCopy(canvasElement, 'preview-reference'),
+      'the preview step, no Duplicate kept',
+    ).toBeVisible();
+    await expect(wizard.queryByText(FILE_NAME), 'the file step').toBeNull();
+
+    await expect(wizard.getByText(NOTICE_TITLE)).toBeVisible();
+    const button = await expectImportEnabled(canvasElement, IMPORT);
+    await expect(
+      button.isEqualNode(findReference(canvasElement, 'import-reference')),
+      'the primary button with its check',
+    ).toBe(true);
+  },
+};
+
+// The second step's footer: Back at the left, then the line, and the last
+// step's button at the right.
+export const SecondStepFooter: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    const line = await openPreview(canvasElement, FIRST_ACCOUNT);
+    const back = within(theHolder(canvasElement)).getByRole('button', {
+      name: BACK,
+    });
+    await expect(
+      back.isEqualNode(findReference(canvasElement, 'back-reference')),
+      'the secondary button with its arrow',
+    ).toBe(true);
+
+    const button = await expectImportEnabled(canvasElement, IMPORT);
+    const foot = footerOf(line).getBoundingClientRect();
+    const backBox = back.getBoundingClientRect();
+    await expect(backBox.left, 'Back at the left').toBeCloseTo(foot.left, 1);
+    await expect(
+      readTextBox(line).left - backBox.right,
+      'Back to line',
+    ).toBeCloseTo(FOOTER_GAP, 1);
+    await expect(
+      button.getBoundingClientRect().right,
+      'the last button at the right',
+    ).toBeCloseTo(foot.right, 1);
+  },
+};
+
+// Back leads to the first step, with the account and the file kept.
+export const BackByButton: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await pressBack(canvasElement);
+    await expectFirstStepKept(canvasElement);
+  },
+};
+
+// So does a click on the ticked step.
+export const BackByStepper: Story = {
+  play: async ({ canvasElement }) => {
+    await openOtherAccountsPreview(canvasElement);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: 'File' }),
+    );
+    await expectFirstStepKept(canvasElement);
+  },
+};
+
+// One New row: the singular.
+export const OneNewRow: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(1));
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expectImportEnabled(canvasElement, 'Import 1 row');
+  },
+};
+
+// Without a New row the button still stands there, enabled.
+export const NoNewRow: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(0));
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expectImportEnabled(canvasElement, 'Import 0 rows');
+  },
+};
+
+// A count over a thousand is grouped.
+export const ManyNewRows: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(1_234));
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expectImportEnabled(canvasElement, 'Import 1.234 rows');
+  },
+};
+
+// A known bank's mapping is folded until Show mapping opens it, and still open
+// after going back and forth.
+export const MappingStaysOpen: Story = {
+  beforeEach: () => {
+    installPreview(KNOWN_BANK_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expect(
+      theCopy(canvasElement, 'folded-mapping-reference'),
+      'the mapping folded',
+    ).toBeVisible();
+
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', {
+        name: SHOW_MAPPING,
+      }),
+    );
+    await expect(
+      theCopy(canvasElement, 'open-mapping-reference'),
+      'the mapping opened',
+    ).toBeVisible();
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await goForward(canvasElement);
+    await expect(
+      theCopy(canvasElement, 'open-mapping-reference'),
+      'the mapping still open',
+    ).toBeVisible();
   },
 };

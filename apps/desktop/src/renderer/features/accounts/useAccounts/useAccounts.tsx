@@ -26,14 +26,17 @@ type AccountsState = AccountsRead & {
   updateAccount: (update: AccountUpdate) => Promise<void>;
   // The same for deleting the account with this id.
   deleteAccount: (id: string) => Promise<void>;
+  // Reads the list again with no write. It resolves once the read has settled
+  // and never rejects; a failed read sets the status to failed.
+  reReadAccounts: () => Promise<void>;
 };
 
 const AccountsContext = createContext<AccountsState | null>(null);
 
 type AccountsProviderProps = { children: ReactNode };
 
-// Reads the accounts at mount and again after each write: loading until the
-// first read settles, then ready with the list, or failed.
+// Reads the accounts at mount, again after each write and when asked: loading
+// until the first read settles, then ready with the list, or failed.
 export function AccountsProvider({ children }: AccountsProviderProps) {
   const { status, items, reRead } = useStoredList(listAccounts);
 
@@ -68,8 +71,9 @@ export function AccountsProvider({ children }: AccountsProviderProps) {
       createAccount,
       updateAccount,
       deleteAccount,
+      reReadAccounts: reRead,
     }),
-    [status, items, createAccount, updateAccount, deleteAccount],
+    [status, items, createAccount, updateAccount, deleteAccount, reRead],
   );
 
   return (

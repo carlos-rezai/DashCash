@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Re-reading the accounts
 
@@ -52,14 +52,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: a call sends a second `accounts:list` and shows the changed
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: a call sends a second `accounts:list` and shows the changed
       account; it is pending until the read has settled, the old list shown.
-- [ ] **Story**: a failed re-read resolves and sets the status `failed`.
-- [ ] `FunctionsKeptWhenTheListChanges` covers the new function too; the other
+- [x] **Story**: a failed re-read resolves and sets the status `failed`.
+- [x] `FunctionsKeptWhenTheListChanges` covers the new function too; the other
       existing **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -72,3 +72,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- `reReadAccounts` is the `reRead` of `useStoredList` as it is, which already
+  keeps its identity and never rejects; no wrapper was added.
+- `FunctionsKeptWhenTheListChanges` passed for the new function on the RED state
+  (undefined equals undefined). It was seen failing with a temporary version that
+  made a new function on each render.
+- The new **Stories**' later assertions were seen failing by breaking
+  `useAccounts.tsx` and `useStoredList.ts` temporarily: nothing sent, resolved
+  early, never resolved, back to loading, old list cleared, wrong status after
+  success with the old list kept after a failure, and old list kept after
+  success.
+- No mutation run: `stryker.config.js` covers none of the changed files.

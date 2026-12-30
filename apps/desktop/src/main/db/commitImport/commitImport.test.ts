@@ -1,12 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ImportCommit } from '@dashcash/contract';
-import { toCents } from '@dashcash/domain/money/cents/cents';
+import { toCents, type Cents } from '@dashcash/domain/money/cents/cents';
 import { SPARKASSE_HEADER } from '@dashcash/domain/test-support/bankHeaders/bankHeaders';
+import { createAccount } from '../createAccount/createAccount.ts';
+import { listAccounts } from '../listAccounts/listAccounts.ts';
 import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
 import { previewImport } from '../previewImport/previewImport.ts';
 import {
+  readAccountRows,
   storeAccount,
   storeCorrection,
 } from '../test-support/accountRows/accountRows.ts';
@@ -22,13 +25,17 @@ import {
   storeTransaction,
   WAGES_TRANSACTION_ROW,
 } from '../test-support/importRows/importRows.ts';
+import { updateAccount } from '../updateAccount/updateAccount.ts';
 import { commitImport } from './commitImport.ts';
 
 // An Import as stored (19 design log Q6, Q8, Q22, I1, corrections C3 and C6, E5
 // and E7) in an in-memory Database with the committed Migrations: its row, one
-// Transaction per New row, a Kept duplicate too, a Pending row never, and the Bank
-// profile of its bank (Q28); or nothing at all. How the New rows are found is tested with planImport. Only the
-// Sparkasse's Header row is real; every other line is invented.
+// Transaction per New row, a Kept duplicate too, a Pending row never, the Bank
+// profile of its bank (Q28), and the Balance corrections that keep a corrected
+// balance (Q20, Q21); or nothing at all. How the New rows are found is tested
+// with planImport, and which corrections they need with
+// computeImportCorrections. Only the Sparkasse's Header row is real; every
+// other line is invented.
 
 const toFile = (name: string, ...lines: string[]) => ({
   name,
@@ -680,6 +687,158 @@ describe('commitImport', () => {
         BANK_PROFILE_ROW,
         OTHER_PROFILE_ROW,
       ]);
+    });
+  });
+
+  describe('for a corrected balance', () => {
+    // The Balance correction stored before every test.
+    const STORED_CORRECTION = {
+      account_id: 'acc-invented-a',
+      day: '2026-10-05',
+      cents: 1_000,
+    };
+
+    const readCorrections = () => readAccountRows(db).corrections;
+
+    const readBalance = (accountId: string) =>
+      listAccounts(db).find(({ id }) => id === accountId)?.balanceToday;
+
+    // Creates an account on 1 October 2026 and corrects its balance on the 26th,
+    // both as the page does; gives its id.
+    function createCorrected(
+      type: string,
+      balance: Cents,
+      corrected: Cents,
+    ): string {
+      const draft = {
+        name: 'Invented corrected',
+        type,
+        goal: 0,
+        settledFrom: null,
+      };
+      createAccount(db, {
+        ...draft,
+        balanceToday: balance,
+        today: '2026-10-01',
+      });
+      const id = String(readAccountRows(db).accounts.at(-1)?.['id']);
+      updateAccount(db, {
+        ...draft,
+        id,
+        balanceToday: corrected,
+        today: '2026-10-26',
+      });
+      return id;
+    }
+
+    // The example of Q20.
+    it('keeps 1.500,00 € when a file brings the missing 20,00 € from before the correction', () => {
+      const accountId = createCorrected(
+        'income',
+        toCents(148_000),
+        toCents(150_000),
+      );
+
+      commitImport(db, {
+        ...GIRO_COMMIT,
+        accountId,
+        file: toGiroFile(
+          'Invented October.csv',
+          '20.10.2026;Seeblick Verlag;Honorar Oktober;20,00;',
+        ),
+      });
+
+      expect(readBalance(accountId)).toBe(150_000);
+      expect(readCorrections()).toStrictEqual([
+        STORED_CORRECTION,
+        { account_id: accountId, day: '2026-10-26', cents: 2_000 },
+        { account_id: accountId, day: '2026-10-26', cents: -2_000 },
+      ]);
+    });
+
+    it('keeps the corrected Restschuld of a mortgage when a file brings a payment and a fee from before the correction', () => {
+      const accountId = createCorrected(
+        'mortgage',
+        toCents(9_000_000),
+        toCents(8_904_500),
+      );
+
+      commitImport(db, {
+        ...GIRO_COMMIT,
+        accountId,
+        file: toGiroFile(
+          'Invented October.csv',
+          '15.10.2026;Möwe Hausbank;Rate Oktober;955,00;',
+          '20.10.2026;Möwe Hausbank;Gebühr;-12,50;',
+        ),
+      });
+
+      expect(readBalance(accountId)).toBe(8_904_500);
+      expect(readCorrections()).toStrictEqual([
+        STORED_CORRECTION,
+        { account_id: accountId, day: '2026-10-26', cents: -95_500 },
+        { account_id: accountId, day: '2026-10-26', cents: 94_250 },
+      ]);
+    });
+
+    // FEE and TRAVEL come up to the first correction, GARDEN up to the second,
+    // and only MARKET, of -86,40 €, after both. The balance before is
+    // 1.472,50 €.
+    it('moves the balance by the rows after the last of two corrections, and adds one to the day of each', () => {
+      storeCorrection(db, 'acc-invented-a', '2026-10-21', toCents(-2_500));
+
+      commitImport(db, GIRO_COMMIT);
+
+      expect(readBalance('acc-invented-a')).toBe(138_610);
+      expect(readCorrections()).toStrictEqual([
+        STORED_CORRECTION,
+        { account_id: 'acc-invented-a', day: '2026-10-21', cents: -2_500 },
+        { account_id: 'acc-invented-a', day: '2026-10-05', cents: -115_100 },
+        { account_id: 'acc-invented-a', day: '2026-10-21', cents: 3_520 },
+      ]);
+    });
+
+    it('adds no Balance correction for the Duplicates of the same file again', () => {
+      commitImport(db, GIRO_COMMIT);
+      commitImport(db, GIRO_COMMIT);
+
+      expect(readCorrections()).toStrictEqual([
+        STORED_CORRECTION,
+        { account_id: 'acc-invented-a', day: '2026-10-05', cents: -115_100 },
+      ]);
+    });
+
+    it("adds none to an account without one, whatever another account has, and moves its balance by every row's amount", () => {
+      commitImport(db, { ...GIRO_COMMIT, accountId: 'acc-invented-b' });
+
+      expect(readCorrections()).toStrictEqual([STORED_CORRECTION]);
+      expect(readBalance('acc-invented-b')).toBe(255_900);
+    });
+
+    it('adds none when a row is unreadable', () => {
+      expect(() => {
+        commitImport(db, {
+          ...GIRO_COMMIT,
+          file: toGiroFile('Invented October.csv', TRAVEL, NO_DAY),
+        });
+      }).toThrow('a row is unreadable');
+
+      expect(readCorrections()).toStrictEqual([STORED_CORRECTION]);
+    });
+
+    it('leaves every table as it was when the Balance correction cannot be written', () => {
+      db.exec(`
+        CREATE TEMP TRIGGER refuse_correction
+        BEFORE INSERT ON balance_corrections
+        BEGIN SELECT RAISE(ABORT, 'Invented write failure'); END
+      `);
+      const before = readTables();
+
+      expect(() => {
+        commitImport(db, GIRO_COMMIT);
+      }).toThrow('Invented write failure');
+
+      expect(readTables()).toStrictEqual(before);
     });
   });
 });

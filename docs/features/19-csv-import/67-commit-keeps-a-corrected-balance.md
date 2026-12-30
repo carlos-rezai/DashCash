@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # An import keeps a corrected balance
 

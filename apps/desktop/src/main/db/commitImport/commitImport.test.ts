@@ -14,6 +14,7 @@ import {
   BANK_PROFILE_ROW,
   GROCERY_TRANSACTION_ROW,
   IMPORT_ROW,
+  readStoredBankProfiles,
   readStoredImports,
   readStoredTransactions,
   storeBankProfile,
@@ -24,9 +25,9 @@ import {
 import { commitImport } from './commitImport.ts';
 
 // An Import as stored (19 design log Q6, Q8, Q22, I1, corrections C3 and C6, E5
-// and E7) in an in-memory Database with the committed Migrations: its row and one
-// Transaction per New row, a Kept duplicate too, a Pending row never; or nothing
-// at all. How the New rows are found is tested with planImport. Only the
+// and E7) in an in-memory Database with the committed Migrations: its row, one
+// Transaction per New row, a Kept duplicate too, a Pending row never, and the Bank
+// profile of its bank (Q28); or nothing at all. How the New rows are found is tested with planImport. Only the
 // Sparkasse's Header row is real; every other line is invented.
 
 const toFile = (name: string, ...lines: string[]) => ({
@@ -108,6 +109,16 @@ function importAndCount(request: ImportCommit) {
     newCount,
     stored: readStoredTransactions(db).length - countBefore,
   };
+}
+
+// Has the write of a Transaction with GARDEN's merchant fail, for as long as the
+// connection lasts.
+function refuseGarden(): void {
+  db.exec(`
+    CREATE TEMP TRIGGER refuse_garden BEFORE INSERT ON transactions
+    WHEN NEW.merchant = 'Gärtnerei Süd'
+    BEGIN SELECT RAISE(ABORT, 'Invented write failure'); END
+  `);
 }
 
 // An account with a row in each table that belongs to it, one without, and one
@@ -468,5 +479,207 @@ describe('commitImport', () => {
     }).toThrow('Invented write failure');
 
     expect(readTables()).toStrictEqual(before);
+  });
+
+  describe('for a New bank format', () => {
+    // A file of a bank whose Header row no Bank profile has, and whose column
+    // names no guess knows.
+    const toCardFile = (name: string, ...lines: string[]) =>
+      toFile(
+        name,
+        'Umsätze Invented Karte',
+        '',
+        'Kauftag;Notiz;Geschäft;Wert in €',
+        ...lines,
+      );
+
+    const CARD_COMMIT: ImportCommit = {
+      ...GIRO_COMMIT,
+      file: toCardFile(
+        'Invented card October.csv',
+        '05.10.2026;Fahrkarte;Möwe Reisen;-49,00',
+        '20.10.2026;Pflanzen;Gärtnerei Süd;-35,20',
+      ),
+      mapping: { date: 0, amount: 3, merchant: 2, purpose: 1, balance: null },
+    };
+    const NEXT_CARD_FILE = toCardFile(
+      'Invented card November.csv',
+      '02.11.2026;Grüner Tee;Teehaus Linde;-12,50',
+    );
+
+    // Its Bank profile as stored.
+    const CARD_PROFILE_ROW = {
+      id: expect.stringMatching(UUID) as unknown,
+      name: 'Invented A',
+      columns: '["Kauftag","Notiz","Geschäft","Wert in €"]',
+      mapping: '{"date":0,"amount":3,"merchant":2,"purpose":1,"balance":null}',
+    };
+
+    it("stores a Bank profile with the account's name, the Header row and the mapping, after the stored one", () => {
+      commitImport(db, CARD_COMMIT);
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([
+        BANK_PROFILE_ROW,
+        CARD_PROFILE_ROW,
+      ]);
+    });
+
+    it("has the Import preview of the bank's next file give the profile's name and its mapping", () => {
+      commitImport(db, CARD_COMMIT);
+
+      expect(
+        previewImport(db, {
+          ...CARD_COMMIT,
+          file: NEXT_CARD_FILE,
+          mapping: null,
+        }),
+      ).toMatchObject({
+        profileName: 'Invented A',
+        mapping: CARD_COMMIT.mapping,
+      });
+    });
+
+    it('keeps the name and adds no Bank profile when the next file goes into another account', () => {
+      commitImport(db, CARD_COMMIT);
+      commitImport(db, {
+        ...CARD_COMMIT,
+        accountId: 'acc-invented-b',
+        file: NEXT_CARD_FILE,
+      });
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([
+        BANK_PROFILE_ROW,
+        CARD_PROFILE_ROW,
+      ]);
+    });
+
+    it('stores no Bank profile when a row is unreadable', () => {
+      expect(() => {
+        commitImport(db, {
+          ...CARD_COMMIT,
+          file: toCardFile(
+            'Invented card October.csv',
+            '05.10.2026;Fahrkarte;Möwe Reisen;-49,00',
+            '31.09.2026;Abo;Möwe Versand;-9,90',
+          ),
+        });
+      }).toThrow('a row is unreadable');
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([BANK_PROFILE_ROW]);
+    });
+
+    it('stores no Bank profile when the last Transaction cannot be written', () => {
+      refuseGarden();
+
+      expect(() => {
+        commitImport(db, CARD_COMMIT);
+      }).toThrow('Invented write failure');
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([BANK_PROFILE_ROW]);
+    });
+  });
+
+  describe('for a known bank', () => {
+    // Another bank's Bank profile, stored after the known one.
+    const OTHER_PROFILE_ROW = {
+      id: 'profile-invented-b',
+      name: 'Invented Depot',
+      columns: '["Tag","Text","Name","Umsatz"]',
+      mapping: '{"date":0,"amount":3,"merchant":2,"purpose":1,"balance":null}',
+    };
+
+    beforeEach(() => {
+      storeBankProfile(
+        db,
+        OTHER_PROFILE_ROW.id,
+        OTHER_PROFILE_ROW.name,
+        OTHER_PROFILE_ROW.columns,
+        OTHER_PROFILE_ROW.mapping,
+      );
+    });
+
+    // The row can be read with each of these mappings: its merchant is a day, and
+    // its balance an amount.
+    it.each([
+      {
+        field: 'date',
+        mapping: { date: 1, amount: 3, merchant: 1, purpose: 2, balance: 4 },
+        stored: '{"date":1,"amount":3,"merchant":1,"purpose":2,"balance":4}',
+      },
+      {
+        field: 'amount',
+        mapping: { date: 0, amount: 4, merchant: 1, purpose: 2, balance: 4 },
+        stored: '{"date":0,"amount":4,"merchant":1,"purpose":2,"balance":4}',
+      },
+      {
+        field: 'merchant',
+        mapping: { date: 0, amount: 3, merchant: 2, purpose: 2, balance: 4 },
+        stored: '{"date":0,"amount":3,"merchant":2,"purpose":2,"balance":4}',
+      },
+      {
+        field: 'purpose',
+        mapping: { date: 0, amount: 3, merchant: 1, purpose: 1, balance: 4 },
+        stored: '{"date":0,"amount":3,"merchant":1,"purpose":1,"balance":4}',
+      },
+      {
+        field: 'balance',
+        mapping: { date: 0, amount: 3, merchant: 1, purpose: 2, balance: null },
+        stored: '{"date":0,"amount":3,"merchant":1,"purpose":2,"balance":null}',
+      },
+    ])(
+      "stores a mapping with another $field column for the bank's next file, the rest of its Bank profile and another bank's kept",
+      ({ mapping, stored }) => {
+        commitImport(db, {
+          ...GIRO_COMMIT,
+          accountId: 'acc-invented-b',
+          file: toGiroFile(
+            'Invented October.csv',
+            '05.10.2026;06.10.2026;Fahrkarte;-49,00;-12,00',
+          ),
+          mapping,
+        });
+
+        expect(readStoredBankProfiles(db)).toStrictEqual([
+          { ...BANK_PROFILE_ROW, mapping: stored },
+          OTHER_PROFILE_ROW,
+        ]);
+        expect(
+          previewImport(db, {
+            ...GIRO_COMMIT,
+            file: toGiroFile('Invented November.csv', MARKET),
+            mapping: null,
+          }),
+        ).toMatchObject({ profileName: 'Invented Giro', mapping });
+      },
+    );
+
+    it('leaves the Bank profile as it was for the saved mapping, in whatever order its fields come', () => {
+      commitImport(db, {
+        ...GIRO_COMMIT,
+        accountId: 'acc-invented-b',
+        mapping: { balance: 4, purpose: 2, merchant: 1, amount: 3, date: 0 },
+      });
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([
+        BANK_PROFILE_ROW,
+        OTHER_PROFILE_ROW,
+      ]);
+    });
+
+    it('keeps the saved mapping when the last Transaction of an Import with another one cannot be written', () => {
+      refuseGarden();
+
+      expect(() => {
+        commitImport(db, {
+          ...GIRO_COMMIT,
+          mapping: { ...GIRO_COMMIT.mapping, balance: null },
+        });
+      }).toThrow('Invented write failure');
+
+      expect(readStoredBankProfiles(db)).toStrictEqual([
+        BANK_PROFILE_ROW,
+        OTHER_PROFILE_ROW,
+      ]);
+    });
   });
 });

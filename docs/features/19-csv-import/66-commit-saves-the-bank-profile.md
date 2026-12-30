@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # An import saves its bank profile
 

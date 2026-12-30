@@ -14,7 +14,7 @@ Decisions "Contract" and "Main process"; design log Q7, Q8, I1). No page calls i
 before `72-wizard-stores-the-import.md`, when tickets 66 and 67 have made it whole.
 
 - `packages/contract/src/channels/channels.ts`: `ChannelMap` and the runtime
-  **Channel** list gain `'import:commit': { request: ImportCommit; response: void }`,
+  **Channel** list gain `'import:commit': { request: ImportCommit; response: undefined }`,
   after `import:preview`.
 - `apps/desktop/src/main/startApp/startApp.ts` registers the handler, which calls
   `commitImport`; its comment names the **Channel**.

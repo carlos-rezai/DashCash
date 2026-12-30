@@ -81,7 +81,10 @@ function readBankProfiles(db: DatabaseSync) {
 
 // What the account of this id was created with. A missing account throws, and so
 // does a stored value that fails its guard.
-function readAccount(db: DatabaseSync, accountId: string): AnchoredAccount {
+export function readAccount(
+  db: DatabaseSync,
+  accountId: string,
+): AnchoredAccount {
   const row = db
     .prepare('SELECT type, anchor_cents, anchor_day FROM accounts WHERE id = ?')
     .get(accountId);
@@ -97,7 +100,10 @@ function readAccount(db: DatabaseSync, accountId: string): AnchoredAccount {
 
 // The account's stored Balance corrections. A stored value that fails its guard
 // throws.
-function readCorrections(db: DatabaseSync, accountId: string): DatedCents[] {
+export function readCorrections(
+  db: DatabaseSync,
+  accountId: string,
+): DatedCents[] {
   const rows = db
     .prepare('SELECT day, cents FROM balance_corrections WHERE account_id = ?')
     .all(accountId);

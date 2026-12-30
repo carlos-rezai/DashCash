@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # An import keeps a corrected balance
 
@@ -48,14 +48,14 @@ correction", is seen failing by a temporary change instead and named in the repo
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Test: the example of design log Q20 through `createAccount`, `updateAccount` and
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Test: the example of design log Q20 through `createAccount`, `updateAccount` and
       `commitImport`; `listAccounts` still reads 1.500,00 €.
-- [ ] Tests: rows after the correction move the balance by their sum; an account
+- [x] Tests: rows after the correction move the balance by their sum; an account
       without a correction gets none; a mortgage keeps its corrected **Restschuld**.
-- [ ] Test: no correction after a refusal.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Test: no correction after a refusal.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -70,4 +70,21 @@ correction", is seen failing by a temporary change instead and named in the repo
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- `commitImport` reads the account and its stored **Balance corrections** through
+  `readAccount` and `readCorrections`, now exported by `planImport.ts`.
+  `ImportPlan` does not return them and keeps its shape.
+- The tests pin the added corrections by account, day and cents, in creation
+  order: after the stored ones, in the order `computeImportCorrections` gives.
+- Two tests already passed on the old code; the RED step saw each fail through
+  temporary changes.
+  - "An account without a correction gets none, and its balance moves by every
+    row": the corrections assertion failed when every account's corrections were
+    read, the balance assertion when the **Anchor** was changed instead.
+  - "No correction when a row is unreadable": the corrections assertion failed
+    when the refusal came after the writes without a rollback, the throw
+    assertion when the refusal was removed.
+- The last assertion of the test with the unwritable correction failed without the
+  database transaction, and the second assertions of the first three RED tests
+  failed when the correction was dated on the request's **Today**.
+- The build wrote no test. No mutation run: `stryker.config.js` covers none of the
+  changed files.

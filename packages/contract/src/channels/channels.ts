@@ -185,6 +185,7 @@ export type ChannelMap = {
   'rules:delete': { request: RuleDelete; response: undefined };
   // null: the file's content is no CSV.
   'import:preview': { request: ImportRequest; response: ImportPreview | null };
+  'import:commit': { request: ImportCommit; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -207,6 +208,7 @@ const CHANNEL_SET = {
   'rules:update': true,
   'rules:delete': true,
   'import:preview': true,
+  'import:commit': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];

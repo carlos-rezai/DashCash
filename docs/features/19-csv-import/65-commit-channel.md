@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The commit's channel
 
@@ -54,13 +54,13 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] The **Channel** list holds `import:commit`, typed as above.
-- [ ] `startApp` stores an import in the **Database** it opened, through no other
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] The **Channel** list holds `import:commit`, typed as above.
+- [x] `startApp` stores an import in the **Database** it opened, through no other
       connection, and answers with nothing.
-- [ ] A refused request rejects and leaves the **Database** as it was.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] A refused request rejects and leaves the **Database** as it was.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -73,3 +73,19 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+On the RED state the two `import:commit` tests of `startApp.test.ts` stopped at
+their first `resolves`. After GREEN, each assertion was seen failing through a
+temporary change to the implementation, restored afterwards:
+
+| Temporary change | Assertion that failed |
+| --- | --- |
+| The handler answers `null` | `resolves.toBeUndefined()`, in both tests |
+| The handler stores nothing | the stored `imports` rows; `before.transactions` holds two |
+| `commitImport` leaves out the first New row | the stored `transactions` rows |
+| The handler commits through a second connection | `watch.connections()` holds one |
+| The handler swallows the refusal | `rejects.toThrow('a row is unreadable')` |
+| `commitImport` refuses only after committing the rows | the tables equal `before` |
+
+No mutation run: `stryker.config.js` covers none of the changed files. No
+`verify:full`: no page calls the **Channel** yet, so no user flow changes.

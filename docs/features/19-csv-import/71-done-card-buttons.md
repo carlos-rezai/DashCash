@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportDoneCard, its buttons
 
@@ -75,3 +75,7 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- Every new assertion was seen failing: the labels on the RED state, the later ones
+  through a temporary version of `ImportDoneCard.tsx` with switchable defects,
+  restored before the RED commit. The exception is the guard "the font has loaded".

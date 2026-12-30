@@ -1,8 +1,9 @@
 import type { ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { Card } from '../../../components/Card/Card.tsx';
+import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
@@ -26,6 +27,8 @@ const SQUARE = 32;
 const ICON_SIZE = 18;
 // --space-3 between the square and the sentence
 const GAP = 10.2;
+// --space-2 between the buttons and between their lines
+const BUTTON_GAP = 6.8;
 
 const WIDE = { width: 1160, height: 800 };
 const NARROW = { width: 400, height: 800 };
@@ -35,13 +38,21 @@ const SAMPLE_TITLE = 'Imported 20 rows into Sparkasse Giro';
 const SAMPLE_SENTENCE =
   '20 rows are left uncategorised. 5 duplicates were skipped.';
 
-// The ticket's three props, required, and no other. Typecheck fails when one
+const DASHBOARD = 'Go to dashboard';
+const REVIEW = 'Review uncategorised';
+const ANOTHER = 'Import another file';
+const ALL_BUTTONS = [DASHBOARD, REVIEW, ANOTHER];
+
+// The tickets' six props, required, and no other. Typecheck fails when one
 // turns optional or changes its type, or when another is added.
 type ImportDoneCardProps = ComponentProps<typeof ImportDoneCard>;
 type ListedProps = {
   newCount: number;
   skippedCount: number;
   accountName: string;
+  onDashboard: () => void;
+  onReview: () => void;
+  onAnother: () => void;
 };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
@@ -174,10 +185,61 @@ async function expectPlaces({
   );
 }
 
+// The card's buttons, which carry these labels in this order.
+async function findButtons(
+  canvasElement: HTMLElement,
+  expectedLabels: string[],
+): Promise<HTMLElement[]> {
+  const buttons = within(canvasElement).queryAllByRole('button');
+  await expect(
+    buttons.map((button) => button.textContent),
+    'the buttons, in order',
+  ).toEqual(expectedLabels);
+  return buttons;
+}
+
+// Each button drawn as the reference in its place, variant and icon included.
+async function expectDrawnAs(
+  canvasElement: HTMLElement,
+  buttons: HTMLElement[],
+  references: string[],
+): Promise<void> {
+  await expect(
+    buttons.map((button, index) =>
+      button.isEqualNode(findReference(canvasElement, references[index] ?? '')),
+    ),
+    `drawn as ${references.join(', ')}`,
+  ).toEqual(references.map(() => true));
+}
+
+function renderWithButtonReferences(args: ImportDoneCardProps) {
+  return (
+    <>
+      <ImportDoneCard {...args} />
+      <div data-testid="dashboard-reference" hidden>
+        <Button variant="primary" icon="dashboard" label={DASHBOARD} />
+      </div>
+      <div data-testid="review-reference" hidden>
+        <Button variant="secondary" icon="inbox" label={REVIEW} />
+      </div>
+      <div data-testid="another-reference" hidden>
+        <Button variant="ghost" icon="upload" label={ANOTHER} />
+      </div>
+    </>
+  );
+}
+
 const meta = {
   title: 'Features/ImportDoneCard',
   component: ImportDoneCard,
-  args: { newCount: 20, skippedCount: 5, accountName: 'Sparkasse Giro' },
+  args: {
+    newCount: 20,
+    skippedCount: 5,
+    accountName: 'Sparkasse Giro',
+    onDashboard: fn(),
+    onReview: fn(),
+    onAnother: fn(),
+  },
   render: (args) => (
     <>
       <Holder data-testid="holder">
@@ -340,5 +402,141 @@ export const NarrowCard: Story = {
     await expect(mark.width, 'square width').toBeCloseTo(reference.width, 1);
     await expect(mark.height, 'square height').toBeCloseTo(SQUARE, 1);
     await expectPlaces(doneCard);
+  },
+};
+
+export const Buttons: Story = {
+  render: renderWithButtonReferences,
+  play: async ({ canvasElement }) => {
+    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    await expectDrawnAs(canvasElement, buttons, [
+      'dashboard-reference',
+      'review-reference',
+      'another-reference',
+    ]);
+  },
+};
+
+// One New row is enough to review, also when no Duplicate was skipped.
+export const ButtonsAfterOneNewRow: Story = {
+  args: { newCount: 1, skippedCount: 0 },
+  play: async ({ canvasElement }) => {
+    await findButtons(canvasElement, ALL_BUTTONS);
+  },
+};
+
+// Nothing to review, however many Duplicates were skipped.
+export const ButtonsWithoutANewRow: Story = {
+  args: { newCount: 0 },
+  render: renderWithButtonReferences,
+  play: async ({ canvasElement }) => {
+    const buttons = await findButtons(canvasElement, [DASHBOARD, ANOTHER]);
+    await expectDrawnAs(canvasElement, buttons, [
+      'dashboard-reference',
+      'another-reference',
+    ]);
+  },
+};
+
+// Each press adds one call, to the button's own callback.
+export const EachButtonReports: Story = {
+  render: (args) => <ImportDoneCard {...args} />,
+  play: async ({ args, canvasElement }) => {
+    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    const callbacks = [args.onDashboard, args.onReview, args.onAnother];
+    for (const [index, button] of buttons.entries()) {
+      await userEvent.click(button);
+      for (const [place, callback] of callbacks.entries()) {
+        await expect(
+          callback,
+          `callback ${String(place + 1)} after button ${String(index + 1)}`,
+        ).toHaveBeenCalledTimes(place <= index ? 1 : 0);
+      }
+    }
+  },
+};
+
+// Below the sentence, from the left, all in one line.
+export const ButtonsInOneLine: Story = {
+  play: async ({ canvasElement }) => {
+    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    const { card, square } = await findDoneCard(
+      canvasElement,
+      SAMPLE_TITLE,
+      SAMPLE_SENTENCE,
+    );
+    for (const button of buttons) {
+      await loadFontOf(button);
+    }
+    // Read at once, so no late font moves one of them between two readings.
+    const outer = boxOf(card);
+    const mark = boxOf(square);
+    const [dashboard, review, another] = buttons.map(boxOf);
+    if (!dashboard || !review || !another) {
+      throw new Error('no three buttons');
+    }
+
+    await expect(dashboard.left - outer.left, 'first left').toBeCloseTo(
+      INSET,
+      1,
+    );
+    await expect(dashboard.top - mark.bottom, 'sentence to row').toBeCloseTo(
+      GAP,
+      1,
+    );
+    await expect(review.top, 'second on the line').toBeCloseTo(
+      dashboard.top,
+      1,
+    );
+    await expect(another.top, 'third on the line').toBeCloseTo(
+      dashboard.top,
+      1,
+    );
+    await expect(review.left - dashboard.right, 'first gap').toBeCloseTo(
+      BUTTON_GAP,
+      1,
+    );
+    await expect(another.left - review.right, 'second gap').toBeCloseTo(
+      BUTTON_GAP,
+      1,
+    );
+  },
+};
+
+// Just wide enough for the first two: the third wraps below them, at the left,
+// as far away as the two are from each other.
+export const ButtonsInANarrowCard: Story = {
+  play: async ({ canvasElement }) => {
+    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    for (const button of buttons) {
+      await loadFontOf(button);
+    }
+    const holder = theHolder(canvasElement);
+    const [dashboard, review, another] = buttons;
+    if (!dashboard || !review || !another) {
+      throw new Error('no three buttons');
+    }
+    const firstTwo = boxOf(dashboard).width + BUTTON_GAP + boxOf(review).width;
+    holder.style.width = `${String(2 * INSET + firstTwo + 0.5)}px`;
+
+    const first = boxOf(dashboard);
+    const second = boxOf(review);
+    const third = boxOf(another);
+    await expect(second.top, 'second on the first line').toBeCloseTo(
+      first.top,
+      1,
+    );
+    await expect(second.left - first.right, 'gap in the line').toBeCloseTo(
+      BUTTON_GAP,
+      1,
+    );
+    await expect(third.top - first.bottom, 'gap between lines').toBeCloseTo(
+      BUTTON_GAP,
+      1,
+    );
+    await expect(third.left - boxOf(holder).left, 'third left').toBeCloseTo(
+      INSET,
+      1,
+    );
   },
 };

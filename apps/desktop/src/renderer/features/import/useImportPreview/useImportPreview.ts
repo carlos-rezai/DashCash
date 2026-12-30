@@ -1,7 +1,9 @@
 import {
   MAX_IMPORT_BYTES,
   type ColumnMapping,
+  type ImportCommit,
   type ImportPreview,
+  type ImportRequest,
 } from '@dashcash/contract';
 import { useEffect, useRef, useState } from 'react';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
@@ -29,8 +31,12 @@ type Choice = {
   keptDuplicates: readonly number[] | null;
 };
 
-// The choice last answered, with its answer.
-type Answered = { choice: Choice; preview: ImportPreview };
+// The choice last answered, with the request sent for it and its answer.
+type Answered = {
+  choice: Choice;
+  request: ImportRequest;
+  preview: ImportPreview;
+};
 
 const NOTHING_CHOSEN: Choice = {
   accountId: null,
@@ -81,6 +87,9 @@ export function useImportPreview(startAccountId: string): {
   // The one chosen, else the answer's.
   mapping: ColumnMapping | null;
   preview: ImportPreview | null;
+  // What stores the Import the preview shows: the request behind it, with the
+  // Column mapping of the answer.
+  importCommit: ImportCommit | null;
   // Whether the preview is the answer to what was chosen last.
   isCurrent: boolean;
   // The places of the Duplicates to import anyway, as chosen.
@@ -146,13 +155,14 @@ export function useImportPreview(startAccountId: string): {
   };
 
   const askAbout = async (asked: Choice, file: ChosenFile): Promise<void> => {
-    const preview = await previewImport({
+    const request: ImportRequest = {
       accountId: asked.accountId ?? startAccountId,
       file: { name: file.name, content: await file.content },
       mapping: asked.mapping,
       keptDuplicates: [...(asked.keptDuplicates ?? [])],
       today: formatIsoDay(today),
-    });
+    };
+    const preview = await previewImport(request);
     // The answer to an older choice, or one the user has left behind.
     if (!isAwaited(asked)) {
       return;
@@ -162,7 +172,7 @@ export function useImportPreview(startAccountId: string): {
       return;
     }
     dismissKey(ERROR_KEY);
-    takeAnswer({ choice: asked, preview });
+    takeAnswer({ choice: asked, request, preview });
   };
 
   // Takes the new choice and, with a file, asks about it.
@@ -209,6 +219,10 @@ export function useImportPreview(startAccountId: string): {
     file: answered?.choice.file ?? null,
     mapping: choice.mapping ?? answered?.preview.mapping ?? null,
     preview: answered?.preview ?? null,
+    importCommit:
+      answered === null
+        ? null
+        : { ...answered.request, mapping: answered.preview.mapping },
     isCurrent: answered?.choice === choice,
     keptDuplicates:
       choice.keptDuplicates ?? answered?.choice.keptDuplicates ?? [],

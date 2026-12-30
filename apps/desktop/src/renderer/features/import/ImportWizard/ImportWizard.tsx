@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
+import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { useAccounts } from '../../accounts/index.ts';
+import { commitImport } from '../api/commitImport/commitImport.ts';
 import { FileStep } from '../FileStep/FileStep.tsx';
 import { PreviewStep } from '../PreviewStep/PreviewStep.tsx';
 import { SummaryStep } from '../SummaryStep/SummaryStep.tsx';
@@ -15,15 +17,23 @@ const STEPS = ['File', 'Preview', 'Summary'];
 const FILE_STEP = 0;
 const LAST_STEP = STEPS.length - 1;
 
+const COMMIT_ERROR = {
+  key: 'import-commit',
+  title: "Couldn't import the file",
+};
+
 // The import's steps on top, the current step, and its footer. Nothing while
-// the accounts load; the read error alone when they cannot be read.
+// the accounts load; the read error alone when they cannot be read. The last
+// step's button stores the Import and reads the accounts again.
 export function ImportWizard() {
-  const { status, accounts } = useAccounts();
+  const { status, accounts, reReadAccounts } = useAccounts();
+  const settle = useSettleWrite();
   const {
     accountId,
     file,
     mapping,
     preview,
+    importCommit,
     isCurrent,
     keptDuplicates,
     chooseAccount,
@@ -45,8 +55,9 @@ export function ImportWizard() {
   // The preview of the steps after the first. Only a file that has been read
   // leads on to them.
   const previewed = step === FILE_STEP ? null : preview;
-  // The preview on the last step, whose button imports it.
+  // The preview on the last step, whose button imports it, and what that sends.
   const finalPreview = step === LAST_STEP ? previewed : null;
+  const finalImport = step === LAST_STEP ? importCommit : null;
   // Nothing can be imported that is not read. The first step stays open for a
   // file with an Unreadable row: the mapping is on the second.
   const hasUnreadableRow =
@@ -108,13 +119,20 @@ export function ImportWizard() {
           }
           // Without a file there is no answer, so nothing is current.
           disabled={!isCurrent || hasUnreadableRow}
-          // The last step's button does nothing yet.
           onClick={
-            finalPreview === null
+            finalImport === null
               ? () => {
                   setStep(step + 1);
                 }
-              : undefined
+              : () => {
+                  settle(
+                    () => commitImport(finalImport),
+                    COMMIT_ERROR,
+                    () => {
+                      void reReadAccounts();
+                    },
+                  );
+                }
           }
         />
       </Footer>

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, storing the import
 
@@ -62,20 +62,20 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit test and the **Stories** and fails on them; the RED
+- [x] A RED commit adds the unit test and the **Stories** and fails on them; the RED
       checks pass.
-- [ ] `commitImport` in `api/` sends one request, returns the **Bridge**'s own promise
+- [x] `commitImport` in `api/` sends one request, returns the **Bridge**'s own promise
       and passes on its rejection.
-- [ ] **Stories**: the exact request with the bytes and the guessed mapping, then one
+- [x] **Stories**: the exact request with the bytes and the guessed mapping, then one
       more `accounts:list`; a mapping, an account and a **Duplicate** the user chose in
       the request; an import of 0 rows sent.
-- [ ] **Story**: a second press while pending sends nothing.
-- [ ] **Stories**, rejected: the error's title, the step, the file and the mapping
+- [x] **Story**: a second press while pending sends nothing.
+- [x] **Stories**, rejected: the error's title, the step, the file and the mapping
       kept and no `accounts:list`; the retry that succeeds removes the error and
       leaves another snackbar.
-- [ ] The earlier **Stories** of the wizard are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] The earlier **Stories** of the wizard are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -94,8 +94,13 @@ The build lists here the prototype rules it left out because they change nothing
 visible.
 
 - Every new assertion was seen failing: those reached on the RED state there, the later
-  ones through a temporary version of `ImportWizard.tsx`, `useImportPreview.ts` and
-  `commitImport.ts` with switchable defects, removed before the RED commit.
+  ones through a temporary implementation with 25 switchable defects in the wizard and
+  one in `commitImport`, removed before the RED commit.
 - In `ImportWizard.stories.tsx` the shared render moved from the meta into
-  `renderWizard`, so that one **Story** can show other snackbars beside the wizard; the
-  earlier **Stories** are unchanged.
+  `renderWizard(beside?)`, so that one **Story** can show other snackbars beside the
+  wizard; no earlier **Story**'s body changed.
+- Prototype rules left out because they change nothing visible: none. This ticket adds
+  no styling.
+- `useImportPreview` returns the request to store as `importCommit`, named after the
+  **Contract**'s `ImportCommit`. Its **Today** is that of the request behind the answer
+  shown.

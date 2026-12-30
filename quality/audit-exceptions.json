@@ -34,5 +34,11 @@
     "reason": "minimatch is reached only through Stryker, which matches the repository's own mutate patterns with it and pins minimatch ~10.2.4, so no fix exists inside its range",
     "added": "2026-12-08",
     "expires": "2027-03-08"
+  },
+  {
+    "advisory": "GHSA-p9q2-3w37-w9wr",
+    "reason": "the affected minimatch copies are used only by ESLint and typescript-eslint on this repository's own patterns, and the fix 11.0.25 reaches the 14-day minimum release age on 2027-01-08",
+    "added": "2026-12-30",
+    "expires": "2027-01-15"
   }
 ]

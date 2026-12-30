@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The fake answers a commit
 
@@ -45,14 +45,14 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Story**: a commit through `installFakeAccounts` resolves with nothing and is
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Story**: a commit through `installFakeAccounts` resolves with nothing and is
       recorded with its account, bytes, mapping, kept **Duplicates** and day.
-- [ ] **Stories**: `pending` and `failing` work on `import:commit`, while
+- [x] **Stories**: `pending` and `failing` work on `import:commit`, while
       `import:preview` still answers.
-- [ ] Ticket 29's **Stories** are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Ticket 29's **Stories** are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -65,4 +65,14 @@ report lists the ones left.
 
 ## Notes
 
-The build lists here what it left out or decided, and why.
+- The assertions the RED state does not show failing were seen failing through
+  temporary changes, restored before the RED commit:
+  - the commit handler sorts the request's kept places: the recorded request;
+  - the `import:preview` handler throws: the preview answering, in the pending
+    and the failing **Story**;
+  - `installFakeBridge` ignores `pending`: the commit has not settled;
+  - `installFakeBridge` ignores `failing`: the commit rejects.
+- No **Story** checks "keeps nothing" and "counts no **Transactions**": both
+  stand only in What to build, not in the acceptance criteria.
+- A commit after `answerImport(null)` resolves with nothing as well, as What to
+  build says, while main refuses such a file.

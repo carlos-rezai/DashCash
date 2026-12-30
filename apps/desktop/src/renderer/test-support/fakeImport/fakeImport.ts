@@ -99,10 +99,12 @@ export function createSampleFile(): File {
   );
 }
 
-// The handler of import:preview. Each answer is a copy of the preview, with the
-// request's mapping when it has one and its Kept duplicates counted as new; the
-// months and the Balance check stay the preview's. A place that names no
-// Duplicate throws, as main does. null: the file's content is no CSV.
+// The handlers of import:preview and import:commit. Each preview answer is a
+// copy of the preview, with the request's mapping when it has one and its Kept
+// duplicates counted as new; the months and the Balance check stay the
+// preview's. A place that names no Duplicate throws, as main does. null: the
+// file's content is no CSV. A commit resolves with nothing and keeps nothing,
+// whatever the preview.
 export function answerImport(
   preview: ImportPreview | null = SAMPLE_PREVIEW,
 ): FakeBridgeHandlers {
@@ -128,5 +130,6 @@ export function answerImport(
       ]);
       return answer;
     },
+    'import:commit': () => undefined,
   };
 }

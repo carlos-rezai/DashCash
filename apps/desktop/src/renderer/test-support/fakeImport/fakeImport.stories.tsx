@@ -1,5 +1,6 @@
 import type {
   DashCashBridge,
+  ImportCommit,
   ImportPreview,
   ImportRequest,
 } from '@dashcash/contract';
@@ -126,6 +127,15 @@ const REQUEST: ImportRequest = {
   file: { name: 'invented.csv', content: new Uint8Array([68, 97, 121]) },
   mapping: null,
   keptDuplicates: [],
+  today: '2026-10-26',
+};
+
+// An invented import:commit request that keeps two Duplicates of the sample.
+const COMMIT: ImportCommit = {
+  accountId: 'postbank',
+  file: { name: 'stored.csv', content: new Uint8Array([84, 97, 103]) },
+  mapping: { date: 1, amount: 2, merchant: 3, purpose: 4, balance: null },
+  keptDuplicates: [24, 21],
   today: '2026-10-26',
 };
 
@@ -440,5 +450,78 @@ export const RecordsTheImportRequest: Story = {
         },
       },
     ]);
+  },
+};
+
+// The commit is recorded as it was sent: its account, bytes, mapping, kept
+// places in their order and day.
+export const AnswersACommitWithNothing: Story = {
+  play: async () => {
+    const fake = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(),
+    });
+
+    await expect(
+      bridge().invoke('import:commit', COMMIT),
+    ).resolves.toBeUndefined();
+
+    await expect(fake.requests).toEqual([
+      {
+        channel: 'import:commit',
+        request: {
+          accountId: 'postbank',
+          file: {
+            name: 'stored.csv',
+            content: new Uint8Array([84, 97, 103]),
+          },
+          mapping: {
+            date: 1,
+            amount: 2,
+            merchant: 3,
+            purpose: 4,
+            balance: null,
+          },
+          keptDuplicates: [24, 21],
+          today: '2026-10-26',
+        },
+      },
+    ]);
+  },
+};
+
+// Only the commit waits: a preview asked for meanwhile is answered.
+export const KeepsACommitPending: Story = {
+  play: async () => {
+    const fake = installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(),
+      pending: ['import:commit'],
+    });
+
+    const call = bridge().invoke('import:commit', COMMIT);
+    await expect(await settles(call)).toBe(false);
+    await expect(ask()).resolves.toEqual(EXPECTED_PREVIEW);
+
+    fake.release('import:commit');
+    await expect(call).resolves.toBeUndefined();
+  },
+};
+
+// The same commit is answered without the option and rejects with it, so the
+// rejection comes from the option and not from a Channel left unanswered. The
+// preview is still answered.
+export const RejectsAFailingCommit: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS, { handlers: answerImport() });
+    await expect(
+      bridge().invoke('import:commit', COMMIT),
+    ).resolves.toBeUndefined();
+
+    installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(),
+      failing: ['import:commit'],
+    });
+
+    await expect(bridge().invoke('import:commit', COMMIT)).rejects.toThrow();
+    await expect(ask()).resolves.toEqual(EXPECTED_PREVIEW);
   },
 };

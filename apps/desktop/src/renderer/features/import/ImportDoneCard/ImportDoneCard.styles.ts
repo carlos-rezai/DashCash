@@ -10,6 +10,13 @@ export const Row = styled.div`
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
+// What the user does next, below the sentence.
+export const Actions = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.space.space2};
+  flex-wrap: wrap;
+`;
+
 // The square of the accent that holds the check.
 export const Mark = styled.span`
   width: ${({ theme }) => theme.size.importDoneCardMark};

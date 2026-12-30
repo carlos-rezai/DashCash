@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportDoneCard, its buttons
 
@@ -51,17 +51,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: the three buttons in order with label, variant and icon; without a
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: the three buttons in order with label, variant and icon; without a
       **New row** the first and the last alone.
-- [ ] **Stories**: each button reporting once, and only its own callback.
-- [ ] **Story**, by position: the gaps in one line, and the row wrapping in a narrow
+- [x] **Stories**: each button reporting once, and only its own callback.
+- [x] **Story**, by position: the gaps in one line, and the row wrapping in a narrow
       card with the same gap between its lines.
-- [ ] Ticket 70's **Stories** change only by the new props.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Ticket 70's **Stories** change only by the new props.
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -75,6 +75,8 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None left out: each of the three rules of the prototype's row changes what shows.
 
 - Every new assertion was seen failing: the labels on the RED state, the later ones
   through a temporary version of `ImportDoneCard.tsx` with switchable defects,

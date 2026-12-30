@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # An import saves its bank profile
 
@@ -51,16 +51,16 @@ refusal", is seen failing by a temporary change instead and named in the report.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests, a new bank: the profile as stored, with name, **Header row** and mapping;
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests, a new bank: the profile as stored, with name, **Header row** and mapping;
       `previewImport` of that bank's next file gives its name and its mapping.
-- [ ] Tests, a known bank: the same bank into another account keeps the name and adds
+- [x] Tests, a known bank: the same bank into another account keeps the name and adds
       no profile; a changed mapping is stored and used for the next file; an unchanged
       one leaves the row as it was; another bank's profile stays.
-- [ ] Test: no profile after a refusal.
-- [ ] Ticket 64's tests change only where they compare every table.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Test: no profile after a refusal.
+- [x] Ticket 64's tests change only where they compare every table.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -73,3 +73,15 @@ refusal", is seen failing by a temporary change instead and named in the report.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The saved and the requested mapping are compared field by field, not as JSON text:
+  the same mapping with its fields in another order leaves the row as it is. A stored
+  mapping is what `JSON.stringify` gives, in the request's field order.
+- The new profile's name is copied from the account's row inside the `INSERT`, so no
+  read of the account is added.
+- Four tests already passed on the old code. The RED step saw each fail through
+  temporary changes: three when the profile was saved outside the database transaction
+  (no profile after an **Unreadable row**; none when the last **Transaction** cannot be
+  written; the saved mapping kept when that write fails), and the field-order test when
+  the mapping was always rewritten.
+- No mutation run: `stryker.config.js` covers no file under `apps/desktop/`.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportWizard, the success snackbar
 
@@ -62,17 +62,17 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: title, message and tone for 20 rows, for one and for none; 21 with
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: title, message and tone for 20 rows, for one and for none; 21 with
       one **Duplicate** kept; another account's name.
-- [ ] **Story**: one timer was started, with exactly 6000; the snackbar shows until the
+- [x] **Story**: one timer was started, with exactly 6000; the snackbar shows until the
       **Story** runs it and is gone after it. Nothing waits for real.
-- [ ] **Stories**: the wizard unmounted while the write is pending, then the snackbar;
+- [x] **Stories**: the wizard unmounted while the write is pending, then the snackbar;
       a rejected import, no success snackbar.
-- [ ] The earlier **Stories** of the wizard change only where they list every
+- [x] The earlier **Stories** of the wizard change only where they list every
       snackbar.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -87,3 +87,15 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- Prototype rules left out: none. The ticket adds no styling.
+- `RejectedImportNotConfirmed` already passes on the code before this ticket.
+- Every snackbar and timer assertion was seen failing, on the RED state or
+  through temporary changes, all restored: tone `info`; delay 5000; a timer that
+  dismisses nothing; the snackbar gone too early; confirmed before the import, at
+  the press, after the re-read, or only while mounted; the current choice instead
+  of the sent one; a success after a rejection; a timer on the error.
+- Not broken: the guard "the wizard gone", which checks the **Story**'s own Leave
+  button.
+- `ManyRowsConfirmed` is beyond the criteria and follows the PRD's "every count
+  through `formatCount`".

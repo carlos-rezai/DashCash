@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
 import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
+import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { useAccounts } from '../../accounts/index.ts';
@@ -22,11 +23,30 @@ const COMMIT_ERROR = {
   title: "Couldn't import the file",
 };
 
+// The milliseconds after which the confirmation of an Import goes by itself.
+const CONFIRMATION_TIME = 6000;
+
+// The snackbar that confirms a stored Import.
+function describeStored(newCount: number, accountName: string) {
+  const rows = describeCount(newCount, 'row', 'rows');
+  return {
+    tone: 'success' as const,
+    title: `Imported ${rows} into ${accountName}`,
+    // Until rules exist, every New row is uncategorised.
+    message:
+      newCount > 0
+        ? `${rows} left uncategorised.`
+        : 'Every row is categorised.',
+    autoHide: CONFIRMATION_TIME,
+  };
+}
+
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read. The last
-// step's button stores the Import and reads the accounts again.
+// step's button stores the Import, confirms it and reads the accounts again.
 export function ImportWizard() {
   const { status, accounts, reReadAccounts } = useAccounts();
+  const { notify } = useSnackbars();
   const settle = useSettleWrite();
   const {
     accountId,
@@ -62,6 +82,9 @@ export function ImportWizard() {
   // file with an Unreadable row: the mapping is on the second.
   const hasUnreadableRow =
     previewed !== null && previewed.unreadableLines.length > 0;
+  // The target account, alone. It is among the accounts whenever there is a
+  // preview: main refuses to preview an account it does not store.
+  const targets = accounts.filter(({ id }) => id === accountId);
 
   return (
     <Frame>
@@ -89,13 +112,9 @@ export function ImportWizard() {
           onKeptDuplicates={chooseDuplicates}
         />
       ) : (
-        // The target is among the accounts whenever there is a preview: main
-        // refuses to preview an account it does not store.
-        accounts
-          .filter(({ id }) => id === accountId)
-          .map(({ id, name }) => (
-            <SummaryStep key={id} preview={previewed} accountName={name} />
-          ))
+        targets.map(({ id, name }) => (
+          <SummaryStep key={id} preview={previewed} accountName={name} />
+        ))
       )}
       <Footer>
         {step === FILE_STEP ? null : (
@@ -120,7 +139,7 @@ export function ImportWizard() {
           // Without a file there is no answer, so nothing is current.
           disabled={!isCurrent || hasUnreadableRow}
           onClick={
-            finalImport === null
+            finalImport === null || finalPreview === null
               ? () => {
                   setStep(step + 1);
                 }
@@ -128,7 +147,12 @@ export function ImportWizard() {
                   settle(
                     () => commitImport(finalImport),
                     COMMIT_ERROR,
+                    // Counts and names what was sent: these are the values of
+                    // the press.
                     () => {
+                      targets.forEach(({ name }) => {
+                        notify(describeStored(finalPreview.newCount, name));
+                      });
                       void reReadAccounts();
                     },
                   );

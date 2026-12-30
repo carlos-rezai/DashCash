@@ -515,6 +515,8 @@ export const theme = {
     fileCardZoneMinHeight: '190px',
     // ImportWizard.dc.html: the width of the mapping table's CSV column
     columnMappingCardColumnWidth: '280px',
+    // ImportWizard.dc.html: the square behind the check of the finished import
+    importDoneCardMark: '32px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

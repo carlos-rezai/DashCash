@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # ImportDoneCard, the result
 
@@ -67,16 +67,16 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**, title and sentence verbatim: 20 rows and 5 duplicates; one of each;
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**, title and sentence verbatim: 20 rows and 5 duplicates; one of each;
       none of both; 1.234 of both; another account's name.
-- [ ] **Stories**, measured: the square's size, colour and place, the icon centred in
+- [x] **Stories**, measured: the square's size, colour and place, the icon centred in
       it and its colour, the gap; the square kept at 32 px beside a sentence that
       wraps in a narrow card, or, if the prototype's square shrinks there, as it does.
-- [ ] Every prop and every style rule has a **Story** that fails without it; the
+- [x] Every prop and every style rule has a **Story** that fails without it; the
       **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -90,3 +90,17 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- No prototype rule was left out: each rule of the row and of the square changes
+  what is seen.
+- The prototype's square has no `flex: none`, so it shrinks in a narrow card (about
+  29 px wide in a 400 px window, still 32 px high). It is built the same way, and
+  `NarrowCard` compares it with the prototype's own row.
+- Every assertion was seen failing through a throwaway component with switchable
+  defects, deleted before the RED commit, except two guards: "not hovered" (asked
+  for by `docs/conventions.md`) and "the font has loaded".
+- On the RED state 352 existing **Stories** in 11 files failed too, traced to Vite's
+  error overlay for the unresolved `./ImportDoneCard.tsx`; with the new file excluded
+  all 1202 passed. With the module built, all 1210 **Stories** in 98 files pass.
+- No size **Token** of 32 px existed, so `size.importDoneCardMark` is new.
+- No mutation run: `stryker.config.js` covers none of the changed files.

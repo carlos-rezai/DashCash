@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Re-reading the accounts
 

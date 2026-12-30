@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import type {
   Account,
   ColumnMapping,
@@ -33,6 +33,11 @@ import {
 } from '../../../test-support/fakeImport/fakeImport.ts';
 import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
+import {
+  holdTimers,
+  type HeldTimer,
+  type HeldTimers,
+} from '../../../test-support/holdTimers/holdTimers.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
 import {
   EARLIER_TITLE,
@@ -176,6 +181,20 @@ const CHOSEN_COMMIT: ImportCommit = {
 
 const IMPORT_ERROR = "Couldn't import the file";
 const IMPORT_ERROR_KEY = 'import-commit';
+
+// ImportWizard.dc.html's success snackbar: its title, its message and the
+// milliseconds after which it goes by itself.
+type Confirmation = { title: string; message: string };
+const STORED: Confirmation = {
+  title: 'Imported 20 rows into Postbank Giro',
+  message: '20 rows left uncategorised.',
+};
+const STORED_WITH_CHOICES: Confirmation = {
+  title: 'Imported 21 rows into Sparkasse Giro',
+  message: '21 rows left uncategorised.',
+};
+const CONFIRMATION_TIME = 6000;
+const LEAVE = 'Leave the page';
 
 // The wizard takes no prop. Typecheck fails when one is added.
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -736,15 +755,37 @@ async function waitForStored(commit: ImportCommit): Promise<void> {
   await expectCommit(commit);
 }
 
-// The wizard with what a story shows beside it.
-function renderWizard(beside?: ReactNode) {
+// The wizard until the button takes it away, as leaving its page does.
+function LeavableWizard() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      {open ? <ImportWizard /> : null}
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+        }}
+      >
+        {LEAVE}
+      </button>
+    </>
+  );
+}
+
+// The wizard with what a story shows beside it and the timers it holds.
+function renderWizard(
+  beside?: ReactNode,
+  startTimer?: HeldTimers['startTimer'],
+  wizard: ReactNode = <ImportWizard />,
+) {
   return (
     <TodayProvider today={TODAY}>
-      <SnackbarsProvider>
+      <SnackbarsProvider startTimer={startTimer}>
         {beside}
         <AccountsProvider>
           <Holder data-testid="holder" data-resting>
-            <ImportWizard />
+            {wizard}
           </Holder>
           <Notifications />
           {/* What the wizard is made of, for the comparison; never shown. */}
@@ -900,6 +941,42 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+type Mount = Parameters<NonNullable<Story['play']>>[0]['mount'];
+
+// Shows the wizard with timers that never run by themselves, and returns them.
+// Beside it, never shown, the success snackbar the story expects.
+async function mountHeld(
+  mount: Mount,
+  { title, message }: Confirmation,
+  wizard?: ReactNode,
+): Promise<HeldTimer[]> {
+  const { startTimer, timers } = holdTimers();
+  const reference = (
+    <div hidden data-testid="success-reference">
+      <SnackbarHost
+        items={[{ id: 'success', tone: 'success', title, message }]}
+        onDismiss={noop}
+      />
+    </div>
+  );
+  await mount(renderWizard(reference, startTimer, wizard));
+  return timers;
+}
+
+// This success snackbar and no other, equal to the reference of mountHeld.
+async function waitForConfirmation(
+  canvasElement: HTMLElement,
+  { title, message }: Confirmation,
+): Promise<void> {
+  await waitForSnackbars(canvasElement, [title, message]);
+  await expect(
+    findNotifications(canvasElement).isEqualNode(
+      findReference(canvasElement, 'success-reference'),
+    ),
+    'the success snackbar, its title, message and a close button only',
+  ).toBe(true);
+}
 
 // The three steps with "File" current, the first stored account chosen, no file,
 // and so a disabled button.
@@ -1900,5 +1977,171 @@ export const ImportAfterRejectedImport: Story = {
     for (const title of [OTHER_TITLE, OTHER_KEYED_TITLE]) {
       await expect(notifications.getByText(title)).toBeVisible();
     }
+  },
+};
+
+// A stored import is confirmed with its New rows and its account, and every one
+// of them is left uncategorised. The snackbar gets exactly 6 seconds, shows
+// until they are over and is gone after them.
+export const StoredImportConfirmed: Story = {
+  play: async ({ canvasElement, mount }) => {
+    const timers = await mountHeld(mount, STORED);
+    await openSampleImport(canvasElement);
+    await expect(timers, 'nothing timed before the import').toEqual([]);
+
+    await pressImport(canvasElement, IMPORT);
+    await waitForConfirmation(canvasElement, STORED);
+    await waitTwoFrames();
+    await expect(
+      timers.map(({ delay }) => delay),
+      'one timer of 6 seconds',
+    ).toEqual([CONFIRMATION_TIME]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'still shown before its time is over',
+    ).toEqual([STORED.title, STORED.message]);
+
+    timers[0]?.run();
+    await waitForSnackbars(canvasElement, []);
+  },
+};
+
+// One New row: the singular in the title and in the message.
+export const OneRowConfirmed: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(1));
+  },
+  play: async ({ canvasElement, mount }) => {
+    const confirmation = {
+      title: 'Imported 1 row into Postbank Giro',
+      message: '1 row left uncategorised.',
+    };
+    await mountHeld(mount, confirmation);
+    await openSampleImport(canvasElement);
+    await pressImport(canvasElement, 'Import 1 row');
+    await waitForConfirmation(canvasElement, confirmation);
+  },
+};
+
+// Without a New row nothing is left uncategorised.
+export const NoRowConfirmed: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(0));
+  },
+  play: async ({ canvasElement, mount }) => {
+    const confirmation = {
+      title: 'Imported 0 rows into Postbank Giro',
+      message: 'Every row is categorised.',
+    };
+    await mountHeld(mount, confirmation);
+    await openSampleImport(canvasElement);
+    await pressImport(canvasElement, 'Import 0 rows');
+    await waitForConfirmation(canvasElement, confirmation);
+  },
+};
+
+// A count over a thousand is grouped in both texts.
+export const ManyRowsConfirmed: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(1_234));
+  },
+  play: async ({ canvasElement, mount }) => {
+    const confirmation = {
+      title: 'Imported 1.234 rows into Postbank Giro',
+      message: '1.234 rows left uncategorised.',
+    };
+    await mountHeld(mount, confirmation);
+    await openSampleImport(canvasElement);
+    await pressImport(canvasElement, 'Import 1.234 rows');
+    await waitForConfirmation(canvasElement, confirmation);
+  },
+};
+
+// A Kept duplicate counts as a row, and the account chosen is the one named.
+export const ChoicesConfirmed: Story = {
+  play: async ({ canvasElement, mount }) => {
+    await mountHeld(mount, STORED_WITH_CHOICES);
+    await openChosenImport(canvasElement);
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForConfirmation(canvasElement, STORED_WITH_CHOICES);
+  },
+};
+
+// Another account and no Kept duplicate chosen while the import is on its way:
+// the snackbar still counts and names what was sent.
+export const SentImportConfirmed: Story = {
+  play: async ({ canvasElement, mount }) => {
+    await mountHeld(mount, STORED_WITH_CHOICES);
+    await openChosenImport(canvasElement);
+    installForImport({ pending: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+
+    await pressBack(canvasElement);
+    await expectSecondStep(canvasElement);
+    await pressBack(canvasElement);
+    await userEvent.click(
+      await within(theHolder(canvasElement)).findByText('Postbank Giro'),
+    );
+    await waitForChannels(['import:commit', 'import:preview']);
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'answered').toBeEnabled();
+    });
+    await waitForSnackbars(canvasElement, []);
+
+    bridge?.release('import:commit');
+    await waitForConfirmation(canvasElement, STORED_WITH_CHOICES);
+  },
+};
+
+// The snackbar does not wait for the accounts to be read again.
+export const ConfirmedBeforeTheReRead: Story = {
+  play: async ({ canvasElement, mount }) => {
+    await mountHeld(mount, STORED);
+    await openSampleImport(canvasElement);
+    installForImport({ pending: ['accounts:list'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForStored(SAMPLE_COMMIT);
+    await waitForConfirmation(canvasElement, STORED);
+  },
+};
+
+// The user has left the page while the import was on its way: it is confirmed
+// all the same, once it is stored.
+export const ConfirmedAfterTheUserLeft: Story = {
+  play: async ({ canvasElement, mount }) => {
+    await mountHeld(mount, STORED, <LeavableWizard />);
+    await openSampleImport(canvasElement);
+    installForImport({ pending: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForChannels(['import:commit']);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: LEAVE }),
+    );
+    await expect(
+      within(theHolder(canvasElement)).queryByText(THIRD_STEP_LINE),
+      'the wizard gone',
+    ).toBeNull();
+    await waitForSnackbars(canvasElement, []);
+
+    bridge?.release('import:commit');
+    await waitForConfirmation(canvasElement, STORED);
+  },
+};
+
+// A rejected import is not confirmed: its error is the only snackbar, and
+// nothing is timed.
+export const RejectedImportNotConfirmed: Story = {
+  play: async ({ canvasElement, mount }) => {
+    const timers = await mountHeld(mount, STORED);
+    await openSampleImport(canvasElement);
+    installForImport({ failing: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForSnackbars(canvasElement, [IMPORT_ERROR]);
+    await waitTwoFrames();
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no success snackbar after the error',
+    ).toEqual([IMPORT_ERROR]);
+    await expect(timers, 'nothing timed').toEqual([]);
   },
 };

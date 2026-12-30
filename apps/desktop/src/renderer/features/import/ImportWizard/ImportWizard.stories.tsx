@@ -1,10 +1,16 @@
-import type { ComponentProps } from 'react';
-import type { Account, ColumnMapping, ImportPreview } from '@dashcash/contract';
+import type { ComponentProps, ReactNode } from 'react';
+import type {
+  Account,
+  ColumnMapping,
+  ImportCommit,
+  ImportPreview,
+} from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
+import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
@@ -15,15 +21,26 @@ import {
   installFakeAccounts,
   SAMPLE_ACCOUNTS,
 } from '../../../test-support/fakeAccounts/fakeAccounts.ts';
-import type { FakeBridge } from '../../../test-support/fakeBridge/fakeBridge.ts';
+import type {
+  FakeBridge,
+  FakeBridgeOptions,
+} from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   answerImport,
   createSampleFile,
   KNOWN_BANK_PREVIEW,
   SAMPLE_PREVIEW,
 } from '../../../test-support/fakeImport/fakeImport.ts';
+import { findNotifications } from '../../../test-support/findNotifications/findNotifications.ts';
 import { findReference } from '../../../test-support/findReference/findReference.ts';
 import { Notifications } from '../../../test-support/Notifications/Notifications.tsx';
+import {
+  EARLIER_TITLE,
+  OTHER_KEYED_TITLE,
+  OTHER_TITLE,
+  OtherSnackbars,
+  SHOW_OTHERS,
+} from '../../../test-support/OtherSnackbars/OtherSnackbars.tsx';
 import { readComputedColour } from '../../../test-support/readComputedColour/readComputedColour.ts';
 import { readTextBox } from '../../../test-support/readTextBox/readTextBox.ts';
 import { readTexts } from '../../../test-support/readTexts/readTexts.ts';
@@ -127,6 +144,38 @@ const UNREADABLE_PREVIEW: ImportPreview = {
   newCount: 17,
 };
 const UNREADABLE_TITLE = "Couldn't read 3 of 25 rows";
+
+// The sample file's name and size with bytes that differ, so a request that
+// carries others is not equal.
+const FILE_CONTENT = Uint8Array.from(
+  { length: FILE_SIZE },
+  (_, place) => place % 256,
+);
+
+// What the wizard sends to store the sample file as it opens: the first
+// account, the guessed mapping and no Kept duplicate.
+const SAMPLE_COMMIT: ImportCommit = {
+  accountId: FIRST_ACCOUNT,
+  file: { name: FILE_NAME, content: FILE_CONTENT },
+  mapping: { date: 0, amount: 2, merchant: 3, purpose: 4, balance: 5 },
+  keptDuplicates: [],
+  today: '2026-10-26',
+};
+
+// The same file with another account, another column for the date and the
+// market's row kept. That column holds the same days, so the Duplicates stay.
+const DATE_FIELD = 'Date';
+const OTHER_DATE = 'Valutadatum';
+const OTHER_DATE_VALUE = '25.10.2026';
+const CHOSEN_COMMIT: ImportCommit = {
+  ...SAMPLE_COMMIT,
+  accountId: OTHER_ACCOUNT,
+  mapping: { date: 1, amount: 2, merchant: 3, purpose: 4, balance: 5 },
+  keptDuplicates: [MARKET_PLACE],
+};
+
+const IMPORT_ERROR = "Couldn't import the file";
+const IMPORT_ERROR_KEY = 'import-commit';
 
 // The wizard takes no prop. Typecheck fails when one is added.
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -233,8 +282,11 @@ function theInput(canvasElement: HTMLElement): HTMLInputElement {
   return input;
 }
 
-async function chooseSampleFile(canvasElement: HTMLElement): Promise<void> {
-  await userEvent.upload(theInput(canvasElement), createSampleFile());
+async function chooseSampleFile(
+  canvasElement: HTMLElement,
+  file = createSampleFile(),
+): Promise<void> {
+  await userEvent.upload(theInput(canvasElement), file);
 }
 
 // The previews asked for so far: this one alone, of the sample file for this
@@ -303,8 +355,9 @@ async function goForward(canvasElement: HTMLElement): Promise<HTMLElement> {
 async function openPreview(
   canvasElement: HTMLElement,
   accountId: string,
+  file = createSampleFile(),
 ): Promise<HTMLElement> {
-  await chooseSampleFile(canvasElement);
+  await chooseSampleFile(canvasElement, file);
   await waitForOnePreview(accountId);
   await waitFor(async () => {
     await expect(nextButton(canvasElement), 'a file read').toBeEnabled();
@@ -610,13 +663,85 @@ async function keepMarket(canvasElement: HTMLElement): Promise<void> {
   await expectMarketKept(canvasElement);
 }
 
-const meta = {
-  title: 'Features/ImportWizard',
-  component: ImportWizard,
-  parameters: { layout: 'fullscreen' },
-  render: () => (
+function createFullFile(): File {
+  return new File([FILE_CONTENT], FILE_NAME);
+}
+
+// From here on these requests alone are recorded. Channels named in the
+// options stay pending or fail.
+function installForImport(options: FakeBridgeOptions = {}): void {
+  bridge = installFakeAccounts(SAMPLE_ACCOUNTS, {
+    handlers: answerImport(),
+    ...options,
+  });
+}
+
+// The full file chosen for the first account, and on to the last step.
+async function openSampleImport(canvasElement: HTMLElement): Promise<void> {
+  await openWizard(canvasElement);
+  await openPreview(canvasElement, FIRST_ACCOUNT, createFullFile());
+  await openSummary(canvasElement);
+}
+
+// The full file with every choice of CHOSEN_COMMIT made, and on to the last
+// step.
+async function openChosenImport(canvasElement: HTMLElement): Promise<void> {
+  await openWizard(canvasElement);
+  await userEvent.click(
+    within(theHolder(canvasElement)).getByText(OTHER_ACCOUNT_NAME),
+  );
+  await openPreview(canvasElement, OTHER_ACCOUNT, createFullFile());
+
+  await chooseColumn(canvasElement, DATE_FIELD, OTHER_DATE);
+  await waitFor(async () => {
+    await expect(summaryButton(canvasElement), 'answered').toBeEnabled();
+  });
+  await pressImportAnyway(canvasElement, MARKET);
+  await waitForFigures(canvasElement, MARKET_KEPT_FIGURES);
+  await openSummary(canvasElement);
+}
+
+async function pressImport(
+  canvasElement: HTMLElement,
+  label: string,
+): Promise<void> {
+  await userEvent.click(await expectImportEnabled(canvasElement, label));
+}
+
+// Waits until exactly these Channels were asked since the bridge was
+// installed, in this order, and looks again two frames later.
+async function waitForChannels(channels: string[]): Promise<void> {
+  const expectThem = async (): Promise<void> => {
+    await expect(
+      (bridge?.requests ?? []).map(({ channel }) => channel),
+      'the requests since the bridge was installed',
+    ).toEqual(channels);
+  };
+  await waitFor(expectThem);
+  await waitTwoFrames();
+  await expectThem();
+}
+
+// The first request since the bridge was installed. Strict, so a further
+// property fails too, also an undefined one.
+async function expectCommit(commit: ImportCommit): Promise<void> {
+  await expect(bridge?.requests[0]?.request, 'the import sent').toStrictEqual(
+    commit,
+  );
+}
+
+// This import sent once, then the accounts read once more, and nothing else.
+async function waitForStored(commit: ImportCommit): Promise<void> {
+  await waitForChannels(['import:commit', 'accounts:list']);
+  await expectCommit(commit);
+}
+
+// The wizard with what a story shows beside it.
+function renderWizard(beside?: ReactNode) {
+  return (
     <TodayProvider today={TODAY}>
       <SnackbarsProvider>
+        {beside}
         <AccountsProvider>
           <Holder data-testid="holder" data-resting>
             <ImportWizard />
@@ -747,10 +872,25 @@ const meta = {
           <div hidden data-testid="error-reference">
             <Snackbar tone="error" title={READ_ERROR} />
           </div>
+          <div hidden data-testid="import-error-reference">
+            <SnackbarHost
+              items={[
+                { id: IMPORT_ERROR_KEY, tone: 'error', title: IMPORT_ERROR },
+              ]}
+              onDismiss={noop}
+            />
+          </div>
         </AccountsProvider>
       </SnackbarsProvider>
     </TodayProvider>
-  ),
+  );
+}
+
+const meta = {
+  title: 'Features/ImportWizard',
+  component: ImportWizard,
+  parameters: { layout: 'fullscreen' },
+  render: () => renderWizard(),
   beforeEach: async () => {
     bridge = install(SAMPLE_ACCOUNTS);
     await setViewport(WIDE.width, WIDE.height);
@@ -1624,5 +1764,141 @@ export const FailedDuplicate: Story = {
     bridge?.release('import:preview');
     await waitForSnackbars(canvasElement, [`Couldn't read ${FILE_NAME}`]);
     await expectMarketKept(canvasElement);
+  },
+};
+
+// "Import 20 rows" sends the file with its bytes for the first account, with
+// the mapping main guessed, and then the accounts are read once more.
+export const ImportStored: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport();
+    await pressImport(canvasElement, IMPORT);
+    await waitForStored(SAMPLE_COMMIT);
+  },
+};
+
+// The account, the column and the Duplicate the user chose are what is sent.
+export const ImportWithChoices: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    installForImport();
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForStored(CHOSEN_COMMIT);
+  },
+};
+
+// An import without a New row is sent like any other.
+export const ImportNoRow: Story = {
+  beforeEach: () => {
+    installPreview(previewWithNewRows(0));
+  },
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport();
+    await pressImport(canvasElement, 'Import 0 rows');
+    await waitForStored(SAMPLE_COMMIT);
+  },
+};
+
+// While the import is on its way a second press sends nothing, and the accounts
+// are read only once it is stored.
+export const SecondPressWhilePending: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport({ pending: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForChannels(['import:commit']);
+
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: IMPORT }),
+    );
+    await waitForChannels(['import:commit']);
+
+    bridge?.release('import:commit');
+    await waitForStored(SAMPLE_COMMIT);
+  },
+};
+
+// A rejected import: its error with the title alone, the last step still there
+// with its button, everything chosen kept on the steps before it, and nothing
+// read again.
+export const RejectedImport: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    installForImport({ failing: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+
+    await waitForSnackbars(canvasElement, [IMPORT_ERROR]);
+    await expect(
+      findNotifications(canvasElement).isEqualNode(
+        findReference(canvasElement, 'import-error-reference'),
+      ),
+      'the error snackbar, its title and a close button only',
+    ).toBe(true);
+    await waitForChannels(['import:commit']);
+    await expect(
+      within(theHolder(canvasElement)).getByText(THIRD_STEP_LINE),
+      'still the last step',
+    ).toBeVisible();
+    await expect(
+      within(theHolder(canvasElement)).getByText(
+        `Target: ${OTHER_ACCOUNT_NAME}`,
+      ),
+      'the account kept',
+    ).toBeVisible();
+    await expectImportEnabled(canvasElement, IMPORT_WITH_MARKET);
+
+    await pressBack(canvasElement);
+    await expectSecondStep(canvasElement);
+    await expect(
+      readColumn(canvasElement, DATE_FIELD),
+      'the column kept',
+    ).toEqual([OTHER_DATE, OTHER_DATE_VALUE]);
+    await expect(readKept(canvasElement), 'the Duplicate kept').toEqual([
+      MARKET,
+    ]);
+
+    await pressBack(canvasElement);
+    await expect(await findStepLine(canvasElement)).toBeVisible();
+    await expectFileShown(canvasElement, NEW_FORMAT, 'other-account-reference');
+    await waitForChannels(['import:commit']);
+  },
+};
+
+// A rejected import, then a retry that is stored: the error takes the place of
+// an earlier one under its key, the retry sends the same import and removes the
+// error, and the other snackbars stay.
+export const ImportAfterRejectedImport: Story = {
+  render: () => renderWizard(<OtherSnackbars earlierKey={IMPORT_ERROR_KEY} />),
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: SHOW_OTHERS }),
+    );
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      EARLIER_TITLE,
+    ]);
+    installForImport({ failing: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForSnackbars(canvasElement, [
+      OTHER_TITLE,
+      OTHER_KEYED_TITLE,
+      IMPORT_ERROR,
+    ]);
+
+    installForImport();
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForStored(CHOSEN_COMMIT);
+    const notifications = within(findNotifications(canvasElement));
+    await expect(
+      notifications.queryByText(IMPORT_ERROR),
+      'the error gone',
+    ).toBeNull();
+    for (const title of [OTHER_TITLE, OTHER_KEYED_TITLE]) {
+      await expect(notifications.getByText(title)).toBeVisible();
+    }
   },
 };

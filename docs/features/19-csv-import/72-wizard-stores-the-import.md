@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # ImportWizard, storing the import
 
@@ -92,3 +92,10 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- Every new assertion was seen failing: those reached on the RED state there, the later
+  ones through a temporary version of `ImportWizard.tsx`, `useImportPreview.ts` and
+  `commitImport.ts` with switchable defects, removed before the RED commit.
+- In `ImportWizard.stories.tsx` the shared render moved from the meta into
+  `renderWizard`, so that one **Story** can show other snackbars beside the wizard; the
+  earlier **Stories** are unchanged.

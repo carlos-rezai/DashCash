@@ -32,6 +32,7 @@ const OTHER_HANDLERS = {
   'rules:update': () => undefined,
   'rules:delete': () => undefined,
   'import:preview': () => null,
+  'import:commit': () => undefined,
 };
 const DEV_URL = 'http://localhost:5173';
 

@@ -27,6 +27,9 @@ import {
 } from '../db/test-support/categoryRows/categoryRows.ts';
 import {
   BANK_PROFILE_ROW,
+  readStoredBankProfiles,
+  readStoredImports,
+  readStoredTransactions,
   storeBankProfile,
   storeTransaction,
 } from '../db/test-support/importRows/importRows.ts';
@@ -232,7 +235,109 @@ describe('startApp', () => {
       { channel: 'rules:update', when: 'after-ready' },
       { channel: 'rules:delete', when: 'after-ready' },
       { channel: 'import:preview', when: 'after-ready' },
+      { channel: 'import:commit', when: 'after-ready' },
     ]);
+  });
+
+  describe('import:commit', () => {
+    // An invented file: the Header row and the lines below it.
+    const toFile = (...lines: string[]) => ({
+      name: 'invented-october.csv',
+      content: new TextEncoder().encode(
+        ['Datum;Empfänger;Verwendungszweck;Betrag;Saldo', ...lines].join('\n'),
+      ),
+    });
+
+    const REQUEST = {
+      accountId: 'acc-invented-a',
+      file: toFile(
+        '24.10.2026;Nordwind Markt;Einkauf Filiale 12;-86,40;913,60',
+        '20.10.2026;Gärtnerei Süd;Pflanzen;-35,20;',
+      ),
+      mapping: { date: 0, amount: 3, merchant: 1, purpose: 2, balance: 4 },
+      keptDuplicates: [],
+      today: '2026-10-26',
+    };
+
+    // Starts the app and stores an account through its own connection.
+    async function startWithAnAccount() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      storeAccount(openedDatabase(), 'acc-invented-a', 'Invented A');
+      return fake;
+    }
+
+    // The rows of the tables an Import writes to.
+    function readImportTables() {
+      const database = openedDatabase();
+      return {
+        bankProfiles: readStoredBankProfiles(database),
+        imports: readStoredImports(database),
+        transactions: readStoredTransactions(database),
+      };
+    }
+
+    it('stores the Import and its Transactions in the Database it opened, through no other connection, and answers with nothing', async () => {
+      const fake = await startWithAnAccount();
+
+      await expect(
+        fake.invoke('import:commit', REQUEST),
+      ).resolves.toBeUndefined();
+
+      const { imports, transactions } = readImportTables();
+      expect(imports).toStrictEqual([
+        {
+          id: expect.any(String) as unknown,
+          account_id: 'acc-invented-a',
+          file_name: 'invented-october.csv',
+          imported_day: '2026-10-26',
+        },
+      ]);
+      const stored = {
+        id: expect.any(String) as unknown,
+        account_id: 'acc-invented-a',
+        import_id: imports[0]?.['id'],
+      };
+      expect(transactions).toStrictEqual([
+        {
+          ...stored,
+          day: '2026-10-24',
+          cents: -8_640,
+          merchant: 'Nordwind Markt',
+          purpose: 'Einkauf Filiale 12',
+        },
+        {
+          ...stored,
+          day: '2026-10-20',
+          cents: -3_520,
+          merchant: 'Gärtnerei Süd',
+          purpose: 'Pflanzen',
+        },
+      ]);
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a refused request and writes nothing", async () => {
+      const fake = await startWithAnAccount();
+      await expect(
+        fake.invoke('import:commit', REQUEST),
+      ).resolves.toBeUndefined();
+      const before = readImportTables();
+      expect(before.transactions).toHaveLength(2);
+
+      // A New row, then an Unreadable row: a day September lacks.
+      await expect(
+        fake.invoke('import:commit', {
+          ...REQUEST,
+          file: toFile(
+            '05.10.2026;Möwe Reisen;Fahrkarte;-49,00;',
+            '31.09.2026;Möwe Versand;Abo;-9,90;',
+          ),
+        }),
+      ).rejects.toThrow('a row is unreadable');
+
+      expect(readImportTables()).toStrictEqual(before);
+    });
   });
 
   describe('import:preview', () => {
@@ -1466,7 +1571,8 @@ describe('startApp', () => {
     // settings:write, accounts:list, accounts:create, accounts:update,
     // accounts:delete, categories:list, categories:create,
     // categories:update, categories:merge, rules:list, rules:create,
-    // rules:update, rules:delete and import:preview), then the window.
+    // rules:update, rules:delete, import:preview and import:commit), then the
+    // window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1480,6 +1586,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

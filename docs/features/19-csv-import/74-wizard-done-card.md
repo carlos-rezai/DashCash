@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The done card, and "Import a CSV" end to end
 
@@ -73,20 +73,20 @@ card.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories**, the end-to-end test and the fixtures and
+- [x] A RED commit adds the **Stories**, the end-to-end test and the fixtures and
       fails on them; the RED checks pass.
-- [ ] **Stories**: the done card alone after an import, no Stepper and no footer; its
+- [x] **Stories**: the done card alone after an import, no Stepper and no footer; its
       counts and account those of the import sent, with another account chosen, and with
       one **Duplicate** kept, 21 rows and 4 skipped; the card shown after a failed
       re-read.
-- [ ] **Story**: a rejected import shows no card.
-- [ ] The end-to-end test for "Import a CSV" in `e2e/` passes against the
+- [x] **Story**: a rejected import shows no card.
+- [x] The end-to-end test for "Import a CSV" in `e2e/` passes against the
       **App build**.
-- [ ] `npm run check:data-files` passes with the two fixtures.
-- [ ] The earlier **Stories** of the wizard change only in what shows after a stored
+- [x] `npm run check:data-files` passes with the two fixtures.
+- [x] The earlier **Stories** of the wizard change only in what shows after a stored
       import.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -104,3 +104,8 @@ card.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- The column and `--space-6` gap of the outer div in `ImportWizard.dc.html`, around
+  the done card: the card stands alone, so they change nothing.
+
+The issue-loop's agents wrote both the code and its tests.

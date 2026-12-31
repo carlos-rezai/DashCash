@@ -8,6 +8,7 @@ import { describeCount } from '../../../utils/describeCount/describeCount.ts';
 import { useAccounts } from '../../accounts/index.ts';
 import { commitImport } from '../api/commitImport/commitImport.ts';
 import { FileStep } from '../FileStep/FileStep.tsx';
+import { ImportDoneCard } from '../ImportDoneCard/ImportDoneCard.tsx';
 import { PreviewStep } from '../PreviewStep/PreviewStep.tsx';
 import { SummaryStep } from '../SummaryStep/SummaryStep.tsx';
 import { useImportPreview } from '../useImportPreview/useImportPreview.ts';
@@ -41,9 +42,21 @@ function describeStored(newCount: number, accountName: string) {
   };
 }
 
+// What the done card shows of a stored Import.
+type StoredImport = {
+  newCount: number;
+  skippedCount: number;
+  accountName: string;
+};
+
+function noop(): void {
+  // Where the done card's buttons lead comes later.
+}
+
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read. The last
 // step's button stores the Import, confirms it and reads the accounts again.
+// The done card of a stored Import then stands alone, whatever that read gives.
 export function ImportWizard() {
   const { status, accounts, reReadAccounts } = useAccounts();
   const { notify } = useSnackbars();
@@ -65,6 +78,18 @@ export function ImportWizard() {
   const [step, setStep] = useState(FILE_STEP);
   // Held here, so an opened mapping stays open while going back and forth.
   const [mappingShown, setMappingShown] = useState(false);
+  // null: nothing is stored yet.
+  const [stored, setStored] = useState<StoredImport | null>(null);
+  if (stored !== null) {
+    return (
+      <ImportDoneCard
+        {...stored}
+        onDashboard={noop}
+        onReview={noop}
+        onAnother={noop}
+      />
+    );
+  }
   if (status === 'loading') {
     return null;
   }
@@ -150,8 +175,14 @@ export function ImportWizard() {
                     // Counts and names what was sent: these are the values of
                     // the press.
                     () => {
+                      const { newCount, skippedCount } = finalPreview;
                       targets.forEach(({ name }) => {
-                        notify(describeStored(finalPreview.newCount, name));
+                        notify(describeStored(newCount, name));
+                        setStored({
+                          newCount,
+                          skippedCount,
+                          accountName: name,
+                        });
                       });
                       void reReadAccounts();
                     },

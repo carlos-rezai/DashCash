@@ -55,18 +55,18 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds and changes the **Stories** and fails on them; the RED checks
+- [x] A RED commit adds and changes the **Stories** and fails on them; the RED checks
       pass.
-- [ ] ImportWizard **Stories**: each of the two buttons reports its **Page** once.
-- [ ] ImportPage **Story**: a **Page** reported by the wizard reaches the page's own
+- [x] ImportWizard **Stories**: each of the two buttons reports its **Page** once.
+- [x] ImportPage **Story**: a **Page** reported by the wizard reaches the page's own
       `onNavigate`.
-- [ ] App **Story**: import a file, press *Go to dashboard*: the Dashboard shows and
+- [x] App **Story**: import a file, press *Go to dashboard*: the Dashboard shows and
       is the current entry of the sidebar.
-- [ ] The other **Stories** of the wizard, the page and the App change only by the new
+- [x] The other **Stories** of the wizard, the page and the App change only by the new
       prop.
-- [ ] Every prop has a **Story** that fails without it.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every prop has a **Story** that fails without it.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -80,3 +80,10 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+- None: the ticket adds no styling.
+
+The RED step replaced the "no props" pins of `ImportPage` and `ImportWizard` with
+exact pins on `onNavigate`.
+
+The issue-loop's agents wrote both the code and its tests.

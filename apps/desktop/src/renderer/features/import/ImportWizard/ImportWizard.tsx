@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { PageId } from '@dashcash/contract';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
 import { useSettleWrite } from '../../../hooks/useSettleWrite/useSettleWrite.ts';
@@ -50,14 +51,18 @@ type StoredImport = {
 };
 
 function noop(): void {
-  // Where the done card's buttons lead comes later.
+  // Importing another file comes later.
 }
 
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read. The last
 // step's button stores the Import, confirms it and reads the accounts again.
 // The done card of a stored Import then stands alone, whatever that read gives.
-export function ImportWizard() {
+export function ImportWizard({
+  onNavigate,
+}: {
+  onNavigate: (page: PageId) => void;
+}) {
   const { status, accounts, reReadAccounts } = useAccounts();
   const { notify } = useSnackbars();
   const settle = useSettleWrite();
@@ -84,8 +89,12 @@ export function ImportWizard() {
     return (
       <ImportDoneCard
         {...stored}
-        onDashboard={noop}
-        onReview={noop}
+        onDashboard={() => {
+          onNavigate('dashboard');
+        }}
+        onReview={() => {
+          onNavigate('uncategorised');
+        }}
         onAnother={noop}
       />
     );

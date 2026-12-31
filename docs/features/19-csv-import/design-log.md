@@ -851,3 +851,22 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   while the answer for another file, account or column is still missing is not taken.
   Reason: the list shown is the old one, and its place could name a row the user never
   saw. Overturn by taking the list away until the answer has arrived. Ticket 33.
+
+## Implementation Results
+
+- **D1. A file with only Pending rows can save an incomplete mapping (ticket 66), input
+  for the refactor.** `commitImport` refuses a file with an **Unreadable row**, and that
+  is its only check that the **Column mapping** fits. `planImport` takes the **Pending
+  rows** out before the mapping is applied, so a file of a **New bank format** whose rows
+  all read "Umsatz vorgemerkt" has no row left that could be unreadable. Its mapping,
+  even one without a day or an amount column, is then saved as the **Bank profile**, and
+  the bank's next file starts from it. Not fixed in this feature.
+- **D2. A dependency round on 2026-12-31, before ticket 74.** The human's decision: it
+  gets a section of its own in the feature pull request's description. `main` was merged
+  for its four Renovate updates (pull requests 31, 34, 36 and 37), because new advisories
+  had turned `npm run check:audit` red. In the lockfile js-yaml went to 4.3.3, ws to
+  8.23.3 and minimatch 11 to 11.0.13, the newest fixed versions at least 14 days old.
+  Four audit exceptions cover the rest: GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525 (ws)
+  until 2027-01-08, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2 (minimatch) until
+  2027-01-15. The human approved these four only; the gate-maintenance-2 row of
+  `docs/feature-checklist.md` says when each goes.

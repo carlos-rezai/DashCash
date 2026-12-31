@@ -40,5 +40,29 @@
     "reason": "the affected minimatch copies are used only by ESLint and typescript-eslint on this repository's own patterns, and the fix 11.0.25 reaches the 14-day minimum release age on 2027-01-08",
     "added": "2026-12-30",
     "expires": "2027-01-15"
+  },
+  {
+    "advisory": "GHSA-69rp-mmxg-f33g",
+    "reason": "the affected minimatch and @isaacs/nonrecursive-glob-match copies come only through dev tools (ESLint and typescript-eslint), and the fixes, minimatch 11.0.23 and @isaacs/nonrecursive-glob-match 1.1.11, turn 14 days old on 2027-01-08",
+    "added": "2026-12-31",
+    "expires": "2027-01-15"
+  },
+  {
+    "advisory": "GHSA-x3pc-7mcg-p4r2",
+    "reason": "the affected minimatch copies come only through dev tools (ESLint and typescript-eslint), and the fix 11.0.14 turns 14 days old on 2026-12-31 at 17:22 UTC, after this round",
+    "added": "2026-12-31",
+    "expires": "2027-01-15"
+  },
+  {
+    "advisory": "GHSA-8862-65x6-997w",
+    "reason": "the affected ws copy comes only through a dev tool (Vitest's browser runner), and the fix 8.23.4 turns 14 days old on 2027-01-01",
+    "added": "2026-12-31",
+    "expires": "2027-01-08"
+  },
+  {
+    "advisory": "GHSA-25qv-j4h4-x525",
+    "reason": "the affected ws copy comes only through a dev tool (Vitest's browser runner), and the fix 8.23.4 turns 14 days old on 2027-01-01",
+    "added": "2026-12-31",
+    "expires": "2027-01-08"
   }
 ]

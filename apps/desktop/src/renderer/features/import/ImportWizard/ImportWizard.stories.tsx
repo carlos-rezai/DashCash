@@ -213,6 +213,7 @@ const SAMPLE_DONE = 'done-reference';
 const CHOSEN_DONE = 'chosen-done-reference';
 const DASHBOARD = 'Go to dashboard';
 const REVIEW = 'Review uncategorised';
+const ANOTHER = 'Import another file';
 
 // The ticket's one prop, required, and no other. Typecheck fails at
 // ONLY_THE_LISTED_PROPS when a prop is added, optional ones too, and at
@@ -804,6 +805,29 @@ async function waitForDoneCard(
     wizardBox.bottom,
     1,
   );
+}
+
+async function pressAnother(canvasElement: HTMLElement): Promise<void> {
+  await userEvent.click(
+    within(theHolder(canvasElement)).getByRole('button', { name: ANOTHER }),
+  );
+}
+
+// From the done card on to the next file: the first step as the wizard opens
+// with it, and nothing asked, so the accounts are not read again. From here on
+// a file is answered with this preview.
+async function startAnother(
+  canvasElement: HTMLElement,
+  preview = SAMPLE_PREVIEW,
+): Promise<void> {
+  installPreview(preview);
+  await pressAnother(canvasElement);
+  await expect(await findStepLine(canvasElement)).toBeVisible();
+  await expect(chosenNames(canvasElement), 'the first account').toEqual([
+    'Postbank Giro',
+  ]);
+  await expectNoFile(canvasElement);
+  await waitForChannels([]);
 }
 
 // The wizard until the button takes it away, as leaving its page does.
@@ -2161,6 +2185,120 @@ export const GoToDashboard: Story = reportsPage(DASHBOARD, 'dashboard');
 
 export const ReviewUncategorised: Story = reportsPage(REVIEW, 'uncategorised');
 
+// After an import into the second account with another column and a Kept
+// duplicate, "Import another file" starts afresh: the first account, no file and
+// a disabled button.
+export const AnotherFile: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+    await startAnother(canvasElement);
+  },
+};
+
+// The mapping of a known bank, opened and changed for the first file, is folded
+// again for the next one, which is asked about without a mapping of its own.
+export const MappingFoldedForAnotherFile: Story = {
+  beforeEach: () => {
+    installPreview(KNOWN_BANK_PREVIEW);
+  },
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', {
+        name: SHOW_MAPPING,
+      }),
+    );
+    await expect(
+      theCopy(canvasElement, 'open-mapping-reference'),
+      'the mapping opened',
+    ).toBeVisible();
+    await chooseColumn(canvasElement, DATE_FIELD, OTHER_DATE);
+    await waitFor(async () => {
+      await expect(summaryButton(canvasElement), 'answered').toBeEnabled();
+    });
+    await openSummary(canvasElement);
+    await pressImport(canvasElement, IMPORT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+
+    await startAnother(canvasElement, KNOWN_BANK_PREVIEW);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await expect(
+      bridge?.requests.at(-1)?.request,
+      'no mapping of its own',
+    ).toHaveProperty('mapping', null);
+    await expect(
+      theCopy(canvasElement, 'folded-mapping-reference'),
+      'the mapping folded again',
+    ).toBeVisible();
+  },
+};
+
+// A Duplicate kept in the last import is not kept in the next file: none is
+// asked for, and every box is unchecked.
+export const NoneKeptForAnotherFile: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+
+    await startAnother(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    await waitForOneKeptAsked(FIRST_ACCOUNT, []);
+    await expectNoneKept(canvasElement);
+  },
+};
+
+// A second import right after the first, whose accounts are still being read
+// again: it is stored too, and its card counts and names its own.
+export const SecondImport: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport({ pending: ['accounts:list'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForStored(SAMPLE_COMMIT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+
+    await startAnother(canvasElement);
+    await openChosenImport(canvasElement);
+    installForImport();
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForStored(CHOSEN_COMMIT);
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+  },
+};
+
+// The accounts could not be read again after the import: the card stands all
+// the same, and "Import another file" then shows the read error alone, with no
+// further read.
+export const AnotherFileAfterFailedReRead: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport({ failing: ['accounts:list'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForStored(SAMPLE_COMMIT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+
+    await pressAnother(canvasElement);
+    const holder = theHolder(canvasElement);
+    await waitFor(async () => {
+      await expect(readTexts(holder), 'the read error alone').toEqual([
+        READ_ERROR,
+      ]);
+    });
+    await expect(
+      holder.firstElementChild?.isEqualNode(
+        findReference(canvasElement, 'error-reference'),
+      ),
+      'the error Snackbar with the title alone',
+    ).toBe(true);
+    await expect(holder.childElementCount, 'one element').toBe(1);
+    await waitForStored(SAMPLE_COMMIT);
+  },
+};
+
 // A stored import is confirmed with its New rows and its account, and every one
 // of them is left uncategorised. The snackbar gets exactly 6 seconds, shows
 // until they are over and is gone after them.
@@ -2283,6 +2421,28 @@ export const ConfirmedBeforeTheReRead: Story = {
     await pressImport(canvasElement, IMPORT);
     await waitForStored(SAMPLE_COMMIT);
     await waitForConfirmation(canvasElement, STORED);
+  },
+};
+
+// "Import another file" leaves the snackbar alone: it stays, with the one timer
+// it started with, and goes when that time is over.
+export const ConfirmedWhileAnotherFile: Story = {
+  play: async ({ canvasElement, mount }) => {
+    const timers = await mountHeld(mount, STORED);
+    await openSampleImport(canvasElement);
+    await pressImport(canvasElement, IMPORT);
+    await waitForConfirmation(canvasElement, STORED);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+
+    await startAnother(canvasElement);
+    await waitForConfirmation(canvasElement, STORED);
+    await expect(
+      timers.map(({ delay, stopped }) => ({ delay, stopped })),
+      'the one timer, still running',
+    ).toEqual([{ delay: CONFIRMATION_TIME, stopped: false }]);
+
+    timers[0]?.run();
+    await waitForSnackbars(canvasElement, []);
   },
 };
 

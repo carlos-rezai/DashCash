@@ -50,14 +50,11 @@ type StoredImport = {
   accountName: string;
 };
 
-function noop(): void {
-  // Importing another file comes later.
-}
-
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read. The last
 // step's button stores the Import, confirms it and reads the accounts again.
-// The done card of a stored Import then stands alone, whatever that read gives.
+// The done card of a stored Import then stands alone, whatever that read gives,
+// until the user goes on with another file.
 export function ImportWizard({
   onNavigate,
 }: {
@@ -79,6 +76,7 @@ export function ImportWizard({
     chooseMapping,
     chooseDuplicates,
     removeFile,
+    startAgain,
   } = useImportPreview(accounts[0]?.id ?? '');
   const [step, setStep] = useState(FILE_STEP);
   // Held here, so an opened mapping stays open while going back and forth.
@@ -95,7 +93,12 @@ export function ImportWizard({
         onReview={() => {
           onNavigate('uncategorised');
         }}
-        onAnother={noop}
+        onAnother={() => {
+          startAgain();
+          setStep(FILE_STEP);
+          setMappingShown(false);
+          setStored(null);
+        }}
       />
     );
   }

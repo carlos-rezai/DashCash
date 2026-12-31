@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Import another file
 
@@ -54,20 +54,20 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Story**: after an import into the second account, *Import another file* gives
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Story**: after an import into the second account, *Import another file* gives
       the File step with the first account, the drop zone, "Step 1 of 3" and a
       disabled button.
-- [ ] **Story**: the next file, chosen after an opened mapping of a known bank, has
+- [x] **Story**: the next file, chosen after an opened mapping of a known bank, has
       its mapping folded and was asked for with `null` as its mapping; after an import
       with a **Kept duplicate** it was asked for with none, and every box is unchecked.
-- [ ] **Story**: a second import right after the first is stored too, with its own
+- [x] **Story**: a second import right after the first is stored too, with its own
       counts on the card.
-- [ ] **Story**: after a failed re-read the card shows, and the read error alone once
+- [x] **Story**: after a failed re-read the card shows, and the read error alone once
       the button is pressed.
-- [ ] The earlier **Stories** of the wizard are unchanged and green.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] The earlier **Stories** of the wizard are unchanged and green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -81,3 +81,6 @@ report lists the ones left.
 
 The build lists here the prototype rules it left out because they change nothing
 visible.
+
+None left out: the ticket takes `restart`, which is behaviour only, and adds no
+styling.

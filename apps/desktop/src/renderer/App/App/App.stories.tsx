@@ -89,7 +89,7 @@ const TITLES: Record<PageId, string> = {
 const PAGES: Record<PageId, ReactNode> = {
   dashboard: <DashboardPage />,
   accounts: <AccountsPage />,
-  import: <ImportPage />,
+  import: <ImportPage onNavigate={noop} />,
   compare: <ComparePage />,
   categories: <CategoriesPage />,
   uncategorised: <UncategorisedPage />,
@@ -116,7 +116,7 @@ const ROUTE_IS_A_PAGE_AND_AN_ACCOUNT: Exactly<
 > = true;
 
 function noop(): void {
-  // A reference Sidebar or SnackbarHost is never clicked.
+  // A reference Sidebar, Page or SnackbarHost is never clicked.
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
@@ -1200,6 +1200,45 @@ export const NavigateWritesRoute: Story = {
         { route: { page: 'accounts', accountId: '' } },
       ],
       'each navigation writes its own Route',
+    );
+  },
+};
+
+// The buttons that lead from a chosen file to the Dashboard, in order.
+const FROM_FILE_TO_DASHBOARD = [
+  'Preview',
+  'Summary',
+  'Import 20 rows',
+  'Go to dashboard',
+];
+
+// From the done card of a stored import the user goes on to the Dashboard, as
+// by its Sidebar link: it shows, its link is marked, and its Route is written.
+export const DoneCardToDashboard: Story = {
+  beforeEach: () => {
+    bridge = answerImportWith(answerImport());
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await openImport(canvasElement);
+    await chooseSampleFile(canvasElement);
+    for (const name of FROM_FILE_TO_DASHBOARD) {
+      const button = await within(theMain(canvasElement)).findByRole('button', {
+        name,
+      });
+      await waitFor(async () => {
+        await expect(button, name).toBeEnabled();
+      });
+      await userEvent.click(button);
+    }
+
+    await expectShows(canvasElement, 'dashboard', VERSION);
+    await expectWritten(
+      [
+        { route: { page: 'import', accountId: '' } },
+        { route: { page: 'dashboard', accountId: '' } },
+      ],
+      'the Import Route, then the Dashboard Route',
     );
   },
 };

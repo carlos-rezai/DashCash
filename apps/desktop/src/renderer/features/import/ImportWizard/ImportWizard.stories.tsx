@@ -4,11 +4,20 @@ import type {
   ColumnMapping,
   ImportCommit,
   ImportPreview,
+  PageId,
 } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import {
+  expect,
+  fireEvent,
+  fn,
+  mocked,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test';
 import { Snackbar } from '../../../components/Snackbar/Snackbar.tsx';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
 import { Stepper } from '../../../components/Stepper/Stepper.tsx';
@@ -202,15 +211,21 @@ const LEAVE = 'Leave the page';
 const DONE = 'Import complete';
 const SAMPLE_DONE = 'done-reference';
 const CHOSEN_DONE = 'chosen-done-reference';
+const DASHBOARD = 'Go to dashboard';
+const REVIEW = 'Review uncategorised';
 
-// The wizard takes no prop. Typecheck fails when one is added.
+// The ticket's one prop, required, and no other. Typecheck fails when it turns
+// optional or changes its type, or when another is added.
+type ListedProps = { onNavigate: (page: PageId) => void };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
   ? [Expected] extends [Actual]
     ? true
     : false
   : false;
-const NO_PROPS: Exactly<keyof ComponentProps<typeof ImportWizard>, never> =
-  true;
+const THE_LISTED_PROPS: Exactly<
+  ComponentProps<typeof ImportWizard>,
+  ListedProps
+> = true;
 
 // The Fake bridge of the running story.
 let bridge: FakeBridge | undefined;
@@ -224,7 +239,7 @@ const Holder = styled.div`
 `;
 
 function noop(): void {
-  // A reference is never used.
+  // A reference is never used, nor do these stories press what navigates.
 }
 
 function theHolder(canvasElement: HTMLElement): HTMLElement {
@@ -791,7 +806,7 @@ function LeavableWizard() {
   const [open, setOpen] = useState(true);
   return (
     <>
-      {open ? <ImportWizard /> : null}
+      {open ? <ImportWizard onNavigate={noop} /> : null}
       <button
         type="button"
         onClick={() => {
@@ -808,7 +823,7 @@ function LeavableWizard() {
 function renderWizard(
   beside?: ReactNode,
   startTimer?: HeldTimers['startTimer'],
-  wizard: ReactNode = <ImportWizard />,
+  wizard: ReactNode = <ImportWizard onNavigate={noop} />,
 ) {
   return (
     <TodayProvider today={TODAY}>
@@ -982,7 +997,13 @@ const meta = {
   title: 'Features/ImportWizard',
   component: ImportWizard,
   parameters: { layout: 'fullscreen' },
-  render: () => renderWizard(),
+  args: { onNavigate: fn() },
+  render: ({ onNavigate }: ListedProps) =>
+    renderWizard(
+      undefined,
+      undefined,
+      <ImportWizard onNavigate={onNavigate} />,
+    ),
   beforeEach: async () => {
     bridge = install(SAMPLE_ACCOUNTS);
     await setViewport(WIDE.width, WIDE.height);
@@ -1033,7 +1054,7 @@ async function waitForConfirmation(
 // and so a disabled button.
 export const SampleAccounts: Story = {
   play: async ({ canvasElement }) => {
-    await expect(NO_PROPS).toBe(true);
+    await expect(THE_LISTED_PROPS).toBe(true);
 
     await expect(await findStepLine(canvasElement)).toBeVisible();
     const stepper = theCopy(canvasElement, 'stepper-reference');
@@ -2110,6 +2131,29 @@ export const DoneCardAfterRejectedImport: Story = {
     await waitForDoneCard(canvasElement, SAMPLE_DONE);
   },
 };
+
+// After an import and one press of this button on its done card, this Page has
+// been reported once, and nothing else.
+function reportsPage(label: string, page: PageId): Story {
+  return {
+    play: async ({ args, canvasElement }) => {
+      await openSampleImport(canvasElement);
+      await pressImport(canvasElement, IMPORT);
+      await waitForDoneCard(canvasElement, SAMPLE_DONE);
+      await userEvent.click(
+        within(theHolder(canvasElement)).getByRole('button', { name: label }),
+      );
+      await expect(
+        mocked(args.onNavigate).mock.calls,
+        'the Page, reported once',
+      ).toEqual([[page]]);
+    },
+  };
+}
+
+export const GoToDashboard: Story = reportsPage(DASHBOARD, 'dashboard');
+
+export const ReviewUncategorised: Story = reportsPage(REVIEW, 'uncategorised');
 
 // A stored import is confirmed with its New rows and its account, and every one
 // of them is left uncategorised. The snackbar gets exactly 6 seconds, shows

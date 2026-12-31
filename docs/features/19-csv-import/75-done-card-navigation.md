@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The done card navigates
 
@@ -85,5 +85,9 @@ visible.
 
 The RED step replaced the "no props" pins of `ImportPage` and `ImportWizard` with
 exact pins on `onNavigate`.
+
+The review added a second pin on the prop names to both Story files: with an optional
+prop added to `ImportWizard` and to `ImportPage`, `npm run typecheck` failed at each
+`ONLY_THE_LISTED_PROPS` and at no other line.
 
 The issue-loop's agents wrote both the code and its tests.

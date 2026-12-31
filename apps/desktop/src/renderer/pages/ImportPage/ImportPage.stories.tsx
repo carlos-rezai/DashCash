@@ -32,8 +32,9 @@ const TODAY = new Date(2026, 9, 26);
 const TO_THE_DONE_CARD = ['Preview', 'Summary', 'Import 20 rows'];
 const REVIEW = 'Review uncategorised';
 
-// The ticket's one prop, required, and no other. Typecheck fails when it turns
-// optional or changes its type, or when another is added.
+// The ticket's one prop, required, and no other. Typecheck fails at
+// ONLY_THE_LISTED_PROPS when a prop is added, optional ones too, and at
+// THE_LISTED_PROPS when onNavigate turns optional or changes its type.
 type ImportPageProps = ComponentProps<typeof ImportPage>;
 type ListedProps = { onNavigate: (page: PageId) => void };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -41,6 +42,8 @@ type Exactly<Actual, Expected> = [Actual] extends [Expected]
     ? true
     : false
   : false;
+const ONLY_THE_LISTED_PROPS: Exactly<keyof ImportPageProps, keyof ListedProps> =
+  true;
 const THE_LISTED_PROPS: Exactly<ImportPageProps, ListedProps> = true;
 
 function noop(): void {
@@ -86,6 +89,7 @@ type Story = StoryObj<typeof meta>;
 // sample account.
 export const Import: Story = {
   play: async ({ canvasElement }) => {
+    await expect(ONLY_THE_LISTED_PROPS).toBe(true);
     await expect(THE_LISTED_PROPS).toBe(true);
 
     const page = within(canvasElement).getByTestId('page');

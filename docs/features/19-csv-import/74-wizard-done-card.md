@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The done card, and "Import a CSV" end to end
 

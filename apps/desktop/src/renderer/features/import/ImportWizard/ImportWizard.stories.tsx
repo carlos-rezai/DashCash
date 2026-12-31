@@ -54,6 +54,7 @@ import { waitForSnackbars } from '../../../test-support/waitForSnackbars/waitFor
 import { waitTwoFrames } from '../../../test-support/waitTwoFrames/waitTwoFrames.ts';
 import { AccountsProvider } from '../../accounts/index.ts';
 import { FileStep } from '../FileStep/FileStep.tsx';
+import { ImportDoneCard } from '../ImportDoneCard/ImportDoneCard.tsx';
 import { PreviewStep } from '../PreviewStep/PreviewStep.tsx';
 import { ImportWizard } from './ImportWizard.tsx';
 
@@ -195,6 +196,12 @@ const STORED_WITH_CHOICES: Confirmation = {
 };
 const CONFIRMATION_TIME = 6000;
 const LEAVE = 'Leave the page';
+
+// The done card's kicker, and the references of the cards of SAMPLE_COMMIT and
+// CHOSEN_COMMIT.
+const DONE = 'Import complete';
+const SAMPLE_DONE = 'done-reference';
+const CHOSEN_DONE = 'chosen-done-reference';
 
 // The wizard takes no prop. Typecheck fails when one is added.
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -755,6 +762,30 @@ async function waitForStored(commit: ImportCommit): Promise<void> {
   await expectCommit(commit);
 }
 
+// The wizard shows this done card alone: no Stepper, no step and no footer, and
+// nothing that takes room above or below it.
+async function waitForDoneCard(
+  canvasElement: HTMLElement,
+  testId: string,
+): Promise<void> {
+  const texts = readTexts(findReference(canvasElement, testId));
+  await waitFor(async () => {
+    await expect(
+      readTexts(theHolder(canvasElement)),
+      "the done card's texts alone",
+    ).toEqual(texts);
+  });
+  const card = theCopy(canvasElement, testId);
+  await expect(card, 'the done card').toBeVisible();
+  const cardBox = card.getBoundingClientRect();
+  const wizardBox = theHolder(canvasElement).getBoundingClientRect();
+  await expect(cardBox.top, 'nothing above it').toBeCloseTo(wizardBox.top, 1);
+  await expect(cardBox.bottom, 'nothing below it').toBeCloseTo(
+    wizardBox.bottom,
+    1,
+  );
+}
+
 // The wizard until the button takes it away, as leaving its page does.
 function LeavableWizard() {
   const [open, setOpen] = useState(true);
@@ -909,6 +940,26 @@ function renderWizard(
           </div>
           <div hidden data-testid="enabled-next-reference">
             <Button variant="primary" iconRight="arrowRight" label={NEXT} />
+          </div>
+          <div hidden data-testid={SAMPLE_DONE}>
+            <ImportDoneCard
+              newCount={20}
+              skippedCount={5}
+              accountName="Postbank Giro"
+              onDashboard={noop}
+              onReview={noop}
+              onAnother={noop}
+            />
+          </div>
+          <div hidden data-testid={CHOSEN_DONE}>
+            <ImportDoneCard
+              newCount={21}
+              skippedCount={4}
+              accountName={OTHER_ACCOUNT_NAME}
+              onDashboard={noop}
+              onReview={noop}
+              onAnother={noop}
+            />
           </div>
           <div hidden data-testid="error-reference">
             <Snackbar tone="error" title={READ_ERROR} />
@@ -1977,6 +2028,86 @@ export const ImportAfterRejectedImport: Story = {
     for (const title of [OTHER_TITLE, OTHER_KEYED_TITLE]) {
       await expect(notifications.getByText(title)).toBeVisible();
     }
+  },
+};
+
+// Once the import is stored, its done card stands alone in the wizard's place. It
+// does not wait for the accounts to be read again, and stays when they are.
+export const DoneCard: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport({ pending: ['accounts:list'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForStored(SAMPLE_COMMIT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+
+    bridge?.release('accounts:list');
+    await waitTwoFrames();
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+  },
+};
+
+// With another account chosen and a Duplicate kept the card names that account
+// and counts 21 rows and 4 skipped.
+export const DoneCardOfChoices: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+  },
+};
+
+// Another account chosen on the first step while the import is on its way: the
+// card still counts and names what was sent, and takes that step's place.
+export const DoneCardOfSentImport: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    installForImport({ pending: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+
+    await pressBack(canvasElement);
+    await pressBack(canvasElement);
+    await userEvent.click(
+      await within(theHolder(canvasElement)).findByText('Postbank Giro'),
+    );
+    await waitForChannels(['import:commit', 'import:preview']);
+    await waitFor(async () => {
+      await expect(nextButton(canvasElement), 'answered').toBeEnabled();
+    });
+
+    bridge?.release('import:commit');
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+  },
+};
+
+// The accounts cannot be read again: the import is stored all the same, so the
+// card stays and no read error takes its place.
+export const DoneCardAfterFailedReRead: Story = {
+  play: async ({ canvasElement }) => {
+    await openChosenImport(canvasElement);
+    installForImport({ failing: ['accounts:list'] });
+    await pressImport(canvasElement, IMPORT_WITH_MARKET);
+    await waitForStored(CHOSEN_COMMIT);
+    await waitForDoneCard(canvasElement, CHOSEN_DONE);
+  },
+};
+
+// A rejected import shows no card; the retry that is stored does.
+export const DoneCardAfterRejectedImport: Story = {
+  play: async ({ canvasElement }) => {
+    await openSampleImport(canvasElement);
+    installForImport({ failing: ['import:commit'] });
+    await pressImport(canvasElement, IMPORT);
+    await waitForSnackbars(canvasElement, [IMPORT_ERROR]);
+    await waitTwoFrames();
+    await expect(
+      within(theHolder(canvasElement)).queryByText(DONE),
+      'nothing stored, so no card',
+    ).toBeNull();
+
+    installForImport();
+    await pressImport(canvasElement, IMPORT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
   },
 };
 

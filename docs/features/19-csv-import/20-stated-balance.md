@@ -25,11 +25,15 @@ export function findStatedBalance(
 
 - It is the balance cell (`balanceText`, read with `parseBankAmount`) of the newest
   row, for that row's day.
-- The newest is the first row when its day is the last row's or later, else the
-  last row.
-- `null` when that cell is empty or cannot be read, and without rows. It never
-  falls back to another row. A mapping without a balance column leaves every
-  `balanceText` empty, so it needs no parameter.
+- Ticket 26 replaced this ticket's rule, which took the first or the last row
+  (correction C17). The newest row has the latest day, wherever it stands. Several
+  rows of that day, taken in file order, are ordered by their balances: read
+  downwards or upwards, each balance is the one before it plus the row's amount, and
+  the last row in the direction that fits is the newest.
+- `null` when neither direction or both fit, when a balance of a row of the latest
+  day is empty or cannot be read, and without rows. No row of an earlier day is asked
+  for a balance. A mapping without a balance column leaves every `balanceText` empty,
+  so it needs no parameter.
 
 **Read**: `readImportRows.ts` for `ImportRow` and `parseBankAmount.ts` in
 `packages/domain/src/import/`; follow `findDuplicates.test.ts` (ticket 16).
@@ -59,7 +63,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 - [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
 - [x] Tests: a file with the newest row first; one with it last; several rows of one
-      day, the first; one row; a negative balance.
+      day, the newest by their balances (since ticket 26; before it, the first); one
+      row; a negative balance.
 - [x] `null` for: an empty cell and an unreadable one in the newest row, with a
       readable one in another row; no rows.
 - [x] The **Mutation score** stays at or above the **Break threshold**.
@@ -77,9 +82,8 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Notes
 
-Nothing was left out, and the ticket and its tests settle every result.
+Nothing was left out.
 
-- `findStatedBalance` asks only the last row whether there are rows, and reads the
-  first as `rows[0] ?? last`. The fallback is there for the type alone and cannot
-  be reached, so no test decides it; a second `undefined` check would have left a
-  mutant no test could kill.
+- Ticket 26 rewrote `findStatedBalance` for correction C17 and changed the tests that
+  pinned the first-or-last rule. Its Notes hold what it decided and the limit of the
+  rule.

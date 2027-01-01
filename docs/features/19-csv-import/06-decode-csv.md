@@ -16,7 +16,9 @@ app calls it before `23-import-plan-of-a-bank.md`.
 
 `packages/domain/src/import/decodeCsv/decodeCsv.ts`, with its test:
 `decodeCsv(content: Uint8Array): string`. It reads UTF-8, or Windows-1252 when the
-bytes are not valid UTF-8, and drops a byte-order mark. `TextDecoder` is typed in
+bytes are not valid UTF-8, and drops a byte-order mark. Since ticket 23 (correction
+C15) a file that starts with a byte-order mark is read as UTF-8 without the mark,
+whatever follows; bytes that are no UTF-8 become "�". `TextDecoder` is typed in
 this package and no module import, so the **Layer rules** hold.
 
 **Read**: design log Q9; follow
@@ -72,6 +74,7 @@ The build lists here what it left out or decided, and why.
 
 - The byte-order mark is dropped by the UTF-8 decoder itself, so no code of its own
   removes it.
-- Left out: a byte-order mark before bytes that are not valid UTF-8. Such a file is
-  read as Windows-1252 and keeps the mark's three bytes as "ï»¿". No test or
-  criterion covers that mix of both encodings.
+- A byte-order mark before bytes that are not valid UTF-8 was left out here: such a
+  file was read as Windows-1252 and kept the mark's three bytes as "ï»¿". Ticket 23
+  changed that (correction C15): it is read as UTF-8 without the mark, and what is no
+  UTF-8 in it becomes "�". A test of ticket 23 covers it.

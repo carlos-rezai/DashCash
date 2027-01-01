@@ -20,7 +20,13 @@ follow in `08-closing-lines.md`. Nothing in the app calls it before
 `packages/domain/src/import/parseCsv/parseCsv.ts`, with its test:
 
 ```ts
-export type CsvTable = { columns: string[]; rows: string[][] };
+export type CsvTable = {
+  columns: string[];
+  rows: string[][];
+  // Added by ticket 24 (correction C18): the line of the text each row starts
+  // on, from 1 at the top.
+  lineNumbers: number[];
+};
 export function parseCsv(text: string): CsvTable | null;
 ```
 

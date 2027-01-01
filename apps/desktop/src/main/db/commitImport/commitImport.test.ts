@@ -815,6 +815,55 @@ describe('commitImport', () => {
       expect(readBalance('acc-invented-b')).toBe(255_900);
     });
 
+    // Each file brings a row from before the correction of 26 October, which the
+    // corrected balance already holds, and one from after it, which moves it.
+    it.each([
+      {
+        case: 'an account',
+        type: 'income',
+        balance: 148_000,
+        corrected: 150_000,
+        rows: [
+          '20.10.2026;Seeblick Verlag;Honorar Oktober;20,00;',
+          '28.10.2026;Kiosk Birke;Zeitschrift;-10,00;1.490,00',
+        ],
+        after: 149_000,
+      },
+      {
+        case: 'a mortgage',
+        type: 'mortgage',
+        balance: 9_000_000,
+        corrected: 8_904_500,
+        rows: [
+          '20.10.2026;Möwe Hausbank;Rate Oktober;955,00;',
+          '28.10.2026;Möwe Hausbank;Sondertilgung;500,00;-88.545,00',
+        ],
+        after: 8_854_500,
+      },
+    ])(
+      'has the Balance check of $case calculate what its balance reads after the Import',
+      ({ type, balance, corrected, rows, after }) => {
+        const accountId = createCorrected(
+          type,
+          toCents(balance),
+          toCents(corrected),
+        );
+        const request: ImportCommit = {
+          ...GIRO_COMMIT,
+          accountId,
+          file: toGiroFile('Invented October.csv', ...rows),
+        };
+
+        expect(previewImport(db, request)?.balanceCheck).toStrictEqual({
+          day: '2026-10-28',
+          stated: after,
+          calculated: after,
+        });
+        commitImport(db, request);
+        expect(readBalance(accountId)).toBe(after);
+      },
+    );
+
     it('adds none when a row is unreadable', () => {
       expect(() => {
         commitImport(db, {

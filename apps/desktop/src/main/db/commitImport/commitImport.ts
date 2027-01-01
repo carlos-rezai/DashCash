@@ -2,12 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { isImportCommit } from '@dashcash/contract';
 import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
-import { computeImportCorrections } from '@dashcash/domain/import/computeImportCorrections/computeImportCorrections';
 import {
   type ImportPlan,
-  planImport,
-  readAccount,
-  readCorrections,
+  planImportWithCorrections,
 } from '../planImport/planImport.ts';
 import { runInTransaction } from '../runInTransaction/runInTransaction.ts';
 
@@ -43,31 +40,12 @@ function saveBankProfile(
   }
 }
 
-// Adds the Balance corrections, dated on the corrected days, that keep a
-// corrected balance right when the New rows explain it.
-function keepCorrectedBalance(
-  db: DatabaseSync,
-  { newRows }: ImportPlan,
-  accountId: string,
-): void {
-  const insertCorrection = db.prepare(
-    'INSERT INTO balance_corrections (account_id, day, cents) VALUES (?, ?, ?)',
-  );
-  const added = computeImportCorrections(
-    readAccount(db, accountId),
-    readCorrections(db, accountId),
-    newRows,
-  );
-  for (const { day, cents } of added) {
-    insertCorrection.run(accountId, day, cents);
-  }
-}
-
 // Stores the Import of the request's file into its account, a Transaction per
 // New row, in file order, the Balance corrections that keep a corrected balance,
-// and the Bank profile of its bank: throws, writing nothing, unless the request
-// passes isImportCommit and the file is a CSV without an Unreadable row. The
-// rows are planned again here, never taken from the page.
+// dated on the corrected days, and the Bank profile of its bank: throws, writing
+// nothing, unless the request passes isImportCommit and the file is a CSV
+// without an Unreadable row. The rows are planned again here, never taken from
+// the page.
 export function commitImport(db: DatabaseSync, request: unknown): void {
   if (!isImportCommit(request)) {
     throw new TypeError('Refused an Import: a malformed request');
@@ -75,10 +53,11 @@ export function commitImport(db: DatabaseSync, request: unknown): void {
   // Planned in the same transaction as the writes: what was planned still
   // holds when it is written.
   runInTransaction(db, () => {
-    const plan = planImport(db, request);
-    if (plan === null) {
+    const planned = planImportWithCorrections(db, request);
+    if (planned === null) {
       throw new Error('Refused an Import: the file is no CSV');
     }
+    const { plan, addedCorrections } = planned;
     if (plan.unreadableLines.length > 0) {
       throw new Error('Refused an Import: a row is unreadable');
     }
@@ -103,7 +82,12 @@ export function commitImport(db: DatabaseSync, request: unknown): void {
         purpose,
       );
     }
-    keepCorrectedBalance(db, plan, request.accountId);
+    const insertCorrection = db.prepare(
+      'INSERT INTO balance_corrections (account_id, day, cents) VALUES (?, ?, ?)',
+    );
+    for (const { day, cents } of addedCorrections) {
+      insertCorrection.run(request.accountId, day, cents);
+    }
     saveBankProfile(db, plan, request.accountId);
   });
 }

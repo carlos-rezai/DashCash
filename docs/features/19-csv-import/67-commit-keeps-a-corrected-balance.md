@@ -70,9 +70,10 @@ correction", is seen failing by a temporary change instead and named in the repo
 
 ## Notes
 
-- `commitImport` reads the account and its stored **Balance corrections** through
-  `readAccount` and `readCorrections`, now exported by `planImport.ts`.
-  `ImportPlan` does not return them and keeps its shape.
+- `commitImport` stores the corrections that `planImportWithCorrections`
+  (`planImport.ts`) gives beside the plan, the same ones the plan's **Balance
+  check** counts (review fix of ticket 26). `ImportPlan` does not return them and
+  keeps its shape.
 - The tests pin the added corrections by account, day and cents, in creation
   order: after the stored ones, in the order `computeImportCorrections` gives.
 - Two tests already passed on the old code; the RED step saw each fail through

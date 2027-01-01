@@ -870,3 +870,13 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   until 2027-01-08, GHSA-69rp-mmxg-f33g and GHSA-x3pc-7mcg-p4r2 (minimatch) until
   2027-01-15. The human approved these four only; the gate-maintenance-2 row of
   `docs/feature-checklist.md` says when each goes.
+- **D3. The Balance check counts the corrections the Import adds (ticket 26, review
+  of pull request 46).** Q19, and with it the PRD's `computeBalanceOn` and the
+  plan's Phase 22, calculate with the stored **Balance corrections** only. The
+  commit also adds those of Q20, so the preview could warn about a balance that was
+  right after the **Import**: 1.480,00 € corrected to 1.500,00 € on 26 October, a
+  file with +20,00 € of 20 October and −10,00 € of 28 October that states
+  1.490,00 € was calculated as 1.510,00 €. Now `calculated` counts the added
+  corrections too, and the commit stores the same ones. Reason: a warning must
+  always mean something (user story 30), and what is stored is what was shown
+  (user story 75).

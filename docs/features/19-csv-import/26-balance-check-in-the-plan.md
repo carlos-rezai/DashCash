@@ -31,8 +31,9 @@ balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
 - `findStatedBalance` over all readable rows gives the day and the **Stated
   balance**; `null` when the file states none that can be read.
 - `calculated` is `computeBalanceOn` for that day, with the account's **Anchor**,
-  **Anchor day**, type and **Balance corrections** and with its stored
-  **Transactions** and the **New rows** together.
+  **Anchor day**, type and **Balance corrections**, those the **Import** will add
+  (`computeImportCorrections`) included, and with its stored **Transactions** and
+  the **New rows** together.
 - For a mortgage `stated` is the bank's number without its sign.
 - Both numbers are carried also when they agree: the page decides what to show.
 - A stored correction or **Anchor day** that is malformed throws.
@@ -117,3 +118,14 @@ The build lists here what it left out or decided, and why.
   Several payments of the latest day then fit no direction, so there is no **Balance
   check**, unless all their amounts are equal: then the other direction fits and the
   oldest of them is taken for the newest. No test decides it.
+- Review fix, from the review of the feature pull request 46: the plan left out the
+  **Balance corrections** the commit adds (ticket 67), so it could warn about a
+  balance that was right after the **Import**. `planImportWithCorrections` now
+  gives the plan and those corrections, the plan's `calculated` counts them and
+  `commitImport` stores the same ones. `ImportPlan` keeps its shape. The test, for
+  an account and a mortgage, is in `commitImport.test.ts`; the build wrote it and
+  the fix. It departs from design log Q19 (D3).
+- Test fix 7a4f44d: one figure in `planImport.test.ts` and two in
+  `previewImport.test.ts` pinned a `calculated` without the added corrections.
+  Made under the human's standing approval for test fixes that keep a check
+  equally strict or stricter: each stays an exact pin.

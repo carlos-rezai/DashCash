@@ -13,6 +13,7 @@ import {
   guessMapping,
   isColumnMapping,
 } from '@dashcash/domain/import/columnMapping/columnMapping';
+import { computeImportCorrections } from '@dashcash/domain/import/computeImportCorrections/computeImportCorrections';
 import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
 import { findDuplicates } from '@dashcash/domain/import/findDuplicates/findDuplicates';
 import { findStatedBalance } from '@dashcash/domain/import/findStatedBalance/findStatedBalance';
@@ -81,10 +82,7 @@ function readBankProfiles(db: DatabaseSync) {
 
 // What the account of this id was created with. A missing account throws, and so
 // does a stored value that fails its guard.
-export function readAccount(
-  db: DatabaseSync,
-  accountId: string,
-): AnchoredAccount {
+function readAccount(db: DatabaseSync, accountId: string): AnchoredAccount {
   const row = db
     .prepare('SELECT type, anchor_cents, anchor_day FROM accounts WHERE id = ?')
     .get(accountId);
@@ -100,10 +98,7 @@ export function readAccount(
 
 // The account's stored Balance corrections. A stored value that fails its guard
 // throws.
-export function readCorrections(
-  db: DatabaseSync,
-  accountId: string,
-): DatedCents[] {
+function readCorrections(db: DatabaseSync, accountId: string): DatedCents[] {
   const rows = db
     .prepare('SELECT day, cents FROM balance_corrections WHERE account_id = ?')
     .all(accountId);
@@ -115,13 +110,15 @@ export function readCorrections(
   });
 }
 
-// What an Import of the request's file into its account would do. Null when the
-// file is no CSV. It reads the Database and writes nothing. The request's shape
-// is already checked; a kept place that names no Duplicate throws here.
-export function planImport(
+// The Import plan, and the Balance corrections its Import adds to keep a
+// corrected balance: the plan's Balance check counts them, and the commit stores
+// them. Null when the file is no CSV. It reads the Database and writes nothing.
+// The request's shape is already checked; a kept place that names no Duplicate
+// throws here.
+export function planImportWithCorrections(
   db: DatabaseSync,
   request: ImportRequest,
-): ImportPlan | null {
+): { plan: ImportPlan; addedCorrections: DatedCents[] } | null {
   // Read before the file, so that a malformed value throws for every file.
   const account = readAccount(db, request.accountId);
   const corrections = readCorrections(db, request.accountId);
@@ -169,6 +166,11 @@ export function planImport(
 
   // What the account would hold after the Import.
   const afterImport = [...transactions, ...newRows];
+  const addedCorrections = computeImportCorrections(
+    account,
+    corrections,
+    newRows,
+  );
 
   // The newest row states it, also when that row is a Duplicate.
   const stated = findStatedBalance(rows);
@@ -179,10 +181,15 @@ export function planImport(
       account.type === 'mortgage'
         ? toCents(Math.abs(stated.cents))
         : stated.cents,
-    calculated: computeBalanceOn(stated.day, account, corrections, afterImport),
+    calculated: computeBalanceOn(
+      stated.day,
+      account,
+      [...corrections, ...addedCorrections],
+      afterImport,
+    ),
   };
 
-  return {
+  const plan: ImportPlan = {
     columns: table.columns,
     firstRow,
     profile,
@@ -202,4 +209,14 @@ export function planImport(
     balanceCheck,
     months: sumMonths(afterImport, request.today),
   };
+  return { plan, addedCorrections };
+}
+
+// What an Import of the request's file into its account would do, as
+// planImportWithCorrections plans it.
+export function planImport(
+  db: DatabaseSync,
+  request: ImportRequest,
+): ImportPlan | null {
+  return planImportWithCorrections(db, request)?.plan ?? null;
 }

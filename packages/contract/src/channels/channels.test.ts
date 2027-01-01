@@ -110,6 +110,7 @@ const ACCOUNT_IS_TYPED: Exactly<
     balanceToday: Cents;
     goal: Cents;
     settledFrom: string | null;
+    lastImport: string | null;
   }
 > = true;
 const ACCOUNTS_LIST_IS_TYPED: Exactly<

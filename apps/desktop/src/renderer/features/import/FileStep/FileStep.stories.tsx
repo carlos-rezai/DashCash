@@ -49,6 +49,7 @@ const LONG_ACCOUNT: Account = {
   balanceToday: toCents(1_250_000),
   goal: toCents(40_000),
   settledFrom: null,
+  lastImport: null,
 };
 
 // The ticket's seven props, each required, and no other. Typecheck fails when

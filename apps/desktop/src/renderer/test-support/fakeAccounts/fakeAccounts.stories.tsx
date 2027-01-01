@@ -22,6 +22,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(120_000),
     goal: toCents(10_000),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'story-a',
@@ -30,6 +31,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(-4_250),
     goal: toCents(0),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'story-c',
@@ -38,6 +40,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(-990),
     goal: toCents(5_000),
     settledFrom: 'story-a',
+    lastImport: null,
   },
 ];
 
@@ -51,6 +54,7 @@ const EXPECTED_ACCOUNTS: Account[] = [
     balanceToday: toCents(120_000),
     goal: toCents(10_000),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'story-a',
@@ -59,6 +63,7 @@ const EXPECTED_ACCOUNTS: Account[] = [
     balanceToday: toCents(-4_250),
     goal: toCents(0),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'story-c',
@@ -67,6 +72,7 @@ const EXPECTED_ACCOUNTS: Account[] = [
     balanceToday: toCents(-990),
     goal: toCents(5_000),
     settledFrom: 'story-a',
+    lastImport: null,
   },
 ];
 
@@ -99,6 +105,7 @@ const CREATED_SAVINGS: Account = {
   balanceToday: toCents(250_000),
   goal: toCents(20_000),
   settledFrom: null,
+  lastImport: null,
 };
 
 const CREATED_CARD: Account = {
@@ -108,6 +115,7 @@ const CREATED_CARD: Account = {
   balanceToday: toCents(-1_500),
   goal: toCents(0),
   settledFrom: 'story-a',
+  lastImport: null,
 };
 
 // Invented accounts:update requests: the credit card renamed, with a new
@@ -142,6 +150,7 @@ const UPDATED_CARD: Account = {
   balanceToday: toCents(-12_345),
   goal: toCents(7_500),
   settledFrom: 'story-b',
+  lastImport: null,
 };
 
 const UPDATED_SAVINGS: Account = {
@@ -151,6 +160,7 @@ const UPDATED_SAVINGS: Account = {
   balanceToday: toCents(98_760),
   goal: toCents(0),
   settledFrom: null,
+  lastImport: null,
 };
 
 // The sample accounts a delete leaves, written out again: the Postbank Giro's
@@ -163,6 +173,7 @@ const SPARKASSE: Account = {
   balanceToday: toCents(152_960),
   goal: toCents(5_000),
   settledFrom: null,
+  lastImport: null,
 };
 
 const RENAULT: Account = {
@@ -172,6 +183,7 @@ const RENAULT: Account = {
   balanceToday: toCents(1_188_000),
   goal: toCents(60_000),
   settledFrom: null,
+  lastImport: null,
 };
 
 const VISA_CARD: Account = {
@@ -181,6 +193,7 @@ const VISA_CARD: Account = {
   balanceToday: toCents(-8_640),
   goal: toCents(15_000),
   settledFrom: 'postbank',
+  lastImport: null,
 };
 
 const DARLEHEN: Account = {
@@ -190,6 +203,7 @@ const DARLEHEN: Account = {
   balanceToday: toCents(9_000_000),
   goal: toCents(95_500),
   settledFrom: null,
+  lastImport: null,
 };
 
 const POSTBANK: Account = {
@@ -199,6 +213,7 @@ const POSTBANK: Account = {
   balanceToday: toCents(354_612),
   goal: toCents(5_000),
   settledFrom: null,
+  lastImport: null,
 };
 
 // An invented answer of the app:info Channel.
@@ -311,6 +326,30 @@ export const ReplacesAnUpdatedAccount: Story = {
       UPDATED_SAVINGS,
       giro,
       UPDATED_CARD,
+    ]);
+  },
+};
+
+// accounts:update names no Last import, so the account keeps the day it had,
+// and the next accounts:list answers with it beside the replaced fields.
+export const KeepsTheLastImportOfAnUpdatedAccount: Story = {
+  play: async () => {
+    installFakeAccounts(
+      ACCOUNTS.map((account) =>
+        account.id === 'story-c'
+          ? { ...account, lastImport: '2026-10-23' }
+          : account,
+      ),
+    );
+    const [savings, giro] = EXPECTED_ACCOUNTS;
+
+    await expect(
+      bridge().invoke('accounts:update', CARD_UPDATE),
+    ).resolves.toBeUndefined();
+    await expect(bridge().invoke('accounts:list', undefined)).resolves.toEqual([
+      savings,
+      giro,
+      { ...UPDATED_CARD, lastImport: '2026-10-23' },
     ]);
   },
 };
@@ -467,6 +506,7 @@ export const HoldsTheSampleAccounts: Story = {
         balanceToday: toCents(354_612),
         goal: toCents(5_000),
         settledFrom: null,
+        lastImport: null,
       },
       {
         id: 'sparkasse',
@@ -475,6 +515,7 @@ export const HoldsTheSampleAccounts: Story = {
         balanceToday: toCents(152_960),
         goal: toCents(5_000),
         settledFrom: null,
+        lastImport: null,
       },
       {
         id: 'renault',
@@ -483,6 +524,7 @@ export const HoldsTheSampleAccounts: Story = {
         balanceToday: toCents(1_188_000),
         goal: toCents(60_000),
         settledFrom: null,
+        lastImport: null,
       },
       {
         id: 'card',
@@ -491,6 +533,7 @@ export const HoldsTheSampleAccounts: Story = {
         balanceToday: toCents(-8_640),
         goal: toCents(15_000),
         settledFrom: 'postbank',
+        lastImport: null,
       },
       {
         id: 'darlehen',
@@ -499,6 +542,7 @@ export const HoldsTheSampleAccounts: Story = {
         balanceToday: toCents(9_000_000),
         goal: toCents(95_500),
         settledFrom: null,
+        lastImport: null,
       },
     ]);
   },

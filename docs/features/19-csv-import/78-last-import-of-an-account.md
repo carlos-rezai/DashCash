@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # The last import of an account
 

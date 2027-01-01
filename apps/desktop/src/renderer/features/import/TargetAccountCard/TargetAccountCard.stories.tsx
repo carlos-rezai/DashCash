@@ -77,6 +77,7 @@ const LONG_ACCOUNTS: Account[] = [
     balanceToday: toCents(1_250_000),
     goal: toCents(40_000),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'wrapped',
@@ -85,6 +86,7 @@ const LONG_ACCOUNTS: Account[] = [
     balanceToday: toCents(-4_210),
     goal: toCents(20_000),
     settledFrom: null,
+    lastImport: null,
   },
 ];
 

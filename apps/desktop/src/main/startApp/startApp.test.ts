@@ -978,6 +978,7 @@ describe('startApp', () => {
           balanceToday: -8_640,
           goal: 5_000,
           settledFrom: null,
+          lastImport: null,
         },
       ]);
       expect(watch.connections()).toHaveLength(1);
@@ -1082,6 +1083,7 @@ describe('startApp', () => {
           balanceToday: 366_372,
           goal: 7_500,
           settledFrom: null,
+          lastImport: null,
         },
       ]);
       expect(watch.connections()).toHaveLength(1);
@@ -1163,6 +1165,7 @@ describe('startApp', () => {
           balanceToday: 354_612,
           goal: 5_000,
           settledFrom: null,
+          lastImport: null,
         },
       ]);
       expect(watch.connections()).toHaveLength(1);
@@ -1242,6 +1245,7 @@ describe('startApp', () => {
           balanceToday: 354_612,
           goal: 5_000,
           settledFrom: null,
+          lastImport: null,
         },
         {
           id: 'acc-invented-card',
@@ -1250,6 +1254,7 @@ describe('startApp', () => {
           balanceToday: 352_112,
           goal: 5_000,
           settledFrom: 'acc-invented-giro',
+          lastImport: null,
         },
       ]);
       expect(watch.connections()).toHaveLength(1);

@@ -18,6 +18,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(250_000),
     goal: toCents(20_000),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'a101',
@@ -26,6 +27,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(-1_234),
     goal: toCents(0),
     settledFrom: null,
+    lastImport: null,
   },
 ];
 

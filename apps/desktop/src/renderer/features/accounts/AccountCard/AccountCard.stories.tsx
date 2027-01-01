@@ -86,6 +86,7 @@ const NO_GOAL_ACCOUNT: Account = {
   balanceToday: toCents(3_000),
   goal: toCents(0),
   settledFrom: null,
+  lastImport: null,
 };
 const ZERO_ACCOUNT: Account = {
   id: 'a102',
@@ -94,6 +95,7 @@ const ZERO_ACCOUNT: Account = {
   balanceToday: toCents(0),
   goal: toCents(2_500),
   settledFrom: null,
+  lastImport: null,
 };
 
 // An id no installed account has.

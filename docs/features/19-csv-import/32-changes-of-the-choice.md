@@ -97,9 +97,10 @@ report lists the ones left.
   bytes sent, not how often they are read.
 - `isCurrent` is false without a file: there is no answer that could belong to the
   choice. No test decides this.
-- `isCurrent` stays false after a failure or the answer `null`: the preview shown is
-  not the answer to what was chosen last. A file refused by its name or size is not
-  chosen and leaves `isCurrent` as it was. No test decides this.
+- Since ticket 34, a failure, the answer `null` and a file refused by its name or size
+  go back to the last answered choice, so `isCurrent` is true again when there is one,
+  and false without one. Before it, `isCurrent` stayed false after a failure or
+  `null`, and a refused file left it as it was.
 - A change of the account while a file's bytes are still being read sends that file
   once they are read: one request for the choice before the change, one for the
   change. No test decides this.

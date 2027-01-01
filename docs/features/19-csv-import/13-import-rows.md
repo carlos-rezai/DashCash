@@ -32,17 +32,25 @@ export type ImportRow = Transaction & {
 export function readImportRows(
   rows: readonly (readonly string[])[],
   mapping: ColumnMapping,
-): { rows: ImportRow[]; unreadableCount: number };
+  // The Header row, added by ticket 24 (corrections C13 and C14).
+  columns: readonly string[],
+): { rows: ImportRow[]; unreadablePlaces: number[] };
 ```
 
-- Day and amount both read: a readable row, in file order, its texts as written.
-- Else an **Unreadable row**, counted: also when neither reads, and wherever it
-  stands, the last one included.
+- Day and amount both read: a readable row, in file order, its texts as written,
+  unless its cells may have moved (ticket 24). A row with a filled cell beyond the
+  **Header row**'s last column is an **Unreadable row** (C13), and so is one whose cell
+  in the column named "Währung" or "Waehrung" is no currency code of three letters
+  (C14).
+- Else an **Unreadable row**: also when neither reads, and wherever it stands, the
+  last one included.
+- `unreadablePlaces` holds the places of the **Unreadable rows**, ascending (ticket 24,
+  in place of `unreadableCount`).
 - `place` counts the unreadable rows too, so it never shifts.
 - A cell the row does not have reads as empty. An empty merchant is no error.
   Purpose or balance without a column reads as empty.
 - Date, amount or merchant without a column: every row is unreadable, `rows` is empty
-  and the count is the number of rows.
+  and `unreadablePlaces` holds every place.
 
 **Read**: `parseBankDay.ts`, `parseBankAmount.ts` and `columnMapping.ts` in
 `packages/domain/src/import/`; design log Q14, C1, E2 and E7; follow the first cases of
@@ -105,7 +113,9 @@ The build lists here what it left out or decided, and why.
   no cell, or with empty cells only, is counted the same way.
 - Two fields may name the same column, and each then reads it. The mapping is not
   checked here. No test covers this form.
-- Cells beyond the mapped columns are ignored.
+- Cells in columns the mapping does not name are ignored, but for two that ticket 24
+  reads: a filled cell beyond the **Header row**'s last column (C13) and the currency
+  column's cell (C14) can make the row unreadable.
 - Only the merchant's column is asked for: without a column for the date or the
   amount the cell reads as empty, which neither parser accepts.
 - One mutant survives and is equivalent: without the check for a missing column,

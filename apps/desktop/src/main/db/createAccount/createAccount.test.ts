@@ -121,6 +121,7 @@ describe('createAccount', () => {
       balanceToday: 354_612,
       goal: 5_000,
       settledFrom: null,
+      lastImport: null,
     });
   });
 

@@ -17,9 +17,12 @@ PRD and the plan). Added after the plan, beside its Phase 11. First used by
 `packages/domain/src/import/splitPendingRows/splitPendingRows.ts`, with its test:
 
 ```ts
-export function splitPendingRows(
-  table: CsvTable,
-): { rows: string[][]; pendingCount: number };
+export function splitPendingRows(table: CsvTable): {
+  rows: string[][];
+  // Added by ticket 24 (correction C18): the lines of the rows kept.
+  lineNumbers: number[];
+  pendingCount: number;
+};
 ```
 
 - A **Pending row** has a cell "Umsatz vorgemerkt" in a column named "Info". Both

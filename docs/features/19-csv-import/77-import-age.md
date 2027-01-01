@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The age of an import
 
@@ -51,15 +51,15 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the unit tests and fails on them; the RED checks pass.
-- [ ] Tests: 0, 1, 2 and 3 days; 400 days; a later day.
-- [ ] Tests: over the end of a month, of a year and of a February with 29 days; over
+- [x] A RED commit adds the unit tests and fails on them; the RED checks pass.
+- [x] Tests: 0, 1, 2 and 3 days; 400 days; a later day.
+- [x] Tests: over the end of a month, of a year and of a February with 29 days; over
       both changes of the clocks.
-- [ ] The **Mutation score** of the domain files this ticket changes, from a run with
+- [x] The **Mutation score** of the domain files this ticket changes, from a run with
       `--mutate` on them alone (design log, correction C19), is at or above the **Break
       threshold**. The full run stays with the feature PR and the **Daily**.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify` is green.
 
 ## Blocked by
 
@@ -72,3 +72,15 @@ None, can start immediately.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The path under **Read** is wrong: `describeGoal.test.ts` is in
+  `packages/domain/src/saving/describeGoal/`, not under `accounts/`.
+- No domain helper counts days (`parseBankDay` reads the day a bank writes), so
+  none is reused. `Date.parse` reads a 'YYYY-MM-DD' day as midnight in UTC, which
+  is what keeps the computer's time zone out of the count.
+- Both days are taken to be valid; the function checks neither.
+- The RED file could not load without the module, so the build proved the
+  assertions with temporary breaks, all restored: each of the 18 cases, and the
+  check that the Berlin zone took effect, failed under at least one.
+- **Mutation score** of `describeImportAge.ts`: 100 (14 of 14 mutants killed).
+- The issue-loop's agents wrote both the code and its tests.

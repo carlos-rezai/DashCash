@@ -35,8 +35,9 @@ export type { ColumnMapping, MonthTotals, Transaction };
 
 export type AppInfo = { version: string };
 
-// An account as the page reads it: its Balance today, its Goal and its
-// Settlement account's id, null when it has none.
+// An account as the page reads it: its Balance today, its Goal, its
+// Settlement account's id, null when it has none, and its Last import, the day
+// as `YYYY-MM-DD` of its newest Import, null without one.
 export type Account = {
   id: string;
   name: string;
@@ -44,6 +45,7 @@ export type Account = {
   balanceToday: Cents;
   goal: Cents;
   settledFrom: string | null;
+  lastImport: string | null;
 };
 
 // An account the page asks to create: an Account without its id, with Today

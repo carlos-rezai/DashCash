@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # The last import of an account
 
@@ -60,17 +60,17 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds and changes the unit tests and **Stories** and fails on them;
+- [x] A RED commit adds and changes the unit tests and **Stories** and fails on them;
       the RED checks pass.
-- [ ] `listAccounts`: no import; one; the latest day of several, whatever the order
+- [x] `listAccounts`: no import; one; the latest day of several, whatever the order
       they were stored in; only the account's own; an import of 0 rows counted; a
       malformed stored day throwing.
-- [ ] The fake: `null` for the sample accounts and a created one; an updated account
+- [x] The fake: `null` for the sample accounts and a created one; an updated account
       keeping its day.
-- [ ] Every other test and **Story** that holds a whole `Account` changes only by the
+- [x] Every other test and **Story** that holds a whole `Account` changes only by the
       field.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -84,3 +84,14 @@ finding is fixed before the commit, and the RED report lists the ones left.
 ## Notes
 
 The build lists here what it left out or decided, and why.
+
+- The RED step also added `lastImport: null` to `AccountCard.stories.tsx`,
+  `FileStep.stories.tsx` and `TargetAccountCard.stories.tsx`, which What to build
+  does not list. `AccountFormModal.stories.tsx`, which it lists, needed no change.
+- The RED step missed `apps/desktop/src/main/db/createAccount/createAccount.test.ts`:
+  its strict comparison of a whole account had no `lastImport`, so it failed on the
+  built state. Fixed in the separate `test:` commit 24a5e67 under the standing
+  approval for test fixes: one line, `lastImport: null`, which makes the check
+  stricter.
+- A day of any Import of the account is checked, not only the newest, so
+  `listAccounts` reads every Import and picks the latest itself.

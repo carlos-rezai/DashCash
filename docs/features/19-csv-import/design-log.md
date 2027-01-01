@@ -892,3 +892,9 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   this feature. The fifth, added on 2026-12-30, before the round of D2 (603eb15), is
   GHSA-p9q2-3w37-w9wr (minimatch): it goes with minimatch 11.0.25 and expires on
   2027-01-15.
+- **D5. `compareSpending` is a domain module of its own (ticket 59, review of pull
+  request 46).** Neither the PRD nor `plan.md` lists `import/compareSpending/`. It
+  gives the Summary step's spending tile this month's spending as a negative amount,
+  the distance between the two months and which way it goes. Reason: no domain
+  function fitted, and money math does not belong in the component. The human
+  approved it during the build (that ticket's Notes).

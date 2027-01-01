@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Last import on the AccountCard
 

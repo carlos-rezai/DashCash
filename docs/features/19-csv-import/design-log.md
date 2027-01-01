@@ -880,3 +880,15 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   corrections too, and the commit stores the same ones. Reason: a warning must
   always mean something (user story 30), and what is stored is what was shown
   (user story 75).
+- **D4. One gate file changed, in ticket 10, and a fifth audit exception (review of
+  pull request 46).** Q38, and with it the PRD ("No gate file and nothing under
+  `.claude/` is touched") and the plan ("Gate files the phases name: none"), say
+  that no gate file is touched. `stryker.config.js` now runs Stryker's Vitest runner
+  with `pool: 'forks'`, and the test in `gates/mutationTesting/` pins it (e8021df).
+  Reason: the time zone test of `parseBankDay` has to set the time zone, which a
+  test cannot do in a worker thread, the runner's default. The human approved the
+  change of both, for ticket 10 only (that ticket's Notes).
+  D2 names four audit exceptions, but `quality/audit-exceptions.json` gains five in
+  this feature. The fifth, added on 2026-12-30, before the round of D2 (603eb15), is
+  GHSA-p9q2-3w37-w9wr (minimatch): it goes with minimatch 11.0.25 and expires on
+  2027-01-15.

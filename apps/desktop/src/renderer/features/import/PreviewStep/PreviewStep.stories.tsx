@@ -470,10 +470,9 @@ export const Sample: Story = {
       '\u2212557,83\u00a0€',
       SPENDING_HINT,
     ]);
-    // A query by text reads the no-break space as a space.
     await expectRestingColour(
       theHolder(canvasElement),
-      '\u2212557,83 €',
+      '\u2212557,83\u00a0€',
       NEGATIVE,
     );
   },

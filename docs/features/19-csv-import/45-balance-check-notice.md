@@ -99,3 +99,7 @@ Kept without a failing **Story**, as this ticket names them: the parts at the to
 (`align-items: flex-start`; the texts are the tallest part, and the icon keeps its
 own height) and the square corners (`border-radius` from `size.radius`, design log
 D13 of the design system; a `div` has none anyway).
+
+Test fix after the review of pull request 46, under the human's standing approval for
+test fixes that keep a check equally strict or stricter: `expectRestingColour` looks a
+text up as written, and the **Story** passes the message with its no-break spaces.

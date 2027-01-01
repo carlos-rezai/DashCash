@@ -165,9 +165,8 @@ export const Sample: Story = {
       'texts about rules, recurring items or transfers',
     ).toEqual([]);
 
-    // A query by text reads the no-break space as a space.
-    await expectRestingColour(holder, '\u2212382,40 €', NEGATIVE);
-    await expectRestingColour(holder, '500,00 €', POSITIVE);
+    await expectRestingColour(holder, '\u2212382,40\u00a0€', NEGATIVE);
+    await expectRestingColour(holder, '500,00\u00a0€', POSITIVE);
     await expectRestingColour(holder, '20', WARNING);
   },
 };

@@ -121,3 +121,6 @@ visible.
   "December" in January's spending hint, and the two type assertions (`npm run
   typecheck`). Their runtime `expect(…).toBe(true)` lines cannot fail at run time:
   the check is the type of each constant.
+- Test fix after the review of pull request 46, under the human's standing approval for
+  test fixes that keep a check equally strict or stricter: `expectRestingColour` looks a
+  text up as written, and the **Story** passes both amounts with their no-break space.

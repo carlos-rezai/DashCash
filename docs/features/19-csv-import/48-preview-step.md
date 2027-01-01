@@ -116,3 +116,7 @@ step, and the tiles' grid is `StatTileRow`.
 Deliberate deviation, decided by the human after the first review: the four tiles are
 equally high. The prototype's uneven heights come from its preview tool, which puts a
 wrapper around each tile, as accepted in `41-file-step.md`. No code changes for it.
+
+Test fix after the review of pull request 46, under the human's standing approval for
+test fixes that keep a check equally strict or stricter: `expectRestingColour` looks a
+text up as written, and the **Story** passes the spending with its no-break space.

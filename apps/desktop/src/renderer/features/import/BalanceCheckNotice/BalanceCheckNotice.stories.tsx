@@ -275,10 +275,9 @@ export const Look: Story = {
     await expect(getComputedStyle(message).fontSize, 'message size').toBe(
       TEXT_SIZE,
     );
-    // getByText reads a no-break space as a space.
     await expectRestingColour(
       theHolder(canvasElement),
-      SAMPLE_MESSAGE.replaceAll('\u00a0', ' '),
+      SAMPLE_MESSAGE,
       TEXT_MUTED,
     );
   },

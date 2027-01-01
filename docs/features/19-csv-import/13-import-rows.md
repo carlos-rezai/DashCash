@@ -88,7 +88,7 @@ finding is fixed before the commit, and the RED report lists the ones left.
       theirs; the same row has the same place under another mapping.
 - [x] Tests, columns: purpose and balance without a column read as empty; date,
       amount and merchant without one, each alone, makes every row unreadable; no rows
-      give a count of 0.
+      give no unreadable place (a count of 0 before ticket 24).
 - [x] The **Mutation score** stays at or above the **Break threshold**.
 - [x] Every new assertion was seen failing without its change.
 - [x] `npm run verify` is green.

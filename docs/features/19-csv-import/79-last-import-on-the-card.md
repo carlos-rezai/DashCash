@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Last import on the AccountCard
 
@@ -50,16 +50,16 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: today, yesterday and 3 days ago, each in the text colour, by
+- [x] A RED commit adds the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: today, yesterday and 3 days ago, each in the text colour, by
       **Today** of the provider.
-- [ ] The existing **Stories** of AccountCard, AccountList, AccountsPage and the App,
+- [x] The existing **Stories** of AccountCard, AccountList, AccountsPage and the App,
       which show "No import yet" in accent 600, are unchanged and green, but for a
       `TodayProvider` where one of them has none.
-- [ ] Every style rule has a **Story** that fails without it; the **Accessibility
+- [x] Every style rule has a **Story** that fails without it; the **Accessibility
       check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 
@@ -72,5 +72,16 @@ report lists the ones left.
 
 ## Notes
 
-The build lists here the prototype rules it left out because they change nothing
-visible.
+- Left out because it changes nothing visible: the 8 px gap on the Last import
+  row, which `11-accounts/08-account-card.md` already records for `Row`. It still
+  holds with the ages: the content is about 257 px wide at the grid's 300 px
+  minimum, so "Last import" and its age never meet, and
+  `justify-content: space-between` alone gives the visible result.
+- Proof: with a temporary card the RED step saw the new **Stories** fail on the
+  text and, with the right text in accent 600, on the colour. The build broke the
+  code for a moment and restored it: with **Today** from the system clock, the
+  three new **Stories** failed on the text; with the age in accent 600 and "No
+  import yet" in the text colour, those three and the six **Stories** of
+  AccountCard that read the row without a **Last import** failed on its colour.
+- No existing **Story** needed a `TodayProvider`.
+- The issue-loop's agents wrote both the code and its tests.

@@ -898,12 +898,13 @@ describe('planImport', () => {
       });
     });
 
+    // The Import adds a correction of 86,40 € on that day, against its New row.
     it('with a correction on that day, and without a later one', () => {
       storeCorrection(db, 'acc-invented-a', '2026-10-24', toCents(2_000));
       storeCorrection(db, 'acc-invented-a', '2026-10-25', toCents(4_000));
 
       expect(planGiro(MARKET)).toMatchObject({
-        balanceCheck: { stated: 91_360, calculated: 146_640 },
+        balanceCheck: { stated: 91_360, calculated: 155_280 },
       });
     });
 

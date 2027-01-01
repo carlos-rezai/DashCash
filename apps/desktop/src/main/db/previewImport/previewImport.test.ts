@@ -86,7 +86,9 @@ const GIRO_PREVIEW = {
   ],
   skippedCount: 2,
   totalSpending: -8_420,
-  balanceCheck: { day: '2026-10-24', stated: 91_360, calculated: 256_900 },
+  // With the correction of −1.151,00 € the Import adds on 5 October, against its
+  // New rows of 2 and 5 October.
+  balanceCheck: { day: '2026-10-24', stated: 91_360, calculated: 141_800 },
   months: {
     current: { spending: 17_060, income: 120_000 },
     previous: { spending: 0, income: 100_000 },
@@ -171,7 +173,7 @@ describe('previewImport', () => {
       newCount: 4,
       skippedCount: 1,
       totalSpending: -17_060,
-      balanceCheck: { day: '2026-10-24', stated: 91_360, calculated: 248_260 },
+      balanceCheck: { day: '2026-10-24', stated: 91_360, calculated: 133_160 },
       months: {
         current: { spending: 25_700, income: 120_000 },
         previous: { spending: 0, income: 100_000 },

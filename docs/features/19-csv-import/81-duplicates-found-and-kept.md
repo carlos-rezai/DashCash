@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Duplicates found and imported anyway
 
@@ -74,23 +74,23 @@ report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit adds or changes the tests and fails on them; the RED checks pass.
-- [ ] Unit tests of `describeDuplicates`: none found; 1 found, kept and not; several
+- [x] A RED commit adds or changes the tests and fails on them; the RED checks pass.
+- [x] Unit tests of `describeDuplicates`: none found; 1 found, kept and not; several
       found with none, some and all kept; over a thousand of both.
-- [ ] **Stories** of PreviewStep, label, value and hint verbatim: no **Duplicate**;
+- [x] **Stories** of PreviewStep, label, value and hint verbatim: no **Duplicate**;
       none, some and all kept.
-- [ ] **Stories** of SummaryStep: the line with some and with all kept, above the target
+- [x] **Stories** of SummaryStep: the line with some and with all kept, above the target
       line and looking like it; no line without a **Duplicate**.
-- [ ] **Stories** of ImportDoneCard, the sentence verbatim: some and all kept, one
+- [x] **Stories** of ImportDoneCard, the sentence verbatim: some and all kept, one
       found, none found.
-- [ ] A **Story** of ImportWizard: with every **Duplicate** kept, the Preview step, the
+- [x] A **Story** of ImportWizard: with every **Duplicate** kept, the Preview step, the
       Summary step and the done card give the same two numbers.
-- [ ] The end-to-end test "Import a CSV" reads the new texts.
-- [ ] "Duplicates skipped" and "were skipped" stand nowhere in `apps/` or `e2e/`.
-- [ ] Every prop has a **Story** that fails without it; the **Accessibility check**
+- [x] The end-to-end test "Import a CSV" reads the new texts.
+- [x] "Duplicates skipped" and "were skipped" stand nowhere in `apps/` or `e2e/`.
+- [x] Every prop has a **Story** that fails without it; the **Accessibility check**
       passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

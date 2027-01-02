@@ -46,7 +46,8 @@ function describeStored(newCount: number, accountName: string) {
 // What the done card shows of a stored Import.
 type StoredImport = {
   newCount: number;
-  skippedCount: number;
+  foundCount: number;
+  keptCount: number;
   accountName: string;
 };
 
@@ -187,12 +188,15 @@ export function ImportWizard({
                     // Counts and names what was sent: these are the values of
                     // the press.
                     () => {
-                      const { newCount, skippedCount } = finalPreview;
+                      const { newCount, skippedCount, duplicates } =
+                        finalPreview;
                       targets.forEach(({ name }) => {
                         notify(describeStored(newCount, name));
                         setStored({
                           newCount,
-                          skippedCount,
+                          foundCount: duplicates.length,
+                          // The Duplicates not skipped are the Kept duplicates.
+                          keptCount: duplicates.length - skippedCount,
                           accountName: name,
                         });
                       });

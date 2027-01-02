@@ -104,3 +104,6 @@ visible.
   all 1202 passed. With the module built, all 1210 **Stories** in 98 files pass.
 - No size **Token** of 32 px existed, so `size.importDoneCardMark` is new.
 - No mutation run: `stryker.config.js` covers none of the changed files.
+- Changed by `81-duplicates-found-and-kept.md`: the sentence about **Duplicates** says
+  how many were found and imported anyway, and the prop `skippedCount` gave way to
+  `foundCount` and `keptCount`.

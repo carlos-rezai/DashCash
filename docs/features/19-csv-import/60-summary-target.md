@@ -83,3 +83,5 @@ visible.
   wizard's column of `ImportWizard.dc.html`.
 - Known and left as in the prototype: no rule breaks a word, so a very long account
   name without spaces runs out of the step.
+- Changed by `81-duplicates-found-and-kept.md`: a line about the **Duplicates**, in the
+  same `TargetLine` style, stands above the target line when the file holds one.

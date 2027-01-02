@@ -74,6 +74,9 @@ export function PreviewStep({
   onKeptDuplicates,
 }: PreviewStepProps) {
   const unreadableCount = preview.unreadableLines.length;
+  const foundCount = preview.duplicates.length;
+  // The Duplicates not skipped are the Kept duplicates.
+  const keptCount = foundCount - preview.skippedCount;
 
   return (
     <Stack>
@@ -89,9 +92,9 @@ export function PreviewStep({
           hint="Will be added to the account"
         />
         <StatTile
-          label="Duplicates skipped"
-          value={formatCount(preview.skippedCount)}
-          hint="Same date, amount, merchant and purpose"
+          label="Duplicates"
+          value={`${formatCount(foundCount)} found`}
+          hint={`${formatCount(keptCount)} imported anyway`}
         />
         <StatTile
           label="Total spending"

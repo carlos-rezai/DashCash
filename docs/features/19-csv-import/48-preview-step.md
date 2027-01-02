@@ -120,3 +120,6 @@ wrapper around each tile, as accepted in `41-file-step.md`. No code changes for 
 Test fix after the review of pull request 46, under the human's standing approval for
 test fixes that keep a check equally strict or stricter: `expectRestingColour` looks a
 text up as written, and the **Story** passes the spending with its no-break space.
+
+Changed by `81-duplicates-found-and-kept.md`: the third tile reads "Duplicates", with
+the count found as its value and the count imported anyway as its hint.

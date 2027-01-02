@@ -6,6 +6,7 @@ import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { StatTileRow } from '../../../styles/statTileRow/statTileRow.ts';
 import { formatCount } from '../../../utils/formatCount/formatCount.ts';
 import { formatMonthName } from '../../../utils/formatMonthName/formatMonthName.ts';
+import { describeDuplicates } from '../describeDuplicates/describeDuplicates.ts';
 import { Stack, TargetLine } from './SummaryStep.styles.ts';
 
 type SummaryStepProps = {
@@ -13,8 +14,8 @@ type SummaryStepProps = {
   accountName: string;
 };
 
-// The import wizard's last step: the figures the import leads to, and the
-// account it goes into.
+// The import wizard's last step: the figures the import leads to, the
+// Duplicates the file holds and the account it goes into.
 export function SummaryStep({ preview, accountName }: SummaryStepProps) {
   const today = useToday();
   const month = formatMonthName(today, 'short');
@@ -28,6 +29,9 @@ export function SummaryStep({ preview, accountName }: SummaryStepProps) {
     current.spending,
     previous.spending,
   );
+  const foundCount = preview.duplicates.length;
+  // The Duplicates not skipped are the Kept duplicates.
+  const keptCount = foundCount - preview.skippedCount;
 
   return (
     <Stack>
@@ -50,6 +54,9 @@ export function SummaryStep({ preview, accountName }: SummaryStepProps) {
           hint="Finish later from the sidebar"
         />
       </StatTileRow>
+      {foundCount > 0 ? (
+        <TargetLine>{describeDuplicates(foundCount, keptCount)}</TargetLine>
+      ) : null}
       <TargetLine>{`Target: ${accountName}`}</TargetLine>
     </Stack>
   );

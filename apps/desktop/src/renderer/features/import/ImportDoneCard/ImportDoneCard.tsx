@@ -2,12 +2,14 @@ import { Card } from '../../../components/Card/Card.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
 import { describeCount } from '../../../utils/describeCount/describeCount.ts';
+import { describeDuplicates } from '../describeDuplicates/describeDuplicates.ts';
 import { Actions, Mark, Row } from './ImportDoneCard.styles.ts';
 
 type ImportDoneCardProps = {
   newCount: number;
-  // The Duplicates not kept.
-  skippedCount: number;
+  // The Duplicates in the file, and the Kept duplicates among them.
+  foundCount: number;
+  keptCount: number;
   accountName: string;
   onDashboard: () => void;
   onReview: () => void;
@@ -15,11 +17,12 @@ type ImportDoneCardProps = {
 };
 
 // What the import wizard shows once the import is done: the rows it brought
-// into the account, those left to categorise, the Duplicates skipped and what
-// to do next.
+// into the account, those left to categorise, the Duplicates found and imported
+// anyway, and what to do next.
 export function ImportDoneCard({
   newCount,
-  skippedCount,
+  foundCount,
+  keptCount,
   accountName,
   onDashboard,
   onReview,
@@ -30,7 +33,7 @@ export function ImportDoneCard({
     newCount > 0
       ? `${describeCount(newCount, 'row is', 'rows are')} left uncategorised.`
       : 'Every row is categorised.';
-  const skipped = `${describeCount(skippedCount, 'duplicate was', 'duplicates were')} skipped.`;
+  const duplicates = `${describeDuplicates(foundCount, keptCount)}.`;
 
   return (
     <Card
@@ -42,7 +45,7 @@ export function ImportDoneCard({
         <Mark>
           <Icon glyph="check" size={18} />
         </Mark>
-        <span>{`${uncategorised} ${skipped}`}</span>
+        <span>{`${uncategorised} ${duplicates}`}</span>
       </Row>
       <Actions>
         <Button

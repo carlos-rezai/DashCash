@@ -9,7 +9,8 @@ export const Stack = styled.div`
 `;
 
 // The target account's line, from the prototype's card "Recurring and
-// transfers". It stands alone, without the card.
+// transfers". It stands alone, without the card. The Duplicates' line above it
+// looks the same.
 export const TargetLine = styled.span`
   font-size: ${({ theme }) => theme.fontSize.md};
   color: ${({ theme }) => theme.color.textMuted};

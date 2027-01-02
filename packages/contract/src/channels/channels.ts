@@ -124,6 +124,17 @@ export type RuleDelete = { id: string };
 // A file the page asks to import: its name and its bytes.
 export type ImportFile = { name: string; content: Uint8Array };
 
+// A Bank detection the page asks for, before an account is known: the file
+// alone.
+export type ImportDetectionRequest = { file: ImportFile };
+
+// A Bank detection as the page reads it: the name of the file's Bank profile
+// and the account of that profile's last Import, each null when there is none.
+export type ImportDetection = {
+  profileName: string | null;
+  accountId: string | null;
+};
+
 // An Import preview the page asks for: the account, the file, the Column
 // mapping (null: the profile's, or a guess), the places of the Duplicates to
 // import anyway and Today.
@@ -480,6 +491,17 @@ function isPlaces(value: unknown): value is number[] {
     places.size === value.length &&
     [...places].every((place) => Number.isInteger(place) && Number(place) >= 0)
   );
+}
+
+// A Bank detection request: an object with a file, checked as the file of an
+// import preview request is.
+export function isImportDetectionRequest(
+  value: unknown,
+): value is ImportDetectionRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  return isImportFile((value as Record<string, unknown>)['file']);
 }
 
 // An import preview request: an account id (a string), a file, a Column mapping

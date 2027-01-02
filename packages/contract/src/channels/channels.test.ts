@@ -22,6 +22,7 @@ import {
   isCategoryUpdate,
   isChannel,
   isImportCommit,
+  isImportDetectionRequest,
   isImportRequest,
   isIsoDay,
   isPageId,
@@ -41,6 +42,8 @@ import {
   type ChannelMap,
   type DuplicateRow,
   type ImportCommit,
+  type ImportDetection,
+  type ImportDetectionRequest,
   type ImportFile,
   type ImportPreview,
   type ImportRequest,
@@ -354,6 +357,27 @@ const IMPORT_COMMIT_HAS_THE_KEYS_OF_A_REQUEST: Exactly<
 const IMPORT_COMMIT_IS_EXPORTED: Exactly<
   contractByName.ImportCommit,
   ImportCommit
+> = true;
+
+// Typecheck fails when ImportDetectionRequest or ImportDetection, by the package
+// name too, differ from the Contract of the Bank detection (19 refactor plan,
+// step 04): a file alone, then the profile's name and its last account, each
+// null when there is none.
+const IMPORT_DETECTION_REQUEST_IS_TYPED: Exactly<
+  ImportDetectionRequest,
+  { file: ImportFile }
+> = true;
+const IMPORT_DETECTION_REQUEST_IS_EXPORTED: Exactly<
+  contractByName.ImportDetectionRequest,
+  ImportDetectionRequest
+> = true;
+const IMPORT_DETECTION_IS_TYPED: Exactly<
+  ImportDetection,
+  { profileName: string | null; accountId: string | null }
+> = true;
+const IMPORT_DETECTION_IS_EXPORTED: Exactly<
+  contractByName.ImportDetection,
+  ImportDetection
 > = true;
 
 // Typecheck fails when the import:preview Channel differs from the Contract of
@@ -1822,6 +1846,63 @@ describe('isImportCommit', () => {
   });
 });
 
+// A Bank detection request (19 refactor plan, step 04): the file alone, checked
+// like that of an import:preview request.
+const VALID_DETECTION_REQUEST = { file: VALID_IMPORT_FILE };
+
+describe('isImportDetectionRequest', () => {
+  it('accepts a request with a file alone', () => {
+    expect(isImportDetectionRequest(VALID_DETECTION_REQUEST)).toBe(true);
+  });
+
+  it.each([
+    { case: 'no bytes', change: { content: new Uint8Array(0) } },
+    { case: 'exactly 5 MB', change: { content: new Uint8Array(FIVE_MB) } },
+    { case: 'outer spaces in its name', change: { name: ' invented.csv ' } },
+  ])('accepts a file with $case', ({ change }) => {
+    const file = { ...VALID_IMPORT_FILE, ...change };
+
+    expect(isImportDetectionRequest({ file })).toBe(true);
+  });
+
+  it.each([
+    { case: 'a null file', file: null },
+    { case: 'an undefined file', file: undefined },
+    { case: 'a text as the file', file: 'invented.csv' },
+    { case: 'the bytes alone as the file', file: VALID_IMPORT_FILE.content },
+  ])('refuses $case', ({ file }) => {
+    expect(isImportDetectionRequest({ file })).toBe(false);
+  });
+
+  it.each(IMPORT_FILE_FAILURES)('refuses a file with $case', ({ change }) => {
+    const file = { ...VALID_IMPORT_FILE, ...change };
+
+    expect(isImportDetectionRequest({ file })).toBe(false);
+  });
+
+  it.each(['name', 'content'])('refuses a file without its %s', (key) => {
+    const file = omitKey(VALID_IMPORT_FILE, key);
+
+    expect(isImportDetectionRequest({ file })).toBe(false);
+  });
+
+  it('refuses a request without file', () => {
+    expect(isImportDetectionRequest({})).toBe(false);
+  });
+
+  it.each([
+    ...NON_OBJECTS,
+    { case: 'a string', value: 'invented.csv' },
+    { case: 'an array holding a request', value: [VALID_DETECTION_REQUEST] },
+    {
+      case: 'an array carrying the request field',
+      value: Object.assign([], VALID_DETECTION_REQUEST),
+    },
+  ])('refuses $case, which is no request', ({ value }) => {
+    expect(isImportDetectionRequest(value)).toBe(false);
+  });
+});
+
 describe('isChannel', () => {
   it.each(CHANNELS)('accepts the listed Channel %s', (channel) => {
     expect(isChannel(channel)).toBe(true);
@@ -1954,6 +2035,17 @@ describe('the @dashcash/contract package', () => {
     expect(IMPORT_COMMIT_IS_EXPORTED).toBe(true);
     expect(typeof contractByName.isImportCommit).toBe('function');
     expect(contractByName.isImportCommit).toBe(isImportCommit);
+  });
+
+  it('exports the types of a Bank detection and the guard isImportDetectionRequest', () => {
+    expect(IMPORT_DETECTION_REQUEST_IS_TYPED).toBe(true);
+    expect(IMPORT_DETECTION_REQUEST_IS_EXPORTED).toBe(true);
+    expect(IMPORT_DETECTION_IS_TYPED).toBe(true);
+    expect(IMPORT_DETECTION_IS_EXPORTED).toBe(true);
+    expect(typeof contractByName.isImportDetectionRequest).toBe('function');
+    expect(contractByName.isImportDetectionRequest).toBe(
+      isImportDetectionRequest,
+    );
   });
 
   it('is private and an ES module package', () => {

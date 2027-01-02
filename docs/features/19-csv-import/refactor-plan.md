@@ -59,7 +59,7 @@ decided them on 2027-01-02; the pull request names them. Pure: 01, 12 and 22 to 
 - [x] 03 set the last account with every import
 - [x] 04 add the request to detect a file's bank
 - [x] 05 detect a file's bank without an account
-- [ ] 06 answer import:detect in the main process
+- [x] 06 answer import:detect in the main process
 - [ ] 07 answer import:detect in the fake import
 - [ ] 08 let the file card be disabled
 - [ ] 09 let the file step have no chosen account

@@ -31,6 +31,7 @@ import {
   readStoredImports,
   readStoredTransactions,
   storeBankProfile,
+  storeLastAccount,
   storeTransaction,
 } from '../db/test-support/importRows/importRows.ts';
 import {
@@ -234,6 +235,7 @@ describe('startApp', () => {
       { channel: 'rules:create', when: 'after-ready' },
       { channel: 'rules:update', when: 'after-ready' },
       { channel: 'rules:delete', when: 'after-ready' },
+      { channel: 'import:detect', when: 'after-ready' },
       { channel: 'import:preview', when: 'after-ready' },
       { channel: 'import:commit', when: 'after-ready' },
     ]);
@@ -337,6 +339,60 @@ describe('startApp', () => {
       ).rejects.toThrow('a row is unreadable');
 
       expect(readImportTables()).toStrictEqual(before);
+    });
+  });
+
+  describe('import:detect', () => {
+    const REQUEST = {
+      file: {
+        name: 'invented-october.csv',
+        content: new TextEncoder().encode(
+          [
+            'Datum;Empfänger;Verwendungszweck;Betrag;Saldo',
+            '24.10.2026;Nordwind Markt;Einkauf Filiale 12;-86,40;913,60',
+          ].join('\n'),
+        ),
+      },
+    };
+
+    // Starts the app and stores, through its own connection, the file's Bank
+    // profile and the account of its last Import.
+    async function startWithAKnownBank() {
+      const fake = start({}, { DASHCASH_DATA_FOLDER: freshPath('data') });
+      await fake.ready();
+      const database = openedDatabase();
+      storeAccount(database, 'acc-invented-a', 'Invented A');
+      storeBankProfile(
+        database,
+        BANK_PROFILE_ROW.id,
+        BANK_PROFILE_ROW.name,
+        BANK_PROFILE_ROW.columns,
+        BANK_PROFILE_ROW.mapping,
+      );
+      storeLastAccount(database, BANK_PROFILE_ROW.id, 'acc-invented-a');
+      return fake;
+    }
+
+    it('answers for a stored profile from the Database it opened, through no other connection', async () => {
+      const fake = await startWithAKnownBank();
+
+      await expect(
+        fake.invoke('import:detect', REQUEST),
+      ).resolves.toStrictEqual({
+        profileName: 'Invented Giro',
+        accountId: 'acc-invented-a',
+      });
+      expect(watch.connections()).toHaveLength(1);
+    });
+
+    it("rejects the page's promise for a malformed request", async () => {
+      const fake = await startWithAKnownBank();
+
+      await expect(
+        fake.invoke('import:detect', {
+          file: { ...REQUEST.file, name: '' },
+        }),
+      ).rejects.toThrow('Refused a Bank detection: a malformed request');
     });
   });
 
@@ -1576,8 +1632,8 @@ describe('startApp', () => {
     // settings:write, accounts:list, accounts:create, accounts:update,
     // accounts:delete, categories:list, categories:create,
     // categories:update, categories:merge, rules:list, rules:create,
-    // rules:update, rules:delete, import:preview and import:commit), then the
-    // window.
+    // rules:update, rules:delete, import:detect, import:preview and
+    // import:commit), then the window.
     const calls = fake.startupCalls;
     expect(calls.slice(0, 5)).toEqual([
       'app.requestSingleInstanceLock',
@@ -1591,6 +1647,7 @@ describe('startApp', () => {
       'session.setPermissionRequestHandler',
     ]);
     expect(calls.slice(7)).toEqual([
+      'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',
       'ipcMain.handle',

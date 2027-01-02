@@ -380,6 +380,15 @@ const IMPORT_DETECTION_IS_EXPORTED: Exactly<
   ImportDetection
 > = true;
 
+// Typecheck fails when the import:detect Channel differs from the Contract of
+// the Bank detection (19 refactor plan, step 06): an ImportDetectionRequest as
+// request, and an ImportDetection or null, for content that is no CSV, as
+// response.
+const IMPORT_DETECT_CHANNEL_IS_TYPED: Exactly<
+  ChannelMap['import:detect'],
+  { request: ImportDetectionRequest; response: ImportDetection | null }
+> = true;
+
 // Typecheck fails when the import:preview Channel differs from the Contract of
 // 19 (design log Q7): an ImportRequest as request, and an ImportPreview or null,
 // for content that is no CSV, as response.
@@ -410,7 +419,7 @@ describe('PAGE_IDS', () => {
 });
 
 describe('CHANNELS', () => {
-  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update, rules:delete, import:preview and import:commit', () => {
+  it('lists app:info, settings:read, settings:write, accounts:list, accounts:create, accounts:update, accounts:delete, categories:list, categories:create, categories:update, categories:merge, rules:list, rules:create, rules:update, rules:delete, import:detect, import:preview and import:commit', () => {
     expect(CHANNELS).toEqual([
       'app:info',
       'settings:read',
@@ -427,6 +436,7 @@ describe('CHANNELS', () => {
       'rules:create',
       'rules:update',
       'rules:delete',
+      'import:detect',
       'import:preview',
       'import:commit',
     ]);
@@ -435,6 +445,11 @@ describe('CHANNELS', () => {
   it('types import:commit as the Import commit as request and no response', () => {
     expect(IMPORT_COMMIT_CHANNEL_IS_TYPED).toBe(true);
     expect(isChannel('import:commit')).toBe(true);
+  });
+
+  it('types import:detect as the Import detection request as request and the Import detection or null as response', () => {
+    expect(IMPORT_DETECT_CHANNEL_IS_TYPED).toBe(true);
+    expect(isChannel('import:detect')).toBe(true);
   });
 
   it('types import:preview as the Import request as request and the Import preview or null as response', () => {

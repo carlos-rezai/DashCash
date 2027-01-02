@@ -31,6 +31,7 @@ const OTHER_HANDLERS = {
   'rules:create': () => undefined,
   'rules:update': () => undefined,
   'rules:delete': () => undefined,
+  'import:detect': () => null,
   'import:preview': () => null,
   'import:commit': () => undefined,
 };

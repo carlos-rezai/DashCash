@@ -73,14 +73,13 @@ async function expectFigure(
   ).toBeVisible();
 }
 
-// Goes on to the last step, imports and sees the done card. Its title stands in
-// the success snackbar too, so the card is found by its kicker.
+// Imports from the last step and sees the done card. Its title stands in the
+// success snackbar too, so the card is found by its kicker.
 async function importRows(
   window: Page,
   rows: string,
   rest: string,
 ): Promise<void> {
-  await press(window, SUMMARY);
   await press(window, `Import ${rows}`);
   await expect(
     window.getByText(DONE, { exact: true }),
@@ -95,7 +94,7 @@ async function importRows(
   ).toBeVisible();
   await expect(
     window.getByText(rest, { exact: true }),
-    'what is left to categorise and what was skipped',
+    'what is left to categorise and the duplicates',
   ).toBeVisible();
 }
 
@@ -132,10 +131,11 @@ test('Import a CSV', async ({ window, relaunch }) => {
     "the first row's merchant",
   ).toBeVisible();
   await expectFigure(window, 'Rows in file', '5');
+  await press(window, SUMMARY);
   await importRows(
     window,
     '5 rows',
-    '5 rows are left uncategorised. 0 duplicates were skipped.',
+    '5 rows are left uncategorised. 0 duplicates found · 0 imported anyway.',
   );
 
   const { window: reopened } = await relaunch();
@@ -161,10 +161,18 @@ test('Import a CSV', async ({ window, relaunch }) => {
     }),
     'the overlapping rows, each with its choice',
   ).toContainText(OVERLAPPING_MERCHANTS);
-  await expectFigure(reopened, 'Duplicates skipped', '2');
+  await expectFigure(reopened, 'Duplicates', '2 found');
+  await expectFigure(reopened, 'Duplicates', '0 imported anyway');
+  await press(reopened, SUMMARY);
+  await expect(
+    reopened.getByText('2 duplicates found · 0 imported anyway', {
+      exact: true,
+    }),
+    'the duplicates on the last step',
+  ).toBeVisible();
   await importRows(
     reopened,
     '4 rows',
-    '4 rows are left uncategorised. 2 duplicates were skipped.',
+    '4 rows are left uncategorised. 2 duplicates found · 0 imported anyway.',
   );
 });

@@ -36,19 +36,20 @@ const NARROW = { width: 400, height: 800 };
 const KICKER = 'Import complete';
 const SAMPLE_TITLE = 'Imported 20 rows into Sparkasse Giro';
 const SAMPLE_SENTENCE =
-  '20 rows are left uncategorised. 5 duplicates were skipped.';
+  '20 rows are left uncategorised. 5 duplicates found · 2 imported anyway.';
 
 const DASHBOARD = 'Go to dashboard';
 const REVIEW = 'Review uncategorised';
 const ANOTHER = 'Import another file';
 const ALL_BUTTONS = [DASHBOARD, REVIEW, ANOTHER];
 
-// The tickets' six props, required, and no other. Typecheck fails when one
+// The tickets' seven props, required, and no other. Typecheck fails when one
 // turns optional or changes its type, or when another is added.
 type ImportDoneCardProps = ComponentProps<typeof ImportDoneCard>;
 type ListedProps = {
   newCount: number;
-  skippedCount: number;
+  foundCount: number;
+  keptCount: number;
   accountName: string;
   onDashboard: () => void;
   onReview: () => void;
@@ -234,7 +235,8 @@ const meta = {
   component: ImportDoneCard,
   args: {
     newCount: 20,
-    skippedCount: 5,
+    foundCount: 5,
+    keptCount: 2,
     accountName: 'Sparkasse Giro',
     onDashboard: fn(),
     onReview: fn(),
@@ -267,36 +269,48 @@ export const Sample: Story = {
   },
 };
 
+// Every row of the file a Duplicate, and every one of them kept.
+export const EveryDuplicateKept: Story = {
+  args: { newCount: 106, foundCount: 106, keptCount: 106 },
+  play: async ({ canvasElement }) => {
+    await findDoneCard(
+      canvasElement,
+      'Imported 106 rows into Sparkasse Giro',
+      '106 rows are left uncategorised. 106 duplicates found · 106 imported anyway.',
+    );
+  },
+};
+
 export const OneOfEach: Story = {
-  args: { newCount: 1, skippedCount: 1 },
+  args: { newCount: 1, foundCount: 1, keptCount: 1 },
   play: async ({ canvasElement }) => {
     await findDoneCard(
       canvasElement,
       'Imported 1 row into Sparkasse Giro',
-      '1 row is left uncategorised. 1 duplicate was skipped.',
+      '1 row is left uncategorised. 1 duplicate found · 1 imported anyway.',
     );
   },
 };
 
 // Without a New row nothing is left to categorise.
 export const NoneOfBoth: Story = {
-  args: { newCount: 0, skippedCount: 0 },
+  args: { newCount: 0, foundCount: 0, keptCount: 0 },
   play: async ({ canvasElement }) => {
     await findDoneCard(
       canvasElement,
       'Imported 0 rows into Sparkasse Giro',
-      'Every row is categorised. 0 duplicates were skipped.',
+      'Every row is categorised. 0 duplicates found · 0 imported anyway.',
     );
   },
 };
 
 export const Thousands: Story = {
-  args: { newCount: 1_234, skippedCount: 1_234 },
+  args: { newCount: 3_456, foundCount: 2_345, keptCount: 1_234 },
   play: async ({ canvasElement }) => {
     await findDoneCard(
       canvasElement,
-      'Imported 1.234 rows into Sparkasse Giro',
-      '1.234 rows are left uncategorised. 1.234 duplicates were skipped.',
+      'Imported 3.456 rows into Sparkasse Giro',
+      '3.456 rows are left uncategorised. 2.345 duplicates found · 1.234 imported anyway.',
     );
   },
 };
@@ -417,17 +431,17 @@ export const Buttons: Story = {
   },
 };
 
-// One New row is enough to review, also when no Duplicate was skipped.
+// One New row is enough to review, also when no Duplicate was found.
 export const ButtonsAfterOneNewRow: Story = {
-  args: { newCount: 1, skippedCount: 0 },
+  args: { newCount: 1, foundCount: 0, keptCount: 0 },
   play: async ({ canvasElement }) => {
     await findButtons(canvasElement, ALL_BUTTONS);
   },
 };
 
-// Nothing to review, however many Duplicates were skipped.
+// Nothing to review, however many Duplicates were found.
 export const ButtonsWithoutANewRow: Story = {
-  args: { newCount: 0 },
+  args: { newCount: 0, keptCount: 0 },
   render: renderWithButtonReferences,
   play: async ({ canvasElement }) => {
     const buttons = await findButtons(canvasElement, [DASHBOARD, ANOTHER]);

@@ -1,9 +1,9 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { ImportPreview } from '@dashcash/contract';
 import { toCents } from '@dashcash/domain/money/cents/cents';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import styled from 'styled-components';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { TodayProvider } from '../../../hooks/useToday/useToday.ts';
 import { expectRestingColour } from '../../../test-support/expectRestingColour/expectRestingColour.ts';
 import { SAMPLE_PREVIEW } from '../../../test-support/fakeImport/fakeImport.ts';
@@ -39,6 +39,19 @@ const SPENDING_LABEL = 'Spending · Oct to date';
 const INCOME_LABEL = 'Income · Oct to date';
 const UNCATEGORISED_LABEL = 'Left uncategorised';
 const UNCATEGORISED_HINT = 'Finish later from the sidebar';
+
+const SAMPLE_TARGET = 'Target: Sparkasse Giro';
+// The sample's five Duplicates, none of them kept.
+const NONE_KEPT = '5 duplicates found · 0 imported anyway';
+const OTHER_FILE = 'Another file';
+
+// The sample without its Duplicates: nothing stands between the tiles and the
+// target line.
+const NO_DUPLICATE_PREVIEW: ImportPreview = {
+  ...SAMPLE_PREVIEW,
+  duplicates: [],
+  skippedCount: 0,
+};
 
 // What the step must not name before the features that fill it (C7).
 const HIDDEN_TOPICS = /rule|recurring|transfer/i;
@@ -120,6 +133,67 @@ async function findTargetLine(
   const line = `Target: ${accountName}`;
   await expect(readTexts(holder).join(''), 'the target line').toContain(line);
   return within(holder).getByText(line);
+}
+
+// Between the tiles and the sample's target line stands this line alone: as far
+// from the one as from the other, from the same left edge, and like the target
+// line at 14 px, muted.
+async function expectDuplicatesLine(
+  canvasElement: HTMLElement,
+  text: string,
+): Promise<void> {
+  const holder = theHolder(canvasElement);
+  await expect(readTexts(holder).slice(9), 'the texts below the tiles').toEqual(
+    [text, SAMPLE_TARGET],
+  );
+
+  const line = within(holder).getByText(text);
+  const target = within(holder).getByText(SAMPLE_TARGET);
+  const row = theTileRow(canvasElement, [
+    SPENDING_LABEL,
+    INCOME_LABEL,
+    UNCATEGORISED_LABEL,
+  ]);
+  // Read at once, so no late font moves one of them between two readings.
+  const tiles = row.getBoundingClientRect();
+  const lineBox = line.getBoundingClientRect();
+  const targetBox = target.getBoundingClientRect();
+  await expect(lineBox.top - tiles.bottom, 'below the tiles').toBeCloseTo(
+    GAP,
+    1,
+  );
+  await expect(
+    targetBox.top - lineBox.bottom,
+    'above the target line',
+  ).toBeCloseTo(GAP, 1);
+  await expect(lineBox.left - targetBox.left, 'its left edge').toBeCloseTo(
+    0,
+    1,
+  );
+
+  await expect(getComputedStyle(line).fontSize, 'its size').toBe(
+    `${String(TARGET_SIZE)}px`,
+  );
+  await expectRestingColour(holder, text, TEXT_MUTED);
+}
+
+// The step with the preview it was given until the button is pressed, then with
+// the one of a file without a Duplicate.
+function StepOfTwoFiles(args: SummaryStepProps) {
+  const [preview, setPreview] = useState(args.preview);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setPreview(NO_DUPLICATE_PREVIEW);
+        }}
+      >
+        {OTHER_FILE}
+      </button>
+      {renderOn(TODAY, { ...args, preview })}
+    </>
+  );
 }
 
 const meta = {
@@ -295,8 +369,47 @@ export const ManyNewRows: Story = {
   },
 };
 
-// The target account below the tiles, from the step's left edge: 14 px, muted.
+export const SomeDuplicatesKept: Story = {
+  args: { preview: { ...SAMPLE_PREVIEW, newCount: 22, skippedCount: 3 } },
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesLine(
+      canvasElement,
+      '5 duplicates found · 2 imported anyway',
+    );
+  },
+};
+
+// Every Duplicate kept: none is skipped, and the line still says that the file
+// holds them.
+export const EveryDuplicateKept: Story = {
+  args: { preview: { ...SAMPLE_PREVIEW, newCount: 25, skippedCount: 0 } },
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesLine(
+      canvasElement,
+      '5 duplicates found · 5 imported anyway',
+    );
+  },
+};
+
+// The line goes with the Duplicates: the next file holds none.
+export const NoDuplicateFound: Story = {
+  render: (args) => <StepOfTwoFiles {...args} />,
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesLine(canvasElement, NONE_KEPT);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: OTHER_FILE }),
+    );
+    await expect(
+      readTexts(theHolder(canvasElement)).slice(9),
+      'the target line alone below the tiles',
+    ).toEqual([SAMPLE_TARGET]);
+  },
+};
+
+// Without a Duplicate the target account comes right below the tiles, from the
+// step's left edge: 14 px, muted.
 export const Target: Story = {
+  args: { preview: NO_DUPLICATE_PREVIEW },
   play: async ({ canvasElement }) => {
     const line = await findTargetLine(canvasElement, 'Sparkasse Giro');
     const row = theTileRow(canvasElement, [
@@ -318,14 +431,17 @@ export const Target: Story = {
     );
     await expectRestingColour(
       theHolder(canvasElement),
-      'Target: Sparkasse Giro',
+      SAMPLE_TARGET,
       TEXT_MUTED,
     );
   },
 };
 
 export const TargetOfAnotherAccount: Story = {
-  args: { accountName: 'Renault Bank Tagesgeld' },
+  args: {
+    preview: NO_DUPLICATE_PREVIEW,
+    accountName: 'Renault Bank Tagesgeld',
+  },
   play: async ({ canvasElement }) => {
     await expect(
       readTexts(theHolder(canvasElement)).slice(9).join(''),
@@ -350,16 +466,12 @@ export const LongAccountName: Story = {
   },
 };
 
-// The tiles and the line are the whole step: nothing about rules, recurring
-// items or transfers (C7), and the line stands on the page's own ground.
+// The tiles and the two lines are the whole step: nothing about rules, recurring
+// items or transfers (C7), and the last line stands on the page's own ground.
 export const NothingElse: Story = {
   play: async ({ canvasElement }) => {
     const holder = theHolder(canvasElement);
-    const texts = readTexts(holder);
-    await expect(
-      [...texts.slice(0, 9), texts.slice(9).join('')],
-      'the texts of the step',
-    ).toEqual([
+    await expect(readTexts(holder), 'the texts of the step').toEqual([
       SPENDING_LABEL,
       '\u2212382,40\u00a0€',
       'vs 441,20\u00a0€ in September (58,80\u00a0€ less)',
@@ -369,7 +481,8 @@ export const NothingElse: Story = {
       UNCATEGORISED_LABEL,
       '20',
       UNCATEGORISED_HINT,
-      'Target: Sparkasse Giro',
+      NONE_KEPT,
+      SAMPLE_TARGET,
     ]);
 
     const line = await findTargetLine(canvasElement, 'Sparkasse Giro');

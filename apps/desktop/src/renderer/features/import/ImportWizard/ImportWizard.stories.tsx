@@ -109,9 +109,20 @@ const PDF_ERROR = [
   "This isn't a CSV export. Download the CSV from your bank's online banking and try again.",
 ];
 
-// The labels of the figures another column can change, and what they read.
-const FIGURE_LABELS = ['New rows', 'Duplicates skipped', 'Total spending'];
-const SAMPLE_FIGURES = ['20', '5', '\u2212557,83\u00a0€'];
+// The texts another column can change, each with its tile's label and its place
+// after it, and what they read: of the Duplicates the value and the hint.
+const FIGURE_PLACES = [
+  { label: 'New rows', place: 1 },
+  { label: 'Duplicates', place: 1 },
+  { label: 'Duplicates', place: 2 },
+  { label: 'Total spending', place: 1 },
+];
+const SAMPLE_FIGURES = [
+  '20',
+  '5 found',
+  '0 imported anyway',
+  '\u2212557,83\u00a0€',
+];
 const SAMPLE_MERCHANT = ['Beguenstigter/Zahlungspflichtiger', 'Bäckerei Kamps'];
 
 // The purpose's column chosen for the merchant: no row is a Duplicate any more,
@@ -131,7 +142,12 @@ const OTHER_MERCHANT_PREVIEW: ImportPreview = {
   skippedCount: 0,
   totalSpending: toCents(-65_477),
 };
-const OTHER_MERCHANT_FIGURES = ['25', '0', '\u2212654,77\u00a0€'];
+const OTHER_MERCHANT_FIGURES = [
+  '25',
+  '0 found',
+  '0 imported anyway',
+  '\u2212654,77\u00a0€',
+];
 
 // Two of the sample's Duplicates with their places, and what the sample shows
 // with the first of them kept: 42,15 € more spending.
@@ -140,8 +156,21 @@ const MARKET = 'REWE Markt';
 const MARKET_PLACE = 21;
 const MUSIC = 'Spotify';
 const MUSIC_PLACE = 23;
-const MARKET_KEPT_FIGURES = ['21', '4', '\u2212599,98\u00a0€'];
+const MARKET_KEPT_FIGURES = [
+  '21',
+  '5 found',
+  '1 imported anyway',
+  '\u2212599,98\u00a0€',
+];
 const IMPORT_WITH_MARKET = 'Import 21 rows';
+
+// What the sample shows with all five kept: the spending of four of them more.
+const ALL_KEPT_FIGURES = [
+  '25',
+  '5 found',
+  '5 imported anyway',
+  '\u2212654,77\u00a0€',
+];
 
 // The labels of the last step's figures, and what they read for the sample.
 const UNCATEGORISED_LABEL = 'Left uncategorised';
@@ -581,10 +610,12 @@ function readColumn(
   ];
 }
 
-// The three figures another column can change, each the text after its label.
+// The texts another column can change.
 function readFigures(canvasElement: HTMLElement): (string | undefined)[] {
   const texts = readTexts(theHolder(canvasElement));
-  return FIGURE_LABELS.map((label) => texts[texts.indexOf(label) + 1]);
+  return FIGURE_PLACES.map(
+    ({ label, place }) => texts[texts.indexOf(label) + place],
+  );
 }
 
 // The last step's figure with this label, the text after it.
@@ -988,7 +1019,8 @@ function renderWizard(
           <div hidden data-testid={SAMPLE_DONE}>
             <ImportDoneCard
               newCount={20}
-              skippedCount={5}
+              foundCount={5}
+              keptCount={0}
               accountName="Postbank Giro"
               onDashboard={noop}
               onReview={noop}
@@ -998,7 +1030,8 @@ function renderWizard(
           <div hidden data-testid={CHOSEN_DONE}>
             <ImportDoneCard
               newCount={21}
-              skippedCount={4}
+              foundCount={5}
+              keptCount={1}
               accountName={OTHER_ACCOUNT_NAME}
               onDashboard={noop}
               onReview={noop}
@@ -1858,6 +1891,37 @@ export const DuplicateOnSummary: Story = {
   },
 };
 
+// With every Duplicate kept, the Preview step, the Summary step and the done card
+// say the same: five found, five imported anyway.
+export const EveryDuplicateKept: Story = {
+  play: async ({ canvasElement }) => {
+    await openWizard(canvasElement);
+    await openPreview(canvasElement, FIRST_ACCOUNT);
+    const wizard = within(theHolder(canvasElement));
+    for (const box of wizard.getAllByRole('checkbox', {
+      name: IMPORT_ANYWAY,
+    })) {
+      await userEvent.click(box);
+    }
+    await waitForFigures(canvasElement, ALL_KEPT_FIGURES);
+
+    await openSummary(canvasElement);
+    await expect(
+      readTexts(theHolder(canvasElement)),
+      'the line of the Summary step',
+    ).toContain('5 duplicates found · 5 imported anyway');
+
+    await pressImport(canvasElement, 'Import 25 rows');
+    await expect(await wizard.findByText(DONE)).toBeVisible();
+    await expect(
+      readTexts(theHolder(canvasElement)),
+      'the sentence of the done card',
+    ).toContain(
+      '25 rows are left uncategorised. 5 duplicates found · 5 imported anyway.',
+    );
+  },
+};
+
 // While the answer is on its way the box is checked already, the figures are
 // the old ones and the button is disabled.
 export const DuplicatePending: Story = {
@@ -2099,7 +2163,7 @@ export const DoneCard: Story = {
 };
 
 // With another account chosen and a Duplicate kept the card names that account
-// and counts 21 rows and 4 skipped.
+// and counts 21 rows, and one of five Duplicates imported anyway.
 export const DoneCardOfChoices: Story = {
   play: async ({ canvasElement }) => {
     await openChosenImport(canvasElement);

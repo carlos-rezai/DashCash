@@ -32,11 +32,10 @@ const WIDE = { width: 1160, height: 1000 };
 const ROWS_LABEL = 'Rows in file';
 const NEW_LABEL = 'New rows';
 const NEW_HINT = 'Will be added to the account';
-const SKIPPED_LABEL = 'Duplicates skipped';
-const SKIPPED_HINT = 'Same date, amount, merchant and purpose';
+const DUPLICATES_LABEL = 'Duplicates';
 const SPENDING_LABEL = 'Total spending';
 const SPENDING_HINT = 'Across the new rows';
-const LABELS = [ROWS_LABEL, NEW_LABEL, SKIPPED_LABEL, SPENDING_LABEL];
+const LABELS = [ROWS_LABEL, NEW_LABEL, DUPLICATES_LABEL, SPENDING_LABEL];
 
 const NOTICE_TITLE = 'Balance check: difference of \u22121,50\u00a0€';
 const LIST_KICKER = 'Suspected duplicates';
@@ -89,15 +88,22 @@ const OTHER_ROWS = [
   ['Balance (optional)', '(none)', ''],
 ];
 
-// The rows in the file are neither the sum of the new and the skipped ones, nor
-// are the skipped ones as many as the Duplicates listed: each count is read from
-// its own field.
+// A file with 1.001 Duplicates, all but one of them kept. The rows in the file
+// are not the sum of the new and the skipped ones: each count is read from its
+// own field.
 const LARGE_PREVIEW: ImportPreview = {
   ...SAMPLE_PREVIEW,
-  rowCount: 3_702,
+  rowCount: 2_469,
   pendingCount: 11,
   newCount: 2_457,
-  skippedCount: 1_234,
+  duplicates: Array.from({ length: 1_001 }, (_, index) => ({
+    place: 1_456 + index,
+    day: '2026-09-15',
+    cents: toCents(-680),
+    merchant: 'Bäckerei Kamps',
+    purpose: `Kartenzahlung ${String(index)}`,
+  })),
+  skippedCount: 1,
 };
 
 // Both balances are equal and no row is suspected: neither the notice nor the
@@ -183,6 +189,19 @@ async function expectTileTexts(
     readTexts(theHolder(canvasElement)).slice(0, texts.length),
     'the texts of the tiles',
   ).toEqual(texts);
+}
+
+// The third tile, between the one of the New rows and the last one, reads this
+// value and this hint.
+async function expectDuplicatesTile(
+  canvasElement: HTMLElement,
+  value: string,
+  hint: string,
+): Promise<void> {
+  await expect(
+    readTexts(theHolder(canvasElement)).slice(5, 10),
+    'the tile of the Duplicates between its neighbours',
+  ).toEqual([NEW_HINT, DUPLICATES_LABEL, value, hint, SPENDING_LABEL]);
 }
 
 // The step holds the parts with these texts, in this order, and no other.
@@ -463,9 +482,9 @@ export const Sample: Story = {
       NEW_LABEL,
       '20',
       NEW_HINT,
-      SKIPPED_LABEL,
-      '5',
-      SKIPPED_HINT,
+      DUPLICATES_LABEL,
+      '5 found',
+      '0 imported anyway',
       SPENDING_LABEL,
       '\u2212557,83\u00a0€',
       SPENDING_HINT,
@@ -483,15 +502,45 @@ export const LargeCounts: Story = {
   play: async ({ canvasElement }) => {
     await expectTileTexts(canvasElement, [
       ROWS_LABEL,
-      '3.702',
+      '2.469',
       '15 Sep 2026 – 25 Oct 2026',
       NEW_LABEL,
       '2.457',
       NEW_HINT,
-      SKIPPED_LABEL,
-      '1.234',
-      SKIPPED_HINT,
+      DUPLICATES_LABEL,
+      '1.001 found',
+      '1.000 imported anyway',
     ]);
+  },
+};
+
+// Without a Duplicate the tile is there all the same.
+export const NoDuplicateFound: Story = {
+  args: { preview: CLEAN_PREVIEW },
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesTile(canvasElement, '0 found', '0 imported anyway');
+  },
+};
+
+export const SomeDuplicatesKept: Story = {
+  args: {
+    preview: { ...SAMPLE_PREVIEW, newCount: 22, skippedCount: 3 },
+    keptDuplicates: [21, 24],
+  },
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesTile(canvasElement, '5 found', '2 imported anyway');
+  },
+};
+
+// Every Duplicate kept: none is skipped, and the tile still says that the file
+// holds them.
+export const EveryDuplicateKept: Story = {
+  args: {
+    preview: { ...SAMPLE_PREVIEW, newCount: 25, skippedCount: 0 },
+    keptDuplicates: [20, 21, 22, 23, 24],
+  },
+  play: async ({ canvasElement }) => {
+    await expectDuplicatesTile(canvasElement, '5 found', '5 imported anyway');
   },
 };
 
@@ -594,9 +643,9 @@ export const OtherChoice: Story = {
       NEW_LABEL,
       '20',
       NEW_HINT,
-      SKIPPED_LABEL,
-      '5',
-      SKIPPED_HINT,
+      DUPLICATES_LABEL,
+      '5 found',
+      '0 imported anyway',
     ]);
   },
 };

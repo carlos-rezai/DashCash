@@ -177,7 +177,7 @@
 | **Header row** (new) | The row of a CSV that names its columns, not always the first line. | Title row, first line |
 | **Closing line** (new) | A line below the last row of a CSV that states a balance or a total, such as "Kontostand"; it is no row. | Footer, total row, last line |
 | **Column mapping** (new) | Which column of a CSV holds the date, the amount, the **Merchant**, the **Purpose** and the balance. | Field mapping, schema |
-| **Bank profile** (new) | A saved **Column mapping** with the **Header row** it belongs to and the name of the **Account** it was first used for. | Bank format, template, CSV profile |
+| **Bank profile** (new) | A saved **Column mapping** with the **Header row** it belongs to and the name of the **Account** it was first used for. It also holds the **Account** of its last **Import**, until that is deleted. | Bank format, template, CSV profile |
 | **New bank format** (new) | A CSV whose **Header row** no **Bank profile** has. | Unknown bank, unsupported file |
 | **Import preview** (new) | What an **Import** would do, computed before anything is stored. | Dry run, draft |
 | **Duplicate** (new) | A row of a CSV whose day, amount, **Normalised merchant** and **Purpose** equal those of a stored **Transaction** not yet matched by another row. It is a suspicion: the user sees it and decides. | Copy, repeat, double |

@@ -51,7 +51,8 @@ import { MIGRATIONS } from './migrations.ts';
 // Version 5 (19 design log Q22) creates the three empty import tables:
 // bank_profiles, one per Header row, imports, deleted with their account, and
 // transactions, deleted with their account and kept without an import when
-// theirs goes.
+// theirs goes. Version 6 (19 refactor plan, step 02) adds the last account to
+// bank_profiles, set to null when that account goes.
 
 let folder: string;
 let open: DatabaseSync[];
@@ -193,6 +194,16 @@ const BANK_PROFILES_COLUMNS = [
   { name: 'name', type: 'TEXT', notnull: 1, pk: 0 },
   { name: 'columns', type: 'TEXT', notnull: 1, pk: 0 },
   { name: 'mapping', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'last_account_id', type: 'TEXT', notnull: 0, pk: 0 },
+];
+
+const BANK_PROFILES_FOREIGN_KEYS = [
+  {
+    from: 'last_account_id',
+    table: 'accounts',
+    to: 'id',
+    on_delete: 'SET NULL',
+  },
 ];
 
 const IMPORTS_COLUMNS = [
@@ -230,17 +241,17 @@ const TRANSACTIONS_INDEXES = [
   },
 ];
 
-// The tables of version 5, each one's schema, its categories, Cash alone
+// The tables of version 6, each one's schema, its categories, Cash alone
 // unless a test stored more, its rules, none unless a test stored some, and
 // the three import tables without a row.
-function expectVersion5(
+function expectVersion6(
   db: DatabaseSync,
   categories: Record<string, unknown>[] = [
     { id: 'cash', name: 'Cash', colour: 10, kind: 'variable', built_in: 1 },
   ],
   rules: Record<string, unknown>[] = [],
 ): void {
-  expect(schemaVersion(db)).toBe(5);
+  expect(schemaVersion(db)).toBe(6);
   expect(tableNames(db)).toEqual([
     'accounts',
     'balance_corrections',
@@ -267,7 +278,7 @@ function expectVersion5(
   expect(foreignKeys(db, 'rules')).toEqual(RULES_FOREIGN_KEYS);
   expect(readRuleRows(db)).toStrictEqual(rules);
   expect(columns(db, 'bank_profiles')).toEqual(BANK_PROFILES_COLUMNS);
-  expect(foreignKeys(db, 'bank_profiles')).toEqual([]);
+  expect(foreignKeys(db, 'bank_profiles')).toEqual(BANK_PROFILES_FOREIGN_KEYS);
   expect(readStoredBankProfiles(db)).toStrictEqual([]);
   expect(columns(db, 'imports')).toEqual(IMPORTS_COLUMNS);
   expect(foreignKeys(db, 'imports')).toEqual(IMPORTS_FOREIGN_KEYS);
@@ -318,6 +329,14 @@ const INVENTED_ACCOUNT_ROWS = {
   ],
 };
 
+// Each Bank profile's id and last account, in creation order.
+function lastAccounts(db: DatabaseSync): Record<string, unknown>[] {
+  return db
+    .prepare('SELECT id, last_account_id FROM bank_profiles ORDER BY rowid')
+    .all()
+    .map((row) => ({ ...row }));
+}
+
 // Every row of the settings table, by key.
 function settingsRows(db: DatabaseSync): Record<string, unknown>[] {
   return db
@@ -327,7 +346,7 @@ function settingsRows(db: DatabaseSync): Record<string, unknown>[] {
 }
 
 describe('MIGRATIONS', () => {
-  it('holds version 1, "create the settings table", version 2, "create the accounts tables", version 3, "create the categories table", version 4, "create the rules table", then version 5, "create the import tables"', () => {
+  it('holds version 1, "create the settings table", version 2, "create the accounts tables", version 3, "create the categories table", version 4, "create the rules table", version 5, "create the import tables", then version 6, "add the last account to bank profiles"', () => {
     expect(
       MIGRATIONS.map(({ version, name }) => ({ version, name })),
     ).toStrictEqual([
@@ -336,16 +355,17 @@ describe('MIGRATIONS', () => {
       { version: 3, name: 'create the categories table' },
       { version: 4, name: 'create the rules table' },
       { version: 5, name: 'create the import tables' },
+      { version: 6, name: 'add the last account to bank profiles' },
     ]);
   });
 
-  it('gives a new database the settings table, both accounts tables, the categories table with Cash alone, the empty rules table and the three empty import tables at version 5', () => {
+  it('gives a new database the settings table, both accounts tables, the categories table with Cash alone, the empty rules table and the three empty import tables at version 6', () => {
     const db = openTracked(':memory:', MIGRATIONS);
 
-    expectVersion5(db);
+    expectVersion6(db);
   });
 
-  it('migrates an existing version-0 database, as 04 left it, to version 5 with all eight tables', () => {
+  it('migrates an existing version-0 database, as 04 left it, to version 6 with all eight tables', () => {
     const path = join(folder, 'dashcash.db');
     openTracked(path, []).close();
     const before = openTracked(path, []);
@@ -355,10 +375,10 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion5(db);
+    expectVersion6(db);
   });
 
-  it('migrates an existing version-1 database, as 08 left it, to version 5 and keeps its settings rows', () => {
+  it('migrates an existing version-1 database, as 08 left it, to version 6 and keeps its settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 1));
     expect(schemaVersion(before)).toBe(1);
@@ -372,14 +392,14 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion5(db);
+    expectVersion6(db);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'route', value: '{"page":"accounts","accountId":""}' },
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });
 
-  it('migrates an existing version-2 database, as 11 left it, to version 5 and keeps its accounts, corrections and settings rows', () => {
+  it('migrates an existing version-2 database, as 11 left it, to version 6 and keeps its accounts, corrections and settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 2));
     expect(schemaVersion(before)).toBe(2);
@@ -396,14 +416,14 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion5(db);
+    expectVersion6(db);
     expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });
 
-  it('migrates an existing version-3 database, as 13 left it, to version 5 and keeps its accounts, corrections, categories and settings rows', () => {
+  it('migrates an existing version-3 database, as 13 left it, to version 6 and keeps its accounts, corrections, categories and settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 3));
     expect(schemaVersion(before)).toBe(3);
@@ -422,14 +442,14 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion5(db, [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW]);
+    expectVersion6(db, [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW]);
     expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });
 
-  it('migrates an existing version-4 database, as 16 left it, to version 5 and keeps its accounts, corrections, categories, rules and settings rows', () => {
+  it('migrates an existing version-4 database, as 16 left it, to version 6 and keeps its accounts, corrections, categories, rules and settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 4));
     expect(schemaVersion(before)).toBe(4);
@@ -450,7 +470,7 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion5(
+    expectVersion6(
       db,
       [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW],
       [BOOKSHOP_RULE_ROW, CASH_RULE_ROW, SEEDS_RULE_ROW, PLANTS_RULE_ROW],
@@ -458,6 +478,77 @@ describe('MIGRATIONS', () => {
     expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
+    ]);
+  });
+
+  it('migrates an existing version-5 database, as 19 left it, to version 6 and keeps its bank profiles, each without a last account', () => {
+    const path = join(folder, 'dashcash.db');
+    const before = openTracked(path, MIGRATIONS.slice(0, 5));
+    expect(schemaVersion(before)).toBe(5);
+    storeInventedAccounts(before);
+    storeBankProfile(
+      before,
+      'profile-invented-a',
+      'Invented Giro',
+      '["Datum","Empfänger","Verwendungszweck","Betrag","Saldo"]',
+      '{"date":0,"amount":3,"merchant":1,"purpose":2,"balance":4}',
+    );
+    storeBankProfile(
+      before,
+      'profile-invented-b',
+      'Invented Visa',
+      '["Datum","Text","Betrag"]',
+      '{"date":0,"amount":2,"merchant":1,"purpose":null,"balance":null}',
+    );
+    before.close();
+
+    const db = openTracked(path, MIGRATIONS);
+
+    expect(schemaVersion(db)).toBe(6);
+    expect(readStoredBankProfiles(db)).toStrictEqual([
+      BANK_PROFILE_ROW,
+      {
+        id: 'profile-invented-b',
+        name: 'Invented Visa',
+        columns: '["Datum","Text","Betrag"]',
+        mapping:
+          '{"date":0,"amount":2,"merchant":1,"purpose":null,"balance":null}',
+      },
+    ]);
+    expect(lastAccounts(db)).toStrictEqual([
+      { id: 'profile-invented-a', last_account_id: null },
+      { id: 'profile-invented-b', last_account_id: null },
+    ]);
+  });
+
+  it('clears the last account of a bank profile when that account is deleted, and keeps the profile and another one with its account', () => {
+    const db = openTracked(':memory:', MIGRATIONS);
+    storeInventedAccounts(db);
+    storeBankProfile(
+      db,
+      'profile-invented-a',
+      'Invented Giro',
+      '["Datum","Empfänger","Verwendungszweck","Betrag","Saldo"]',
+      '{"date":0,"amount":3,"merchant":1,"purpose":2,"balance":4}',
+    );
+    storeBankProfile(
+      db,
+      'profile-invented-b',
+      'Invented Visa',
+      '["Datum","Text","Betrag"]',
+      '{"date":0,"amount":2,"merchant":1,"purpose":null,"balance":null}',
+    );
+    const setLastAccount = db.prepare(
+      'UPDATE bank_profiles SET last_account_id = ? WHERE id = ?',
+    );
+    setLastAccount.run('acc-invented-giro', 'profile-invented-a');
+    setLastAccount.run('acc-invented-card', 'profile-invented-b');
+
+    db.prepare('DELETE FROM accounts WHERE id = ?').run('acc-invented-giro');
+
+    expect(lastAccounts(db)).toStrictEqual([
+      { id: 'profile-invented-a', last_account_id: null },
+      { id: 'profile-invented-b', last_account_id: 'acc-invented-card' },
     ]);
   });
 

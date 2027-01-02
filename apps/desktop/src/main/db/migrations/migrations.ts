@@ -106,4 +106,14 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 6,
+    name: 'add the last account to bank profiles',
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE bank_profiles ADD COLUMN last_account_id TEXT
+          REFERENCES accounts(id) ON DELETE SET NULL;
+      `);
+    },
+  },
 ];

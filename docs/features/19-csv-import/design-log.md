@@ -898,3 +898,34 @@ What these leave open; the points for C15 and C17 were confirmed by the human on
   the distance between the two months and which way it goes. Reason: no domain
   function fitted, and money math does not belong in the component. The human
   approved it during the build (that ticket's Notes).
+- **D6. Investigated on 2027-01-02: the duplicate check works.** After real imports of
+  one file, some **Imports** had stored rows that were in the account already: all 106
+  of the file, its first 4, and the first 35 of another file, while one in between had
+  skipped all 106. The check was suspected of failing now and then. It did not fail in
+  any run: not when each of these **Imports** was repeated against a copy in memory of
+  what was stored before it, 300 times and in 40 new processes, with the compiled main
+  process; not in the window of a second app on its own **Data folder** with invented
+  rows, by "Import another file", the **Sidebar** and a restart, also right after an
+  **Import** with 4, 35 or 106 **Kept duplicates**. The human then saw the preview list
+  all 106 as **Duplicates**, none kept, every time. Most likely the rows were **Kept
+  duplicates**: keeping them gives exactly the stored rows. That is not proven, since an
+  **Import** does not store which rows were kept. What hid it: "Duplicates skipped" reads
+  0 when every **Duplicate** is kept, as if the file had none. No code was at fault; D7
+  makes the figure clear.
+- **D7. The figures name the Duplicates found and those imported anyway (ticket 81),
+  set by the human after D6.** The preview's tile reads "Duplicates", "106 found", "106
+  imported anyway" in place of "Duplicates skipped" and its hint; the Summary step gains
+  the line "106 duplicates found · 106 imported anyway", and the done card says the
+  same. Replaces these texts of the prototype, the PRD ("PreviewStep", "ImportDoneCard",
+  user story 52), `plan.md` and Q31.
+- **D8. An Import without a New row is not possible (ticket 82), set by the human.**
+  "Import 0 rows" is disabled. Replaces Q31's "'Import 0 rows' is allowed", and what the
+  PRD and `plan.md` say about an **Import** of 0 rows. Consequence for 28: Q31 allowed it
+  because it proves that an account is up to date. Now a file with nothing new leaves the
+  **Last import** as it was, so 28 has to decide how such an account stops being stale.
+- **D9. Nothing leads to the Uncategorised Page before 22 (ticket 83), set by the
+  human.** *Review uncategorised* and the hint "Finish later from the sidebar" are
+  hidden, as C7 asks for what a later feature fills: the **Page** is blank and the
+  **Sidebar** has no entry for it. Replaces Q31's navigation to that **Page** and, until
+  22, user stories 54 and 55 for this button. 22 brings both back from the prototype. The
+  counts of uncategorised rows stay, since they are true.

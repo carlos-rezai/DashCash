@@ -16,7 +16,8 @@ const isSameMapping = (saved: ColumnMapping, used: ColumnMapping) =>
 
 // Saves what the plan's file tells about its bank: a New bank format becomes a
 // Bank profile named after the account, and a known bank's profile takes another
-// mapping, keeping its id, name and Header row.
+// mapping, keeping its id, name and Header row. Either way the account becomes
+// the profile's last account.
 function saveBankProfile(
   db: DatabaseSync,
   { profile, columns, mapping }: ImportPlan,
@@ -24,15 +25,21 @@ function saveBankProfile(
 ): void {
   if (profile === null) {
     db.prepare(
-      `INSERT INTO bank_profiles (id, name, columns, mapping)
-       SELECT ?, name, ?, ? FROM accounts WHERE id = ?`,
+      `INSERT INTO bank_profiles (id, name, columns, mapping, last_account_id)
+       SELECT ?, name, ?, ?, id FROM accounts WHERE id = ?`,
     ).run(
       randomUUID(),
       JSON.stringify(columns),
       JSON.stringify(mapping),
       accountId,
     );
-  } else if (!isSameMapping(profile.mapping, mapping)) {
+    return;
+  }
+  db.prepare('UPDATE bank_profiles SET last_account_id = ? WHERE id = ?').run(
+    accountId,
+    profile.id,
+  );
+  if (!isSameMapping(profile.mapping, mapping)) {
     db.prepare('UPDATE bank_profiles SET mapping = ? WHERE id = ?').run(
       JSON.stringify(mapping),
       profile.id,

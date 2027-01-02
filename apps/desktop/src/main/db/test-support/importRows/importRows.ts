@@ -99,6 +99,18 @@ export function readStoredBankProfiles(
     .map((row) => ({ ...row }));
 }
 
+// The last account of every Bank profile as stored, in creation order. Apart
+// from readStoredBankProfiles, whose rows are what a Bank profile was first
+// saved with and another mapping changes.
+export function readStoredLastAccounts(
+  db: DatabaseSync,
+): Record<string, unknown>[] {
+  return db
+    .prepare('SELECT id, last_account_id FROM bank_profiles ORDER BY rowid')
+    .all()
+    .map((row) => ({ ...row }));
+}
+
 // Every row of the imports table as stored, in creation order.
 export function readStoredImports(db: DatabaseSync): Record<string, unknown>[] {
   return db

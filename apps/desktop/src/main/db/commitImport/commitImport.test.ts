@@ -19,6 +19,7 @@ import {
   IMPORT_ROW,
   readStoredBankProfiles,
   readStoredImports,
+  readStoredLastAccounts,
   readStoredTransactions,
   storeBankProfile,
   storeImport,
@@ -531,6 +532,18 @@ describe('commitImport', () => {
       ]);
     });
 
+    it('stores the account as the last account of the new Bank profile', () => {
+      commitImport(db, CARD_COMMIT);
+
+      expect(readStoredLastAccounts(db)).toStrictEqual([
+        { id: BANK_PROFILE_ROW.id, last_account_id: null },
+        {
+          id: expect.stringMatching(UUID) as unknown,
+          last_account_id: 'acc-invented-a',
+        },
+      ]);
+    });
+
     it("has the Import preview of the bank's next file give the profile's name and its mapping", () => {
       commitImport(db, CARD_COMMIT);
 
@@ -557,6 +570,23 @@ describe('commitImport', () => {
       expect(readStoredBankProfiles(db)).toStrictEqual([
         BANK_PROFILE_ROW,
         CARD_PROFILE_ROW,
+      ]);
+    });
+
+    it('has the account of a second Import as the last account', () => {
+      commitImport(db, CARD_COMMIT);
+      commitImport(db, {
+        ...CARD_COMMIT,
+        accountId: 'acc-invented-b',
+        file: NEXT_CARD_FILE,
+      });
+
+      expect(readStoredLastAccounts(db)).toStrictEqual([
+        { id: BANK_PROFILE_ROW.id, last_account_id: null },
+        {
+          id: expect.stringMatching(UUID) as unknown,
+          last_account_id: 'acc-invented-b',
+        },
       ]);
     });
 
@@ -670,6 +700,42 @@ describe('commitImport', () => {
       expect(readStoredBankProfiles(db)).toStrictEqual([
         BANK_PROFILE_ROW,
         OTHER_PROFILE_ROW,
+      ]);
+    });
+
+    it.each([
+      { case: 'the saved mapping', mapping: GIRO_COMMIT.mapping },
+      {
+        case: 'another mapping',
+        mapping: { ...GIRO_COMMIT.mapping, balance: null },
+      },
+    ])(
+      "stores the account as the last account of the bank's profile for $case, and none for another bank's",
+      ({ mapping }) => {
+        commitImport(db, {
+          ...GIRO_COMMIT,
+          accountId: 'acc-invented-b',
+          mapping,
+        });
+
+        expect(readStoredLastAccounts(db)).toStrictEqual([
+          { id: BANK_PROFILE_ROW.id, last_account_id: 'acc-invented-b' },
+          { id: OTHER_PROFILE_ROW.id, last_account_id: null },
+        ]);
+      },
+    );
+
+    it('leaves the last account when the last Transaction of a later Import cannot be written', () => {
+      commitImport(db, { ...GIRO_COMMIT, accountId: 'acc-invented-b' });
+      refuseGarden();
+
+      expect(() => {
+        commitImport(db, GIRO_COMMIT);
+      }).toThrow('Invented write failure');
+
+      expect(readStoredLastAccounts(db)).toStrictEqual([
+        { id: BANK_PROFILE_ROW.id, last_account_id: 'acc-invented-b' },
+        { id: OTHER_PROFILE_ROW.id, last_account_id: null },
       ]);
     });
 

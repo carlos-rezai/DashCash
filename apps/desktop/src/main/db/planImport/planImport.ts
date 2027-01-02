@@ -11,13 +11,10 @@ import {
   canHoldAmount,
   type ColumnMapping,
   guessMapping,
-  isColumnMapping,
 } from '@dashcash/domain/import/columnMapping/columnMapping';
 import { computeImportCorrections } from '@dashcash/domain/import/computeImportCorrections/computeImportCorrections';
-import { decodeCsv } from '@dashcash/domain/import/decodeCsv/decodeCsv';
 import { findDuplicates } from '@dashcash/domain/import/findDuplicates/findDuplicates';
 import { findStatedBalance } from '@dashcash/domain/import/findStatedBalance/findStatedBalance';
-import { parseCsv } from '@dashcash/domain/import/parseCsv/parseCsv';
 import {
   type ImportRow,
   readImportRows,
@@ -33,12 +30,16 @@ import {
   isCents,
   toCents,
 } from '@dashcash/domain/money/cents/cents';
+import {
+  type BankProfile,
+  readImportFile,
+} from '../readImportFile/readImportFile.ts';
 import { readTransactions } from '../readTransactions/readTransactions.ts';
 
 export type ImportPlan = {
   columns: string[]; // the Header row
   firstRow: string[]; // the first row below it
-  profile: { id: string; name: string; mapping: ColumnMapping } | null;
+  profile: BankProfile | null;
   mapping: ColumnMapping; // the one used for this plan
   rows: ImportRow[]; // the readable rows, in file order
   rowCount: number; // with the Unreadable and the Pending rows
@@ -54,31 +55,6 @@ export type ImportPlan = {
   // The request's month and the one before, in the bank's signs.
   months: { current: MonthTotals; previous: MonthTotals };
 };
-
-const isTextList = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.every((entry) => typeof entry === 'string');
-
-// Every stored Bank profile with its Header row. A stored value that fails its
-// guard throws: values are checked here, never by SQLite.
-function readBankProfiles(db: DatabaseSync) {
-  const rows = db
-    .prepare('SELECT id, name, columns, mapping FROM bank_profiles')
-    .all();
-  return rows.map((row) => {
-    const { id, name } = row;
-    const columns: unknown = JSON.parse(String(row.columns));
-    const mapping: unknown = JSON.parse(String(row.mapping));
-    if (
-      typeof id !== 'string' ||
-      typeof name !== 'string' ||
-      !isTextList(columns) ||
-      !isColumnMapping(mapping)
-    ) {
-      throw new TypeError('A stored bank profile is malformed');
-    }
-    return { columns, profile: { id, name, mapping } };
-  });
-}
 
 // What the account of this id was created with. A missing account throws, and so
 // does a stored value that fails its guard.
@@ -123,17 +99,11 @@ export function planImportWithCorrections(
   const account = readAccount(db, request.accountId);
   const corrections = readCorrections(db, request.accountId);
 
-  const table = parseCsv(decodeCsv(request.file.content));
-  if (table === null) return null;
+  const file = readImportFile(db, request.file.content);
+  if (file === null) return null;
+  const { table, profile } = file;
   // A CSV has at least one row below its Header row.
   const [firstRow = []] = table.rows;
-
-  // A Bank profile is the file's when its Header row is, column by column.
-  const header = JSON.stringify(table.columns);
-  const profile =
-    readBankProfiles(db).find(
-      ({ columns }) => JSON.stringify(columns) === header,
-    )?.profile ?? null;
   const mapping =
     request.mapping ?? profile?.mapping ?? guessMapping(table.columns);
 

@@ -54,7 +54,7 @@ which includes it. Steps 14, 15, 23 and 24 change `packages/domain` and add a
 **Beyond a pure refactor: 02 to 11 and 13 to 21** (21 changes only docs). The human
 decided them on 2027-01-02; the pull request names them. Pure: 01, 12 and 22 to 26.
 
-- [ ] 01 read a file and its bank in one module
+- [x] 01 read a file and its bank in one module
 - [ ] 02 add the last account to bank profiles
 - [ ] 03 set the last account with every import
 - [ ] 04 add the request to detect a file's bank

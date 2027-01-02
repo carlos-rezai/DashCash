@@ -29,10 +29,7 @@ export function ImportDoneCard({
   onAnother,
 }: ImportDoneCardProps) {
   // Until rules exist, every New row is uncategorised.
-  const uncategorised =
-    newCount > 0
-      ? `${describeCount(newCount, 'row is', 'rows are')} left uncategorised.`
-      : 'Every row is categorised.';
+  const uncategorised = `${describeCount(newCount, 'row is', 'rows are')} left uncategorised.`;
   const duplicates = `${describeDuplicates(foundCount, keptCount)}.`;
 
   return (

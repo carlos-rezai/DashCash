@@ -35,10 +35,7 @@ function describeStored(newCount: number, accountName: string) {
     tone: 'success' as const,
     title: `Imported ${rows} into ${accountName}`,
     // Until rules exist, every New row is uncategorised.
-    message:
-      newCount > 0
-        ? `${rows} left uncategorised.`
-        : 'Every row is categorised.',
+    message: `${rows} left uncategorised.`,
     autoHide: CONFIRMATION_TIME,
   };
 }
@@ -53,9 +50,10 @@ type StoredImport = {
 
 // The import's steps on top, the current step, and its footer. Nothing while
 // the accounts load; the read error alone when they cannot be read. The last
-// step's button stores the Import, confirms it and reads the accounts again.
-// The done card of a stored Import then stands alone, whatever that read gives,
-// until the user goes on with another file.
+// step's button stores the Import, confirms it and reads the accounts again; it
+// is disabled while the preview has no New row. The done card of a stored Import
+// then stands alone, whatever that read gives, until the user goes on with
+// another file.
 export function ImportWizard({
   onNavigate,
 }: {
@@ -175,7 +173,9 @@ export function ImportWizard({
               : `Import ${describeCount(finalPreview.newCount, 'row', 'rows')}`
           }
           // Without a file there is no answer, so nothing is current.
-          disabled={!isCurrent || hasUnreadableRow}
+          disabled={
+            !isCurrent || hasUnreadableRow || finalPreview?.newCount === 0
+          }
           onClick={
             finalImport === null || finalPreview === null
               ? () => {

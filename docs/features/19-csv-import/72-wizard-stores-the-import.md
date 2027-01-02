@@ -104,3 +104,5 @@ visible.
 - `useImportPreview` returns the request to store as `importCommit`, named after the
   **Contract**'s `ImportCommit`. Its **Today** is that of the request behind the answer
   shown.
+- Changed by `82-no-import-without-a-row.md`: without a **New row** the button is
+  disabled, so the wizard sends no **Import** of 0 rows.

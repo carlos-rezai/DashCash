@@ -107,3 +107,5 @@ visible.
 - Changed by `81-duplicates-found-and-kept.md`: the sentence about **Duplicates** says
   how many were found and imported anyway, and the prop `skippedCount` gave way to
   `foundCount` and `keptCount`.
+- Changed by `82-no-import-without-a-row.md`: "Every row is categorised." is gone, as
+  no **Import** of 0 rows reaches the card any more.

@@ -91,3 +91,6 @@ None left out: this ticket adds no style rule.
 the amount's no-break space on the page and could never match. Its notice check and
 its icon check were both seen failing, without the notice and without the `check`
 icon.
+
+Changed by `82-no-import-without-a-row.md`: without a **New row** the last step's
+button is disabled.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # No import without a row
 
@@ -55,14 +55,14 @@ lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories**: without a **New row**, "Import 0 rows" is disabled and pressing it
+- [x] A RED commit changes the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories**: without a **New row**, "Import 0 rows" is disabled and pressing it
       sends nothing, while *Summary* before it is enabled; after going back and keeping
       one **Duplicate**, "Import 1 row" is enabled; with a **New row** nothing changes.
-- [ ] "Every row is categorised." stands nowhere in `apps/`.
-- [ ] The **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] "Every row is categorised." stands nowhere in `apps/`.
+- [x] The **Accessibility check** passes.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

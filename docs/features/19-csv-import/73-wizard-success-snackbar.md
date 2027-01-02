@@ -99,3 +99,5 @@ visible.
   button.
 - `ManyRowsConfirmed` is beyond the criteria and follows the PRD's "every count
   through `formatCount`".
+- Changed by `82-no-import-without-a-row.md`: the snackbar's "Every row is
+  categorised." is gone, as no **Import** of 0 rows is confirmed any more.

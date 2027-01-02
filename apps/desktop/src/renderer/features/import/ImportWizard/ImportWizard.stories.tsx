@@ -242,7 +242,6 @@ const DONE = 'Import complete';
 const SAMPLE_DONE = 'done-reference';
 const CHOSEN_DONE = 'chosen-done-reference';
 const DASHBOARD = 'Go to dashboard';
-const REVIEW = 'Review uncategorised';
 const ANOTHER = 'Import another file';
 
 // The ticket's one prop, required, and no other. Typecheck fails at
@@ -1024,7 +1023,6 @@ function renderWizard(
               keptCount={0}
               accountName="Postbank Giro"
               onDashboard={noop}
-              onReview={noop}
               onAnother={noop}
             />
           </div>
@@ -1035,7 +1033,6 @@ function renderWizard(
               keptCount={1}
               accountName={OTHER_ACCOUNT_NAME}
               onDashboard={noop}
-              onReview={noop}
               onAnother={noop}
             />
           </div>
@@ -2247,28 +2244,22 @@ export const DoneCardAfterRejectedImport: Story = {
   },
 };
 
-// After an import and one press of this button on its done card, this Page has
-// been reported once, and nothing else.
-function reportsPage(label: string, page: PageId): Story {
-  return {
-    play: async ({ args, canvasElement }) => {
-      await openSampleImport(canvasElement);
-      await pressImport(canvasElement, IMPORT);
-      await waitForDoneCard(canvasElement, SAMPLE_DONE);
-      await userEvent.click(
-        within(theHolder(canvasElement)).getByRole('button', { name: label }),
-      );
-      await expect(
-        mocked(args.onNavigate).mock.calls,
-        'the Page, reported once',
-      ).toEqual([[page]]);
-    },
-  };
-}
-
-export const GoToDashboard: Story = reportsPage(DASHBOARD, 'dashboard');
-
-export const ReviewUncategorised: Story = reportsPage(REVIEW, 'uncategorised');
+// After an import and one press of "Go to dashboard" on its done card, that Page
+// has been reported once, and nothing else.
+export const GoToDashboard: Story = {
+  play: async ({ args, canvasElement }) => {
+    await openSampleImport(canvasElement);
+    await pressImport(canvasElement, IMPORT);
+    await waitForDoneCard(canvasElement, SAMPLE_DONE);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', { name: DASHBOARD }),
+    );
+    await expect(
+      mocked(args.onNavigate).mock.calls,
+      'the Page, reported once',
+    ).toEqual([['dashboard']]);
+  },
+};
 
 // After an import into the second account with another column and a Kept
 // duplicate, "Import another file" starts afresh: the first account, no file and

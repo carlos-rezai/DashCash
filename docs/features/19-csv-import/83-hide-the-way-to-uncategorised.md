@@ -1,5 +1,5 @@
 ---
-status: open
+status: in-progress
 ---
 # Hide the way to uncategorised rows
 

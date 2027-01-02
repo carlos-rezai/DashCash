@@ -39,12 +39,12 @@ const SAMPLE_SENTENCE =
   '20 rows are left uncategorised. 5 duplicates found · 2 imported anyway.';
 
 const DASHBOARD = 'Go to dashboard';
-const REVIEW = 'Review uncategorised';
 const ANOTHER = 'Import another file';
-const ALL_BUTTONS = [DASHBOARD, REVIEW, ANOTHER];
+// Nothing leads to the uncategorised rows before the feature that lists them.
+const BOTH_BUTTONS = [DASHBOARD, ANOTHER];
 
-// The tickets' seven props, required, and no other. Typecheck fails when one
-// turns optional or changes its type, or when another is added.
+// The tickets' six props, required, and no other. Typecheck fails when one turns
+// optional or changes its type, or when another is added.
 type ImportDoneCardProps = ComponentProps<typeof ImportDoneCard>;
 type ListedProps = {
   newCount: number;
@@ -52,7 +52,6 @@ type ListedProps = {
   keptCount: number;
   accountName: string;
   onDashboard: () => void;
-  onReview: () => void;
   onAnother: () => void;
 };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -220,9 +219,6 @@ function renderWithButtonReferences(args: ImportDoneCardProps) {
       <div data-testid="dashboard-reference" hidden>
         <Button variant="primary" icon="dashboard" label={DASHBOARD} />
       </div>
-      <div data-testid="review-reference" hidden>
-        <Button variant="secondary" icon="inbox" label={REVIEW} />
-      </div>
       <div data-testid="another-reference" hidden>
         <Button variant="ghost" icon="upload" label={ANOTHER} />
       </div>
@@ -239,7 +235,6 @@ const meta = {
     keptCount: 2,
     accountName: 'Sparkasse Giro',
     onDashboard: fn(),
-    onReview: fn(),
     onAnother: fn(),
   },
   render: (args) => (
@@ -419,36 +414,23 @@ export const NarrowCard: Story = {
   },
 };
 
+// Exactly these two, although 20 rows are left uncategorised.
 export const Buttons: Story = {
   render: renderWithButtonReferences,
   play: async ({ canvasElement }) => {
-    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    const buttons = await findButtons(canvasElement, BOTH_BUTTONS);
     await expectDrawnAs(canvasElement, buttons, [
       'dashboard-reference',
-      'review-reference',
       'another-reference',
     ]);
   },
 };
 
-// One New row is enough to review, also when no Duplicate was found.
+// The same two after one New row, also when no Duplicate was found.
 export const ButtonsAfterOneNewRow: Story = {
   args: { newCount: 1, foundCount: 0, keptCount: 0 },
   play: async ({ canvasElement }) => {
-    await findButtons(canvasElement, ALL_BUTTONS);
-  },
-};
-
-// Nothing to review, however many Duplicates were found.
-export const ButtonsWithoutANewRow: Story = {
-  args: { newCount: 0, keptCount: 0 },
-  render: renderWithButtonReferences,
-  play: async ({ canvasElement }) => {
-    const buttons = await findButtons(canvasElement, [DASHBOARD, ANOTHER]);
-    await expectDrawnAs(canvasElement, buttons, [
-      'dashboard-reference',
-      'another-reference',
-    ]);
+    await findButtons(canvasElement, BOTH_BUTTONS);
   },
 };
 
@@ -456,8 +438,8 @@ export const ButtonsWithoutANewRow: Story = {
 export const EachButtonReports: Story = {
   render: (args) => <ImportDoneCard {...args} />,
   play: async ({ args, canvasElement }) => {
-    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
-    const callbacks = [args.onDashboard, args.onReview, args.onAnother];
+    const buttons = await findButtons(canvasElement, BOTH_BUTTONS);
+    const callbacks = [args.onDashboard, args.onAnother];
     for (const [index, button] of buttons.entries()) {
       await userEvent.click(button);
       for (const [place, callback] of callbacks.entries()) {
@@ -470,10 +452,10 @@ export const EachButtonReports: Story = {
   },
 };
 
-// Below the sentence, from the left, all in one line.
+// Below the sentence, from the left, both in one line.
 export const ButtonsInOneLine: Story = {
   play: async ({ canvasElement }) => {
-    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    const buttons = await findButtons(canvasElement, BOTH_BUTTONS);
     const { card, square } = await findDoneCard(
       canvasElement,
       SAMPLE_TITLE,
@@ -485,9 +467,9 @@ export const ButtonsInOneLine: Story = {
     // Read at once, so no late font moves one of them between two readings.
     const outer = boxOf(card);
     const mark = boxOf(square);
-    const [dashboard, review, another] = buttons.map(boxOf);
-    if (!dashboard || !review || !another) {
-      throw new Error('no three buttons');
+    const [dashboard, another] = buttons.map(boxOf);
+    if (!dashboard || !another) {
+      throw new Error('no two buttons');
     }
 
     await expect(dashboard.left - outer.left, 'first left').toBeCloseTo(
@@ -498,44 +480,35 @@ export const ButtonsInOneLine: Story = {
       GAP,
       1,
     );
-    await expect(review.top, 'second on the line').toBeCloseTo(
+    await expect(another.top, 'second on the line').toBeCloseTo(
       dashboard.top,
       1,
     );
-    await expect(another.top, 'third on the line').toBeCloseTo(
-      dashboard.top,
-      1,
-    );
-    await expect(review.left - dashboard.right, 'first gap').toBeCloseTo(
-      BUTTON_GAP,
-      1,
-    );
-    await expect(another.left - review.right, 'second gap').toBeCloseTo(
+    await expect(another.left - dashboard.right, 'the gap').toBeCloseTo(
       BUTTON_GAP,
       1,
     );
   },
 };
 
-// Just wide enough for the first two: the third wraps below them, at the left,
-// as far away as the two are from each other.
+// Just wide enough for both they share the line. Just too narrow, the second
+// wraps below the first, at the left, as far away as it was beside it.
 export const ButtonsInANarrowCard: Story = {
   play: async ({ canvasElement }) => {
-    const buttons = await findButtons(canvasElement, ALL_BUTTONS);
+    const buttons = await findButtons(canvasElement, BOTH_BUTTONS);
     for (const button of buttons) {
       await loadFontOf(button);
     }
     const holder = theHolder(canvasElement);
-    const [dashboard, review, another] = buttons;
-    if (!dashboard || !review || !another) {
-      throw new Error('no three buttons');
+    const [dashboard, another] = buttons;
+    if (!dashboard || !another) {
+      throw new Error('no two buttons');
     }
-    const firstTwo = boxOf(dashboard).width + BUTTON_GAP + boxOf(review).width;
-    holder.style.width = `${String(2 * INSET + firstTwo + 0.5)}px`;
+    const both = boxOf(dashboard).width + BUTTON_GAP + boxOf(another).width;
 
+    holder.style.width = `${String(2 * INSET + both + 0.5)}px`;
     const first = boxOf(dashboard);
-    const second = boxOf(review);
-    const third = boxOf(another);
+    const second = boxOf(another);
     await expect(second.top, 'second on the first line').toBeCloseTo(
       first.top,
       1,
@@ -544,11 +517,15 @@ export const ButtonsInANarrowCard: Story = {
       BUTTON_GAP,
       1,
     );
-    await expect(third.top - first.bottom, 'gap between lines').toBeCloseTo(
+
+    holder.style.width = `${String(2 * INSET + both - 0.5)}px`;
+    const above = boxOf(dashboard);
+    const below = boxOf(another);
+    await expect(below.top - above.bottom, 'gap between lines').toBeCloseTo(
       BUTTON_GAP,
       1,
     );
-    await expect(third.left - boxOf(holder).left, 'third left').toBeCloseTo(
+    await expect(below.left - boxOf(holder).left, 'second left').toBeCloseTo(
       INSET,
       1,
     );

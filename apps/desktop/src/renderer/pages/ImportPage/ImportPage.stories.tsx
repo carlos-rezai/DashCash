@@ -30,7 +30,7 @@ const TODAY = new Date(2026, 9, 26);
 // The buttons that lead through the wizard to the done card, in order, and the
 // one pressed on it.
 const TO_THE_DONE_CARD = ['Preview', 'Summary', 'Import 20 rows'];
-const REVIEW = 'Review uncategorised';
+const DASHBOARD = 'Go to dashboard';
 
 // The ticket's one prop, required, and no other. Typecheck fails at
 // ONLY_THE_LISTED_PROPS when a prop is added, optional ones too, and at
@@ -154,12 +154,12 @@ export const PageReported: Story = {
     }
 
     await userEvent.click(
-      await within(page).findByRole('button', { name: REVIEW }),
+      await within(page).findByRole('button', { name: DASHBOARD }),
     );
 
     await expect(
       mocked(args.onNavigate).mock.calls,
       'the Page, reported once',
-    ).toEqual([['uncategorised']]);
+    ).toEqual([['dashboard']]);
   },
 };

@@ -38,7 +38,8 @@ const TODAY = new Date(2026, 9, 26);
 const SPENDING_LABEL = 'Spending · Oct to date';
 const INCOME_LABEL = 'Income · Oct to date';
 const UNCATEGORISED_LABEL = 'Left uncategorised';
-const UNCATEGORISED_HINT = 'Finish later from the sidebar';
+// The three tiles' texts: each a label and a value, the first two also a hint.
+const TILE_TEXTS = 8;
 
 const SAMPLE_TARGET = 'Target: Sparkasse Giro';
 // The sample's five Duplicates, none of them kept.
@@ -104,7 +105,10 @@ function theHolder(canvasElement: HTMLElement): HTMLElement {
 }
 
 // The row of the tiles: the smallest element around these labels.
-function theTileRow(canvasElement: HTMLElement, labels: string[]): Element {
+function theTileRow(
+  canvasElement: HTMLElement,
+  labels: (string | RegExp)[],
+): Element {
   const holder = within(theHolder(canvasElement));
   const found = labels.map((label) => holder.getByText(label));
   let row: Element | null | undefined = found[0];
@@ -117,11 +121,16 @@ function theTileRow(canvasElement: HTMLElement, labels: string[]): Element {
   return row;
 }
 
-// The texts of the tile with this label: the label, the value and the hint.
+// Every text of the tile with this label: the label, the value and, where the
+// tile has one, the hint.
 function readTile(canvasElement: HTMLElement, label: string): string[] {
-  const texts = readTexts(theHolder(canvasElement));
-  const start = texts.indexOf(label);
-  return start === -1 ? [] : texts.slice(start, start + 3);
+  const row = theTileRow(canvasElement, [
+    /^Spending/,
+    /^Income/,
+    UNCATEGORISED_LABEL,
+  ]);
+  const tiles = [...row.children].map((tile) => readTexts(tile));
+  return tiles.find(([first]) => first === label) ?? [];
 }
 
 // The line that names the target account, checked to be there.
@@ -143,9 +152,10 @@ async function expectDuplicatesLine(
   text: string,
 ): Promise<void> {
   const holder = theHolder(canvasElement);
-  await expect(readTexts(holder).slice(9), 'the texts below the tiles').toEqual(
-    [text, SAMPLE_TARGET],
-  );
+  await expect(
+    readTexts(holder).slice(TILE_TEXTS),
+    'the texts below the tiles',
+  ).toEqual([text, SAMPLE_TARGET]);
 
   const line = within(holder).getByText(text);
   const target = within(holder).getByText(SAMPLE_TARGET);
@@ -211,7 +221,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // The sample's three tiles, and no other: the spending in red, the rows left
-// uncategorised in the warning tone.
+// uncategorised in the warning tone and without a hint.
 export const Sample: Story = {
   play: async ({ canvasElement }) => {
     await expect(ONLY_THE_LISTED_PROPS).toBe(true);
@@ -232,7 +242,6 @@ export const Sample: Story = {
       'vs 500,00\u00a0€ in September',
       UNCATEGORISED_LABEL,
       '20',
-      UNCATEGORISED_HINT,
     ]);
     await expect(
       readTexts(holder).filter((text) => HIDDEN_TOPICS.test(text)),
@@ -354,7 +363,7 @@ export const NoNewRow: Story = {
     await expect(
       readTile(canvasElement, UNCATEGORISED_LABEL),
       'left uncategorised',
-    ).toEqual([UNCATEGORISED_LABEL, '0', UNCATEGORISED_HINT]);
+    ).toEqual([UNCATEGORISED_LABEL, '0']);
     await expectRestingColour(theHolder(canvasElement), '0', INK);
   },
 };
@@ -365,7 +374,7 @@ export const ManyNewRows: Story = {
     await expect(
       readTile(canvasElement, UNCATEGORISED_LABEL),
       'left uncategorised',
-    ).toEqual([UNCATEGORISED_LABEL, '1.234', UNCATEGORISED_HINT]);
+    ).toEqual([UNCATEGORISED_LABEL, '1.234']);
   },
 };
 
@@ -400,7 +409,7 @@ export const NoDuplicateFound: Story = {
       within(canvasElement).getByRole('button', { name: OTHER_FILE }),
     );
     await expect(
-      readTexts(theHolder(canvasElement)).slice(9),
+      readTexts(theHolder(canvasElement)).slice(TILE_TEXTS),
       'the target line alone below the tiles',
     ).toEqual([SAMPLE_TARGET]);
   },
@@ -444,7 +453,7 @@ export const TargetOfAnotherAccount: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(
-      readTexts(theHolder(canvasElement)).slice(9).join(''),
+      readTexts(theHolder(canvasElement)).slice(TILE_TEXTS).join(''),
       'the text below the tiles',
     ).toBe('Target: Renault Bank Tagesgeld');
   },
@@ -480,7 +489,6 @@ export const NothingElse: Story = {
       'vs 500,00\u00a0€ in September',
       UNCATEGORISED_LABEL,
       '20',
-      UNCATEGORISED_HINT,
       NONE_KEPT,
       SAMPLE_TARGET,
     ]);

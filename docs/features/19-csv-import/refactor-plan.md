@@ -62,7 +62,7 @@ decided them on 2027-01-02; the pull request names them. Pure: 01, 12 and 22 to 
 - [x] 06 answer import:detect in the main process
 - [x] 07 answer import:detect in the fake import
 - [x] 08 let the file card be disabled
-- [ ] 09 let the file step have no chosen account
+- [x] 09 let the file step have no chosen account
 - [ ] 10 take the account from the file in the hook
 - [ ] 11 preselect an account only when it is clear
 - [ ] 12 share the column and line of the steps
@@ -173,7 +173,8 @@ tint.
 
 **09 let the file step have no chosen account.** `accountId` of `TargetAccountCard`
 and `FileStep` becomes `string | null`; null marks no tile. `FileStep` disables the
-`FileCard` while there is no account. Change: the type of `accountId` in
+`FileCard` while the list of accounts is empty, never while accounts exist and none is
+chosen. Change: the type of `accountId` in
 `ListedProps` of both stories files; the **Story** `NoAccountFileChosen` of the
 wizard, which expects a preview for the account `''`, becomes: the zone is disabled,
 a dropped file sends nothing and shows no snackbar. `NoAccount`, `NoAccounts` and
@@ -481,8 +482,5 @@ For the human. None of these is a step.
   machine.
 - **Obsolete `.gitkeep` files** lie in many folders that have long had content, also in
   the domain's `import/`. One `chore:` commit could remove them all.
-- **A disabled file card that shows a file** (seen in step 08). As step 08 says,
-  `disabled` turns off the hidden input, also when the slot shows a file. From step 10
-  on, a file can show while no account is chosen. If the card is disabled then, as step
-  09 words it, *Replace file* opens no dialog, while a drop on the slot still reports.
-  No **Story** covers a disabled card with a file.
+- **A disabled file card never shows a file** (seen in step 08, settled in 09): the
+  card is disabled only with an empty list of accounts, and then no file can be chosen.

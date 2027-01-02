@@ -57,7 +57,7 @@ const LONG_ACCOUNT: Account = {
 type FileStepProps = ComponentProps<typeof FileStep>;
 type ListedProps = {
   accounts: Account[];
-  accountId: string;
+  accountId: string | null;
   file: { name: string; size: number } | null;
   profileName: string | null;
   onAccount: (accountId: string) => void;
@@ -120,6 +120,18 @@ function theZone(canvasElement: HTMLElement): Element {
 
 function removeButton(canvasElement: HTMLElement): HTMLElement {
   return within(fileCard(canvasElement)).getByRole('button', { name: REMOVE });
+}
+
+// The File card's input, which no role finds because it is hidden.
+function theInput(canvasElement: HTMLElement): HTMLInputElement {
+  const input =
+    fileCard(canvasElement).querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    );
+  if (input === null) {
+    throw new Error('no file input');
+  }
+  return input;
 }
 
 // The slot: the smallest element around both the file's name and Remove.
@@ -328,6 +340,39 @@ export const NoAccountsHeight: Story = {
       1,
     );
     await expectFillsFileCard(canvasElement, zone);
+  },
+};
+
+// With accounts and none chosen: no tile is marked, and the drop zone takes a
+// file.
+export const NoneChosen: Story = {
+  args: { accountId: null },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(accountCard(canvasElement)).queryAllByRole('button'),
+      'five tiles',
+    ).toHaveLength(SAMPLE_ACCOUNTS.length);
+    await expect(chosenNames(canvasElement), 'none chosen').toEqual([]);
+    await expect(theZone(canvasElement), 'the zone').toBeEnabled();
+  },
+};
+
+// A file without a chosen account: it can still be replaced.
+export const NoneChosenWithFile: Story = {
+  args: { accountId: null, file: SAMPLE_FILE },
+  play: async ({ args, canvasElement }) => {
+    await expect(chosenNames(canvasElement), 'none chosen').toEqual([]);
+    await userEvent.upload(theInput(canvasElement), createSampleFile());
+    await expect(args.onFile).toHaveBeenCalledTimes(1);
+  },
+};
+
+// Without any account there is nowhere to import into: the drop zone takes no
+// file.
+export const NoAccountsDisabled: Story = {
+  args: { accounts: [], accountId: null },
+  play: async ({ canvasElement }) => {
+    await expect(theZone(canvasElement), 'the zone').toBeDisabled();
   },
 };
 

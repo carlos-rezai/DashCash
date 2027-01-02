@@ -1337,15 +1337,44 @@ export const OtherAccount: Story = {
   },
 };
 
-// Without any account the file is asked about for none.
+// Without any account there is nowhere to import into: the drop zone is
+// disabled, and a dropped file, a CSV or not, sends nothing and shows no
+// snackbar.
 export const NoAccountFileChosen: Story = {
   beforeEach: () => {
     bridge = install([]);
   },
   play: async ({ canvasElement }) => {
     await openWizard(canvasElement);
-    await chooseSampleFile(canvasElement);
-    await waitForOnePreview('');
+    const zone = within(theHolder(canvasElement)).getByRole('button', {
+      name: /^Drop a bank CSV here/,
+    });
+    await expect(zone, 'the zone').toBeDisabled();
+
+    for (const file of [createSampleFile(), new File(['invented'], PDF_NAME)]) {
+      const load = new DataTransfer();
+      load.items.add(file);
+      await fireEvent(
+        zone,
+        new DragEvent('drop', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          dataTransfer: load,
+        }),
+      );
+    }
+    await waitTwoFrames();
+    await expect(
+      (bridge?.requests ?? [])
+        .map(({ channel }) => channel)
+        .filter((channel) => channel.startsWith('import:')),
+      'nothing sent',
+    ).toEqual([]);
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no snackbar',
+    ).toEqual([]);
   },
 };
 

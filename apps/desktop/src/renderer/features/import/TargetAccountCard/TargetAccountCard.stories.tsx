@@ -95,7 +95,7 @@ const LONG_ACCOUNTS: Account[] = [
 type TargetAccountCardProps = ComponentProps<typeof TargetAccountCard>;
 type ListedProps = {
   accounts: Account[];
-  accountId: string;
+  accountId: string | null;
   onChoose: (accountId: string) => void;
 };
 type Exactly<Actual, Expected> = [Actual] extends [Expected]
@@ -539,6 +539,30 @@ export const Resting: Story = {
 export const Chosen: Story = {
   play: async ({ canvasElement }) => {
     await expectOnlyChosenLook(canvasElement, 1);
+  },
+};
+
+// No account chosen: the five tiles, none of them marked and each with the look
+// of one that is not chosen.
+export const NoneChosen: Story = {
+  args: { accountId: null },
+  play: async ({ canvasElement }) => {
+    await expect(pressedStates(canvasElement), 'none chosen').toEqual([
+      'false',
+      'false',
+      'false',
+      'false',
+      'false',
+    ]);
+    const tiles = tilesOf(canvasElement);
+    await expect(
+      tiles.filter((tile) => tile.matches(':hover')),
+      'no tile hovered',
+    ).toEqual([]);
+    await expect(
+      tiles.map((tile) => lookOf(tile, readOwnStyle)),
+      'no tile with the chosen look',
+    ).toEqual(SAMPLE_ACCOUNTS.map(() => otherLook()));
   },
 };
 

@@ -5,11 +5,12 @@ import { Mark, Name, Tile, Tiles, Type } from './TargetAccountCard.styles.ts';
 
 type TargetAccountCardProps = {
   accounts: Account[];
-  accountId: string;
+  // Null: none is chosen.
+  accountId: string | null;
   onChoose: (accountId: string) => void;
 };
 
-// The import's first step: the accounts as tiles, one of them chosen.
+// The import's first step: the accounts as tiles, at most one of them chosen.
 export function TargetAccountCard({
   accounts,
   accountId,

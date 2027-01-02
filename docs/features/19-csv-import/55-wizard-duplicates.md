@@ -78,3 +78,6 @@ The build lists here the prototype rules it left out because they change nothing
 visible.
 
 None: the build adds no styling.
+
+Changed by `81-duplicates-found-and-kept.md`: with one **Duplicate** kept, the third
+tile reads "5 found" and "1 imported anyway" in place of "4 skipped".

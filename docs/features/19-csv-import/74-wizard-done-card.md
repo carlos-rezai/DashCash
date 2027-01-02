@@ -107,5 +107,9 @@ visible.
 
 - The column and `--space-6` gap of the outer div in `ImportWizard.dc.html`, around
   the done card: the card stands alone, so they change nothing.
+- Changed by `81-duplicates-found-and-kept.md`: the end-to-end test reads
+  "Duplicates", "2 found" and "0 imported anyway" in place of "Duplicates skipped", and
+  the done card says how many **Duplicates** were found and imported anyway: with one
+  kept, 21 rows, "5 duplicates found · 1 imported anyway".
 
 The issue-loop's agents wrote both the code and its tests.

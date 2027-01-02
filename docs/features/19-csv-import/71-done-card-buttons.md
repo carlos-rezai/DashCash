@@ -81,3 +81,4 @@ visible.
 - Every new assertion was seen failing: the labels on the RED state, the later ones
   through a temporary version of `ImportDoneCard.tsx` with switchable defects,
   restored before the RED commit. The exception is the guard "the font has loaded".
+- `83-hide-the-way-to-uncategorised.md` removed *Review uncategorised* and `onReview` until 22.

@@ -51,7 +51,6 @@ export function SummaryStep({ preview, accountName }: SummaryStepProps) {
           // Until rules exist, every New row is uncategorised.
           value={formatCount(preview.newCount)}
           tone={preview.newCount > 0 ? 'warning' : 'default'}
-          hint="Finish later from the sidebar"
         />
       </StatTileRow>
       {foundCount > 0 ? (

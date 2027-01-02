@@ -91,3 +91,5 @@ prop added to `ImportWizard` and to `ImportPage`, `npm run typecheck` failed at 
 `ONLY_THE_LISTED_PROPS` and at no other line.
 
 The issue-loop's agents wrote both the code and its tests.
+
+`83-hide-the-way-to-uncategorised.md` removed the report of `'uncategorised'` until 22.

@@ -124,3 +124,4 @@ visible.
 - Test fix after the review of pull request 46, under the human's standing approval for
   test fixes that keep a check equally strict or stricter: `expectRestingColour` looks a
   text up as written, and the **Story** passes both amounts with their no-break space.
+- `83-hide-the-way-to-uncategorised.md` removed the hint of "Left uncategorised" until 22.

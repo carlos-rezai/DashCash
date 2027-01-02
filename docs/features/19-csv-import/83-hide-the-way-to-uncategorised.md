@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # Hide the way to uncategorised rows
 
@@ -55,16 +55,16 @@ finding is fixed before the commit, and the RED report lists the ones left.
 
 ## Acceptance criteria
 
-- [ ] A RED commit changes the **Stories** and fails on them; the RED checks pass.
-- [ ] **Stories** of ImportDoneCard: with uncategorised rows exactly the two buttons, in
+- [x] A RED commit changes the **Stories** and fails on them; the RED checks pass.
+- [x] **Stories** of ImportDoneCard: with uncategorised rows exactly the two buttons, in
       order, each reporting its press; the props pinned without `onReview`.
-- [ ] A **Story** of SummaryStep: the tile "Left uncategorised" with its value and tone
+- [x] A **Story** of SummaryStep: the tile "Left uncategorised" with its value and tone
       and no hint.
-- [ ] "Review uncategorised" and "Finish later from the sidebar" stand in `apps/` only
+- [x] "Review uncategorised" and "Finish later from the sidebar" stand in `apps/` only
       in assertions that they are absent.
-- [ ] The **Accessibility check** passes.
-- [ ] Every new assertion was seen failing without its change.
-- [ ] `npm run verify:full` is green.
+- [x] The **Accessibility check** passes.
+- [x] Every new assertion was seen failing without its change.
+- [x] `npm run verify:full` is green.
 
 ## Blocked by
 

@@ -89,9 +89,6 @@ export function ImportWizard({
         onDashboard={() => {
           onNavigate('dashboard');
         }}
-        onReview={() => {
-          onNavigate('uncategorised');
-        }}
         onAnother={() => {
           startAgain();
           setStep(FILE_STEP);

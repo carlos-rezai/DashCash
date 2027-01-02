@@ -12,7 +12,6 @@ type ImportDoneCardProps = {
   keptCount: number;
   accountName: string;
   onDashboard: () => void;
-  onReview: () => void;
   onAnother: () => void;
 };
 
@@ -25,7 +24,6 @@ export function ImportDoneCard({
   keptCount,
   accountName,
   onDashboard,
-  onReview,
   onAnother,
 }: ImportDoneCardProps) {
   // Until rules exist, every New row is uncategorised.
@@ -51,14 +49,6 @@ export function ImportDoneCard({
           label="Go to dashboard"
           onClick={onDashboard}
         />
-        {newCount > 0 ? (
-          <Button
-            variant="secondary"
-            icon="inbox"
-            label="Review uncategorised"
-            onClick={onReview}
-          />
-        ) : null}
         <Button
           variant="ghost"
           icon="upload"

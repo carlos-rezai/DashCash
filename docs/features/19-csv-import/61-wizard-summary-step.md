@@ -90,3 +90,5 @@ visible.
 - The last step's button still does nothing; ticket 72 gives it its work.
 - What disables the button is unchanged and is the same rule on the Preview and the
   Summary step.
+- Changed by `82-no-import-without-a-row.md`: without a **New row** the last step's
+  button is disabled.

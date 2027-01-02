@@ -101,12 +101,14 @@ const OTHER_BYTES = 10_240;
 const OTHER_SIZE = '10,0 KB · header row read';
 const PASS_ON = 'Pass the file on';
 
-// The tickets' props, each required, and no other. Typecheck fails when one is
-// missing, turns optional or changes its type, or when another is added.
+// The listed props, of which only `disabled` is optional, and no other.
+// Typecheck fails when one is missing, turns optional or required or changes
+// its type, or when another is added.
 type FileCardProps = ComponentProps<typeof FileCard>;
 type ListedProps = {
   file: { name: string; size: number } | null;
   profileName: string | null;
+  disabled?: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
 };
@@ -1037,6 +1039,41 @@ export const DragDropped: Story = {
     await expectTinted(zone, 'the next file');
     await crossDrag(zone, theHolder(canvasElement), load);
     await expectUntinted(zone, 'the next file gone');
+  },
+};
+
+// A disabled zone looks as at rest; only its cursor says that it is disabled.
+// Neither a click, a file in the input nor a drop reports anything, and a file
+// dragged over it does not tint it.
+export const Disabled: Story = {
+  args: { disabled: true },
+  play: async ({ args, canvasElement }) => {
+    const holder = theHolder(canvasElement);
+    const zone = theZone(canvasElement);
+    await expect(zone, 'the zone').toBeDisabled();
+    await expect(getComputedStyle(zone).cursor, 'cursor').toBe('not-allowed');
+    await expectUntinted(zone, 'at rest');
+    await expect(
+      getComputedStyle(partsOf(zone).icon).color,
+      'icon colour',
+    ).toBe(readComputedColour(TEXT_MUTED));
+    await expectRestingColour(holder, HEADING, INK);
+    await expectRestingColour(holder, LINE, TEXT_MUTED);
+
+    release(canvasElement);
+    await expect(
+      await countOpenings(canvasElement, () => userEvent.click(zone)),
+      'dialogs opened',
+    ).toBe(0);
+    await userEvent.upload(theInput(canvasElement), createSampleFile());
+    await expectReported(args.onFile, [], 'a file in the input');
+
+    const load = carryFiles([createSampleFile()]);
+    const over = await dragOnto(canvasElement, load);
+    await expectUntinted(zone, 'a file over the zone');
+    await expect(over.defaultPrevented, 'the zone takes no drop').toBe(false);
+    await sendDrag('drop', zone, load);
+    await expectReported(args.onFile, [], 'dropped');
   },
 };
 

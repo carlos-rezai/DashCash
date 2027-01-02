@@ -21,6 +21,8 @@ type FileCardProps = {
   file: { name: string; size: number } | null;
   // Null or empty: a New bank format.
   profileName: string | null;
+  // The zone takes no file, by click or by drop, and no dialog opens.
+  disabled?: boolean;
   onFile: (file: File) => void;
   onRemove: () => void;
 };
@@ -85,10 +87,11 @@ function ChosenFile({
 }
 
 // The import's first step: the drop zone, or in its place the chosen file. Both
-// take a dropped file and open the file dialog.
+// take a dropped file and open the file dialog, but a disabled zone does neither.
 export function FileCard({
   file,
   profileName,
+  disabled = false,
   onFile,
   onRemove,
 }: FileCardProps) {
@@ -143,7 +146,14 @@ export function FileCard({
   return (
     <Card kicker="Step 1" title="CSV file" padding="lg">
       {file === null ? (
-        <Zone type="button" {...dropTarget} onClick={openDialog}>
+        // The browser sends drag events to a disabled button too, so it gets
+        // no handlers for them.
+        <Zone
+          type="button"
+          disabled={disabled}
+          {...(disabled ? { $dragging: false } : dropTarget)}
+          onClick={openDialog}
+        >
           <Icon glyph="upload" size={26} />
           <Heading>Drop a bank CSV here</Heading>
           <Line>
@@ -159,7 +169,14 @@ export function FileCard({
           onRemove={onRemove}
         />
       )}
-      <input ref={input} type="file" accept=".csv" hidden onChange={choose} />
+      <input
+        ref={input}
+        type="file"
+        accept=".csv"
+        hidden
+        disabled={disabled}
+        onChange={choose}
+      />
     </Card>
   );
 }

@@ -61,7 +61,7 @@ decided them on 2027-01-02; the pull request names them. Pure: 01, 12 and 22 to 
 - [x] 05 detect a file's bank without an account
 - [x] 06 answer import:detect in the main process
 - [x] 07 answer import:detect in the fake import
-- [ ] 08 let the file card be disabled
+- [x] 08 let the file card be disabled
 - [ ] 09 let the file step have no chosen account
 - [ ] 10 take the account from the file in the hook
 - [ ] 11 preselect an account only when it is clear
@@ -481,3 +481,8 @@ For the human. None of these is a step.
   machine.
 - **Obsolete `.gitkeep` files** lie in many folders that have long had content, also in
   the domain's `import/`. One `chore:` commit could remove them all.
+- **A disabled file card that shows a file** (seen in step 08). As step 08 says,
+  `disabled` turns off the hidden input, also when the slot shows a file. From step 10
+  on, a file can show while no account is chosen. If the card is disabled then, as step
+  09 words it, *Replace file* opens no dialog, while a drop on the slot still reports.
+  No **Story** covers a disabled card with a file.

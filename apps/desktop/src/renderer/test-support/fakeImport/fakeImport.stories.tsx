@@ -489,6 +489,56 @@ export const AnswersACommitWithNothing: Story = {
   },
 };
 
+// Asks for a Bank detection of REQUEST's file.
+function detect() {
+  return bridge().invoke('import:detect', { file: REQUEST.file });
+}
+
+// Without an account to select, the answer holds the preview's profile name,
+// none for the sample, and no account.
+export const AnswersADetectionWithoutAnAccount: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS, { handlers: answerImport() });
+    await expect(detect()).resolves.toStrictEqual({
+      profileName: null,
+      accountId: null,
+    });
+
+    installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(KNOWN_BANK_PREVIEW),
+    });
+    await expect(detect()).resolves.toStrictEqual({
+      profileName: 'Sparkasse CSV-CAMT V2',
+      accountId: null,
+    });
+  },
+};
+
+export const AnswersADetectionWithTheAccountTheFileSelects: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(OWN_PREVIEW, 'postbank'),
+    });
+
+    await expect(detect()).resolves.toStrictEqual({
+      profileName: 'Invented Bank',
+      accountId: 'postbank',
+    });
+  },
+};
+
+// The preview null is content that is no CSV: there is nothing to detect, also
+// when an account is given.
+export const AnswersNoDetectionForNoCsv: Story = {
+  play: async () => {
+    installFakeAccounts(SAMPLE_ACCOUNTS, {
+      handlers: answerImport(null, 'postbank'),
+    });
+
+    await expect(detect()).resolves.toBeNull();
+  },
+};
+
 // Only the commit waits: a preview asked for meanwhile is answered.
 export const KeepsACommitPending: Story = {
   play: async () => {

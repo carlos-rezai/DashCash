@@ -99,16 +99,23 @@ export function createSampleFile(): File {
   );
 }
 
-// The handlers of import:preview and import:commit. Each preview answer is a
-// copy of the preview, with the request's mapping when it has one and its Kept
-// duplicates counted as new; the months and the Balance check stay the
-// preview's. A place that names no Duplicate throws, as main does. null: the
-// file's content is no CSV. A commit resolves with nothing and keeps nothing,
-// whatever the preview.
+// The handlers of import:detect, import:preview and import:commit. A detection
+// answers with the preview's profile name and the account the file selects
+// (null: none). Each preview answer is a copy of the preview, with the
+// request's mapping when it has one and its Kept duplicates counted as new; the
+// months and the Balance check stay the preview's. A place that names no
+// Duplicate throws, as main does. A preview of null: the file's content is no
+// CSV, so a detection and a preview answer null. A commit resolves with nothing
+// and keeps nothing, whatever the preview.
 export function answerImport(
   preview: ImportPreview | null = SAMPLE_PREVIEW,
+  selectedAccountId: string | null = null,
 ): FakeBridgeHandlers {
   return {
+    'import:detect': () =>
+      preview === null
+        ? null
+        : { profileName: preview.profileName, accountId: selectedAccountId },
     'import:preview': (request) => {
       if (preview === null) return null;
       const answer = structuredClone({

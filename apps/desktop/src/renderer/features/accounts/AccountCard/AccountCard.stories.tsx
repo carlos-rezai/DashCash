@@ -23,7 +23,7 @@ import { AccountCard } from './AccountCard.tsx';
 // The colours a reader sees, written out from dashcash-dark.css and
 // AccountCard.dc.html, apart from the Theme. The mixes stay color-mix()
 // strings, so each colour is compared through what Chromium computes for it.
-// --color-text: an amount of 0, the Goal row's value
+// --color-text: an amount of 0, the Goal row's value, the age of a Last import
 const INK = '#e9f1fa';
 // --sb-text-muted: the balance label and the rows' labels
 const TEXT_MUTED = 'color-mix(in srgb, #e9f1fa 62%, transparent)';
@@ -72,9 +72,7 @@ const AS_WRITTEN = { normalizer: (text: string) => text };
 const OPEN_DETAILS = 'Open details';
 const EDIT = 'Edit';
 const GOAL_LABEL = 'Goal';
-// store.js importAge without lastImport: no account here has Imported history.
 const LAST_IMPORT_LABEL = 'Last import';
-const NO_IMPORT_YET = 'No import yet';
 const BALANCE_LABEL = 'Balance today';
 const RESTSCHULD_LABEL = 'Restschuld today';
 
@@ -86,6 +84,7 @@ const NO_GOAL_ACCOUNT: Account = {
   balanceToday: toCents(3_000),
   goal: toCents(0),
   settledFrom: null,
+  lastImport: null,
 };
 const ZERO_ACCOUNT: Account = {
   id: 'a102',
@@ -94,6 +93,7 @@ const ZERO_ACCOUNT: Account = {
   balanceToday: toCents(0),
   goal: toCents(2_500),
   settledFrom: null,
+  lastImport: null,
 };
 
 // An id no installed account has.
@@ -166,6 +166,28 @@ const ZERO_CARD: Shown = {
   amountColour: INK,
   goal: `Grow by 25,00${NBSP}€ per month`,
 };
+
+// What the Last import row shows at the right. store.js importAge without
+// lastImport: "No import yet", in accent-600.
+type ShownImport = { text: string; colour: string };
+const NO_IMPORT: ShownImport = { text: 'No import yet', colour: ACCENT_600 };
+
+// The sample accounts once three of them have a Last import, each on a day of
+// its own.
+const LAST_IMPORTS = new Map([
+  [POSITIVE_CARD.id, '2026-10-26'],
+  [SAVINGS_CARD.id, '2026-10-25'],
+  [CREDIT_CARD.id, '2026-10-23'],
+]);
+
+function installImportedAccounts(): void {
+  installFakeAccounts(
+    SAMPLE_ACCOUNTS.map((account) => ({
+      ...account,
+      lastImport: LAST_IMPORTS.get(account.id) ?? null,
+    })),
+  );
+}
 
 // SPEC section 3: the AccountCard's props, and no others, all required.
 // Typecheck fails when a prop is missing, one is added, or one turns optional.
@@ -281,11 +303,13 @@ function middle(box: DOMRect): number {
   return (box.top + box.bottom) / 2;
 }
 
-// What the card shows for an account at rest, read inside the resting cell;
-// afterwards the pointer may reach the card again.
+// What the card shows for an account at rest, without a Last import unless one
+// is given, read inside the resting cell; afterwards the pointer may reach the
+// card again.
 async function expectCard(
   canvasElement: HTMLElement,
   shown: Shown,
+  shownImport: ShownImport = NO_IMPORT,
 ): Promise<void> {
   const cell = await showCard(canvasElement, shown.name);
   const card = within(cell);
@@ -374,8 +398,8 @@ async function expectCard(
   ).toBeCloseTo(DIVIDER_TO_ROW, 1);
 
   // Every text in order: the Last import row after the Goal row, and nothing
-  // else: no month labels under a Sparkline, no Streak or Paid off row (no
-  // account here has Imported history).
+  // else: no month labels under a Sparkline, no Streak or Paid off row, which
+  // the card does not draw yet, with a Last import or without one.
   await expect(readTexts(cell), 'every text').toEqual([
     shown.kicker,
     shown.name,
@@ -384,7 +408,7 @@ async function expectCard(
     GOAL_LABEL,
     shown.goal,
     LAST_IMPORT_LABEL,
-    NO_IMPORT_YET,
+    shownImport.text,
     OPEN_DETAILS,
     EDIT,
   ]);
@@ -394,10 +418,10 @@ async function expectCard(
   }
 
   // The Last import row, 4 px under the Goal row and under the same divider:
-  // 13 px, the muted label at the left, "No import yet" in accent-600 at the
-  // right.
+  // 13 px, the muted label at the left, the age of the Last import or "No
+  // import yet" in its colour at the right.
   const importLabel = card.getByText(LAST_IMPORT_LABEL);
-  const importValue = card.getByText(NO_IMPORT_YET);
+  const importValue = card.getByText(shownImport.text);
   const importLabelStyle = getComputedStyle(importLabel);
   const importValueStyle = getComputedStyle(importValue);
   await expect(importLabel.matches(':hover'), 'import label hovered').toBe(
@@ -416,7 +440,7 @@ async function expectCard(
     readComputedColour(TEXT_MUTED),
   );
   await expect(importValueStyle.color, 'import value colour').toBe(
-    readComputedColour(ACCENT_600),
+    readComputedColour(shownImport.colour),
   );
   const importLabelBox = importLabel.getBoundingClientRect();
   const importValueBox = importValue.getBoundingClientRect();
@@ -616,6 +640,43 @@ export const ZeroAmount: Story = {
   args: { accountId: ZERO_CARD.id },
   play: async ({ canvasElement }) => {
     await expectCard(canvasElement, ZERO_CARD);
+  },
+};
+
+// An account imported into on Today reads "today" in the text colour.
+export const ImportedToday: Story = {
+  args: { accountId: POSITIVE_CARD.id },
+  beforeEach: installImportedAccounts,
+  play: async ({ canvasElement }) => {
+    await expectCard(canvasElement, POSITIVE_CARD, {
+      text: 'today',
+      colour: INK,
+    });
+  },
+};
+
+// The day before Today reads "yesterday" in the text colour.
+export const ImportedYesterday: Story = {
+  args: { accountId: SAVINGS_CARD.id },
+  beforeEach: installImportedAccounts,
+  play: async ({ canvasElement }) => {
+    await expectCard(canvasElement, SAVINGS_CARD, {
+      text: 'yesterday',
+      colour: INK,
+    });
+  },
+};
+
+// Three days before Today reads "3 days ago" in the text colour: the stale
+// colour belongs to 28.
+export const ImportedThreeDaysAgo: Story = {
+  args: { accountId: CREDIT_CARD.id },
+  beforeEach: installImportedAccounts,
+  play: async ({ canvasElement }) => {
+    await expectCard(canvasElement, CREDIT_CARD, {
+      text: '3 days ago',
+      colour: INK,
+    });
   },
 };
 

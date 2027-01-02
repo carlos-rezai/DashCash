@@ -12,7 +12,8 @@ import { hasBreakThreshold } from './mutationTesting.ts';
 // reporters, and the thresholds: high 80, low 60 and a Break threshold that is
 // a whole number from 1 to 100, so it cannot be removed or turned off
 // silently. A key gained or lost, or any of these values changed, fails. No
-// test runs Stryker.
+// test runs Stryker. The runner uses forks: in a worker thread, its default, a
+// test cannot set the time zone.
 //
 // The Stryker Vitest config: the root Vitest config plus an exclude of exactly
 // the two files that hold the whole-repository tests, listed by file name,
@@ -71,7 +72,7 @@ const STRYKER_KEYS = [
   'thresholds',
   'vitest',
 ];
-const VITEST_RUNNER = { configFile: 'vitest.stryker.config.ts' };
+const VITEST_RUNNER = { configFile: 'vitest.stryker.config.ts', pool: 'forks' };
 const MUTATE = [
   'packages/domain/src/**/*.ts',
   'scripts/**/*.ts',
@@ -138,7 +139,7 @@ describe('the Stryker configuration', () => {
     expect(config.coverageAnalysis).toBe('perTest');
   });
 
-  it('points the Vitest runner at the Stryker Vitest config, its other options at their defaults', async () => {
+  it('points the Vitest runner at the Stryker Vitest config and runs it in forks, its other options at their defaults', async () => {
     const config = await loadStrykerConfig();
 
     expect(config.vitest).toStrictEqual(VITEST_RUNNER);

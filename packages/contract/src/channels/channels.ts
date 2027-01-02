@@ -1,7 +1,7 @@
 // The Contract: every Channel the page may send on, with its request and
 // response. It imports only from the domain, for its types and for the guards
-// isAccountType, isCategoryColour, isCategoryKind, isCents, isRuleField and
-// isRuleMatch.
+// isAccountType, isCategoryColour, isCategoryKind, isCents, isColumnMapping,
+// isRuleField and isRuleMatch.
 
 import {
   isAccountType,
@@ -15,6 +15,12 @@ import {
   isCategoryKind,
   type CategoryKind,
 } from '@dashcash/domain/categories/categoryKinds/categoryKinds';
+import {
+  isColumnMapping,
+  type ColumnMapping,
+} from '@dashcash/domain/import/columnMapping/columnMapping';
+import type { Transaction } from '@dashcash/domain/import/readImportRows/readImportRows';
+import type { MonthTotals } from '@dashcash/domain/import/sumMonths/sumMonths';
 import { isCents, type Cents } from '@dashcash/domain/money/cents/cents';
 import {
   isRuleField,
@@ -25,10 +31,13 @@ import {
   type RuleMatch,
 } from '@dashcash/domain/rules/ruleMatches/ruleMatches';
 
+export type { ColumnMapping, MonthTotals, Transaction };
+
 export type AppInfo = { version: string };
 
-// An account as the page reads it: its Balance today, its Goal and its
-// Settlement account's id, null when it has none.
+// An account as the page reads it: its Balance today, its Goal, its
+// Settlement account's id, null when it has none, and its Last import, the day
+// as `YYYY-MM-DD` of its newest Import, null without one.
 export type Account = {
   id: string;
   name: string;
@@ -36,6 +45,7 @@ export type Account = {
   balanceToday: Cents;
   goal: Cents;
   settledFrom: string | null;
+  lastImport: string | null;
 };
 
 // An account the page asks to create: an Account without its id, with Today
@@ -111,6 +121,54 @@ export type RuleUpdate = RuleDraft & { id: string };
 // A rule the page asks to delete: the id of the rule alone.
 export type RuleDelete = { id: string };
 
+// A file the page asks to import: its name and its bytes.
+export type ImportFile = { name: string; content: Uint8Array };
+
+// An Import preview the page asks for: the account, the file, the Column
+// mapping (null: the profile's, or a guess), the places of the Duplicates to
+// import anyway and Today.
+export type ImportRequest = {
+  accountId: string;
+  file: ImportFile;
+  mapping: ColumnMapping | null;
+  keptDuplicates: number[];
+  today: string;
+};
+
+// An Import the page asks to store: an Import preview request whose Column
+// mapping is never null.
+export type ImportCommit = ImportRequest & { mapping: ColumnMapping };
+
+// A suspected Duplicate as the page reads it, with its place in the file.
+export type DuplicateRow = Transaction & { place: number };
+
+// An Import preview as the page reads it. newCount and every figure count the
+// Kept duplicates as new.
+export type ImportPreview = {
+  // The Header row, and the first row below it.
+  columns: string[];
+  firstRow: string[];
+  // null: a new bank format.
+  profileName: string | null;
+  // The Column mapping used for this preview.
+  mapping: ColumnMapping;
+  rowCount: number;
+  // The line in the file of each Unreadable row, ascending.
+  unreadableLines: number[];
+  // Pending rows, left out.
+  pendingCount: number;
+  period: { from: string; to: string } | null;
+  newCount: number;
+  // Every suspected Duplicate, kept or not, in file order.
+  duplicates: DuplicateRow[];
+  // The Duplicates not kept.
+  skippedCount: number;
+  // Of the new rows.
+  totalSpending: Cents;
+  balanceCheck: { day: string; stated: Cents; calculated: Cents } | null;
+  months: { current: MonthTotals; previous: MonthTotals };
+};
+
 export type ChannelMap = {
   'app:info': { request: undefined; response: AppInfo };
   'settings:read': { request: undefined; response: UserSettings };
@@ -127,6 +185,9 @@ export type ChannelMap = {
   'rules:create': { request: RuleDraft; response: undefined };
   'rules:update': { request: RuleUpdate; response: undefined };
   'rules:delete': { request: RuleDelete; response: undefined };
+  // null: the file's content is no CSV.
+  'import:preview': { request: ImportRequest; response: ImportPreview | null };
+  'import:commit': { request: ImportCommit; response: undefined };
 };
 
 export type Channel = keyof ChannelMap;
@@ -148,6 +209,8 @@ const CHANNEL_SET = {
   'rules:create': true,
   'rules:update': true,
   'rules:delete': true,
+  'import:preview': true,
+  'import:commit': true,
 } as const satisfies Record<Channel, true>;
 
 export const CHANNELS = Object.keys(CHANNEL_SET) as Channel[];
@@ -386,6 +449,61 @@ export function isRuleDelete(value: unknown): value is RuleDelete {
     keys[0] === 'id' &&
     typeof (value as { id: unknown }).id === 'string'
   );
+}
+
+// The size limit of an imported file: 5 MB, with 1.024 bytes in a KB.
+export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+// An object with a name that is not empty and, as its content, at most
+// MAX_IMPORT_BYTES bytes.
+function isImportFile(value: unknown): value is ImportFile {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  const { name, content } = value as Record<string, unknown>;
+  return (
+    typeof name === 'string' &&
+    name !== '' &&
+    content instanceof Uint8Array &&
+    content.byteLength <= MAX_IMPORT_BYTES
+  );
+}
+
+// Places of rows: whole numbers from 0, none twice.
+function isPlaces(value: unknown): value is number[] {
+  if (!Array.isArray(value)) {
+    return false;
+  }
+  // Unlike the array, a Set of it holds a hole as undefined, which is no place.
+  const places = new Set<unknown>(value);
+  return (
+    places.size === value.length &&
+    [...places].every((place) => Number.isInteger(place) && Number(place) >= 0)
+  );
+}
+
+// An import preview request: an account id (a string), a file, a Column mapping
+// or null, the places of the Kept duplicates and Today as a calendar day.
+export function isImportRequest(value: unknown): value is ImportRequest {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const { accountId, file, mapping, keptDuplicates, today } = value as Record<
+    string,
+    unknown
+  >;
+  return (
+    typeof accountId === 'string' &&
+    isImportFile(file) &&
+    (mapping === null || isColumnMapping(mapping)) &&
+    isPlaces(keptDuplicates) &&
+    isIsoDay(today)
+  );
+}
+
+// A commit: an import preview request with a Column mapping.
+export function isImportCommit(value: unknown): value is ImportCommit {
+  return isImportRequest(value) && value.mapping !== null;
 }
 
 // What the Preload exposes to the page as `window.dashcash`.

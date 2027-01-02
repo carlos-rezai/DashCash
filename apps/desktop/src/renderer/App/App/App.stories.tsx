@@ -29,6 +29,15 @@ import {
   SAMPLE_CATEGORIES,
   SAMPLE_RULES,
 } from '../../test-support/fakeCategories/fakeCategories.ts';
+import {
+  answerImport,
+  createSampleFile,
+} from '../../test-support/fakeImport/fakeImport.ts';
+import { findNotifications } from '../../test-support/findNotifications/findNotifications.ts';
+import {
+  holdAnswer,
+  type Hold,
+} from '../../test-support/holdAnswer/holdAnswer.ts';
 import { setViewport } from '../../test-support/setViewport/setViewport.ts';
 import { cloneWithoutIds } from '../../test-support/cloneWithoutIds/cloneWithoutIds.ts';
 import { readTexts } from '../../test-support/readTexts/readTexts.ts';
@@ -80,7 +89,7 @@ const TITLES: Record<PageId, string> = {
 const PAGES: Record<PageId, ReactNode> = {
   dashboard: <DashboardPage />,
   accounts: <AccountsPage />,
-  import: <ImportPage />,
+  import: <ImportPage onNavigate={noop} />,
   compare: <ComparePage />,
   categories: <CategoriesPage />,
   uncategorised: <UncategorisedPage />,
@@ -107,7 +116,7 @@ const ROUTE_IS_A_PAGE_AND_AN_ACCOUNT: Exactly<
 > = true;
 
 function noop(): void {
-  // A reference Sidebar or SnackbarHost is never clicked.
+  // A reference Sidebar, Page or SnackbarHost is never clicked.
 }
 
 // The Fake bridge of the running story: the meta installs one that answers
@@ -587,6 +596,87 @@ export const AccountsPageShowsCards: Story = {
   },
 };
 
+// The Fake bridge of a story that chooses a file: the samples, VERSION, no User
+// settings, and the Import's Channels answered by these handlers.
+function answerImportWith(handlers: FakeBridgeHandlers): FakeBridge {
+  return answerSamplesAnd({
+    'app:info': () => ({ version: VERSION }),
+    'settings:read': () => ({}),
+    'settings:write': () => undefined,
+    ...handlers,
+  });
+}
+
+// Goes to the Import Page and waits for its wizard: one tile per sample
+// account, in order. The tiles are the only buttons that can be pressed.
+async function openImport(canvasElement: HTMLElement): Promise<void> {
+  await userEvent.click(theLink(canvasElement, 'import'));
+  await waitFor(async () => {
+    const tiles = within(theMain(canvasElement))
+      .queryAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'));
+    await expect(
+      tiles.map((tile) => readTexts(tile)[0]),
+      'one tile per account, in order',
+    ).toEqual(SAMPLE_ACCOUNTS.map((account) => account.name));
+  });
+}
+
+// Chooses the sample file through the wizard's one file input, which no role
+// finds because it is hidden.
+async function chooseSampleFile(canvasElement: HTMLElement): Promise<void> {
+  const [input, ...others] =
+    theMain(canvasElement).querySelectorAll<HTMLInputElement>(
+      'input[type="file"]',
+    );
+  if (input === undefined || others.length > 0) {
+    throw new Error('not one file input');
+  }
+  await userEvent.upload(input, createSampleFile());
+}
+
+// The Import Page shows the wizard with the stored accounts in order. They come
+// from the App's one read of accounts:list, at mount: neither the wizard nor
+// coming back to it reads them again.
+export const ImportPageShowsWizard: Story = {
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await openImport(canvasElement);
+    await userEvent.click(theLink(canvasElement, 'dashboard'));
+    await openImport(canvasElement);
+    await expect(
+      requestsOn('accounts:list'),
+      'accounts:list read once, with no request value',
+    ).toEqual([{ channel: 'accounts:list', request: undefined }]);
+  },
+};
+
+// The wizard's state ends when the user leaves the Page: the file chosen before
+// is gone on coming back.
+export const ImportPageForgetsFile: Story = {
+  beforeEach: () => {
+    bridge = answerImportWith(answerImport());
+  },
+  play: async ({ canvasElement }) => {
+    const fileName = createSampleFile().name;
+    await waitOutSplash(canvasElement);
+    await openImport(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await expect(
+      await within(theMain(canvasElement)).findByText(fileName),
+      'the file chosen',
+    ).toBeVisible();
+
+    await userEvent.click(theLink(canvasElement, 'dashboard'));
+    await openImport(canvasElement);
+
+    await expect(
+      within(theMain(canvasElement)).queryByText(fileName),
+      'the file gone',
+    ).toBeNull();
+  },
+};
+
 // The Categories Page shows the stored categories' rows in order and, in the
 // second column, the stored rules' rows in order. The App reads
 // categories:list and rules:list once each, when the shell mounts, with no
@@ -740,6 +830,72 @@ async function settle(): Promise<void> {
     });
   }
 }
+
+// Keeps the preview of the running story back until the story lets it fail or
+// answer.
+let failure: Hold = holdAnswer();
+
+// The user leaves the Import Page while a preview is still on its way, and it
+// then fails: the Dashboard shows no error of an import that has ended.
+export const ImportFailsAfterLeaving: Story = {
+  beforeEach: () => {
+    failure = holdAnswer();
+    bridge = answerImportWith({
+      'import:preview': async () => {
+        await failure.released;
+        throw new Error('the held preview fails');
+      },
+    });
+    return recordUnhandledRejections();
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await openImport(canvasElement);
+    await chooseSampleFile(canvasElement);
+    await waitFor(async () => {
+      await expect(
+        requestsOn('import:preview').length,
+        'the preview asked for',
+      ).toBe(1);
+    });
+    await userEvent.click(theLink(canvasElement, 'dashboard'));
+    await expect(
+      within(theMain(canvasElement)).getByRole('heading', {
+        level: 1,
+        name: TITLES.dashboard,
+      }),
+      'on the Dashboard',
+    ).toBeVisible();
+
+    failure.release();
+    // The failure or answer has reached the App, and an error it shows has
+    // rendered.
+    await settle();
+    await waitTwoFrames();
+
+    await expect(
+      readTexts(findNotifications(canvasElement)),
+      'no error on the Dashboard',
+    ).toEqual([]);
+    await expect(unhandledRejections, 'the failure handled').toEqual([]);
+  },
+};
+
+// The same, but the preview then answers null, as main does for a file that is
+// no CSV.
+export const ImportAnswersNullAfterLeaving: Story = {
+  ...ImportFailsAfterLeaving,
+  beforeEach: () => {
+    failure = holdAnswer();
+    bridge = answerImportWith({
+      'import:preview': async () => {
+        await failure.released;
+        return null;
+      },
+    });
+    return recordUnhandledRejections();
+  },
+};
 
 // A rejecting app:info leaves the version out: the Sidebar has no version
 // line, the App shows no error, and the rejection is handled.
@@ -1044,6 +1200,45 @@ export const NavigateWritesRoute: Story = {
         { route: { page: 'accounts', accountId: '' } },
       ],
       'each navigation writes its own Route',
+    );
+  },
+};
+
+// The buttons that lead from a chosen file to the Dashboard, in order.
+const FROM_FILE_TO_DASHBOARD = [
+  'Preview',
+  'Summary',
+  'Import 20 rows',
+  'Go to dashboard',
+];
+
+// From the done card of a stored import the user goes on to the Dashboard, as
+// by its Sidebar link: it shows, its link is marked, and its Route is written.
+export const DoneCardToDashboard: Story = {
+  beforeEach: () => {
+    bridge = answerImportWith(answerImport());
+  },
+  play: async ({ canvasElement }) => {
+    await waitOutSplash(canvasElement);
+    await openImport(canvasElement);
+    await chooseSampleFile(canvasElement);
+    for (const name of FROM_FILE_TO_DASHBOARD) {
+      const button = await within(theMain(canvasElement)).findByRole('button', {
+        name,
+      });
+      await waitFor(async () => {
+        await expect(button, name).toBeEnabled();
+      });
+      await userEvent.click(button);
+    }
+
+    await expectShows(canvasElement, 'dashboard', VERSION);
+    await expectWritten(
+      [
+        { route: { page: 'import', accountId: '' } },
+        { route: { page: 'dashboard', accountId: '' } },
+      ],
+      'the Import Route, then the Dashboard Route',
     );
   },
 };

@@ -16,7 +16,7 @@ import { AccountsProvider, useAccounts } from './useAccounts.tsx';
 // settles, then ready with the list, or failed when it rejects. A small
 // writer beside the consumer calls createAccount and shows its outcome; a
 // small updater does the same with updateAccount, a small deleter with
-// deleteAccount.
+// deleteAccount, and a small re-reader with reReadAccounts.
 
 // Invented accounts, in an order no sort would give.
 const ACCOUNTS: Account[] = [
@@ -27,6 +27,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(120_000),
     goal: toCents(10_000),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'a101',
@@ -35,6 +36,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(-4_250),
     goal: toCents(0),
     settledFrom: null,
+    lastImport: null,
   },
   {
     id: 'a102',
@@ -43,6 +45,7 @@ const ACCOUNTS: Account[] = [
     balanceToday: toCents(-990),
     goal: toCents(5_000),
     settledFrom: 'a101',
+    lastImport: null,
   },
 ];
 
@@ -249,26 +252,83 @@ async function deleteOnceReady(canvasElement: HTMLElement): Promise<void> {
   await userEvent.click(canvas.getByRole('button', { name: DELETE_BUTTON }));
 }
 
-// The provider's three writes, by name.
+const RE_READ_BUTTON = 'Read the accounts again';
+
+// A small re-reader: a button that calls reReadAccounts, and the outcome of
+// that call's promise.
+function AccountsReReader() {
+  const { reReadAccounts } = useAccounts();
+  const [outcome, setOutcome] = useState('none');
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => {
+          setOutcome('pending');
+          reReadAccounts().then(
+            () => {
+              setOutcome('resolved');
+            },
+            () => {
+              setOutcome('rejected');
+            },
+          );
+        }}
+      >
+        {RE_READ_BUTTON}
+      </button>
+      <p>{`Re-read: ${outcome}`}</p>
+    </div>
+  );
+}
+
+function renderWithReReader() {
+  return (
+    <AccountsProvider>
+      <AccountsReader />
+      <AccountsReReader />
+    </AccountsProvider>
+  );
+}
+
+// Waits until the first read has made the provider ready, then reads again.
+async function reReadOnceReady(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByText('Status: ready')).toBeVisible();
+  await userEvent.click(canvas.getByRole('button', { name: RE_READ_BUTTON }));
+}
+
+// ACCOUNTS as they are read again: a102 renamed, so that the names are
+// UPDATED_NAMES.
+const CHANGED_ACCOUNTS: Account[] = ACCOUNTS.map((account) =>
+  account.id === UPDATE.id ? { ...account, name: UPDATE.name } : account,
+);
+
+// Answers the re-read that ReReadWaitsForTheRead holds back.
+let answerReRead: (accounts: Account[]) => void;
+
+// The provider's three writes and its re-read, by name.
 const FUNCTION_NAMES = [
   'createAccount',
   'updateAccount',
   'deleteAccount',
+  'reReadAccounts',
 ] as const;
 
 const KEEP = 'Keep the functions';
 
 const FUNCTIONS_NAME = 'Functions';
 
-// What the keeper lists while each of the three is still the function it kept.
+// What the keeper lists while each of the four is still the function it kept.
 const ALL_THE_SAME = [
   'createAccount: the same',
   'updateAccount: the same',
   'deleteAccount: the same',
+  'reReadAccounts: the same',
 ];
 
 // Keeps the provider's state at the press of its button, then says with every
-// render whether each of the three writes is still the function it kept. It
+// render whether each of the four is still the function it kept. It
 // renders together with the consumer, so what it says is as new as the status
 // and the list on screen.
 function FunctionsKeeper() {
@@ -296,7 +356,7 @@ function FunctionsKeeper() {
   );
 }
 
-// What the keeper lists, one line for each of the three writes.
+// What the keeper lists, one line for each of the four functions.
 function functionLines(canvasElement: HTMLElement): (string | null)[] {
   const list = within(canvasElement).getByRole('list', {
     name: FUNCTIONS_NAME,
@@ -307,8 +367,8 @@ function functionLines(canvasElement: HTMLElement): (string | null)[] {
 }
 
 // A Fake bridge whose first accounts:list answers ACCOUNTS and whose every
-// later one, the re-read after a write, answers as given; accounts:create,
-// accounts:update and accounts:delete succeed.
+// later one, a re-read, answers as given; accounts:create, accounts:update and
+// accounts:delete succeed.
 function installWithReRead(
   reRead: () => Account[] | Promise<Account[]>,
 ): FakeBridge {
@@ -669,8 +729,82 @@ export const RejectedDeleteRejects: Story = {
   },
 };
 
-// createAccount, updateAccount and deleteAccount are the same functions before
-// and after a write that changed the list.
+// reReadAccounts reads accounts:list a second time, with no write; it resolves
+// with the provider ready and the changed account listed in its place.
+export const ReReadShowsTheChange: Story = {
+  render: renderWithReReader,
+  beforeEach: () => {
+    bridge = installWithReRead(() => CHANGED_ACCOUNTS);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await reReadOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Re-read: resolved')).toBeVisible();
+    await expect(bridge.requests).toEqual([
+      { channel: 'accounts:list', request: undefined },
+      { channel: 'accounts:list', request: undefined },
+    ]);
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual(UPDATED_NAMES);
+  },
+};
+
+// reReadAccounts resolves only once the read has settled: until then it is
+// pending, and the provider stays ready with the old list.
+export const ReReadWaitsForTheRead: Story = {
+  render: renderWithReReader,
+  beforeEach: () => {
+    const held = new Promise<Account[]>((resolve) => {
+      answerReRead = resolve;
+    });
+    bridge = installWithReRead(() => held);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await reReadOnceReady(canvasElement);
+    await pause(SETTLE_MS);
+
+    await expect(
+      bridge.requests.map((request) => request.channel),
+      'the re-read asked for',
+    ).toEqual(['accounts:list', 'accounts:list']);
+    await expect(canvas.getByText('Re-read: pending')).toBeVisible();
+    await expect(canvas.getByText('Status: ready')).toBeVisible();
+    await expect(listedNames(canvasElement), 'the old list').toEqual(
+      EXPECTED_NAMES,
+    );
+
+    answerReRead(CHANGED_ACCOUNTS);
+
+    await expect(await canvas.findByText('Re-read: resolved')).toBeVisible();
+    await expect(listedNames(canvasElement), 'the new list').toEqual(
+      UPDATED_NAMES,
+    );
+  },
+};
+
+// A re-read that rejects sets the provider failed, with no accounts, as a
+// failed first read does; reReadAccounts still resolves.
+export const FailedReReadResolves: Story = {
+  render: renderWithReReader,
+  beforeEach: () => {
+    bridge = installWithReRead(() => {
+      throw new Error('the re-read fails');
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await reReadOnceReady(canvasElement);
+
+    await expect(await canvas.findByText('Re-read: resolved')).toBeVisible();
+    await expect(await canvas.findByText('Status: failed')).toBeVisible();
+    await expect(listedNames(canvasElement)).toEqual([]);
+  },
+};
+
+// createAccount, updateAccount, deleteAccount and reReadAccounts are the same
+// functions before and after a write that changed the list.
 export const FunctionsKeptWhenTheListChanges: Story = {
   render: () => (
     <AccountsProvider>

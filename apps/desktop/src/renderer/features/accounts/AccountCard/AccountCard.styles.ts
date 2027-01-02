@@ -37,7 +37,7 @@ export const RowLabel = styled.span`
   color: ${({ theme }) => theme.color.textMuted};
 `;
 
-// "No import yet": every account here lacks Imported history.
+// "No import yet": the account has no Last import.
 export const NoImport = styled.span`
   color: ${({ theme }) => theme.color.accent[600]};
 `;

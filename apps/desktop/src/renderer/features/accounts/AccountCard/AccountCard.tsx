@@ -1,9 +1,12 @@
 import { ACCOUNT_TYPE_DETAILS } from '@dashcash/domain/accounts/accountTypes/accountTypes';
+import { describeImportAge } from '@dashcash/domain/import/describeImportAge/describeImportAge';
 import { describeGoal } from '@dashcash/domain/saving/describeGoal/describeGoal';
 import { Card } from '../../../components/Card/Card.tsx';
+import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { Amount } from '../../../primitives/Amount/Amount.tsx';
 import { Button } from '../../../primitives/Button/Button.tsx';
 import { Icon } from '../../../primitives/Icon/Icon.tsx';
+import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
 import { useAccounts } from '../useAccounts/useAccounts.tsx';
 import {
   Actions,
@@ -25,12 +28,12 @@ type AccountCardProps = {
 
 const ARROW_SIZE = 14;
 
-// One account as a card: its type, name, Balance today, Goal and Last import
-// (no account has Imported history yet). A click on
-// the card or on Open details opens it; Edit edits it. An unknown id renders
-// nothing.
+// One account as a card: its type, name, Balance today, Goal and how old its
+// Last import is. A click on the card or on Open details opens it; Edit edits
+// it. An unknown id renders nothing.
 export function AccountCard({ accountId, onOpen, onEdit }: AccountCardProps) {
   const { accounts } = useAccounts();
+  const today = useToday();
   const account = accounts.find((candidate) => candidate.id === accountId);
   if (account === undefined) {
     return null;
@@ -66,7 +69,13 @@ export function AccountCard({ accountId, onOpen, onEdit }: AccountCardProps) {
           </Row>
           <Row>
             <RowLabel>Last import</RowLabel>
-            <NoImport>No import yet</NoImport>
+            {account.lastImport === null ? (
+              <NoImport>No import yet</NoImport>
+            ) : (
+              <span>
+                {describeImportAge(account.lastImport, formatIsoDay(today))}
+              </span>
+            )}
           </Row>
         </Rows>
         <Actions>

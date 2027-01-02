@@ -19,6 +19,18 @@ import {
   WAGES_ROW,
 } from '../test-support/categoryRows/categoryRows.ts';
 import {
+  BANK_PROFILE_ROW,
+  GROCERY_TRANSACTION_ROW,
+  IMPORT_ROW,
+  readStoredBankProfiles,
+  readStoredImports,
+  readStoredTransactions,
+  storeBankProfile,
+  storeImport,
+  storeTransaction,
+  WAGES_TRANSACTION_ROW,
+} from '../test-support/importRows/importRows.ts';
+import {
   BOOKSHOP_RULE_ROW,
   CASH_RULE_ROW,
   PLANTS_RULE_ROW,
@@ -36,6 +48,10 @@ import { MIGRATIONS } from './migrations.ts';
 // their account. Version 3 (13 design log Q13) creates the categories table,
 // holding the Built-in category Cash. Version 4 (16 design log Q14) creates the
 // empty rules table, each rule on a category that cannot go while it has rules.
+// Version 5 (19 design log Q22) creates the three empty import tables:
+// bank_profiles, one per Header row, imports, deleted with their account, and
+// transactions, deleted with their account and kept without an import when
+// theirs goes.
 
 let folder: string;
 let open: DatabaseSync[];
@@ -98,6 +114,24 @@ function foreignKeys(db: DatabaseSync, table: string): unknown[] {
     .map((row) => ({ ...row }));
 }
 
+// Each index a Migration created on a table: its name, whether it is unique,
+// and its columns in order. The ones SQLite makes for a constraint are left out.
+function createdIndexes(db: DatabaseSync, table: string): unknown[] {
+  return db
+    .prepare(
+      `SELECT name, "unique" FROM pragma_index_list(?)
+       WHERE origin = 'c' ORDER BY name`,
+    )
+    .all(table)
+    .map((row) => ({
+      ...row,
+      columns: db
+        .prepare('SELECT name FROM pragma_index_info(?) ORDER BY seqno')
+        .all(String(row['name']))
+        .map((column) => column['name']),
+    }));
+}
+
 const SETTINGS_COLUMNS = [
   { name: 'key', type: 'TEXT', notnull: 0, pk: 1 },
   { name: 'value', type: 'TEXT', notnull: 1, pk: 0 },
@@ -154,21 +188,68 @@ const RULES_FOREIGN_KEYS = [
   },
 ];
 
-// The tables of version 4, each one's schema, its categories, Cash alone
-// unless a test stored more, and no rule.
-function expectVersion4(
+const BANK_PROFILES_COLUMNS = [
+  { name: 'id', type: 'TEXT', notnull: 0, pk: 1 },
+  { name: 'name', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'columns', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'mapping', type: 'TEXT', notnull: 1, pk: 0 },
+];
+
+const IMPORTS_COLUMNS = [
+  { name: 'id', type: 'TEXT', notnull: 0, pk: 1 },
+  { name: 'account_id', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'file_name', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'imported_day', type: 'TEXT', notnull: 1, pk: 0 },
+];
+
+const IMPORTS_FOREIGN_KEYS = [
+  { from: 'account_id', table: 'accounts', to: 'id', on_delete: 'CASCADE' },
+];
+
+const TRANSACTIONS_COLUMNS = [
+  { name: 'id', type: 'TEXT', notnull: 0, pk: 1 },
+  { name: 'account_id', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'import_id', type: 'TEXT', notnull: 0, pk: 0 },
+  { name: 'day', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'cents', type: 'INTEGER', notnull: 1, pk: 0 },
+  { name: 'merchant', type: 'TEXT', notnull: 1, pk: 0 },
+  { name: 'purpose', type: 'TEXT', notnull: 1, pk: 0 },
+];
+
+// SQLite numbers the foreign keys of a table from the last one declared.
+const TRANSACTIONS_FOREIGN_KEYS = [
+  { from: 'import_id', table: 'imports', to: 'id', on_delete: 'SET NULL' },
+  { from: 'account_id', table: 'accounts', to: 'id', on_delete: 'CASCADE' },
+];
+
+const TRANSACTIONS_INDEXES = [
+  {
+    name: 'transactions_by_account',
+    unique: 0,
+    columns: ['account_id', 'day'],
+  },
+];
+
+// The tables of version 5, each one's schema, its categories, Cash alone
+// unless a test stored more, its rules, none unless a test stored some, and
+// the three import tables without a row.
+function expectVersion5(
   db: DatabaseSync,
   categories: Record<string, unknown>[] = [
     { id: 'cash', name: 'Cash', colour: 10, kind: 'variable', built_in: 1 },
   ],
+  rules: Record<string, unknown>[] = [],
 ): void {
-  expect(schemaVersion(db)).toBe(4);
+  expect(schemaVersion(db)).toBe(5);
   expect(tableNames(db)).toEqual([
     'accounts',
     'balance_corrections',
+    'bank_profiles',
     'categories',
+    'imports',
     'rules',
     'settings',
+    'transactions',
   ]);
   expect(columns(db, 'settings')).toEqual(SETTINGS_COLUMNS);
   expect(columns(db, 'accounts')).toEqual(ACCOUNTS_COLUMNS);
@@ -184,7 +265,17 @@ function expectVersion4(
   expect(readCategoryRows(db)).toStrictEqual(categories);
   expect(columns(db, 'rules')).toEqual(RULES_COLUMNS);
   expect(foreignKeys(db, 'rules')).toEqual(RULES_FOREIGN_KEYS);
-  expect(readRuleRows(db)).toStrictEqual([]);
+  expect(readRuleRows(db)).toStrictEqual(rules);
+  expect(columns(db, 'bank_profiles')).toEqual(BANK_PROFILES_COLUMNS);
+  expect(foreignKeys(db, 'bank_profiles')).toEqual([]);
+  expect(readStoredBankProfiles(db)).toStrictEqual([]);
+  expect(columns(db, 'imports')).toEqual(IMPORTS_COLUMNS);
+  expect(foreignKeys(db, 'imports')).toEqual(IMPORTS_FOREIGN_KEYS);
+  expect(readStoredImports(db)).toStrictEqual([]);
+  expect(columns(db, 'transactions')).toEqual(TRANSACTIONS_COLUMNS);
+  expect(foreignKeys(db, 'transactions')).toEqual(TRANSACTIONS_FOREIGN_KEYS);
+  expect(createdIndexes(db, 'transactions')).toEqual(TRANSACTIONS_INDEXES);
+  expect(readStoredTransactions(db)).toStrictEqual([]);
 }
 
 // Stores a Giro account with a correction and a card settled from it.
@@ -236,7 +327,7 @@ function settingsRows(db: DatabaseSync): Record<string, unknown>[] {
 }
 
 describe('MIGRATIONS', () => {
-  it('holds version 1, "create the settings table", version 2, "create the accounts tables", version 3, "create the categories table", then version 4, "create the rules table"', () => {
+  it('holds version 1, "create the settings table", version 2, "create the accounts tables", version 3, "create the categories table", version 4, "create the rules table", then version 5, "create the import tables"', () => {
     expect(
       MIGRATIONS.map(({ version, name }) => ({ version, name })),
     ).toStrictEqual([
@@ -244,16 +335,17 @@ describe('MIGRATIONS', () => {
       { version: 2, name: 'create the accounts tables' },
       { version: 3, name: 'create the categories table' },
       { version: 4, name: 'create the rules table' },
+      { version: 5, name: 'create the import tables' },
     ]);
   });
 
-  it('gives a new database the settings table, both accounts tables, the categories table with Cash alone and the empty rules table at version 4', () => {
+  it('gives a new database the settings table, both accounts tables, the categories table with Cash alone, the empty rules table and the three empty import tables at version 5', () => {
     const db = openTracked(':memory:', MIGRATIONS);
 
-    expectVersion4(db);
+    expectVersion5(db);
   });
 
-  it('migrates an existing version-0 database, as 04 left it, to version 4 with all five tables', () => {
+  it('migrates an existing version-0 database, as 04 left it, to version 5 with all eight tables', () => {
     const path = join(folder, 'dashcash.db');
     openTracked(path, []).close();
     const before = openTracked(path, []);
@@ -263,10 +355,10 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion4(db);
+    expectVersion5(db);
   });
 
-  it('migrates an existing version-1 database, as 08 left it, to version 4 and keeps its settings rows', () => {
+  it('migrates an existing version-1 database, as 08 left it, to version 5 and keeps its settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 1));
     expect(schemaVersion(before)).toBe(1);
@@ -280,14 +372,14 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion4(db);
+    expectVersion5(db);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'route', value: '{"page":"accounts","accountId":""}' },
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });
 
-  it('migrates an existing version-2 database, as 11 left it, to version 4 and keeps its accounts, corrections and settings rows', () => {
+  it('migrates an existing version-2 database, as 11 left it, to version 5 and keeps its accounts, corrections and settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 2));
     expect(schemaVersion(before)).toBe(2);
@@ -304,14 +396,14 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion4(db);
+    expectVersion5(db);
     expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
     ]);
   });
 
-  it('migrates an existing version-3 database, as 13 left it, to version 4 and keeps its accounts, corrections, categories and settings rows', () => {
+  it('migrates an existing version-3 database, as 13 left it, to version 5 and keeps its accounts, corrections, categories and settings rows', () => {
     const path = join(folder, 'dashcash.db');
     const before = openTracked(path, MIGRATIONS.slice(0, 3));
     expect(schemaVersion(before)).toBe(3);
@@ -330,7 +422,39 @@ describe('MIGRATIONS', () => {
 
     const db = openTracked(path, MIGRATIONS);
 
-    expectVersion4(db, [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW]);
+    expectVersion5(db, [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW]);
+    expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
+    expect(settingsRows(db)).toStrictEqual([
+      { key: 'sidebarCompact', value: 'true' },
+    ]);
+  });
+
+  it('migrates an existing version-4 database, as 16 left it, to version 5 and keeps its accounts, corrections, categories, rules and settings rows', () => {
+    const path = join(folder, 'dashcash.db');
+    const before = openTracked(path, MIGRATIONS.slice(0, 4));
+    expect(schemaVersion(before)).toBe(4);
+    expect(tableNames(before)).toEqual([
+      'accounts',
+      'balance_corrections',
+      'categories',
+      'rules',
+      'settings',
+    ]);
+    storeInventedAccounts(before);
+    storeInventedCategories(before);
+    storeInventedRules(before);
+    before
+      .prepare('INSERT INTO settings (key, value) VALUES (?, ?)')
+      .run('sidebarCompact', 'true');
+    before.close();
+
+    const db = openTracked(path, MIGRATIONS);
+
+    expectVersion5(
+      db,
+      [CASH_ROW, WAGES_ROW, BOOKS_ROW, GARDEN_ROW],
+      [BOOKSHOP_RULE_ROW, CASH_RULE_ROW, SEEDS_RULE_ROW, PLANTS_RULE_ROW],
+    );
     expect(readAccountRows(db)).toStrictEqual(INVENTED_ACCOUNT_ROWS);
     expect(settingsRows(db)).toStrictEqual([
       { key: 'sidebarCompact', value: 'true' },
@@ -366,6 +490,121 @@ describe('MIGRATIONS', () => {
       CASH_RULE_ROW,
       SEEDS_RULE_ROW,
       PLANTS_RULE_ROW,
+    ]);
+  });
+
+  it('refuses a second bank profile with the same header row, and keeps one of the same name with another', () => {
+    const db = openTracked(':memory:', MIGRATIONS);
+    expect(tableNames(db)).toContain('bank_profiles');
+    storeBankProfile(
+      db,
+      'profile-invented-a',
+      'Invented Giro',
+      '["Datum","Empfänger","Verwendungszweck","Betrag","Saldo"]',
+      '{"date":0,"amount":3,"merchant":1,"purpose":2,"balance":4}',
+    );
+    storeBankProfile(
+      db,
+      'profile-invented-b',
+      'Invented Giro',
+      '["Datum","Text","Betrag"]',
+      '{"date":0,"amount":2,"merchant":1,"purpose":null,"balance":null}',
+    );
+
+    expect(() => {
+      storeBankProfile(
+        db,
+        'profile-invented-c',
+        'Invented Savings',
+        '["Datum","Empfänger","Verwendungszweck","Betrag","Saldo"]',
+        '{"date":0,"amount":3,"merchant":1,"purpose":null,"balance":null}',
+      );
+    }).toThrow('UNIQUE constraint failed: bank_profiles.columns');
+    expect(readStoredBankProfiles(db)).toStrictEqual([
+      BANK_PROFILE_ROW,
+      {
+        id: 'profile-invented-b',
+        name: 'Invented Giro',
+        columns: '["Datum","Text","Betrag"]',
+        mapping:
+          '{"date":0,"amount":2,"merchant":1,"purpose":null,"balance":null}',
+      },
+    ]);
+  });
+
+  it('refuses an import on an account that does not exist', () => {
+    const db = openTracked(':memory:', MIGRATIONS);
+
+    expect(() => {
+      storeImport(db, 'import-invented-x', 'acc-unknown');
+    }).toThrow('FOREIGN KEY constraint failed');
+  });
+
+  it.each([
+    {
+      case: 'an account',
+      accountId: 'acc-unknown',
+      importId: null,
+    },
+    {
+      case: 'an import',
+      accountId: 'acc-invented-a',
+      importId: 'import-unknown',
+    },
+  ])(
+    'refuses a transaction on $case that does not exist',
+    ({ accountId, importId }) => {
+      const db = openTracked(':memory:', MIGRATIONS);
+      storeAccount(db, 'acc-invented-a', 'Invented Giro', 'income');
+
+      expect(() => {
+        storeTransaction(
+          db,
+          'transaction-invented-x',
+          accountId,
+          importId,
+          '2026-10-24',
+          toCents(-4_210),
+          'Invented Grocery 12 GmbH',
+          'Invented  purchase 0815',
+        );
+      }).toThrow('FOREIGN KEY constraint failed');
+    },
+  );
+
+  it('keeps the transactions of a deleted import without an import, and those of another import with theirs', () => {
+    const db = openTracked(':memory:', MIGRATIONS);
+    expect(tableNames(db)).toContain('transactions');
+    storeAccount(db, 'acc-invented-a', 'Invented Giro', 'income');
+    storeImport(db, 'import-invented-b', 'acc-invented-a', 'invented-old.csv');
+    storeImport(db, 'import-invented-a', 'acc-invented-a');
+    storeTransaction(
+      db,
+      'transaction-invented-b',
+      'acc-invented-a',
+      'import-invented-a',
+      '2026-10-24',
+      toCents(-4_210),
+      'Invented Grocery 12 GmbH',
+      'Invented  purchase 0815',
+    );
+    storeTransaction(
+      db,
+      'transaction-invented-a',
+      'acc-invented-a',
+      'import-invented-b',
+      '2026-10-01',
+      toCents(250_000),
+      'Invented Employer AG',
+      'Invented wages October',
+    );
+
+    db.prepare('DELETE FROM imports WHERE id = ?').run('import-invented-b');
+
+    expect(readStoredImports(db)).toStrictEqual([IMPORT_ROW]);
+    expect(readStoredTransactions(db)).toStrictEqual([
+      GROCERY_TRANSACTION_ROW,
+      { ...WAGES_TRANSACTION_ROW, import_id: null },
     ]);
   });
 });

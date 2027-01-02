@@ -1,0 +1,11 @@
+Umsätze;Erfundenes Girokonto;EUR
+15.10.2025 - 25.10.2025
+Letzter Kontostand;;;;1.200,00;EUR
+Vorgemerkte und noch nicht gebuchte Umsätze sind nicht Bestandteil dieser Übersicht.
+Buchungstag;Wert;Umsatzart;Begünstigter / Auftraggeber;Verwendungszweck;IBAN / Kontonummer;BIC;Kundenreferenz;Mandatsreferenz;Gläubiger ID;Fremde Gebühren;Betrag;Abweichender Empfänger;Anzahl der Aufträge;Anzahl der Schecks;Soll;Haben;Währung
+25.10.2025;25.10.2025;Kartenzahlung;Bäckerei Musterkorn;Brötchen;;;;;;;-6,80;;;;-6,80;;EUR
+24.10.2025;24.10.2025;Kartenzahlung;Muster Markt;Einkauf;;;;;;;-42,15;;;;-42,15;;EUR
+22.10.2025;22.10.2025;Lastschrift;Beispiel Musik;Abo Oktober;;;;;;;-12,99;;;;-12,99;;EUR
+20.10.2025;20.10.2025;Gutschrift;Beispiel Verein;Rückzahlung;;;;;;;20,00;;;;;20,00;EUR
+15.10.2025;15.10.2025;Kartenzahlung;Muster Tankstelle;Tanken;;;;;;;-35,00;;;;-35,00;;EUR
+Kontostand;25.10.2025;;;1.123,06;EUR

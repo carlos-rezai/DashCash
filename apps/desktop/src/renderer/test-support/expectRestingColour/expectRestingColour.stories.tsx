@@ -11,6 +11,7 @@ const TEXT_COLOUR = '#e9f1fa';
 const OTHER_COLOUR = '#9fb4c8';
 const BACKGROUND = '#10161d';
 const TEXT = 'Resting line';
+const AMOUNT = '1,50\u00a0€';
 
 const meta = {
   title: 'Test support/expectRestingColour',
@@ -38,5 +39,19 @@ export const AnotherColour: Story = {
     await expect(
       expectRestingColour(canvasElement, TEXT, OTHER_COLOUR),
     ).rejects.toThrow(`${TEXT} colour`);
+  },
+};
+
+// The text is looked up as written: an amount keeps its no-break space.
+export const AmountAsWritten: Story = {
+  render: () => (
+    <div style={{ pointerEvents: 'none', backgroundColor: BACKGROUND }}>
+      <p style={{ color: TEXT_COLOUR }}>{AMOUNT}</p>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      expectRestingColour(canvasElement, AMOUNT, TEXT_COLOUR),
+    ).resolves.toBeUndefined();
   },
 };

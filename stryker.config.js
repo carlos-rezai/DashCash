@@ -11,5 +11,5 @@ export default {
   ],
   reporters: ['clear-text', 'progress', 'html'],
   thresholds: { high: 80, low: 60, break: 83 },
-  vitest: { configFile: 'vitest.stryker.config.ts' },
+  vitest: { configFile: 'vitest.stryker.config.ts', pool: 'forks' },
 };

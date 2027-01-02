@@ -251,6 +251,8 @@ export const theme = {
     splashWordmark: '28px',
     // AccountList.dc.html: the New account tile's heading
     accountListTileHeading: '18px',
+    // ImportWizard.dc.html: the heading of the CSV file card's drop zone
+    fileCardHeading: '19px',
   },
   space: {
     // SPEC section 2: --space-1, -2, -3, -4, -6 and -8 (0.85x density), the
@@ -396,6 +398,22 @@ export const theme = {
     tableActionsGap: '2px',
     // CategoryList.dc.html: the gap between the Colour picker's buttons
     colourPickerGap: '6px',
+    // ImportWizard.dc.html: the gap between the Target account card's tiles;
+    // the padding of a tile above and below, and at the sides; and the gap
+    // between its mark, name and type
+    targetAccountCardGap: '6px',
+    targetAccountCardPaddingY: '10px',
+    targetAccountCardPaddingX: '12px',
+    targetAccountCardPartGap: '10px',
+    // ImportWizard.dc.html: the gap between the icon, heading and line of the
+    // CSV file card's drop zone, and between the parts of its chosen file; and
+    // between that file's name and size line
+    fileCardGap: '10px',
+    fileCardNameGap: '2px',
+    // ImportWizard.dc.html: the drop of the balance check's alert icon, and the
+    // gap between its title and message
+    balanceCheckNoticeIconDrop: '2px',
+    balanceCheckNoticeTextGap: '2px',
   },
   size: {
     // SPEC section 2, Shape: square corners, radius 0 on every framed element
@@ -487,6 +505,18 @@ export const theme = {
     ruleListSearchMinWidth: '200px',
     // CategoriesPage.dc.html: the least width of a column of the grid
     categoriesPageColumnMin: '520px',
+    // ImportWizard.dc.html: the round mark of a Target account tile, its
+    // border and the width of the ring inside it
+    targetAccountCardMark: '16px',
+    targetAccountCardMarkBorder: '1.5px',
+    targetAccountCardMarkRing: '3px',
+    // ImportWizard.dc.html: the least height of the CSV file card's drop zone
+    // and of the chosen file in its place
+    fileCardZoneMinHeight: '190px',
+    // ImportWizard.dc.html: the width of the mapping table's CSV column
+    columnMappingCardColumnWidth: '280px',
+    // ImportWizard.dc.html: the square behind the check of the finished import
+    importDoneCardMark: '32px',
   },
   shadow: {
     // --shadow-sm and --shadow-md (the graph tooltip)

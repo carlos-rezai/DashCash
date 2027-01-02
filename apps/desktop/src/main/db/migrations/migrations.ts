@@ -76,4 +76,34 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 5,
+    name: 'create the import tables',
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE bank_profiles (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          columns TEXT NOT NULL UNIQUE,   -- the header row, JSON
+          mapping TEXT NOT NULL           -- JSON
+        );
+        CREATE TABLE imports (
+          id TEXT PRIMARY KEY,
+          account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          file_name TEXT NOT NULL,
+          imported_day TEXT NOT NULL
+        );
+        CREATE TABLE transactions (
+          id TEXT PRIMARY KEY,
+          account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          import_id TEXT REFERENCES imports(id) ON DELETE SET NULL,
+          day TEXT NOT NULL,
+          cents INTEGER NOT NULL,
+          merchant TEXT NOT NULL,
+          purpose TEXT NOT NULL
+        );
+        CREATE INDEX transactions_by_account ON transactions(account_id, day);
+      `);
+    },
+  },
 ];

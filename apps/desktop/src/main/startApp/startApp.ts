@@ -29,6 +29,8 @@ import { listRules } from '../db/listRules/listRules.ts';
 import { createRule } from '../db/createRule/createRule.ts';
 import { updateRule } from '../db/updateRule/updateRule.ts';
 import { deleteRule } from '../db/deleteRule/deleteRule.ts';
+import { previewImport } from '../db/previewImport/previewImport.ts';
+import { commitImport } from '../db/commitImport/commitImport.ts';
 import { readUserSettings } from '../db/readUserSettings/readUserSettings.ts';
 import { writeUserSettings } from '../db/writeUserSettings/writeUserSettings.ts';
 import { getAppInfo } from '../ipc/getAppInfo/getAppInfo.ts';
@@ -90,9 +92,9 @@ export type ElectronParts<Window extends MainWindow & FocusableWindow> = {
 // the IPC handlers (app:info, settings:read, settings:write, accounts:list,
 // accounts:create, accounts:update, accounts:delete, categories:list,
 // categories:create, categories:update, categories:merge, rules:list,
-// rules:create, rules:update and rules:delete, on the opened Database) and
-// opens the main window. Quits when the last window closes. Electron's default
-// menu stays.
+// rules:create, rules:update, rules:delete, import:preview and import:commit,
+// on the opened Database) and opens the main window. Quits when the last window
+// closes. Electron's default menu stays.
 export function startApp<Window extends MainWindow & FocusableWindow>(
   {
     app,
@@ -200,6 +202,10 @@ export function startApp<Window extends MainWindow & FocusableWindow>(
         },
         'rules:delete': (request) => {
           deleteRule(database, request);
+        },
+        'import:preview': (request) => previewImport(database, request),
+        'import:commit': (request) => {
+          commitImport(database, request);
         },
       },
       origins,

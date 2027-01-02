@@ -41,6 +41,7 @@ feature PR.
 - A story checks the visible result, such as an element's position, size or colour, never a computed CSS keyword the browser may rename: compare a label's edge with its cell's, not `justify-content` with `flex-end` (Chromium 159 reports `flow-end`).
 - To compare rendered DOM with a reference, use `isEqualNode`, never the HTML string: attribute order is the framework's detail, not the result.
 - A story selects an option by passing the option element (`getByRole('option', { name })`), never by name: `selectOptions` compares names with the option's HTML and misses `&`.
+- Text containing a formatted amount is looked up with `normalizer: (text) => text`, because amounts carry a no-break space.
 
 ## Branches and pull requests
 

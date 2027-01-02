@@ -19,10 +19,11 @@ import { AppProviders } from '../AppProviders/AppProviders.tsx';
 import { AppSnackbars } from '../AppSnackbars/AppSnackbars.tsx';
 import '../../types/styledTheme/styledTheme.ts';
 
-const PAGES: Record<PageId, ReactNode> = {
+// Every Page that takes nothing from the App; the Import Page takes its
+// navigation.
+const PAGES: Record<Exclude<PageId, 'import'>, ReactNode> = {
   dashboard: <DashboardPage />,
   accounts: <AccountsPage />,
-  import: <ImportPage />,
   compare: <ComparePage />,
   categories: <CategoriesPage />,
   uncategorised: <UncategorisedPage />,
@@ -88,6 +89,13 @@ export function App({ today }: { today: Date }) {
     };
   }, []);
 
+  // Shows a Page and stores it as the last one.
+  const navigate = (page: PageId, accountId?: string): void => {
+    const next: Route = { page, accountId: accountId ?? '' };
+    setRoute(next);
+    storeSettings({ route: next });
+  };
+
   return (
     <ThemeProvider theme={theme}>
       <GlobalStyle />
@@ -99,17 +107,17 @@ export function App({ today }: { today: Date }) {
             active={route.page}
             version={version}
             uncategorised={0}
-            onNavigate={(page, accountId) => {
-              const next: Route = { page, accountId: accountId ?? '' };
-              setRoute(next);
-              storeSettings({ route: next });
-            }}
+            onNavigate={navigate}
             sidebarCompact={sidebarCompact}
             onSidebarCompactChange={(compact) => {
               storeSettings({ sidebarCompact: compact });
             }}
           >
-            {PAGES[route.page]}
+            {route.page === 'import' ? (
+              <ImportPage onNavigate={navigate} />
+            ) : (
+              PAGES[route.page]
+            )}
           </AppShell>
         </AppProviders>
       ) : null}

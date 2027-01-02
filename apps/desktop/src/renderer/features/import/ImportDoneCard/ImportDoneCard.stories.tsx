@@ -292,14 +292,14 @@ export const OneOfEach: Story = {
   },
 };
 
-// Without a New row nothing is left to categorise.
-export const NoneOfBoth: Story = {
-  args: { newCount: 0, foundCount: 0, keptCount: 0 },
+// Without a Duplicate in the file the sentence still counts them.
+export const NoDuplicate: Story = {
+  args: { foundCount: 0, keptCount: 0 },
   play: async ({ canvasElement }) => {
     await findDoneCard(
       canvasElement,
-      'Imported 0 rows into Sparkasse Giro',
-      'Every row is categorised. 0 duplicates found · 0 imported anyway.',
+      SAMPLE_TITLE,
+      '20 rows are left uncategorised. 0 duplicates found · 0 imported anyway.',
     );
   },
 };

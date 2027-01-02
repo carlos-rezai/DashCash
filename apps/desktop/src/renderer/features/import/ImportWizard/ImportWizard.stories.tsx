@@ -91,6 +91,7 @@ const SECOND_NEXT = 'Summary';
 const THIRD_STEP_LINE = 'Step 3 of 3';
 const BACK = 'Back';
 const IMPORT = 'Import 20 rows';
+const IMPORT_NOTHING = 'Import 0 rows';
 const SHOW_MAPPING = 'Show mapping';
 const NOTICE_TITLE = 'Balance check: difference of \u22121,50\u00a0€';
 const READ_ERROR = "Couldn't load your accounts";
@@ -1593,7 +1594,9 @@ export const OneNewRow: Story = {
   },
 };
 
-// Without a New row the button still stands there, enabled.
+// Without a New row the steps lead to the last one as ever, where the button
+// stands disabled. Back from there a Duplicate can be kept: it is a New row, so
+// the button is enabled.
 export const NoNewRow: Story = {
   beforeEach: () => {
     installPreview(previewWithNewRows(0));
@@ -1602,7 +1605,21 @@ export const NoNewRow: Story = {
     await openWizard(canvasElement);
     await openPreview(canvasElement, FIRST_ACCOUNT);
     await openSummary(canvasElement);
-    await expectImportEnabled(canvasElement, 'Import 0 rows');
+    await expect(
+      within(theHolder(canvasElement)).getByRole('button', {
+        name: IMPORT_NOTHING,
+      }),
+      `${IMPORT_NOTHING}, disabled`,
+    ).toBeDisabled();
+
+    await pressBack(canvasElement);
+    await expectSecondStep(canvasElement);
+    await pressImportAnyway(canvasElement, MARKET);
+    await waitFor(async () => {
+      await expect(summaryButton(canvasElement), 'answered').toBeEnabled();
+    });
+    await openSummary(canvasElement);
+    await expectImportEnabled(canvasElement, 'Import 1 row');
   },
 };
 
@@ -2031,16 +2048,20 @@ export const ImportWithChoices: Story = {
   },
 };
 
-// An import without a New row is sent like any other.
-export const ImportNoRow: Story = {
+// Without a New row a press of the last step's button sends nothing.
+export const NothingSentWithoutNewRow: Story = {
   beforeEach: () => {
     installPreview(previewWithNewRows(0));
   },
   play: async ({ canvasElement }) => {
     await openSampleImport(canvasElement);
     installForImport();
-    await pressImport(canvasElement, 'Import 0 rows');
-    await waitForStored(SAMPLE_COMMIT);
+    await userEvent.click(
+      within(theHolder(canvasElement)).getByRole('button', {
+        name: IMPORT_NOTHING,
+      }),
+    );
+    await waitForChannels([]);
   },
 };
 
@@ -2402,23 +2423,6 @@ export const OneRowConfirmed: Story = {
     await mountHeld(mount, confirmation);
     await openSampleImport(canvasElement);
     await pressImport(canvasElement, 'Import 1 row');
-    await waitForConfirmation(canvasElement, confirmation);
-  },
-};
-
-// Without a New row nothing is left uncategorised.
-export const NoRowConfirmed: Story = {
-  beforeEach: () => {
-    installPreview(previewWithNewRows(0));
-  },
-  play: async ({ canvasElement, mount }) => {
-    const confirmation = {
-      title: 'Imported 0 rows into Postbank Giro',
-      message: 'Every row is categorised.',
-    };
-    await mountHeld(mount, confirmation);
-    await openSampleImport(canvasElement);
-    await pressImport(canvasElement, 'Import 0 rows');
     await waitForConfirmation(canvasElement, confirmation);
   },
 };

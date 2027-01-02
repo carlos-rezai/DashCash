@@ -2,14 +2,17 @@ import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../openDatabase/openDatabase.ts';
 import { MIGRATIONS } from '../migrations/migrations.ts';
+import { storeAccount } from '../test-support/accountRows/accountRows.ts';
 import {
   BANK_PROFILE_ROW,
   storeBankProfile,
+  storeLastAccount,
 } from '../test-support/importRows/importRows.ts';
 import { readImportFile } from './readImportFile.ts';
 
-// A file's table and its Bank profile, read from its bytes and an in-memory
-// Database with the committed Migrations. Every line is invented.
+// A file's table, its Bank profile and that profile's last account, read from its
+// bytes and an in-memory Database with the committed Migrations. Every line is
+// invented.
 
 const toText = (...lines: string[]) => lines.join('\r\n');
 
@@ -76,10 +79,28 @@ describe('readImportFile', () => {
           balance: 4,
         },
       },
+      lastAccountId: null,
     });
   });
 
-  it('gives no Bank profile for a New bank format', () => {
+  it("gives the last account of the file's Bank profile, beside it", () => {
+    storeAccount(db, 'acc-invented-a', 'Invented Giro');
+    storeAccount(db, 'acc-invented-b', 'Invented Savings', 'savings');
+    storeOtherProfile(OTHER_COLUMNS, BANK_PROFILE_ROW.mapping);
+    storeLastAccount(db, 'profile-invented-x', 'acc-invented-a');
+    storeLastAccount(db, BANK_PROFILE_ROW.id, 'acc-invented-b');
+
+    const file = readImportFile(db, toUtf8(toText(HEADER, ROW)));
+
+    expect(file?.lastAccountId).toBe('acc-invented-b');
+    expect(Object.keys(file?.profile ?? {})).toStrictEqual([
+      'id',
+      'name',
+      'mapping',
+    ]);
+  });
+
+  it('gives no Bank profile and no last account for a New bank format', () => {
     const content = toUtf8(
       toText('Datum;Text;Betrag', '24.10.2026;Einkauf;-86,40'),
     );
@@ -87,6 +108,7 @@ describe('readImportFile', () => {
     expect(readImportFile(db, content)).toMatchObject({
       table: { columns: ['Datum', 'Text', 'Betrag'] },
       profile: null,
+      lastAccountId: null,
     });
   });
 
@@ -105,6 +127,16 @@ describe('readImportFile', () => {
 
     it("whose mapping fails its guard, another bank's", () => {
       storeOtherProfile(OTHER_COLUMNS, '{"date":0}');
+
+      expect(() => readImportFile(db, toUtf8(toText(HEADER, ROW)))).toThrow(
+        MALFORMED,
+      );
+    });
+
+    it("whose last account is no text, the file's own", () => {
+      // A TEXT column keeps bytes as they are, and no account has them as its id.
+      db.exec('PRAGMA foreign_keys = OFF');
+      db.exec("UPDATE bank_profiles SET last_account_id = x'00'");
 
       expect(() => readImportFile(db, toUtf8(toText(HEADER, ROW)))).toThrow(
         MALFORMED,

@@ -58,6 +58,18 @@ export function storeBankProfile(
   ).run(id, name, columns, mapping);
 }
 
+// Stores the last account of a stored Bank profile.
+export function storeLastAccount(
+  db: DatabaseSync,
+  profileId: string,
+  accountId: string,
+): void {
+  db.prepare('UPDATE bank_profiles SET last_account_id = ? WHERE id = ?').run(
+    accountId,
+    profileId,
+  );
+}
+
 // Stores an Import, by default of invented-october.csv on 26 October 2026.
 export function storeImport(
   db: DatabaseSync,

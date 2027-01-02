@@ -63,7 +63,7 @@ decided them on 2027-01-02; the pull request names them. Pure: 01, 12 and 22 to 
 - [x] 07 answer import:detect in the fake import
 - [x] 08 let the file card be disabled
 - [x] 09 let the file step have no chosen account
-- [ ] 10 take the account from the file in the hook
+- [x] 10 take the account from the file in the hook
 - [ ] 11 preselect an account only when it is clear
 - [ ] 12 share the column and line of the steps
 - [ ] 13 name the target account in the preview

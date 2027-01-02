@@ -1,6 +1,7 @@
 import { MAX_IMPORT_BYTES, type ImportPreview } from '@dashcash/contract';
 import type { ColumnMapping } from '@dashcash/domain/import/columnMapping/columnMapping';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SnackbarHost } from '../../../components/SnackbarHost/SnackbarHost.tsx';
 import { SnackbarsProvider } from '../../../hooks/useSnackbars/useSnackbars.tsx';
@@ -11,6 +12,7 @@ import {
 } from '../../../test-support/fakeBridge/fakeBridge.ts';
 import {
   answerImport,
+  KNOWN_BANK_PREVIEW,
   PENDING_PREVIEW,
   SAMPLE_PREVIEW,
 } from '../../../test-support/fakeImport/fakeImport.ts';
@@ -36,7 +38,8 @@ import { useImportPreview } from './useImportPreview.ts';
 // choice, its preview and whether that is current as text and has one button per
 // invented file, account and change, beside the snackbars. A story that needs
 // another answer for a later change installs the Fake bridge anew, so its
-// requests are those of that change alone.
+// requests are those of that change alone. A story that starts with no account
+// has the file select one, or none.
 
 const TODAY = new Date(2026, 9, 26);
 const ACCOUNT_ID = 'sparkasse';
@@ -170,12 +173,14 @@ const MAPPING = 'Mapping';
 const CURRENT = 'Current';
 const KEPT = 'Kept duplicates';
 const FIGURES = 'Figures';
+const PROFILE = 'Bank profile';
 const NONE = 'none';
 
 // The consumer's buttons for what is no file and no account.
 const CHOOSE_MAPPING = 'Choose the mapping';
 const REMOVE_FILE = 'Remove the file';
 const START_AGAIN = 'Start again';
+const UNMOUNT = 'Unmount the hook';
 
 // The columns of date, amount, merchant, purpose and balance, as the consumer
 // shows them.
@@ -259,7 +264,7 @@ function togglePlace(places: readonly number[], place: number): number[] {
     : [...places, place];
 }
 
-type FileChooserProps = { startAccountId: string };
+type FileChooserProps = { startAccountId: string | null };
 
 function FileChooser({ startAccountId }: FileChooserProps) {
   const {
@@ -267,6 +272,7 @@ function FileChooser({ startAccountId }: FileChooserProps) {
     file,
     mapping,
     preview,
+    profileName,
     isCurrent,
     keptDuplicates,
     chooseFile,
@@ -326,7 +332,10 @@ function FileChooser({ startAccountId }: FileChooserProps) {
         {START_AGAIN}
       </button>
       <p role="status" aria-label={ACCOUNT}>
-        {accountId}
+        {accountId ?? NONE}
+      </p>
+      <p role="status" aria-label={PROFILE}>
+        {profileName ?? NONE}
       </p>
       <p role="status" aria-label={FILE}>
         {file === null ? NONE : `${file.name}, ${String(file.size)} bytes`}
@@ -348,6 +357,24 @@ function FileChooser({ startAccountId }: FileChooserProps) {
       </p>
     </div>
   );
+}
+
+// The consumer, which its button takes away; the snackbars stay.
+function UnmountableChooser(props: FileChooserProps) {
+  const [isShown, setIsShown] = useState(true);
+  return isShown ? (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setIsShown(false);
+        }}
+      >
+        {UNMOUNT}
+      </button>
+      <FileChooser {...props} />
+    </>
+  ) : null;
 }
 
 const noop = (): void => undefined;
@@ -416,18 +443,39 @@ async function expectOneRequest(
   mapping: ColumnMapping | null = null,
   keptDuplicates: number[] = [],
 ): Promise<void> {
-  await expect(bridge.requests).toStrictEqual([
-    {
-      channel: 'import:preview',
-      request: {
-        accountId,
-        file: { name, content },
-        mapping,
-        keptDuplicates,
-        today: '2026-10-26',
-      },
+  await expectRequests(
+    askedPreview(accountId, name, content, mapping, keptDuplicates),
+  );
+}
+
+type Sent = { channel: string; request: unknown };
+
+function askedDetection(name: string, content: Uint8Array): Sent {
+  return { channel: 'import:detect', request: { file: { name, content } } };
+}
+
+function askedPreview(
+  accountId: string,
+  name: string,
+  content: Uint8Array,
+  mapping: ColumnMapping | null = null,
+  keptDuplicates: number[] = [],
+): Sent {
+  return {
+    channel: 'import:preview',
+    request: {
+      accountId,
+      file: { name, content },
+      mapping,
+      keptDuplicates,
+      today: '2026-10-26',
     },
-  ]);
+  };
+}
+
+// The requests of the installed Fake bridge, these alone and in this order.
+async function expectRequests(...sent: Sent[]): Promise<void> {
+  await expect(bridge.requests).toStrictEqual(sent);
 }
 
 async function clickButton(
@@ -561,7 +609,7 @@ const meta = {
   render: (args) => (
     <TodayProvider today={TODAY}>
       <SnackbarsProvider>
-        <FileChooser {...args} />
+        <UnmountableChooser {...args} />
         <OtherSnackbars earlierKey={IMPORT_ERROR_KEY} />
         <Notifications />
       </SnackbarsProvider>
@@ -2120,5 +2168,746 @@ export const RemovedWhileFileBeingRead: Story = {
 export const StartedAgainWhileFileBeingRead: Story = {
   play: async ({ canvasElement }) => {
     await expectReadingDropped(canvasElement, START_AGAIN);
+  },
+};
+
+// With no account to start with, the stories below let the file select one.
+const NO_START = { startAccountId: null };
+const KNOWN_PROFILE = 'Sparkasse CSV-CAMT V2';
+// Another bank's file, told apart by its name and its rows.
+const OTHER_PROFILE = 'Tagesgeld CSV';
+const OTHER_BANK_PREVIEW: ImportPreview = {
+  ...PENDING_PREVIEW,
+  profileName: OTHER_PROFILE,
+};
+const GIRO_WITHOUT_PREVIEW: Shown = { file: GIRO_SHOWN.file, preview: NONE };
+const SAVINGS_WITHOUT_PREVIEW: Shown = {
+  file: SAVINGS_SHOWN.file,
+  preview: NONE,
+};
+
+// From here on a detection names this account (null: none) for the preview's
+// bank.
+function answerByFile(
+  accountId: string | null,
+  preview: ImportPreview = KNOWN_BANK_PREVIEW,
+): void {
+  bridge = installFakeBridge(answerImport(preview, accountId));
+}
+
+// The same, with the Channel's requests held until the story releases them.
+function holdByFile(
+  channel: 'import:detect' | 'import:preview',
+  accountId: string | null,
+  preview: ImportPreview | null = KNOWN_BANK_PREVIEW,
+): void {
+  bridge = installFakeBridge(answerImport(preview, accountId), {
+    pending: [channel],
+  });
+}
+
+// From here on a detection fails, once the story releases it.
+function holdDetectionFailure(): void {
+  bridge = installFakeBridge(
+    {
+      'import:detect': () => {
+        throw new Error('the held detection fails');
+      },
+    },
+    { pending: ['import:detect'] },
+  );
+}
+
+// From here on a detection names the account, and the preview for it fails.
+function failAfterDetection(accountId: string): void {
+  bridge = installFakeBridge(answerImport(KNOWN_BANK_PREVIEW, accountId), {
+    failing: ['import:preview'],
+  });
+}
+
+async function waitForRequests(count: number): Promise<void> {
+  await waitFor(async () => {
+    await expect(bridge.requests).toHaveLength(count);
+  });
+}
+
+// The account shown, the bank's name and whether the preview is current.
+async function expectChosen(
+  canvasElement: HTMLElement,
+  account: string,
+  profile: string,
+  current: boolean,
+): Promise<void> {
+  await expectText(canvasElement, ACCOUNT, account);
+  await expectText(canvasElement, PROFILE, profile);
+  await expectText(canvasElement, CURRENT, String(current));
+}
+
+// The first file, whose bank selects the account, with its preview.
+async function showSelectedAccount(canvasElement: HTMLElement): Promise<void> {
+  answerByFile(OTHER_ACCOUNT_ID);
+  await showGiroFile(canvasElement);
+  await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+}
+
+// The first file, whose bank has no account: it shows without a preview.
+async function showFileWithoutAccount(
+  canvasElement: HTMLElement,
+): Promise<void> {
+  answerByFile(null);
+  await chooseFile(canvasElement, GIRO_FILE);
+  await waitForShown(canvasElement, GIRO_WITHOUT_PREVIEW);
+  await expectChosen(canvasElement, NONE, KNOWN_PROFILE, false);
+}
+
+// The name of a known bank comes with the preview.
+export const ProfileNamed: Story = {
+  beforeEach: () => {
+    answerByFile(null);
+  },
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, PROFILE, NONE);
+
+    await showGiroFile(canvasElement);
+
+    await expectChosen(canvasElement, ACCOUNT_ID, KNOWN_PROFILE, true);
+  },
+};
+
+// The file is detected, then previewed for the account of its bank.
+export const AccountSelectedByFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectText(canvasElement, ACCOUNT, NONE);
+
+    await showSelectedAccount(canvasElement);
+
+    await expectRequests(
+      askedDetection('Invented_Giro.csv', GIRO_BYTES),
+      askedPreview(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES),
+    );
+  },
+};
+
+// Neither file, account nor name shows until the preview that follows the
+// detection has answered.
+export const SelectedAccountPreviewPending: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    holdByFile('import:preview', OTHER_ACCOUNT_ID);
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForRequests(2);
+    await settle();
+
+    await expectShown(canvasElement, NOTHING);
+    await expectChosen(canvasElement, NONE, NONE, false);
+
+    bridge.release('import:preview');
+
+    await waitForShown(canvasElement, GIRO_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+  },
+};
+
+export const FileWithoutAccount: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showFileWithoutAccount(canvasElement);
+    await settle();
+
+    await expectRequests(askedDetection('Invented_Giro.csv', GIRO_BYTES));
+    await expectText(canvasElement, MAPPING, NONE);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectText(canvasElement, FIGURES, NONE);
+  },
+};
+
+// A New bank format has no name. The file is read well, so the error of the one
+// before it goes.
+export const NewBankWithoutAccount: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    answerByFile(null, SAMPLE_PREVIEW);
+    await chooseFile(canvasElement, PDF_FILE);
+    await waitForOnlyError(canvasElement, PDF_ERROR);
+
+    await chooseFile(canvasElement, GIRO_FILE);
+
+    await waitForShown(canvasElement, GIRO_WITHOUT_PREVIEW);
+    await expectChosen(canvasElement, NONE, NONE, false);
+    await waitForSnackbars(canvasElement, []);
+  },
+};
+
+// A pick asks for the preview, and stays with a file of another account's bank.
+export const PickAfterFileWithoutAccount: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showFileWithoutAccount(canvasElement);
+
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+
+    await waitForShown(canvasElement, GIRO_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+    await expectRequests(
+      askedDetection('Invented_Giro.csv', GIRO_BYTES),
+      askedPreview(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES),
+    );
+
+    answerByFile(ACCOUNT_ID, OTHER_BANK_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, OTHER_PROFILE, true);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Savings.CSV',
+      SAVINGS_BYTES,
+    );
+  },
+};
+
+// With an account picked before the file nothing is detected, also not after
+// Remove, which the pick outlasts.
+export const PickedBeforeFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    answerByFile(ACCOUNT_ID);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await showGiroFile(canvasElement);
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+
+    answerByFile(ACCOUNT_ID, OTHER_BANK_PREVIEW);
+    await clickButton(canvasElement, REMOVE_FILE);
+
+    await expectShown(canvasElement, NOTHING);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Savings.CSV',
+      SAVINGS_BYTES,
+    );
+  },
+};
+
+// A click on the tile the file had selected is a pick.
+export const SelectedTileClicked: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+
+    answerByFile(ACCOUNT_ID, OTHER_BANK_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForCurrent(canvasElement);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await waitForCurrent(canvasElement);
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectRequests(
+      askedPreview(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES),
+      askedPreview(OTHER_ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES),
+    );
+  },
+};
+
+// The account a file selected stays for another mapping and another choice of
+// Duplicates, and is not asked for again.
+export const SelectedAccountKeptForSameFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+
+    answerByFile(ACCOUNT_ID);
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+    await waitForCurrent(canvasElement);
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+    );
+
+    answerByFile(ACCOUNT_ID);
+    await clickKeep(canvasElement, PLACE);
+    await waitForCurrent(canvasElement);
+
+    await expectText(canvasElement, ACCOUNT, OTHER_ACCOUNT_ID);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+      [PLACE],
+    );
+  },
+};
+
+// Another file is detected anew; until it is previewed, the file before it
+// shows with its account.
+export const SelectedAccountPerFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+
+    holdByFile('import:detect', ACCOUNT_ID, OTHER_BANK_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+    await settle();
+
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, false);
+
+    bridge.release('import:detect');
+
+    await waitForShown(canvasElement, SAVINGS_SHOWN);
+    await expectChosen(canvasElement, ACCOUNT_ID, OTHER_PROFILE, true);
+    await expectRequests(
+      askedDetection('Invented_Savings.CSV', SAVINGS_BYTES),
+      askedPreview(ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES),
+    );
+  },
+};
+
+// A file of a bank without an account takes the account and preview with it.
+export const NextFileWithoutAccount: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+    await clickKeep(canvasElement, PLACE);
+    await waitForCurrent(canvasElement);
+
+    answerByFile(null, OTHER_BANK_PREVIEW);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForShown(canvasElement, SAVINGS_WITHOUT_PREVIEW);
+    await settle();
+    await expectChosen(canvasElement, NONE, OTHER_PROFILE, false);
+    await expectText(canvasElement, MAPPING, NONE);
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await expectRequests(askedDetection('Invented_Savings.CSV', SAVINGS_BYTES));
+  },
+};
+
+// The account the file selected goes with it, and the next file is detected.
+async function expectSelectedAccountDropped(
+  canvasElement: HTMLElement,
+  button: string,
+): Promise<void> {
+  await showSelectedAccount(canvasElement);
+
+  answerByFile(ACCOUNT_ID, OTHER_BANK_PREVIEW);
+  await clickButton(canvasElement, button);
+  await settle();
+
+  await expectShown(canvasElement, NOTHING);
+  await expectChosen(canvasElement, NONE, NONE, false);
+  await expectRequests();
+
+  await chooseFile(canvasElement, SAVINGS_FILE);
+
+  await waitForShown(canvasElement, SAVINGS_SHOWN);
+  await expectText(canvasElement, ACCOUNT, ACCOUNT_ID);
+  await expectRequests(
+    askedDetection('Invented_Savings.CSV', SAVINGS_BYTES),
+    askedPreview(ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES),
+  );
+}
+
+export const SelectedAccountRemoved: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectSelectedAccountDropped(canvasElement, REMOVE_FILE);
+  },
+};
+
+export const SelectedAccountStartedAgain: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectSelectedAccountDropped(canvasElement, START_AGAIN);
+  },
+};
+
+// Without a preview there is no list, so no place names a row.
+export const DuplicateWithoutPreview: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showFileWithoutAccount(canvasElement);
+
+    await clickKeep(canvasElement, PLACE);
+
+    await expectText(canvasElement, KEPT, NONE_KEPT);
+    await settle();
+    await expectRequests(askedDetection('Invented_Giro.csv', GIRO_BYTES));
+  },
+};
+
+export const DetectionNullAnswer: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    bridge = installFakeBridge(answerImport(null));
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+
+    await expectFirstFileRefused(canvasElement, NULL_ANSWER_ERROR);
+    await expectRequests(askedDetection('Invented_Savings.CSV', SAVINGS_BYTES));
+  },
+};
+
+export const DetectionFails: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    bridge = installFakeBridge(answerImport(SAMPLE_PREVIEW, ACCOUNT_ID), {
+      failing: ['import:detect'],
+    });
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForOneRequest();
+
+    await expectFirstFileRefused(canvasElement, FAILED_REQUEST_ERROR);
+    await expectRequests(askedDetection('Invented_Savings.CSV', SAVINGS_BYTES));
+  },
+};
+
+// Back to the file before it, which keeps the account it selected.
+export const DetectionNullGoesBack: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+
+    bridge = installFakeBridge(answerImport(null));
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForOnlyError(canvasElement, NULL_ANSWER_ERROR);
+    await settle();
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+
+    answerByFile(ACCOUNT_ID);
+    await clickButton(canvasElement, CHOOSE_MAPPING);
+    await waitForCurrent(canvasElement);
+    await expectOneRequest(
+      OTHER_ACCOUNT_ID,
+      'Invented_Giro.csv',
+      GIRO_BYTES,
+      CHOSEN_MAPPING,
+    );
+  },
+};
+
+// Back to a file shown without a preview: a pick then asks about that file.
+export const DetectionFailureGoesBackToFileWithoutPreview: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showFileWithoutAccount(canvasElement);
+
+    bridge = installFakeBridge({}, { failing: ['import:detect'] });
+    await chooseFile(canvasElement, SAVINGS_FILE);
+
+    await waitForOnlyError(canvasElement, FAILED_REQUEST_ERROR);
+    await settle();
+    await expectShown(canvasElement, GIRO_WITHOUT_PREVIEW);
+    await expectChosen(canvasElement, NONE, KNOWN_PROFILE, false);
+
+    answerByFile(null);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForShown(canvasElement, GIRO_SHOWN);
+    await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+  },
+};
+
+// The pick fails, so it is undone, and the file stays without a preview.
+export const PickFailsOnFileWithoutPreview: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showFileWithoutAccount(canvasElement);
+
+    holdNextFailure();
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForOneRequest();
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, false);
+    bridge.release('import:preview');
+
+    await waitForOnlyError(canvasElement, FAILED_CHANGE_ERROR);
+    await settle();
+    await expectShown(canvasElement, GIRO_WITHOUT_PREVIEW);
+    await expectChosen(canvasElement, NONE, KNOWN_PROFILE, false);
+  },
+};
+
+export const SelectedAccountPreviewFails: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    failAfterDetection(OTHER_ACCOUNT_ID);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForRequests(2);
+
+    await expectFirstFileRefused(canvasElement, FAILED_REQUEST_ERROR);
+    await expectChosen(canvasElement, NONE, NONE, false);
+  },
+};
+
+export const SelectedAccountPreviewFailsGoesBack: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await showSelectedAccount(canvasElement);
+
+    failAfterDetection(ACCOUNT_ID);
+    await chooseFile(canvasElement, SAVINGS_FILE);
+    await waitForRequests(2);
+
+    await waitForOnlyError(canvasElement, FAILED_REQUEST_ERROR);
+    await settle();
+    await expectShown(canvasElement, GIRO_SHOWN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+  },
+};
+
+// The first file's detection is held back while another file is chosen and
+// previewed. Once released it asks for no preview, shows nothing and changes
+// nothing.
+async function expectOlderDetectionIgnored(
+  canvasElement: HTMLElement,
+  holdOlder: () => void,
+): Promise<void> {
+  holdOlder();
+  await chooseFile(canvasElement, GIRO_FILE);
+  await waitForOneRequest();
+  const older = bridge;
+
+  answerByFile(OTHER_ACCOUNT_ID, OTHER_BANK_PREVIEW);
+  await chooseFile(canvasElement, SAVINGS_FILE);
+  await waitForShown(canvasElement, SAVINGS_SHOWN);
+
+  older.release('import:detect');
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, SAVINGS_SHOWN);
+  await expectChosen(canvasElement, OTHER_ACCOUNT_ID, OTHER_PROFILE, true);
+  await expectRequests(
+    askedDetection('Invented_Savings.CSV', SAVINGS_BYTES),
+    askedPreview(OTHER_ACCOUNT_ID, 'Invented_Savings.CSV', SAVINGS_BYTES),
+  );
+}
+
+export const DetectionAfterOtherFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectOlderDetectionIgnored(canvasElement, () => {
+      holdByFile('import:detect', ACCOUNT_ID);
+    });
+  },
+};
+
+export const NoAccountDetectionAfterOtherFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectOlderDetectionIgnored(canvasElement, () => {
+      holdByFile('import:detect', null);
+    });
+  },
+};
+
+export const NullDetectionAfterOtherFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectOlderDetectionIgnored(canvasElement, () => {
+      holdByFile('import:detect', null, null);
+    });
+  },
+};
+
+export const DetectionFailureAfterOtherFile: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectOlderDetectionIgnored(canvasElement, holdDetectionFailure);
+  },
+};
+
+// The account is picked while the file is still detected: what the detection
+// then names, an account or none, changes nothing.
+async function expectDetectionAfterPickIgnored(
+  canvasElement: HTMLElement,
+  named: string | null,
+): Promise<void> {
+  holdByFile('import:detect', named);
+  await chooseFile(canvasElement, GIRO_FILE);
+  await waitForOneRequest();
+  const older = bridge;
+
+  answerByFile(ACCOUNT_ID);
+  await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+  await waitForShown(canvasElement, GIRO_SHOWN);
+
+  older.release('import:detect');
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, GIRO_SHOWN);
+  await expectChosen(canvasElement, OTHER_ACCOUNT_ID, KNOWN_PROFILE, true);
+  await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+}
+
+export const DetectionAfterPick: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionAfterPickIgnored(canvasElement, ACCOUNT_ID);
+  },
+};
+
+export const NoAccountDetectionAfterPick: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionAfterPickIgnored(canvasElement, null);
+  },
+};
+
+// The file is dropped while it is detected: no file, account or preview shows.
+async function expectDetectionDropped(
+  canvasElement: HTMLElement,
+  button: string,
+  named: string | null,
+): Promise<void> {
+  holdByFile('import:detect', named);
+  await chooseFile(canvasElement, GIRO_FILE);
+  await waitForOneRequest();
+  await clickButton(canvasElement, button);
+
+  bridge.release('import:detect');
+
+  await expectNoError(canvasElement);
+  await expectShown(canvasElement, NOTHING);
+  await expectChosen(canvasElement, NONE, NONE, false);
+  await expectRequests(askedDetection('Invented_Giro.csv', GIRO_BYTES));
+}
+
+export const RemovedBeforeDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionDropped(canvasElement, REMOVE_FILE, ACCOUNT_ID);
+  },
+};
+
+export const RemovedBeforeNoAccountDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionDropped(canvasElement, REMOVE_FILE, null);
+  },
+};
+
+export const StartedAgainBeforeDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionDropped(canvasElement, START_AGAIN, ACCOUNT_ID);
+  },
+};
+
+// The hook is unmounted while a file is detected: what arrives then sends
+// nothing and shows nothing.
+async function expectDetectionAfterUnmountIgnored(
+  canvasElement: HTMLElement,
+  holdLate: () => void,
+): Promise<void> {
+  holdLate();
+  await chooseFile(canvasElement, GIRO_FILE);
+  await waitForOneRequest();
+  await clickButton(canvasElement, UNMOUNT);
+
+  bridge.release('import:detect');
+
+  await expectNoError(canvasElement);
+  await expectRequests(askedDetection('Invented_Giro.csv', GIRO_BYTES));
+}
+
+export const UnmountedBeforeDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionAfterUnmountIgnored(canvasElement, () => {
+      holdByFile('import:detect', ACCOUNT_ID);
+    });
+  },
+};
+
+export const UnmountedBeforeNullDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionAfterUnmountIgnored(canvasElement, () => {
+      holdByFile('import:detect', null, null);
+    });
+  },
+};
+
+export const UnmountedBeforeDetectionFailure: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    await expectDetectionAfterUnmountIgnored(
+      canvasElement,
+      holdDetectionFailure,
+    );
+  },
+};
+
+// An answer that names no account would show its file and so take the error of
+// the file before it; after unmounting the error stays.
+export const UnmountedBeforeNoAccountDetection: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    holdByFile('import:detect', null);
+    await chooseFile(canvasElement, PDF_FILE);
+    await waitForOnlyError(canvasElement, PDF_ERROR);
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForOneRequest();
+    await clickButton(canvasElement, UNMOUNT);
+
+    bridge.release('import:detect');
+
+    await settle();
+    await waitForOnlyError(canvasElement, PDF_ERROR);
+    await expect(unhandledRejections).toEqual([]);
+  },
+};
+
+// Another account is picked while the preview that followed a detection has no
+// answer: that answer changes nothing.
+export const PickWhileSelectedPreviewPending: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    holdByFile('import:preview', ACCOUNT_ID);
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForRequests(2);
+    const older = bridge;
+
+    answerByFile(ACCOUNT_ID, OTHER_BANK_PREVIEW);
+    await clickButton(canvasElement, OTHER_ACCOUNT_ID);
+    await waitForShown(canvasElement, GIRO_ASKED_AGAIN);
+
+    older.release('import:preview');
+
+    await expectNoError(canvasElement);
+    await expectShown(canvasElement, GIRO_ASKED_AGAIN);
+    await expectChosen(canvasElement, OTHER_ACCOUNT_ID, OTHER_PROFILE, true);
+    await expectOneRequest(OTHER_ACCOUNT_ID, 'Invented_Giro.csv', GIRO_BYTES);
+  },
+};
+
+export const RemovedBeforeSelectedPreview: Story = {
+  args: NO_START,
+  play: async ({ canvasElement }) => {
+    holdByFile('import:preview', ACCOUNT_ID);
+    await chooseFile(canvasElement, GIRO_FILE);
+    await waitForRequests(2);
+    await clickButton(canvasElement, REMOVE_FILE);
+
+    bridge.release('import:preview');
+
+    await expectNoError(canvasElement);
+    await expectShown(canvasElement, NOTHING);
+    await expectChosen(canvasElement, NONE, NONE, false);
   },
 };

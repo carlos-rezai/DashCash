@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSnackbars } from '../../../hooks/useSnackbars/useSnackbars.tsx';
 import { useToday } from '../../../hooks/useToday/useToday.ts';
 import { formatIsoDay } from '../../../utils/formatIsoDay/formatIsoDay.ts';
+import { detectImport } from '../api/detectImport/detectImport.ts';
 import { previewImport } from '../api/previewImport/previewImport.ts';
 
 // A chosen file. Its bytes are read once, so a later change sends the same ones.
@@ -21,7 +22,7 @@ type ChosenFile = {
 // What the user chose. Every change makes a new one; going back takes the one
 // last answered again.
 type Choice = {
-  // null: the account the hook starts with.
+  // The account the user picked. null: none.
   accountId: string | null;
   // null: the user chose no Column mapping.
   mapping: ColumnMapping | null;
@@ -31,11 +32,19 @@ type Choice = {
   keptDuplicates: readonly number[] | null;
 };
 
-// The choice last answered, with the request sent for it and its answer.
+// A preview with the request it answers.
+type Previewed = { request: ImportRequest; preview: ImportPreview };
+
+// The choice last answered, with what its answer showed.
 type Answered = {
   choice: Choice;
-  request: ImportRequest;
-  preview: ImportPreview;
+  // The account the file selected. null: it selected none, or was not asked
+  // which, as one was picked or given.
+  selectedAccountId: string | null;
+  // The name of the file's bank. null or empty: a New bank format.
+  profileName: string | null;
+  // null: no account is known for the file, so it has no preview.
+  previewed: Previewed | null;
 };
 
 const NOTHING_CHOSEN: Choice = {
@@ -71,19 +80,26 @@ function hasSameDuplicates(first: Choice, second: Choice): boolean {
 
 // The import of one file into the target account. A chosen file is read and asked
 // about, and another account, Column mapping or choice of Duplicates asks about it
-// again. The account, the mapping and the Kept duplicates show what was chosen at
-// once; the file and its preview change together once the answer has arrived, and
-// the import's error goes. Another account or mapping keeps no Duplicate; another
-// file does so with its answer, and until then the Kept duplicates are those of
-// the preview shown. Only the newest choice counts: an answer or failure for an
-// older, removed or restarted one changes nothing and shows nothing, and neither
-// does one that arrives after the hook has unmounted. A refused file, the answer
-// null and any failure show the import's error and go back to the choice last
-// answered, so the file, account, mapping and Kept duplicates are those of the
-// preview shown. Without an answer, only the account stays.
-export function useImportPreview(startAccountId: string): {
-  accountId: string;
+// again. The target is the account the user picked, else the one the hook starts
+// with. With neither, the file is first asked which account its bank selects: that
+// one stays while the file does, and without one the file shows with no preview
+// until the user picks. The account picked, the mapping and the Kept duplicates
+// show what was chosen at once; the file, the account it selected and its preview
+// change together once the answer has arrived, and the import's error goes.
+// Another account or mapping keeps no Duplicate; another file does so with its
+// answer, and until then the Kept duplicates are those of the preview shown. Only
+// the newest choice counts: an answer or failure for an older, removed or
+// restarted one changes nothing and shows nothing, and neither does one that
+// arrives after the hook has unmounted. A refused file, the answer null and any
+// failure show the import's error and go back to the choice last answered, so the
+// file, account, mapping and Kept duplicates are those that answer showed. Without
+// an answer, only a picked account stays.
+export function useImportPreview(startAccountId: string | null): {
+  // null: none is picked, given or selected by the file.
+  accountId: string | null;
   file: Pick<ChosenFile, 'name' | 'size'> | null;
+  // The name of the shown file's bank. null or empty: a New bank format.
+  profileName: string | null;
   // The one chosen, else the answer's.
   mapping: ColumnMapping | null;
   preview: ImportPreview | null;
@@ -136,6 +152,12 @@ export function useImportPreview(startAccountId: string): {
     setAnswered(next);
   };
 
+  // A file that has been read well: it shows, and the import's error goes.
+  const showAnswer = (next: Answered): void => {
+    dismissKey(ERROR_KEY);
+    takeAnswer(next);
+  };
+
   // Shows the import's error and goes back to the choice last answered, so a
   // request still on its way is then an old one. Without a message the title
   // stands alone: the reason is not known.
@@ -155,15 +177,41 @@ export function useImportPreview(startAccountId: string): {
   };
 
   const askAbout = async (asked: Choice, file: ChosenFile): Promise<void> => {
+    // The account a file selected is not asked for again.
+    let selectedAccountId =
+      answered?.choice.file === file ? answered.selectedAccountId : null;
+    let accountId = asked.accountId ?? startAccountId ?? selectedAccountId;
+    const sent = { name: file.name, content: await file.content };
+    if (accountId === null) {
+      const detection = await detectImport({ file: sent });
+      // The answer to an older choice, or one the user has left behind.
+      if (!isAwaited(asked)) {
+        return;
+      }
+      if (detection === null) {
+        goBack(file.name, NOT_CSV_MESSAGE);
+        return;
+      }
+      if (detection.accountId === null) {
+        showAnswer({
+          choice: asked,
+          selectedAccountId: null,
+          profileName: detection.profileName,
+          previewed: null,
+        });
+        return;
+      }
+      accountId = detection.accountId;
+      selectedAccountId = accountId;
+    }
     const request: ImportRequest = {
-      accountId: asked.accountId ?? startAccountId,
-      file: { name: file.name, content: await file.content },
+      accountId,
+      file: sent,
       mapping: asked.mapping,
       keptDuplicates: [...(asked.keptDuplicates ?? [])],
       today: formatIsoDay(today),
     };
     const preview = await previewImport(request);
-    // The answer to an older choice, or one the user has left behind.
     if (!isAwaited(asked)) {
       return;
     }
@@ -171,8 +219,12 @@ export function useImportPreview(startAccountId: string): {
       goBack(file.name, NOT_CSV_MESSAGE);
       return;
     }
-    dismissKey(ERROR_KEY);
-    takeAnswer({ choice: asked, request, preview });
+    showAnswer({
+      choice: asked,
+      selectedAccountId,
+      profileName: preview.profileName,
+      previewed: { request, preview },
+    });
   };
 
   // Takes the new choice and, with a file, asks about it.
@@ -214,16 +266,20 @@ export function useImportPreview(startAccountId: string): {
     takeAnswer(null);
   };
 
+  const previewed = answered?.previewed ?? null;
+
   return {
-    accountId: choice.accountId ?? startAccountId,
+    accountId:
+      choice.accountId ?? startAccountId ?? answered?.selectedAccountId ?? null,
     file: answered?.choice.file ?? null,
-    mapping: choice.mapping ?? answered?.preview.mapping ?? null,
-    preview: answered?.preview ?? null,
+    profileName: answered?.profileName ?? null,
+    mapping: choice.mapping ?? previewed?.preview.mapping ?? null,
+    preview: previewed?.preview ?? null,
     importCommit:
-      answered === null
+      previewed === null
         ? null
-        : { ...answered.request, mapping: answered.preview.mapping },
-    isCurrent: answered?.choice === choice,
+        : { ...previewed.request, mapping: previewed.preview.mapping },
+    isCurrent: previewed !== null && answered?.choice === choice,
     keptDuplicates:
       choice.keptDuplicates ?? answered?.choice.keptDuplicates ?? [],
     chooseFile,
@@ -235,7 +291,11 @@ export function useImportPreview(startAccountId: string): {
     },
     chooseDuplicates: (places) => {
       // The places are those of the list shown.
-      if (answered === null || !hasSameDuplicates(answered.choice, choice)) {
+      if (
+        previewed === null ||
+        answered === null ||
+        !hasSameDuplicates(answered.choice, choice)
+      ) {
         return;
       }
       choose({ ...choice, keptDuplicates: places });
